@@ -85,3 +85,33 @@ Rozważyć MDR 2017/745, ISO 14971, IEC 62304, IEC 62366-1, IEC 60601-1 i -1-2 (
 4. API, WebUI, Android, repozytoria danych i bezpieczeństwo.
 5. CI, kompilacja, testy, artefakty ARM64; raport końcowy i plan naprawczy.
 Nie zmieniać kodu w trakcie audytu. Aktualizować niniejszy raport, zachowując identyfikatory i dowody. Status pozostaje otwarty.
+
+## Aktualizacja: etapy IV–VI (2026-12-01)
+Analiza statyczna, bez kompilacji. Źródła: [SerialCommunication](../src/sensor/SerialCommunication.cpp) blob 3bb69b874a1696266313c3ba3a299ba067ed4df8 (fragment początkowy), [SampleJournalWriter](../src/tab/SampleJournalWriter.cpp) blob 88a0d86e52558c98671c1727689e952c13fa6e47 (całość), [formulas](../src/formulas.cpp) blob 54eb22adb830615b7e680313bee9f1ced365da5b (pierwsze ok. 29 tys. znaków z 52 tys.), [GameFactory](../include/games/GameFactory.hpp) blob a784ef208b2a6e83b9d96e1b72d87a5db8942779 (całość).
+### Rejestr uzupełniający
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-037 | P1 | SerialCommunication::openPort: POSIX switch obsługuje podzbiór dopuszczonych prędkości, pozostałe stosują B115200; odrzucać nieobsługiwane wartości i raportować faktyczną prędkość. |
+| BF-038 | P1 | openPort: nie czyści wszystkich flag wejściowych i lokalnych ani CSIZE; odziedziczone ICRNL/ISTRIP/INLCR mogą zmieniać binarne ramki. Użyć pełnego raw mode i testów PTY. |
+| BF-039 | P1 | SampleJournalWriter::flushDurably: fsync tylko UNIX; Windows nie ma jawnego FlushFileBuffers. Zweryfikować gwarancje Qt i wdrożyć odpowiednik. |
+| BF-040 | P1 | enqueue/enqueueJson durable czekają bez timeout; wolny lub zablokowany dysk może zatrzymać akwizycję. Zdefiniować budżet czasu i stan awarii. |
+| BF-041 | P1 | run: ograniczenie uprawnień tylko nowego pliku; istniejący plik wymaga kontroli ACL/uprawnień i nagłówka. |
+| BF-042 | P2 | Kolejka ograniczona liczbą rekordów, nie bajtami; limit rozmiaru rekordu i łącznej pamięci. |
+| BF-043 | P1 | formulas: NML=RFD*SD(F)*T/rep ma N², deklaracja bezwymiarowa. |
+| BF-044 | P1 | IRI=(RFD/F)*(Tconc/Tecc) ma 1/s, deklaracja bezwymiarowa. |
+| BF-045 | P1 | MEI=W/(I*F) ma m/(N*s), deklaracja bezwymiarowa. |
+| BF-046 | P1 | ESI=F/T ma N/s, deklaracja bezwymiarowa. |
+| BF-047 | P1 | calculateEntropy: brak walidacji numBins i skończoności wejścia; zero lub ujemna liczba przedziałów może skutkować błędną alokacją lub indeksowaniem. Sprawdzić wywołania. |
+| BF-048 | P1 | calculateImpulse: akceptuje przerwy aż do 2^31 ms, jeśli sąsiednie rekordy ważne; może całkować przez utracone ramki. Wprowadzić limit przerwy i metrykę pokrycia. |
+| BF-049 | P1 | calculateCEI: porównania timestamp bezwzględne nie obsługują rollover mimo poprawnej różnicy modulo. Test granicy UINT32_MAX. |
+| BF-050 | P2 | calculatePSE: pętla obejmuje ostatni indeks, dla którego calculateDerivative zwraca zero; nieważne pochodne również zamieniane na zero. Rozróżnić brak danych od zera. |
+| BF-051 | P1 | calculateAvgTUT/TotalTUT: brak jawnego isfinite dla obu sił w parze, brak walidacji thresholdFactor i limitu luki; NaN może przejść warunek <=. |
+| BF-052 | P1 | calculateWork/PeakPower/Velocity: model Hooke'a szacuje pracę i moc elementu sprężystego, nie mierzy ruchu kończyny. Oznaczyć model i wymagać zwalidowanej sztywności. |
+| BF-053 | P1 | calculateCTS: brak walidacji wag i dolnego ograniczenia forceComponent w tej funkcji; możliwy wynik poza zakresem. Sprawdzić wywołania i metadane. |
+| BF-054 | P2 | calculateMCI/LBI mogą być ujemne; określić zakres interpretacji, nie zakładać skali 0–1. |
+| BF-055 | P2 | GameFactory: 16 klas konkretnych gier, 18 trybów/gałęzi tworzenia (FunctionTrackGame ma 3 tryby). Ujednolicić katalog i README; nie mylić klas z trybami. |
+### Wnioski i testy
+Dziennik posiada ograniczoną kolejkę, zatrzymanie przy przepełnieniu, zapis grupowy co 8 rekordów i fsync na UNIX, synchronizację katalogu dla nowego pliku. To pozytywne mechanizmy; nie potwierdzają trwałości na wszystkich platformach. Testy: błędna prędkość, odziedziczone flagi termios, pełny dysk, wolny dysk, istniejący plik z nadmiernymi uprawnieniami, restart i częściowy rekord.
+Biomechanika: 65 pól w siedmiu grupach. Praca jako suma modułów pracy segmentów (obciążanie i odciążanie), nie praca netto; moc szczytowa jest estymacją modułu mocy sprężyny. Należy odróżniać wynik mierzony, estymowany i niedostępny. Testy analityczne: stała siła, rampa, nieregularne dt, luka, NaN, rollover, brak sztywności, jednostki wszystkich 65 pól, granice wskaźników. Nie potwierdzono jeszcze sposobu użycia metadanych dostępności w dalszej części pliku.
+Fabryka: Sin, Tan, Cotangent, Trapezoid, Mixed, Pong, Arkanoid, Flappy, Mario, Galaga, Archer, CarRace, PrecisionCrane, RhythmForce, ForceMaze, BalanceTower, ReactionForce, ScorchedEarth. Korekta rachunku: 18 trybów/gałęzi i 16 klas (w tym FunctionTrackGame); poprzednie BF-024 liczyło 15 gier bez tej klasy. BF-055 należy interpretować według tej korekty. Dostępność w UI i działanie niezweryfikowane.
+Następnie: pozostała część formulas.cpp, pełny SerialCommunication, MeasurementTab, trening, GameEngine i poszczególne gry, API i bezpieczeństwo. Raport otwarty, 55 pozycji, bez zmian kodu.
