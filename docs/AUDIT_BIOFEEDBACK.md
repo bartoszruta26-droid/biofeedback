@@ -115,3 +115,25 @@ Dziennik posiada ograniczoną kolejkę, zatrzymanie przy przepełnieniu, zapis g
 Biomechanika: 65 pól w siedmiu grupach. Praca jako suma modułów pracy segmentów (obciążanie i odciążanie), nie praca netto; moc szczytowa jest estymacją modułu mocy sprężyny. Należy odróżniać wynik mierzony, estymowany i niedostępny. Testy analityczne: stała siła, rampa, nieregularne dt, luka, NaN, rollover, brak sztywności, jednostki wszystkich 65 pól, granice wskaźników. Nie potwierdzono jeszcze sposobu użycia metadanych dostępności w dalszej części pliku.
 Fabryka: Sin, Tan, Cotangent, Trapezoid, Mixed, Pong, Arkanoid, Flappy, Mario, Galaga, Archer, CarRace, PrecisionCrane, RhythmForce, ForceMaze, BalanceTower, ReactionForce, ScorchedEarth. Korekta rachunku: 18 trybów/gałęzi i 16 klas (w tym FunctionTrackGame); poprzednie BF-024 liczyło 15 gier bez tej klasy. BF-055 należy interpretować według tej korekty. Dostępność w UI i działanie niezweryfikowane.
 Następnie: pozostała część formulas.cpp, pełny SerialCommunication, MeasurementTab, trening, GameEngine i poszczególne gry, API i bezpieczeństwo. Raport otwarty, 55 pozycji, bez zmian kodu.
+
+## Etapy VII–VIII: agregacja biomechaniczna i dalszy audyt serial
+Źródła: formulas.cpp blob 54eb22adb830615b7e680313bee9f1ced365da5b (pozostała część od ok. 29000 znaków); SerialCommunication.cpp blob 3bb69b874a1696266313c3ba3a299ba067ed4df8 (fragment 18000–39000). Analiza statyczna.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-056 | P1 | calculateSessionParams przekazuje ordered.size() i totalReps do calculateDensity, która mnoży oba argumenty. Gęstość zawyżona n razy. Dla 3x10/120s wynik 0,75 zamiast 0,25 powt./s. |
+| BF-057 | P1 | calculateRepParams i calculateAllParams oznaczają R_CE, RFD, PSI, CEI, CV jako Available nawet gdy mianownik jest zerowy i funkcja zwraca zastępcze 0. Ustalać dostępność indywidualnie. I_impulse pojedynczego powtórzenia jest obliczany, ale indeks 8 nie jest oznaczony Available. |
+| BF-058 | P2 | F_mean powtórzenia ważone czasem, F_set_mean średnia średnich powtórzeń, F_grand_mean ważona liczbą powtórzeń; jawnie rozróżnić definicje. |
+| BF-059 | P1 | calculateSessionParams sortuje po seriesNumber, pomija ujemne przerwy modulo bez odrzucenia nakładania; calculateAllParams analogicznie nie waliduje pełnego zawierania powtórzeń w serii. |
+| BF-060 | P1 | TAI wykorzystuje moc trzeciej serii i FI_inter pierwszej/ostatniej; dla >3 serii niespójny zakres. |
+| BF-061 | P1 | IRI/ESI/CEI korzystają z rep.peakForce i rep.peakTime bez sprawdzenia zgodności z próbkami; RFD korzysta z rep.startForce. Walidować metadane. |
+| BF-062 | P1 | IRI jest heurystyką, nie potwierdzono klinicznej walidacji przewidywania urazów; nie przedstawiać jako zwalidowanego ryzyka. |
+| BF-063 | P2 | PSE obliczany z siły, lecz oznaczany RequiresAdditionalSensor; nie eksponować liczby bez statusu. |
+| BF-064 | P1 | SerialCommunication::readDataBatch przypisuje tekst FORCE do samples.front() bez dopasowania RAW/TS; przy dodatkowych ramkach ciągłych możliwa błędna korelacja. |
+| BF-065 | P1 | Tekstowy fallback FORCE może oznaczyć isValid=true mimo nieudanego parsowania RAW/TS i braku potwierdzonej kalibracji; oddzielić ważność pól i rygorystycznie walidować ramkę. |
+| BF-066 | P1 | readDataBatch odświeża aktywność po wysłaniu DATA i dowolnych bajtach, nie tylko poprawnych świeżych próbkach; jeśli watchdog korzysta z tej aktywności, może nie wykryć awarii pomiaru. |
+| BF-067 | P2 | identifyArduino(int timeout) nie wykorzystuje argumentu timeout w wywołaniu sendCommand. |
+| BF-068 | P1 | openPort publikuje stan i wywołuje callback przed 1500 ms oczekiwania na bootloader; callback może wysłać polecenie przed gotowością lub rozłączyć port, a openPort zwróci true. Rozdzielić connected i ready. |
+| BF-069 | P1 | removeDataCallback/removeConnectionCallback usuwa wpis, lecz notify kopiuje callbacki i wywołuje poza blokadą; możliwe wywołanie po wyrejestrowaniu. Ryzyko UAF zależne od przechwytywania i cyklu życia odbiorcy. |
+| BF-070 | P2 | autoConnect z maxAttempts<=0 działa bez końca i nie ma jawnego mechanizmu anulowania w tej funkcji. |
+| BF-071 | P2 | readData zwraca wyłącznie pierwszą próbkę batch, pozostałe są porzucane; zweryfikować użycie w akwizycji. |
+Testy: 1/3/4 serie z różną liczbą powtórzeń, zerowy czas fazy, zerowa siła odniesienia, niezgodne metadane, nakładanie serii, rozbieżne timestamp RAW/FORCE, tekst niekompletny, uszkodzony CRC, cisza czujnika przy aktywnym porcie, callback rozłączający podczas otwarcia, wyrejestrowanie podczas publikacji. Nie wykonano testów. Raport otwarty, 71 pozycji.
