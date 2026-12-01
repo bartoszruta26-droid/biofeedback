@@ -236,3 +236,21 @@ Analiza statyczna funkcji initialize, handleInput i update. Źródła: GalagaGam
 | BF-138 | P1 | ScorchedEarth blokuje nowe strzały gracza przy nieświeżym sygnale, ale symulacja i tura przeciwnika nadal działają. Wspólna pauza awaryjna. |
 | BF-139 | P2 | ScorchedEarth testuje trajektorię z członem 0.5*a*dt², lecz końcową pozycję zapisuje przez zaktualizowaną prędkość (a*dt²). Niespójność ścieżki kolizji i integracji. |
 Testy zalecane: przerwa akwizycji podczas każdej gry, zawieszenie GUI, gesty na granicach progów, zmiana SPS, trafienie pośrednie Archer, boost i dystans, zgodność końca trajektorii ScorchedEarth. Nie wykonano testów ani kompilacji. Ustalenia P1 dotyczą ryzyka i lokalnego kodu; działanie nadrzędnych zabezpieczeń wymaga weryfikacji. Raport otwarty: 139 pozycji.
+
+## Etapy XVII–XVIII — pięć gier specjalistycznych
+Przegląd handleInput i update: PrecisionCraneGame.cpp 760c011dfb37e4cdac01c8d8d9792665ceb16189; RhythmForceGame.cpp cded0086b3b81eab358f8d1015c169406e89990e; ForceMazeGame.cpp d46a220cd5834193f8b688680310799a87810a6f; BalanceTowerGame.cpp 669d584f8b570a41acd7bb5765646154a34e9a9b; ReactionForceGame.cpp 8c51de2ca3b9311931edff03d5bda720a6528050.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-140 | P1 | PrecisionCrane update po timeout nadal zwiększa obstacleClock, wywołuje processObstacleCollision przy podpiętym ładunku i symuluje kołysanie. Wymaga pauzy całej mechaniki. |
+| BF-141 | P1 | PrecisionCrane handleInput natychmiast przywraca sterowanie po timeout, bez neutralnego uzbrojenia w tej funkcji. |
+| BF-142 | P1 | PrecisionCrane komentarz deklaruje 0–100 N, pozostałe gry interpretują 0–100 jako procent. Zweryfikować centralny kontrakt i indywidualną normalizację. |
+| BF-143 | P2 | Model wahadła PrecisionCrane uzależnia częstość własną od masy; dla idealnego wahadła g/L nie zależy od masy. Oznaczyć jako model gry, nie pomiar fizyczny. |
+| BF-144 | P1 | RhythmForce update odracza wygaśnięcie nuty przy aktywnym impulsie bez jawnego maksymalnego czasu w tej ścieżce; długi skurcz może blokować postęp. |
+| BF-145 | P1 | RhythmForce po neutralnym uzbrojeniu wymaga świeżości, ale update zwiększa songTime także gdy awaitingNeutral pozostaje true po powrocie wysokiej próbki. Zweryfikować hasFreshSignal i testować ponowne uzbrojenie. |
+| BF-146 | P1 | ForceMaze neutralna strefa zatrzymuje zmianę celu, nie ruch do poprzedniego celu; komunikat o braku dryfu wymaga doprecyzowania. |
+| BF-147 | P1 | BalanceTower gest >0.85 s nie ma górnej granicy w handleInput; długie utrzymywanie >=82% zakresu może skutkować zmianą osi. Wprowadzić limit czasu i indywidualny zakres. |
+| BF-148 | P1 | BalanceTower i ForceMaze używają czasu symulacji do kontroli świeżości. |
+| BF-149 | P1 | ReactionForce komentarz deklaruje rzeczywisty czas, ale GameEngine przekazuje ograniczony krok symulacji; m_inputAge += deltaTime nie jest zegarem akwizycji. |
+| BF-150 | P1 | ReactionForce czas reakcji m_reactionAtOnset=m_phaseTime pochodzi z symulacji, bez czasu prezentacji bodźca i akwizycji; nie traktować jako zwalidowanego pomiaru psychomotorycznego. |
+| BF-151 | P2 | RhythmForce i ReactionForce czas impulsu jest liczony w krokach symulacji, nie z timestamp próbek. |
+Pozytywne: ForceMaze, BalanceTower, RhythmForce i ReactionForce mają mechanizmy zatrzymania postępu po timeout i neutralnego uzbrojenia. ReactionForce dodatkowo ogranicza czas impulsu. Wszystkie 18 trybów objęto co najmniej częściowym przeglądem. Testy: utrata sygnału, zawieszenie GUI, ponowne uzbrojenie, długi impuls, normalizacja N/% i niezależny pomiar czasu reakcji. Bez testów wykonawczych. Raport otwarty, 151 pozycji.
