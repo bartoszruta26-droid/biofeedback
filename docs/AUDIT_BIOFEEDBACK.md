@@ -293,3 +293,18 @@ Pozytywne: wymagana jawna zgoda klinicysty w regule, brak progresji przy brakuj�
 | BF-177 | P1 | logout ignoruje wynik żądania i usuwa lokalny token; przy awarii sieci sesja serwerowa może pozostać aktywna do wygaśnięcia. Sygnalizować brak potwierdzenia. |
 | BF-178 | P2 | Klient ogranicza kolekcje do sześciu, repozytorium obsługuje dwanaście; brak parytetu rehabilitacyjnego, sprawdzić routing. |
 Pozytywne: domyślny bind loopback, HTTPS wymagany przez klienta poza loopback, losowe 256-bitowe tokeny, 30-minutowa ważność, odrzucanie Transfer-Encoding i powtórzonych istotnych nagłówków, timeout połączenia, jawny opt-in sprzętu, fail-closed magazynu danych. Testy nieuruchomione. Raport otwarty: 178 pozycji.
+
+## Etap XXII — TUI, integracja Desktop i konfiguracja testów
+Źródła: src/tui/main.cpp a427ec205f1b814163735e33921b3b1d2957d99d (fragmenty), src/tui/TuiModel.cpp 7ed5d1703a68de928f235f7d18cf744c79e145ac (całość), src/gui/MainWindow.cpp e2ec95899093eeea984f2ff057a628b3d382f0be (wybrane linie), CMakeLists.txt 70ae528bd3085f9ac117bd0fdfb6b28db5a264b9 (fragmenty).
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-179 | P1 | saveMeasurementSession czyści bufor przed POST, przy błędzie zastępuje go poprzednim snapshotem; nowe próbki odebrane w trakcie POST mogą zostać utracone. Użyć kolejki trwałej i atomowego potwierdzenia. |
+| BF-180 | P1 | Przy błędzie zapisu pomiaru nie przywraca measurementStartedAt; ponowny zapis może otrzymać błędny czas rozpoczęcia. |
+| BF-181 | P1 | Zapis pomiaru i treningu pobiera selectedPatientId w chwili zapisu, nie z niezmiennego kontekstu sesji; zweryfikować możliwość zmiany pacjenta podczas sesji. |
+| BF-182 | P1 | Zapis training-sessions i training-results to dwa niezależne POST; błąd drugiego nie uniemożliwia oznaczenia sesji jako zapisanej. Wymaga transakcji lub trwałego mechanizmu ponowienia. |
+| BF-183 | P1 | Bufor pomiarów po 100000 próbek przestaje przyjmować kolejne, podczas gdy liczniki i trening nadal postępują. Jawnie oznaczać niekompletność, segmentować zapis. |
+| BF-184 | P1 | Nieprawidłowa próbka powoduje return przed RepetitionDetector::process; detektor nie otrzymuje jawnego sygnału invalid. Sprawdzić reakcję na krótkie przerwy i zerwanie skurczu. |
+| BF-185 | P2 | Lista pacjentów pobierana raz po logowaniu w pokazanej ścieżce; zweryfikować odświeżanie i usunięcie nieaktualnych identyfikatorów. |
+| BF-186 | P1 | POST bez widocznego klucza idempotencji; utrata odpowiedzi po zapisie może prowadzić do duplikacji przy ponowieniu. |
+| BF-187 | P2 | CMake zabezpiecza asercje przez -UNDEBUG wyłącznie dla GNU/Clang, Release i bezpośrednich targetów kończących się regression. Zweryfikować RelWithDebInfo i targety podkatalogów. Doprecyzowanie BF-158, nie niezależny błąd. |
+Pozytywne: TUI ma siedem ekranów, wspólny silnik pomiarowy, konwersję kg na N, ograniczony bufor i integrację API. Desktop sprawdza profil kalibracji przed uruchomieniem gry. CMake zachowuje asercje w Release dla wskazanych targetów. Testy nieuruchomione. Raport 187 pozycji (w tym doprecyzowanie BF-158); Android/WebUI pozostają otwarte.
