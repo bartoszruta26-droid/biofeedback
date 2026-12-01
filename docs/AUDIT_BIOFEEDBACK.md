@@ -392,3 +392,17 @@ G1: poprawność i bezpieczeństwo pomiaru; G2: bezpieczeństwo treningu; G3: in
 | BF-221 | P2 | PasswordHasher dopuszcza 100000–2000000 iteracji; zweryfikować domyślną politykę, benchmark na Raspberry Pi i migrację starszych skrótów. Nie jest to dowód złamania hasła. |
 | BF-222 | P2 | PasswordHasher nie ogranicza długości hasła poza INT_MAX ani długości encoded przed substr; limity wejściowe w warstwie usług wymagają weryfikacji. |
 Pozytywne: AES-GCM, atomowy QSaveFile bez direct fallback, uprawnienia właściciela, kontrola kolejności w recover, losowa sól 16 B, PBKDF2-SHA256, CRYPTO_memcmp. Nie wykonano testów awarii dysku, restartu ani benchmarków. Rejestr 222 pozycji.
+
+## Etap XXVIII — firmware Pico
+Źródła: firmware/pico/main.cpp 62f430195532269f9d39d2d0955c1314c6eeed87 (całość), firmware/pico/CMakeLists.txt, tests/pico_firmware_safety_regression.py, docs/PICO_FIRMWARE_MEASUREMENT_STATUS.md, .github/workflows/pico-firmware.yml.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-223 | P1 | STATUS zwraca READY=1 bez akwizycji czujnika; rozdzielić gotowość diagnostyczną i pomiarową, zweryfikować interpretację hosta. |
+| BF-224 | P2 | Brak akwizycji i ramek pomiarowych w Pico jest udokumentowanym brakiem funkcjonalnym, nie ukrytą awarią. |
+| BF-225 | P2 | watchdog_update wyłącznie przed wewnętrzną pętlą UART; ciągły napływ danych może opóźniać obsługę watchdog. Test obciążeniowy, ograniczyć budżet pracy pętli. |
+| BF-226 | P2 | Niepoprawny znak ASCII ustawia discardingOversizedLine, a odpowiedź zgłasza COMMAND_TOO_LONG; rozróżnić przyczynę błędu. |
+| BF-227 | P2 | Niepełna linia pozostaje w buforze bez timeout; kolejna transmisja może zostać połączona z poprzednią. Test przerwania i wznowienia. |
+| BF-228 | P2 | Wersja protokołu w odpowiedziach zakodowana literalnie mimo wspólnego SerialProtocolConfig; ryzyko rozbieżności po aktualizacji. |
+| BF-229 | P1 | Test bezpieczeństwa Python sprawdza obecność/nieobecność tekstów, nie zachowanie parsera; nie dowodzi fail-closed dla wszystkich wejść. Dodać wykonywalne testy parsera i fuzzing. |
+| BF-230 | P2 | SAFE odpowiada OK bez zmiany stanu; obecnie brak wyjść terapeutycznych, więc nie jest to dowód niebezpiecznego sterowania. Udokumentować semantykę diagnostyczną. |
+Pozytywne: ograniczony bufor, odrzucanie całej wadliwej linii, watchdog, brak sterowania terapeutycznego, SDK 2.1.1. Nie wykonano kompilacji ani testów fizycznych. 230 pozycji (134 P1, 96 P2).
