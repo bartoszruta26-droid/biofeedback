@@ -352,3 +352,26 @@ Pozytywne: minimalne permissions contents:read, limity czasu większości zadań
 5. Metrologia i semantyka kliniczna: wymiary fizyczne, dostępność parametrów, walidacja.
 6. Bramy jakości: testy negatywne, macierz platform, sprzęt i dokumentacja.
 Kolejność napraw: najpierw bezpieczeństwo pomiaru i pacjenta, następnie trwałość danych i kontrola dostępu, później parytet interfejsów oraz ergonomia. Szczegółowa deduplikacja i kryteria odbioru pozostają otwarte.
+
+## Etap XXV — rejestr konsolidacyjny i kryteria odbioru
+Automatyczne zliczenie tabel: 211 pozycji, 125 P1, 86 P2, zero P0/P3 w dotychczasowym rejestrze. Brak P0 nie jest dowodem bezpieczeństwa. Grupy robocze poniżej są przypisaniem podstawowym, nie dowodem identyczności ustaleń.
+| Pakiet | Zakres | BF |
+|---|---|---|
+| A | Akwizycja i kalibracja | 001-003,009,013-038,064-071 |
+| B | Metrologia i wzory | 043-063,150-151 |
+| C | Trening i gry | 072-149,152-157 |
+| D | Trwałość danych | 039-042,159-161,179-186 |
+| E | Bezpieczeństwo i API | 005-006,162-178,188-198 |
+| F | Parytet i jakość | 004,007-008,010-012,158,187,199-211 |
+BF-024 i BF-055 dotyczą katalogu gier; przenieść wykonawczo do F. BF-190 współdzieli przyczynę BF-175; BF-187 doprecyzowuje BF-158; BF-098/106/128/148/149 wspólny zegar świeżości; BF-111/116/121/129/133/134/138/140 wspólna polityka utraty sygnału, ale osobne regresje. Zachować identyfikatory i dowody.
+### Kryteria odbioru
+- A: testy utraty ramek, duplikatów, rollover, restartu, nasycenia, nieaktualnej kalibracji, rozłączenia; brak prezentacji nieważnego pomiaru jako ważnego.
+- B: testy analityczne na syntetycznych przebiegach, jednostki SI, niedostępność parametrów przy brakujących danych; niezależna walidacja metrologiczna.
+- C: wszystkie 18 trybów testowane pod kątem utraty sygnału, pauzy, wznowienia, neutralnego uzbrojenia i limitów indywidualnych; alarmy kliniczne mają pierwszeństwo.
+- D: testy awarii zapisu, ponowienia, równoległych procesów, zmiany pacjenta i restartu; brak cichej utraty danych i podwójnego zapisu.
+- E: testy 401, spóźnionych odpowiedzi, logout, ograniczeń rozmiaru, autoryzacji i TLS; brak danych pacjenta w nieautoryzowanym kontekście.
+- F: Debug/Release, ARM64/x86-64, Android lint/testy, WebUI przeglądarka, firmware; artefakty powiązane z SHA, testy sprzętowe i kliniczne osobno.
+### Weryfikacja CI
+Zapytanie o workflow dla 4e4a4198bebf282f372edca10d891c9afcc5bb1d zwróciło pustą listę; użyty endpoint obejmuje tylko przebiegi PR, więc nie dowodzi braku ani niepowodzenia CI main. Nie potwierdzono aktualnej kompilacji.
+### Bramy wydania
+G1: poprawność i bezpieczeństwo pomiaru; G2: bezpieczeństwo treningu; G3: integralność danych i kontrola dostępu; G4: regresje platformowe; G5: odbiór sprzętowy i ocena kliniczna zgodna z przeznaczeniem. Nie uznawać aplikacji za gotową klinicznie na podstawie samego audytu statycznego.
