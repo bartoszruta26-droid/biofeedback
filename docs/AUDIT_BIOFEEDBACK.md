@@ -308,3 +308,21 @@ Pozytywne: domyślny bind loopback, HTTPS wymagany przez klienta poza loopback, 
 | BF-186 | P1 | POST bez widocznego klucza idempotencji; utrata odpowiedzi po zapisie może prowadzić do duplikacji przy ponowieniu. |
 | BF-187 | P2 | CMake zabezpiecza asercje przez -UNDEBUG wyłącznie dla GNU/Clang, Release i bezpośrednich targetów kończących się regression. Zweryfikować RelWithDebInfo i targety podkatalogów. Doprecyzowanie BF-158, nie niezależny błąd. |
 Pozytywne: TUI ma siedem ekranów, wspólny silnik pomiarowy, konwersję kg na N, ograniczony bufor i integrację API. Desktop sprawdza profil kalibracji przed uruchomieniem gry. CMake zachowuje asercje w Release dla wskazanych targetów. Testy nieuruchomione. Raport 187 pozycji (w tym doprecyzowanie BF-158); Android/WebUI pozostają otwarte.
+
+## Etap XXIII — WebUI i Android
+Źródła: platforms/webui/api-client.js 213846dcc1222f296722a1aa28626bbf1b34a9e7 (całość), platforms/webui/app.js a0add3a132e197618365b40f8ccbe9973d0f9a9c (fragmenty), platforms/android/app/src/main/java/pl/biofeedback/app/ApiClient.kt 1a2f7ba310227efa379fc193cda91d38025b297a (całość), platforms/android/README.md 4a235f83729a1d0adbc279c9ef7a781b0b32b3a4 (dokumentacja).
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-188 | P1 | WebUI config.baseUrl nie waliduje schematu ani originu; jawna konfiguracja HTTP poza loopback może narazić dane i token. Wymusić HTTPS poza loopback i zaufany origin. |
+| BF-189 | P1 | WebUI publiczne request przyjmuje dowolną ścieżkę, token dołączany automatycznie; ograniczyć do zaufanego API i jawnych endpointów. |
+| BF-190 | P1 | WebUI response.text oraz Android readText bez limitu odpowiedzi; wspólna przyczyna BF-175. |
+| BF-191 | P1 | WebUI parsuje JSON przed obsługą 401, więc niepoprawny JSON przy 401 nie usuwa tokenu. Analogicznie Android JSONObject(raw). |
+| BF-192 | P1 | WebUI refreshPatients/Measurements/Training nie weryfikują generacji sesji po await; odpowiedź sprzed logout może ponownie zapełnić DOM po clearResourceViews. Anulować żądania i sprawdzać generację. |
+| BF-193 | P2 | WebUI Promise.all czterech kolekcji powoduje brak aktualizacji wszystkich przy pojedynczej awarii. Oddzielić statusy. |
+| BF-194 | P1 | WebUI subscribe otwiera WS bez mechanizmu uwierzytelnienia i dopuszcza ws; serwer obecnie deklaruje brak WebSocket, więc jest to ryzyko przyszłej integracji, nie potwierdzony wyciek. |
+| BF-195 | P1 | Android login nie usuwa poprzedniego tokenu przed próbą logowania; po błędzie może pozostać poprzednia sesja. |
+| BF-196 | P1 | Android request ustawia accessToken=null przy 401 bez sprawdzenia generacji; spóźniona odpowiedź może usunąć token nowej sesji. |
+| BF-197 | P2 | Android sprawdza jedynie prefiks https://, bez walidacji hosta, userinfo, query i fragmentu. Użyć strukturalnej walidacji URL. |
+| BF-198 | P2 | Android connectTimeout/readTimeout nie stanowią całkowitego deadline żądania; wprowadzić limit całkowity i anulowanie. |
+| BF-199 | P2 | Android README potwierdza brak akwizycji i bezpośredniej obsługi USB/Bluetooth; funkcje archiwalne nie są równoważne pełnej aplikacji. Weryfikacja UI pozostaje otwarta. |
+Pozytywne: token w pamięci, WebUI textContent zamiast innerHTML w analizowanych widokach, timeout AbortController, walidacja tokenu ASCII, Android wymaga HTTPS. Nie wykonano testów przeglądarkowych ani kompilacji Androida. Raport 199 pozycji, część to wspólne przyczyny lub hipotezy. Historyczny audyt docs/INTEGRATION_AUDIT_2026-11-07.md dokumentuje CI dla dawnego SHA, nie bieżącego main.
