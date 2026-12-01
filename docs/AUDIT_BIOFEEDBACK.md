@@ -200,3 +200,21 @@ Testy zalecane: reset przy utrzymanym skurczu, odzyskanie z błędną całką i 
 | BF-115 | P2 | ArkanoidGame::updatePhysicsStep oblicza bounds przed korektą po odbiciu od paletki; test cegieł używa starego prostokąta. Ryzyko przy małej planszy; przeliczać po korekcie. |
 Pozytywne: FunctionTrackGame stosuje płynne przejścia między funkcjami i interpolację kołową fazy; Pong używa QElapsedTimer z progiem 350 ms i zamraża fizykę bez świeżego sygnału, co stanowi wzorzec dla pozostałych gier (nie zastępuje kontroli czasu akwizycji); Arkanoid ma ograniczony krok fizyki, ograniczony ślad piłki, progresję poziomów i detekcję kolizji.
 Testy: ekstremalna amplituda 0.48, wszystkie tryby i setTrackWidth, przerwa sygnału i zawieszenie GUI, wejście N vs procenty, narożniki paletki, zmiana trudności, resize małego okna, rozłączenie Arkanoid podczas gry, zachowanie prędkości po resize. Testów nie uruchomiono. Etap XIV częściowy: Flappy i Mario pozostają do sprawdzenia. Raport otwarty, 115 pozycji. Bez zmian kodu.
+
+## Etap XV: Flappy Bird i Mario Run
+Źródła: [FlappyBirdGame.cpp](../src/games/FlappyBirdGame.cpp) blob f23c2d059087054817bb88c74b11ba854d4d3fbd (wybrane funkcje inicjalizacji, wejścia, fizyki i renderowania); [MarioGame.cpp](../src/games/MarioGame.cpp) blob fb56c3495f68921e2ef9440820bc00f0671358a7 (wybrane funkcje fizyki, wejścia, progresji i renderowania). Analiza statyczna.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-116 | P1 | FlappyBirdGame::update nie sprawdza świeżości sygnału; grawitacja i przeszkody działają mimo braku nowych próbek. Wspólny watchdog BF-082, test utraty sygnału. |
+| BF-117 | P2 | initialize wymusza poziom 1 i prędkość 1.0; konfiguracja przed startem jest tracona. |
+| BF-118 | P2 | handleInput zapisuje tylko bool flapRequested, updateBird korzysta z bieżącej m_currentForce, nie wartości z chwili zbocza. Kolejna próbka przed krokiem fizyki zmienia siłę impulsu. Zapisać wartość wraz ze zdarzeniem. |
+| BF-119 | P1 | initialize ustawia m_wasFlapping=false; pierwsza wysoka próbka może wywołać impuls bez uprzedniego zwolnienia. Wymagać uzbrojenia po stanie spoczynku. |
+| BF-120 | P2 | setDifficultyLevel zeruje wynik i liczbę przeszkód bez usuwania istniejących przeszkód; niespójna semantyka zmiany poziomu w trakcie sesji. |
+| BF-121 | P1 | MarioGame::update/updatePlayer nie kontrolują wieku wejścia; isCharging może utrzymywać się i zwiększać chargeLevel mimo utraty sygnału. Anulować ładowanie przy utracie danych, bez syntetycznego skoku. |
+| BF-122 | P1 | MarioGame::handleInput nie sprawdza isRunning ani pauzy; może modyfikować stan postaci poza aktywną sesją (powiązane BF-083). |
+| BF-123 | P2 | resetLevel ustawia interwał 2.0 s, increaseDifficulty na poziomie 2 ustawia 2.52 s, czyli przeszkody pojawiają się rzadziej mimo deklarowanej progresji. |
+| BF-124 | P2 | updateCollectibles przesuwa obiekty z PLAYER_SPEED bez współczynnika width/640 stosowanego przez przeszkody, wrogów i świat. Niespójność względnego ruchu poza nominalną szerokością. |
+| BF-125 | P2 | updateObstacles przyznaje punkty za minięcie przeszkody bez sprawdzenia wcześniejszego zderzenia; wynik gry nie jest miarą poprawnego wykonania skurczu. Rozdzielić metryki. |
+| BF-126 | P2 | update wywołuje updateEnemies po updateObstacles bez ponownego isRunning; po zakończeniu gry może jeszcze modyfikować scenę lub wynik. |
+| BF-127 | P2 | renderInterpolated dopasowuje obiekty według indeksu i liczebności, nie tożsamości; przy jednoczesnym usunięciu i dodaniu obiektu możliwa interpolacja różnych obiektów. Dotyczy obu gier. |
+Pozytywne: histereza Flappy 12/8% i Mario 30/20% (w przybliżeniu), ograniczenie dt, dyskretne impulsy Flappy, ładowanie i zwolnienie Mario, interpolacja renderowania. Testy: utrata sygnału podczas skurczu, start z utrzymanym naciskiem, szybkie zbocza, zmiana trudności, szerokości 320/640/1280, zakończenie gry w kolizji, wymiana obiektów w jednym kroku. Testów nie uruchomiono. Raport otwarty, 127 pozycji. Bez zmian kodu.
