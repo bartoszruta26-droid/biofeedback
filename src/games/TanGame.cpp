@@ -190,7 +190,8 @@ void TanGame::updateAutomaticDifficulty(double deltaTime)
 {
     if (!m_automaticDifficulty || m_inputAge > kSampleTimeoutSeconds)
         return;
-    m_accuracyWindowSeconds += deltaTime;
+    // The tracking window is accumulated once in update(), alongside hit time.
+    (void)deltaTime;
     if (m_accuracyWindowSeconds < 12.0)
         return;
     const double ratio = m_accuracyWindowHitSeconds / m_accuracyWindowSeconds;
