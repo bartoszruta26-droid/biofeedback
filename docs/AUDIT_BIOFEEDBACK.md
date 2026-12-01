@@ -375,3 +375,20 @@ BF-024 i BF-055 dotyczą katalogu gier; przenieść wykonawczo do F. BF-190 wsp�
 Zapytanie o workflow dla 4e4a4198bebf282f372edca10d891c9afcc5bb1d zwróciło pustą listę; użyty endpoint obejmuje tylko przebiegi PR, więc nie dowodzi braku ani niepowodzenia CI main. Nie potwierdzono aktualnej kompilacji.
 ### Bramy wydania
 G1: poprawność i bezpieczeństwo pomiaru; G2: bezpieczeństwo treningu; G3: integralność danych i kontrola dostępu; G4: regresje platformowe; G5: odbiór sprzętowy i ocena kliniczna zgodna z przeznaczeniem. Nie uznawać aplikacji za gotową klinicznie na podstawie samego audytu statycznego.
+
+## Etap XXVII — dziennik akwizycji i hasła
+Źródła: src/data/AcquisitionJournal.cpp 92f1a9faf58d908952bde426532fb178f5dfac69 oraz src/core/PasswordHasher.cpp 2ba998888d080a7aeaf449a12d68c15df180cf4a (całość).
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-212 | P1 | append potwierdza próbki przed flush; do 255 próbek może pozostać w RAM przy typowych małych rekordach. Sprawdzić harmonogram flush i kontrakt trwałości w wywołujących modułach. |
+| BF-213 | P1 | append dodaje rekord przed sprawdzeniem łącznego rozmiaru; dwa poprawne indywidualnie rekordy mogą przekroczyć MaxBatchPlainBytes+4096, powodując powtarzalne odrzucanie następnego rekordu. Flush poprzedniego pakietu przed dodaniem. |
+| BF-214 | P1 | recover i readAfter filtrują QDir::Readable, więc nieczytelne pliki mogą zostać pominięte; wykrywać wszystkie pliki i jawnie odrzucać brak dostępu. |
+| BF-215 | P1 | readAfter nie sprawdza ciągłości między pakietami, w przeciwieństwie do recover; usunięcie pakietu po inicjalizacji może dać niekompletną historię bez błędu. |
+| BF-216 | P1 | recover nie posiada zewnętrznego uwierzytelnionego punktu końcowego; usunięcie końcowych pakietów nie zostanie wykryte przez samą ciągłość. Rozważyć manifest i model zagrożeń. |
+| BF-217 | P1 | readAfter dekoduje wszystkie pakiety i zwraca nieograniczony QVector pod mutexem; stronicować, ograniczyć pamięć i czas blokady. |
+| BF-218 | P1 | QMutex chroni tylko instancję; dwa procesy mogą zapisać ten sam zakres do tej samej ścieżki QSaveFile. Wymaga blokady międzyprocesowej lub pojedynczego właściciela. |
+| BF-219 | P2 | decodeBatch nie sprawdza format_version mimo zapisu pola; jawna walidacja wersji i migracji. |
+| BF-220 | P2 | Qt5 JSON reprezentuje liczby jako double; sekwencje powyżej 2^53 nie są ogólnie dokładne mimo dopuszczenia qint64. Użyć ciągu dziesiętnego lub ograniczyć zakres. |
+| BF-221 | P2 | PasswordHasher dopuszcza 100000–2000000 iteracji; zweryfikować domyślną politykę, benchmark na Raspberry Pi i migrację starszych skrótów. Nie jest to dowód złamania hasła. |
+| BF-222 | P2 | PasswordHasher nie ogranicza długości hasła poza INT_MAX ani długości encoded przed substr; limity wejściowe w warstwie usług wymagają weryfikacji. |
+Pozytywne: AES-GCM, atomowy QSaveFile bez direct fallback, uprawnienia właściciela, kontrola kolejności w recover, losowa sól 16 B, PBKDF2-SHA256, CRYPTO_memcmp. Nie wykonano testów awarii dysku, restartu ani benchmarków. Rejestr 222 pozycji.
