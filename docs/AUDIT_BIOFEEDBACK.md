@@ -181,3 +181,22 @@ Pozytywne: 18 trybów obecnych w selektorze TrainingTab; kontrola N i ważności
 | BF-102 | P1 | SinGame onSensorDataReceived wywołuje normalizeForceValue bez ścieżki kolejki GameEngine i bez jawnej jednostki; ryzyko wyścigu i mieszania N z procentami, zależne od podłączenia callbacku. |
 | BF-103 | P2 | Obie gry liczą czas w celu względem czasu symulacji obejmującego brak sygnału; rozdzielić pokrycie danych i dokładność w ważnych próbkach. |
 Testy zalecane: reset przy utrzymanym skurczu, odzyskanie z błędną całką i czasem szczytu, luka 101 ms, rollover, niepoprawne progi, 100% trafień TanGame przez 12 s, zatrzymanie GUI, zawinięcie fazy, zmiana trybu i jednostki wejścia. Nie wykonano testów ani kompilacji. Raport otwarty, 103 pozycje.
+
+## Etapy XIII–XIV: FunctionTrack, Pong i Arkanoid
+Źródła (pełne pliki): [FunctionTrackGame.cpp](../src/games/FunctionTrackGame.cpp) blob 9d92abec83c193c3253320dbdd10875ffab98ed1; [PongGame.cpp](../src/games/PongGame.cpp) blob ebf5b10a257a026c2dc3a35a2c2a7ccadaf17605; [ArkanoidGame.cpp](../src/games/ArkanoidGame.cpp) blob f5846ad46a3cafed43c386fd6195cc1bc0b464b6. Analiza statyczna.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-104 | P1 | FunctionTrackGame::targetAt: smoothClamp dzieli przez tanh(1.35), ale argument tangentLike przekracza 1; wartość może osiągać ok. 1.144. Przy amplitudzie 0.48h cel może wyjść poza ekran (ok. -0.049h lub 1.049h). Ograniczyć cel do osiągalnego zakresu. |
+| BF-105 | P2 | setTrackWidth zapisuje m_trackWidth, lecz każdy z trzech trybów zastępuje selectedWidth wartością dedykowaną; setter ogólny nie zmienia toru. Ujednolicić kontrakt. |
+| BF-106 | P1 | FunctionTrackGame::update liczy wiek wejścia w czasie symulacji i przesuwa cel mimo braku danych; analogiczne do BF-098. Zegar monotoniczny i stan pauzy. |
+| BF-107 | P2 | FunctionTrackGame::render stale opisuje pasmo jako szerokie mimo zależności tolerancji od poziomu (22–10% wysokości). Wyświetlać rzeczywistą tolerancję. |
+| BF-108 | P1 | PongGame::onSensorDataReceived przekazuje calibratedValue bez jednostki do acceptForcePercent; omija kolejkę GameEngine. Ryzyko pomylenia N z procentami i wyścigu zależne od podłączenia. |
+| BF-109 | P2 | PongGame::checkCollisions sprawdza impactY tylko między top i bottom paletki, ignorując promień piłki przy krawędzi. Możliwe wizualne przenikanie; test kontaktów narożnych. |
+| BF-110 | P2 | PongGame::setDifficultyLevel zeruje wynik i restartuje piłkę także w trakcie meczu. Ustalić semantykę zmiany trudności i historii. |
+| BF-111 | P1 | ArkanoidGame::handleInput/updatePhysicsStep nie kontrolują wieku próbki; gra kontynuuje na ostatnim sterowaniu, nawet po rozłączeniu (render tylko ostrzega, jeśli wskaźnik portu istnieje). |
+| BF-112 | P2 | ArkanoidGame::resizeEvent ogranicza współrzędną środka paletki jak lewą krawędź, następnie odejmuje połowę szerokości. Może chwilowo wyjść poza planszę; dla małych okien górna granica qBound może być mniejsza od dolnej. |
+| BF-113 | P2 | ArkanoidGame::buildLevel zwraca pustą planszę dla wysokości <=120, ale update nadal prowadzi rozgrywkę. Wymaga minimalnego rozmiaru lub pauzy. |
+| BF-114 | P2 | ArkanoidGame::resizeEvent resetuje m_ballSpeed do bazowej trudności, tracąc wzrost prędkości z advanceLevel przy następnym resecie piłki. |
+| BF-115 | P2 | ArkanoidGame::updatePhysicsStep oblicza bounds przed korektą po odbiciu od paletki; test cegieł używa starego prostokąta. Ryzyko przy małej planszy; przeliczać po korekcie. |
+Pozytywne: FunctionTrackGame stosuje płynne przejścia między funkcjami i interpolację kołową fazy; Pong używa QElapsedTimer z progiem 350 ms i zamraża fizykę bez świeżego sygnału, co stanowi wzorzec dla pozostałych gier (nie zastępuje kontroli czasu akwizycji); Arkanoid ma ograniczony krok fizyki, ograniczony ślad piłki, progresję poziomów i detekcję kolizji.
+Testy: ekstremalna amplituda 0.48, wszystkie tryby i setTrackWidth, przerwa sygnału i zawieszenie GUI, wejście N vs procenty, narożniki paletki, zmiana trudności, resize małego okna, rozłączenie Arkanoid podczas gry, zachowanie prędkości po resize. Testów nie uruchomiono. Etap XIV częściowy: Flappy i Mario pozostają do sprawdzenia. Raport otwarty, 115 pozycji. Bez zmian kodu.
