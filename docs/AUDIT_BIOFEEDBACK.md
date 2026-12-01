@@ -254,3 +254,24 @@ Przegląd handleInput i update: PrecisionCraneGame.cpp 760c011dfb37e4cdac01c8d8d
 | BF-150 | P1 | ReactionForce czas reakcji m_reactionAtOnset=m_phaseTime pochodzi z symulacji, bez czasu prezentacji bodźca i akwizycji; nie traktować jako zwalidowanego pomiaru psychomotorycznego. |
 | BF-151 | P2 | RhythmForce i ReactionForce czas impulsu jest liczony w krokach symulacji, nie z timestamp próbek. |
 Pozytywne: ForceMaze, BalanceTower, RhythmForce i ReactionForce mają mechanizmy zatrzymania postępu po timeout i neutralnego uzbrojenia. ReactionForce dodatkowo ogranicza czas impulsu. Wszystkie 18 trybów objęto co najmniej częściowym przeglądem. Testy: utrata sygnału, zawieszenie GUI, ponowne uzbrojenie, długi impuls, normalizacja N/% i niezależny pomiar czasu reakcji. Bez testów wykonawczych. Raport otwarty, 151 pozycji.
+
+## Etapy XIX–XX — progresja rehabilitacyjna i wstępny audyt bezpieczeństwa danych
+Źródła: include/rehabilitation/ProgressionRules.hpp 3c0b4634e8b06acd9708105e6fa1a86ba1335d10 (całość), tests/rehabilitation_progression_rules_regression.cpp dd030c81f882dcc1b77d39d69e8700cacf970ebf (całość), src/data/JsonResourceRepository.cpp 71f8095bcb21bf6b136388ae5af43cf6e42e250a, src/data/Encryption.cpp d5b03750b2e591be95f4acf591aaff051f462b67, src/core/Authentication.cpp 1181e54f3c8b889cc5bc09f96925c6b213a779c6 (fragmenty).
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-152 | P1 | ProgressionRules sprawdza poprawność polityki przed redFlag/adverseEvent; błędna polityka maskuje komunikat o czerwonej fladze. Priorytet alarmu niezależny od konfiguracji. |
+| BF-153 | P1 | movementQualityAcceptable=false zwraca Hold przed sprawdzeniem nasilenia bólu; może maskować potrzebę RegressionReview. |
+| BF-154 | P1 | painBefore nie podlega maximumPermittedPain; możliwa sugestia progresji przy wysokim bólu przed sesją, jeśli pozostałe kryteria spełnione. Ustalić kliniczny kontrakt, nie zakładać uniwersalnego progu. |
+| BF-155 | P1 | consecutiveQualifyingSessions+1 może przepełnić int przy INT_MAX; ograniczyć lub porównywać bez dodawania. |
+| BF-156 | P1 | Dane bólu po 24h nie zawierają czasu obserwacji w SessionEvidence; reguła nie weryfikuje odstępu. Sprawdzić warstwę usług. |
+| BF-157 | P1 | clinicianMayApprove przyjmuje dwa bool i assessment bez tożsamości, wersji lub związku z sesją; jawnie deleguje to do usługi. Zweryfikować trwałe przypisanie i autoryzację, nie uznawać za potwierdzone obejście. |
+| BF-158 | P2 | Test progresji oparty na assert; przy NDEBUG asercje znikają. Sprawdzić konfigurację CI i wymusić aktywne testy. |
+| BF-159 | P1 | JsonResourceRepository list ładuje całą kolekcję bez paginacji, limit 16 MiB dotyczy pojedynczego rekordu. Ryzyko wyczerpania pamięci. |
+| BF-160 | P1 | QMutex chroni instancję repozytorium, nie współbieżne procesy; wersjonowanie read-check-write może utracić aktualizację przy wspólnym katalogu. Test dwóch instancji. |
+| BF-161 | P2 | update version+1 bez kontroli INT_MAX; zabezpieczyć zakres. |
+| BF-162 | P1 | AES-GCM używa SHA256 materiału klucza o długości >=32 bajtów; sama długość nie gwarantuje entropii. Zweryfikować pochodzenie kluczy, KDF dla haseł i rotację. |
+| BF-163 | P1 | Widoczne wywołania AES-GCM nie przekazują AAD wiążącego rekord z kolekcją i identyfikatorem; zweryfikować walidację kontekstu w readRecord i ochronę przed podmianą/rollbackiem. |
+| BF-164 | P2 | Encryption::logMessage kończy działanie gdy konsola wyłączona, zanim pobierze callback błędu; powiadomienia zależą od ustawienia konsoli. |
+| BF-165 | P2 | Authentication stosuje własne extractJsonStringField oparte na find zamiast parsera strukturalnego; brak rozpoznania zagnieżdżeń i typów. Zweryfikować ścieżkę użycia i zastąpić parserem JSON. |
+| BF-166 | P2 | escapeJsonString nie koduje wszystkich znaków kontrolnych U+0000–001F, unescape nie obsługuje Unicode escape. Test zgodności JSON. |
+Pozytywne: wymagana jawna zgoda klinicysty w regule, brak progresji przy brakujących danych, kontrola bólu po 24h, AES-256-GCM z RAND_bytes i weryfikacją tagu, UUID i optymistyczne wersjonowanie, QSaveFile. Nie wykonano testów, audytu penetracyjnego ani walidacji klinicznej. Etap bezpieczeństwa częściowy; Desktop/TUI i API pozostają otwarte. 166 pozycji.
