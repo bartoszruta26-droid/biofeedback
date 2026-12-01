@@ -160,3 +160,24 @@ Testy: 1/3/4 serie z różną liczbą powtórzeń, zerowy czas fazy, zerowa sił
 | BF-087 | P2 | reset ustawia m_score bez setScore, więc odbiorcy scoreChanged nie otrzymują jawnego resetu wyniku. |
 | BF-088 | P2 | GameEngine::~GameEngine wywołuje stop emitujące gameEnded podczas destrukcji; sprawdzić reentrancję i odbiorców odwołujących się do zniszczonej klasy pochodnej. |
 Pozytywne: 18 trybów obecnych w selektorze TrainingTab; kontrola N i ważności próbki, kalibracja przed startem, ograniczona kolejka 64, batch 16, diagnostyka p50/p95/p99, checkpoint z walidacją przed zmianą stanu, monotoniczny zegar, stały krok symulacji 1/240 s, limit 24 kroków, saturacja punktacji, QPointer i koalescencja wejścia. Nie potwierdzono działania wykonawczego. Testy: odłączenie podczas pauzy, utrata kalibracji, przekroczenie celu i limitu, kolejka 65 próbek, przełączenie sesji podczas publikacji, odzyskanie planu poza zakresem, pauza z wejściem, zawieszenie GUI, reset wyniku i destrukcja. Następnie: detektor powtórzeń, progresja rehabilitacyjna, indywidualne gry, reszta TrainingTab. Raport otwarty, 88 pozycji. Bez zmian kodu.
+
+## Etapy XI–XII: detektor powtórzeń i gry śledzenia funkcji
+Źródła: RepetitionDetector.cpp blob 456818d2faaa31bfa6ca9a94778e35f441ee7d4f i RepetitionDetector.hpp blob 60beebe3d094958b05a8e2c364e1a2f464390b13 (całość); SinGame.cpp blob 4dbc26294d34de45e52f1e547f38e7f145285c3f i TanGame.cpp blob 7f414d7074ac9f6df234c71ad9c91ba9e7cc8675 (fragmenty obejmujące inicjalizację, wejście, adaptację, update i renderInterpolated). Analiza statyczna.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-089 | P1 | Konstruktor RepetitionDetector nie waliduje minimumActivationN; NaN/Inf lub ujemna wartość mogą uniemożliwić detekcję lub dopuścić zerowy próg. Walidować również zakres activationRatio. |
+| BF-090 | P1 | reset ustawia waitingForRelease=false; pierwsza wysoka próbka rozpoczyna powtórzenie bez potwierdzenia stanu spoczynku. Dotyczy m.in. resetu kolejki BF-078. |
+| BF-091 | P1 | restore ufa areaForceMs bez ponownego całkowania próbek; błędna całka zmienia średnią siłę. |
+| BF-092 | P1 | restore sprawdza zakres peakTimestampMs, lecz nie zgodność czasu z próbką maksymalną. |
+| BF-093 | P1 | restore sprawdza rosnące offsety, lecz nie maximumSampleGapMs. |
+| BF-094 | P2 | restore noexcept wykonuje kopiowanie wektora, które może rzucić bad_alloc i zakończyć proces. |
+| BF-095 | P1 | summarizeSeries zalicza peakForceN>=targetForceN bez górnej granicy ani wymaganego czasu utrzymania; metryka nie jest dowodem bezpiecznego wykonania. |
+| BF-096 | P2 | summarizeSeries nie waliduje skończoności siły i spójności czasu; wadliwy rekord może skazić statystyki. |
+| BF-097 | P1 | SinGame i TanGame updateAutomaticDifficulty dodają dt do m_accuracyWindowSeconds; TanGame::update dodaje dt również przed wywołaniem, zatem mianownik podwójny przy auto. Maksymalna dokładność ok. 50%, próg awansu 90% nieosiągalny, okno 12 s trwa ok. 6 s. SinGame nie ma tego podwójnego dodawania. |
+| BF-098 | P1 | Obie gry liczą wiek wejścia w czasie symulacji ograniczanym przez GameEngine, nie monotonicznym czasie rzeczywistym; po zawieszeniu GUI timeout 350 ms może być opóźniony. |
+| BF-099 | P2 | TanGame renderInterpolated interpoluje liniowo fazę zawijaną przez remainder; na granicy ±pi może pokazać skok po długim łuku. Użyć najkrótszej różnicy kątowej. |
+| BF-100 | P1 | SinGame waveformValue tryby piłokształtny i impulsowy mają nieciągłości celu; brak jawnego limitu tempa zmiany celu. Wymaga oceny protokołu rehabilitacyjnego, nie zakładać że każdy skok jest niebezpieczny. |
+| BF-101 | P2 | initialize obu gier wymusza poziom 1; ustawienie poziomu przed startem może zostać utracone. Sprawdzić kolejność konfiguracji. |
+| BF-102 | P1 | SinGame onSensorDataReceived wywołuje normalizeForceValue bez ścieżki kolejki GameEngine i bez jawnej jednostki; ryzyko wyścigu i mieszania N z procentami, zależne od podłączenia callbacku. |
+| BF-103 | P2 | Obie gry liczą czas w celu względem czasu symulacji obejmującego brak sygnału; rozdzielić pokrycie danych i dokładność w ważnych próbkach. |
+Testy zalecane: reset przy utrzymanym skurczu, odzyskanie z błędną całką i czasem szczytu, luka 101 ms, rollover, niepoprawne progi, 100% trafień TanGame przez 12 s, zatrzymanie GUI, zawinięcie fazy, zmiana trybu i jednostki wejścia. Nie wykonano testów ani kompilacji. Raport otwarty, 103 pozycje.
