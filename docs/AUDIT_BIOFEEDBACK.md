@@ -326,3 +326,29 @@ Pozytywne: TUI ma siedem ekranów, wspólny silnik pomiarowy, konwersję kg na N
 | BF-198 | P2 | Android connectTimeout/readTimeout nie stanowią całkowitego deadline żądania; wprowadzić limit całkowity i anulowanie. |
 | BF-199 | P2 | Android README potwierdza brak akwizycji i bezpośredniej obsługi USB/Bluetooth; funkcje archiwalne nie są równoważne pełnej aplikacji. Weryfikacja UI pozostaje otwarta. |
 Pozytywne: token w pamięci, WebUI textContent zamiast innerHTML w analizowanych widokach, timeout AbortController, walidacja tokenu ASCII, Android wymaga HTTPS. Nie wykonano testów przeglądarkowych ani kompilacji Androida. Raport 199 pozycji, część to wspólne przyczyny lub hipotezy. Historyczny audyt docs/INTEGRATION_AUDIT_2026-11-07.md dokumentuje CI dla dawnego SHA, nie bieżącego main.
+
+## Etap XXIV — CI, kompilacja i dystrybucja
+Przejrzano .github/workflows/android-ui.yml, webui-api-client.yml, raspberry-pi-trixie-arm64.yml, desktop-gui-build.yml, arduino-nano.yml, pico-firmware.yml oraz początek CMakeLists.txt.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-200 | P2 | Android workflow wykonuje assembleDebug, bez testów jednostkowych, lint i instrumentacji w tym workflow. |
+| BF-201 | P2 | WebUI workflow sprawdza składnię i klienta API, bez testów DOM i cyklu logowania/wylogowania w przeglądarce. |
+| BF-202 | P1 | ARM64 workflow nie ma pull_request; regresja specyficzna dla ARM może zostać wykryta dopiero po scaleniu. |
+| BF-203 | P2 | Desktop pull_request paths nie obejmuje config/** ani data/**, mimo kopiowania tych katalogów w CMake; zmiany wyłącznie w nich mogą ominąć ten workflow. |
+| BF-204 | P2 | Pico pull_request paths pomija include/sensor/SerialProtocolConfig.hpp, obecny w push paths. |
+| BF-205 | P2 | Arduino core i biblioteka HX711 instalowane bez przypięcia wersji. Ograniczona odtwarzalność kompilacji. |
+| BF-206 | P2 | Wszystkie sześć workflow używa tagów wersji akcji zamiast pełnych SHA; przypiąć zaufane wersje i automatyzować aktualizacje. |
+| BF-207 | P2 | ARM64 container debian:trixie bez digest; odtwarzalność ograniczona. |
+| BF-208 | P2 | Desktop workflow testuje Debug, ARM64 Release; brak symetrycznej macierzy konfiguracji w tych workflow. |
+| BF-209 | P2 | CMake komentarz core bez Qt sprzeczny z wymaganym Qt5 Core i linkowaniem Qt5::Core. |
+| BF-210 | P2 | CMake używa pthread bezpośrednio mimo find_package(Threads); ograniczenie przenośności. |
+| BF-211 | P1 | CMake pozwala pominąć GUI przy braku Qt Charts/Widgets; proces wydania musi wymagać rzeczywistego targetu. Desktop i ARM64 workflow już sprawdzają plik wykonywalny, więc ryzyko dotyczy innych ścieżek budowania. |
+Pozytywne: minimalne permissions contents:read, limity czasu większości zadań, weryfikacja artefaktów, test instalacji i deinstalacji Desktop, kontrola architektury ARM64 i suma SHA256. Nie sprawdzono aktualnych wyników Actions ani nie uruchomiono kompilacji. 211 pozycji, nie 211 niezależnych potwierdzonych błędów.
+## Wstępna konsolidacja przyczyn źródłowych
+1. Wspólny kontrakt pomiaru: jednostki, kalibracja, czas, jakość, zakres i utrata sygnału.
+2. Wspólny automat bezpieczeństwa treningu i gier: pauza, neutralne uzbrojenie, limity obciążenia.
+3. Integralność sesji: niezmienny kontekst pacjenta, trwały dziennik, idempotencja i transakcje.
+4. Bezpieczeństwo sesji API: generacje tokenów, limity pamięci, TLS, autoryzacja.
+5. Metrologia i semantyka kliniczna: wymiary fizyczne, dostępność parametrów, walidacja.
+6. Bramy jakości: testy negatywne, macierz platform, sprzęt i dokumentacja.
+Kolejność napraw: najpierw bezpieczeństwo pomiaru i pacjenta, następnie trwałość danych i kontrola dostępu, później parytet interfejsów oraz ergonomia. Szczegółowa deduplikacja i kryteria odbioru pozostają otwarte.
