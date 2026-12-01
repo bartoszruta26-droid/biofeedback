@@ -406,3 +406,19 @@ Pozytywne: AES-GCM, atomowy QSaveFile bez direct fallback, uprawnienia właścic
 | BF-229 | P1 | Test bezpieczeństwa Python sprawdza obecność/nieobecność tekstów, nie zachowanie parsera; nie dowodzi fail-closed dla wszystkich wejść. Dodać wykonywalne testy parsera i fuzzing. |
 | BF-230 | P2 | SAFE odpowiada OK bez zmiany stanu; obecnie brak wyjść terapeutycznych, więc nie jest to dowód niebezpiecznego sterowania. Udokumentować semantykę diagnostyczną. |
 Pozytywne: ograniczony bufor, odrzucanie całej wadliwej linii, watchdog, brak sterowania terapeutycznego, SDK 2.1.1. Nie wykonano kompilacji ani testów fizycznych. 230 pozycji (134 P1, 96 P2).
+
+## Etapy XXIX–XXXI — klucze, dane i konfiguracja (przegląd częściowy)
+Źródła: src/core/Application.cpp 11b7ec4bd7284b302b616d744f38bd6ac128a58a, src/core/ConfigManager.cpp cbb3e603a166e6ed6b90f2084c3392fd69be06fb, src/data/DataManager.cpp d8ecdb462a371f9b3b42252612f29cd1c5260a2b, src/core/Logger.cpp 6da79d6be52db7a5f39faedd229046d1bb312844. Wybrane fragmenty.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-231 | P1 | Application przekazuje ten sam materiał klucza środowiskowego do Authentication, DataManager, JsonResourceRepository i API; rozdzielić domeny kluczy i zweryfikować rotację. Powiązane BF-162/163. |
+| BF-232 | P1 | DataManager::setEncryptionEnabled przy braku klucza ustawia false i zwraca void; wywołujący może nie zauważyć niepowodzenia i zapisać plaintext. Zwracać błąd i blokować zapis przy wymaganej ochronie. Application ma własną kontrolę wstępną. |
+| BF-233 | P1 | DataManager::savePatientData ignoruje argument encrypt, natomiast zapis ćwiczeń respektuje encrypt && encryptionEnabled; niespójny kontrakt ochrony. Sprawdzić wywołania i klasyfikację danych. |
+| BF-234 | P1 | loadPatientData zwraca pusty PatientData przy braku pliku, błędzie deszyfrowania i niepoprawnym rekordzie; rozróżnić brak danych od awarii integralności. |
+| BF-235 | P1 | loadExerciseResults pomija obiekty bez identyfikatorów, akceptuje rekord z dowolnym jednym z id/exerciseId/patientId; wymaga walidacji schematu i relacji. |
+| BF-236 | P1 | Migracja legacy zachowuje pliki źródłowe; przy przejściu na szyfrowanie wymaga jawnego planu zabezpieczenia starych kopii. Nie usuwać automatycznie dokumentacji. |
+| BF-237 | P2 | ConfigManager waliduje port MariaDB jako double w zakresie 1–65535 bez widocznej kontroli całkowitości w tym warunku. |
+| BF-238 | P2 | Logger::operator= blokuje dwa mutexy w kolejności this, other; przeciwbieżne przypisania mogą się zakleszczyć. Użyć scoped_lock; sprawdzić użycie. |
+| BF-239 | P1 | Logger kontynuuje działanie po błędzie otwarcia pliku; rozróżnić log diagnostyczny od wymaganego dziennika audytowego i sygnalizować degradację. |
+| BF-240 | P2 | Logger::flush i zapis opierają wykrywanie błędów na wyjątkach; zweryfikować maskę exceptions i sprawdzać stan strumienia. |
+Pozytywne: Application odrzuca brak klucza przy włączonym szyfrowaniu, nie przełącza po cichu MariaDB na pliki, DataManager czyści własny klucz OPENSSL_cleanse i stosuje uprawnienia właściciela. Nie potwierdzono rotacji kluczy, migracji ani testów wykonawczych. Rejestr 240 pozycji (141 P1, 99 P2). Etapy XXIX–XXXI pozostają częściowe.
