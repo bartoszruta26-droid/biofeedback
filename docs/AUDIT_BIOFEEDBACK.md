@@ -137,3 +137,26 @@ Następnie: pozostała część formulas.cpp, pełny SerialCommunication, Measur
 | BF-070 | P2 | autoConnect z maxAttempts<=0 działa bez końca i nie ma jawnego mechanizmu anulowania w tej funkcji. |
 | BF-071 | P2 | readData zwraca wyłącznie pierwszą próbkę batch, pozostałe są porzucane; zweryfikować użycie w akwizycji. |
 Testy: 1/3/4 serie z różną liczbą powtórzeń, zerowy czas fazy, zerowa siła odniesienia, niezgodne metadane, nakładanie serii, rozbieżne timestamp RAW/FORCE, tekst niekompletny, uszkodzony CRC, cisza czujnika przy aktywnym porcie, callback rozłączający podczas otwarcia, wyrejestrowanie podczas publikacji. Nie wykonano testów. Raport otwarty, 71 pozycji.
+
+## Etapy IX–X: trening i wspólny silnik gier
+Źródła: [TrainingTab.cpp](../src/tab/TrainingTab.cpp) blob 326aa85b96e61f608c5078f2cba1d881c430daca (wybrane funkcje, nie całość); [GameEngine.cpp](../src/games/GameEngine.cpp) blob c40c53119bbf6c5e681a48f293d106713fe525e0 oraz [GameEngine.hpp](../include/games/GameEngine.hpp) blob a39f3b382c23318892cf1d8666b9534208f1726a (całość). Analiza statyczna.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-072 | P1 | TrainingTab::resumeTraining nie sprawdza ponownie połączenia ani kalibracji; wymagać świeżego ważnego pomiaru i poprawnego profilu przed wznowieniem. Sprawdzić zabezpieczenia nadrzędne. |
+| BF-073 | P1 | setSensorCalibrationReady jedynie przypisuje flagę; utrata kalibracji nie zatrzymuje sesji w tej funkcji. Sprawdzić MainWindow i ścieżkę awarii. |
+| BF-074 | P1 | TrainingProgressWidget::getForceColorStatic zwraca zielony dla ratio>=1 bez górnego progu; pasek saturuje na 100%. Rozdzielić cel i bezpieczny limit, wyświetlać przekroczenie. |
+| BF-075 | P1 | UI dopuszcza 0–500 N, 20 serii, 50 powtórzeń, 300 s odpoczynku; restoreExecutionCheckpoint dopuszcza 100000 N, 100 serii, 1000 powtórzeń, 86400 s. Ujednolicić walidację, limity sprzętu i indywidualny plan. |
+| BF-076 | P1 | onMeasurementSample odrzuca nieważne dane bez unieważnienia m_currentForce; refreshLiveUi wymaga nowych próbek. Ryzyko zamrożenia wskazania; sprawdzić nadrzędny watchdog. |
+| BF-077 | P2 | enqueueMeasurementSample dodaje size()+1 do licznika utraty, ale nową próbkę zachowuje. Zawyżenie o 1 przy każdym przepełnieniu. |
+| BF-078 | P1 | drainMeasurementSamples resetuje detektor i loguje utratę, po czym kontynuuje sesję; brak jawnego oznaczenia jakości całej sesji w tej funkcji. |
+| BF-079 | P2 | onTimerTick zapisuje checkpoint przy aktywnej sesji i dodatkowo co 5 sekund; potencjalnie podwójny zapis i obciążenie GUI. |
+| BF-080 | P2 | TrainingProgressWidget przechowuje tylko wartości, wykres rozkłada je równomiernie według indeksu mimo koalescencji GUI; nie jest to wierna oś czasu. |
+| BF-081 | P1 | onMeasurementSample stosuje abs(sample.value); dopuszczalne dla jawnie zdefiniowanego pomiaru modułu, ale ukrywa zmianę kierunku i potencjalną błędną polaryzację. |
+| BF-082 | P1 | GameEngine::handleSensorInput przyjmuje wyłącznie double, bez timestamp, jednostki, statusu i limitu świeżości; gameLoop nie ma watchdog sygnału. Ryzyko kontynuowania gry na ostatnim sterowaniu, zależne od klasy pochodnej i nadzoru. |
+| BF-083 | P1 | handleSensorInput na GUI wywołuje handleInput także podczas pauzy i po stop; brak warunku stanu w klasie bazowej. Test wszystkich klas. |
+| BF-084 | P1 | Mailbox zapisuje wartość przed odczytem generacji; stop/reset może przepleść się z publikacją starej próbki, która zostanie przypisana nowej generacji. Wymaga testu współbieżności i spójnego pakietu z identyfikatorem sesji. |
+| BF-085 | P2 | gameLoop ogranicza deltaTime do 0,1 s i odrzuca nadmiar czasu, ale getGameStats liczy rzeczywisty czas monotoniczny; wynik i czas symulacji rozchodzą się przy zawieszeniu GUI. |
+| BF-086 | P2 | handleSensorInput ignoruje bool zwracany przez handleInput; brak metryki odrzuconych wejść przez konkretną grę. |
+| BF-087 | P2 | reset ustawia m_score bez setScore, więc odbiorcy scoreChanged nie otrzymują jawnego resetu wyniku. |
+| BF-088 | P2 | GameEngine::~GameEngine wywołuje stop emitujące gameEnded podczas destrukcji; sprawdzić reentrancję i odbiorców odwołujących się do zniszczonej klasy pochodnej. |
+Pozytywne: 18 trybów obecnych w selektorze TrainingTab; kontrola N i ważności próbki, kalibracja przed startem, ograniczona kolejka 64, batch 16, diagnostyka p50/p95/p99, checkpoint z walidacją przed zmianą stanu, monotoniczny zegar, stały krok symulacji 1/240 s, limit 24 kroków, saturacja punktacji, QPointer i koalescencja wejścia. Nie potwierdzono działania wykonawczego. Testy: odłączenie podczas pauzy, utrata kalibracji, przekroczenie celu i limitu, kolejka 65 próbek, przełączenie sesji podczas publikacji, odzyskanie planu poza zakresem, pauza z wejściem, zawieszenie GUI, reset wyniku i destrukcja. Następnie: detektor powtórzeń, progresja rehabilitacyjna, indywidualne gry, reszta TrainingTab. Raport otwarty, 88 pozycji. Bez zmian kodu.
