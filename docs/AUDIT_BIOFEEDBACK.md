@@ -275,3 +275,21 @@ Pozytywne: ForceMaze, BalanceTower, RhythmForce i ReactionForce mają mechanizmy
 | BF-165 | P2 | Authentication stosuje własne extractJsonStringField oparte na find zamiast parsera strukturalnego; brak rozpoznania zagnieżdżeń i typów. Zweryfikować ścieżkę użycia i zastąpić parserem JSON. |
 | BF-166 | P2 | escapeJsonString nie koduje wszystkich znaków kontrolnych U+0000–001F, unescape nie obsługuje Unicode escape. Test zgodności JSON. |
 Pozytywne: wymagana jawna zgoda klinicysty w regule, brak progresji przy brakujących danych, kontrola bólu po 24h, AES-256-GCM z RAND_bytes i weryfikacją tagu, UUID i optymistyczne wersjonowanie, QSaveFile. Nie wykonano testów, audytu penetracyjnego ani walidacji klinicznej. Etap bezpieczeństwa częściowy; Desktop/TUI i API pozostają otwarte. 166 pozycji.
+
+## Etap XXI — API i klient natywny
+Źródła: src/api/HttpApiServer.cpp b91a90f840f4f49fbec073539b9884e57bd92ae3 (fragmenty), src/api/HttpApiClient.cpp 29149cf867ec1b326b6450e8547e9904561f48d0 (fragmenty), src/api/main.cpp 5c37a394aaec46e1f6f5cf25f6c2922c5a0c2b23 (całość).
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-167 | P1 | handleConnection wykonuje readAll przed kontrolą rozmiaru; limit deklarowanego Content-Length nie ogranicza faktycznie odebranych nadmiarowych bajtów. Ograniczyć bufor i liczbę aktywnych połączeń. |
+| BF-168 | P2 | Content-Type sprawdzany przez prefiks application/json, akceptuje także nieprawidłowe rozszerzenia typu. Parsować media type. |
+| BF-169 | P1 | Limit logowania według adresu IP na loopback współdzielony przez wszystkich klientów; pięć nieudanych prób może blokować innych użytkowników. Rozważyć limity wielowymiarowe. |
+| BF-170 | P1 | Każde logowanie synchronicznie wczytuje konta i weryfikuje hasło w obsłudze readyRead; potencjalne blokowanie pętli zdarzeń. Zmierzyć opóźnienia pod obciążeniem. |
+| BF-171 | P1 | Serwer dopuszcza dowolny port origin localhost; ograniczyć do jawnie zaufanych originów. Nie jest to dowód obejścia uwierzytelniania. |
+| BF-172 | P2 | Status API zawsze ready nawet gdy shared_data_ready=false; rozdzielić liveness i readiness. |
+| BF-173 | P2 | main deklaruje wersję 0.2.0, status API 0.3.0; wspólne źródło wersji. |
+| BF-174 | P1 | HttpApiClient::request używa zagnieżdżonej pętli QEventLoop; ryzyko reentrancji i zmiany stanu sesji podczas żądania. |
+| BF-175 | P1 | Klient readAll bez jawnego limitu rozmiaru odpowiedzi; ograniczyć odbiór i parsowanie. |
+| BF-176 | P2 | Klient waliduje token przez QChar::isDigit, serwer wyłącznie ASCII; ujednolicić kontrakt. |
+| BF-177 | P1 | logout ignoruje wynik żądania i usuwa lokalny token; przy awarii sieci sesja serwerowa może pozostać aktywna do wygaśnięcia. Sygnalizować brak potwierdzenia. |
+| BF-178 | P2 | Klient ogranicza kolekcje do sześciu, repozytorium obsługuje dwanaście; brak parytetu rehabilitacyjnego, sprawdzić routing. |
+Pozytywne: domyślny bind loopback, HTTPS wymagany przez klienta poza loopback, losowe 256-bitowe tokeny, 30-minutowa ważność, odrzucanie Transfer-Encoding i powtórzonych istotnych nagłówków, timeout połączenia, jawny opt-in sprzętu, fail-closed magazynu danych. Testy nieuruchomione. Raport otwarty: 178 pozycji.
