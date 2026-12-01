@@ -218,3 +218,21 @@ Testy: ekstremalna amplituda 0.48, wszystkie tryby i setTrackWidth, przerwa sygn
 | BF-126 | P2 | update wywołuje updateEnemies po updateObstacles bez ponownego isRunning; po zakończeniu gry może jeszcze modyfikować scenę lub wynik. |
 | BF-127 | P2 | renderInterpolated dopasowuje obiekty według indeksu i liczebności, nie tożsamości; przy jednoczesnym usunięciu i dodaniu obiektu możliwa interpolacja różnych obiektów. Dotyczy obu gier. |
 Pozytywne: histereza Flappy 12/8% i Mario 30/20% (w przybliżeniu), ograniczenie dt, dyskretne impulsy Flappy, ładowanie i zwolnienie Mario, interpolacja renderowania. Testy: utrata sygnału podczas skurczu, start z utrzymanym naciskiem, szybkie zbocza, zmiana trudności, szerokości 320/640/1280, zakończenie gry w kolizji, wymiana obiektów w jednym kroku. Testów nie uruchomiono. Raport otwarty, 127 pozycji. Bez zmian kodu.
+
+## Etap XVI — Galaga, Archer, Car Race, Scorched Earth
+Analiza statyczna funkcji initialize, handleInput i update. Źródła: GalagaGame.cpp 5f030b4b8cc4c108207491bd221940846fb0a6bf; ArcherGame.cpp 8cf9b1dd83cd94a02992e8a73b3906bb8edcce5e; CarRaceGame.cpp d4d808d74f363349a95780a8cc48600baf77ab4d; ScorchedEarthGame.cpp 9f55c4d3cd4bb0f090e1badc2e2e87b19096b6e0 (src/games).
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-128 | P1 | Galaga update mierzy wiek wejścia czasem symulacji, nie monotonicznym czasem akwizycji. Powiązane BF-098. |
+| BF-129 | P1 | Galaga po utracie sygnału blokuje strzały i ruch gracza, ale przeciwnicy nadal atakują. Pauza bez kar za awarię. |
+| BF-130 | P1 | Galaga gest specjalny zaczyna się przy 95% wejścia i kończy przy <=30%; brak jawnego indywidualnego limitu wysiłku w tej funkcji. Zweryfikować normalizację i umożliwić alternatywny gest. |
+| BF-131 | P2 | Galaga filtr 0.45 na próbkę zależy od częstotliwości próbkowania; zastosować stałą czasową. |
+| BF-132 | P2 | Archer wykrywa trafienie w punkcie pośrednim odcinka, lecz punktację liczy z końcowej pozycji strzały. Zapisać punkt kontaktu. |
+| BF-133 | P1 | Archer zatrzymuje automatyczne strzały po 350 ms, lecz cel i istniejące strzały nadal się poruszają. Rozdzielić pauzę awaryjną od normalnego zakończenia. |
+| BF-134 | P1 | CarRace m_inputAge kontroluje tylko aktywny gest boost; dystans, punktacja, przeszkody i kolizje postępują bez sygnału. |
+| BF-135 | P1 | CarRace gest boost >=95% przez 0.25–1.2 s, zwolnienie <=60%; wymaga indywidualnej oceny dopuszczalnego wysiłku i alternatywy, nie jest dowodem przekroczenia MVC. |
+| BF-136 | P2 | CarRace filtr 0.65 na próbkę zależy od częstotliwości akwizycji. |
+| BF-137 | P2 | CarRace prędkość przeszkód uwzględnia boost 1.35, lecz dystans i punkty dystansu używają prędkości bazowej. Ustalić kontrakt metryki. |
+| BF-138 | P1 | ScorchedEarth blokuje nowe strzały gracza przy nieświeżym sygnale, ale symulacja i tura przeciwnika nadal działają. Wspólna pauza awaryjna. |
+| BF-139 | P2 | ScorchedEarth testuje trajektorię z członem 0.5*a*dt², lecz końcową pozycję zapisuje przez zaktualizowaną prędkość (a*dt²). Niespójność ścieżki kolizji i integracji. |
+Testy zalecane: przerwa akwizycji podczas każdej gry, zawieszenie GUI, gesty na granicach progów, zmiana SPS, trafienie pośrednie Archer, boost i dystans, zgodność końca trajektorii ScorchedEarth. Nie wykonano testów ani kompilacji. Ustalenia P1 dotyczą ryzyka i lokalnego kodu; działanie nadrzędnych zabezpieczeń wymaga weryfikacji. Raport otwarty: 139 pozycji.
