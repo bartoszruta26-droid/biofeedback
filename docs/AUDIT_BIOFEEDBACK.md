@@ -422,3 +422,19 @@ Pozytywne: ograniczony bufor, odrzucanie całej wadliwej linii, watchdog, brak s
 | BF-239 | P1 | Logger kontynuuje działanie po błędzie otwarcia pliku; rozróżnić log diagnostyczny od wymaganego dziennika audytowego i sygnalizować degradację. |
 | BF-240 | P2 | Logger::flush i zapis opierają wykrywanie błędów na wyjątkach; zweryfikować maskę exceptions i sprawdzać stan strumienia. |
 Pozytywne: Application odrzuca brak klucza przy włączonym szyfrowaniu, nie przełącza po cichu MariaDB na pliki, DataManager czyści własny klucz OPENSSL_cleanse i stosuje uprawnienia właściciela. Nie potwierdzono rotacji kluczy, migracji ani testów wykonawczych. Rejestr 240 pozycji (141 P1, 99 P2). Etapy XXIX–XXXI pozostają częściowe.
+
+## Etap XXXII — integralność relacji i usuwanie dokumentacji
+Źródła: src/tab/PatientTab.cpp 7b0c36440a463091f6be59b33912540140141947, src/data/JsonResourceRepository.cpp 71f8095bcb21bf6b136388ae5af43cf6e42e250a, src/core/Application.cpp 11b7ec4bd7284b302b616d744f38bd6ac128a58a, wybrane funkcje.
+| ID | Priorytet | Dowód i zalecenie |
+|---|---|---|
+| BF-241 | P1 | PatientTab::deleteSelectedPatient usuwa wiersz przed potwierdzeniem trwałego usunięcia; Application może odrzucić operację z powodu referencji lub konfliktu wersji bez przywrócenia wiersza w pokazanej ścieżce. |
+| BF-242 | P1 | clearAllPatients emituje osobne żądania i bezwarunkowo zeruje tabelę; możliwa częściowa realizacja bez podsumowania błędów. |
+| BF-243 | P1 | Application ignoruje wynik QFile::remove legacy patient.json; pozostały plik może zostać ponownie zmigrowany przy starcie. Test odmowy usunięcia i restartu. |
+| BF-244 | P2 | validatePesel używa QChar::isDigit i sumy kontrolnej, nie wymaga ASCII ani poprawnej daty zakodowanej w PESEL. |
+| BF-245 | P1 | Repozytorium dopuszcza dowolny niepusty identyfikator pesel do 32 znaków, Desktop wymaga 11 cyfr z sumą; rozróżnić PESEL od alternatywnego identyfikatora i ujednolicić kontrakt. |
+| BF-246 | P1 | Kontrola unikalności i referencji filtruje QDir::Readable, przez co niedostępne rekordy mogą zostać pominięte; fail closed. Powiązane BF-214. |
+| BF-247 | P1 | validatePayload sprawdza trimmed patient_id, ale create/update zapisuje oryginalny payload; remove porównuje nieprzycięty patient_id. Białe znaki mogą ominąć kontrolę zależności. Normalizować przed zapisem. |
+| BF-248 | P1 | training-results dopuszcza pusty patient_id przy powiązanej sesji z pacjentem; kontrola zgodności tylko gdy oba niepuste. Wymaga jawnej polityki sesji anonimowych i dziedziczenia identyfikatora. |
+| BF-249 | P1 | writeRecord po commit przy błędzie setPermissions usuwa plik; podczas update może usunąć nową wersję po zastąpieniu starej. Ustawiać uprawnienia przed commit, test awarii. |
+| BF-250 | P2 | Kontrola unikalności i usuwania skanuje wszystkie pliki zależnych kolekcji pod mutexem; indeksowanie i test skalowania. |
+Pozytywne: optimistic versioning, blokowanie usuwania pacjenta z zależnościami w 11 kolekcjach, walidacja powiązań rehabilitacyjnych, zachowanie legacy przy nieudanym usunięciu kanonicznym. Nie wykonano testów. Rejestr 250 pozycji (149 P1, 101 P2).
