@@ -1199,9 +1199,8 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
 
     const std::uint32_t totalDurationMs = previousEnd - firstStart;
     if (totalDurationMs > 0 && totalDurationMs < 0x80000000u) {
-        result.D_training = calculateDensity(static_cast<int>(ordered.size()),
-                                             static_cast<int>(totalReps),
-                                             static_cast<double>(totalDurationMs) / 1000.0);
+        result.D_training = static_cast<double>(totalReps) /
+                            (static_cast<double>(totalDurationMs) / 1000.0);
         result.setAvailability(44, ParameterAvailability::Available);
     }
     if (setRestIntervals > 0) {

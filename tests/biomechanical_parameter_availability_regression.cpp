@@ -242,7 +242,7 @@ int main()
     assert(sessionResult.availabilityAt(42) == ParameterAvailability::Available);
     assert(sessionResult.V_training > 0.0);
     assert(sessionResult.availabilityAt(44) == ParameterAvailability::Available);
-    assert(sessionResult.D_training > 0.0);
+    assert(near(sessionResult.D_training, 6.0 / 2.45));
     assert(sessionResult.availabilityAt(55) == ParameterAvailability::Available);
     assert(sessionResult.availabilityAt(57) == ParameterAvailability::Available);
     assert(sessionResult.availabilityAt(60) == ParameterAvailability::Available);
