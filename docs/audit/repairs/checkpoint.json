@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "277edb38b655d83a9983f78301bd093d9fd838c8",
-  "checkpointRevision": 1,
+  "head": "91130874921de55e77d3f226f3765ef04a91c287",
+  "checkpointRevision": 2,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -116,18 +116,19 @@
       "priority": 95
     },
     {
-      "id": "BF-075-verify",
-      "state": "VERIFY",
+      "id": "BF-075-merge",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
-        "Exact-head required CI green",
-        "Remaining functional checks and merge readiness reviewed"
+        "RED and exact-head GREEN CI confirmed",
+        "Merge commit and source re-read confirmed"
       ],
       "evidence": [
-        "PR #298 head 1ef3e2c8ce8a272b809dc81efa754184fa4da960: RED confirmed; GREEN CI 1/3"
+        "PR #298 test 0cf130dcbfc3f1bb9e71d7627e3c83517c0a7e5e RED run 46985270652; head 1ef3e2c8ce8a272b809dc81efa754184fa4da960 GREEN 3/3, CTest 35/35, TrainingTab process restart passed",
+        "Merged 91130874921de55e77d3f226f3765ef04a91c287; source re-read verified"
       ],
-      "operationKey": "bartoszruta26-droid/biofeedback:BF-075:verify",
-      "commitSha": "1ef3e2c8ce8a272b809dc81efa754184fa4da960",
+      "operationKey": "bartoszruta26-droid/biofeedback:main:BF-075:merge",
+      "commitSha": "91130874921de55e77d3f226f3765ef04a91c287",
       "priority": 95
     },
     {
@@ -139,7 +140,7 @@
         "Remaining functional checks and merge readiness reviewed"
       ],
       "evidence": [
-        "PR #299 head 8ee4c3810a59447bd36d99d3790a9668ee610cc8: RED confirmed; GREEN CI 1/3"
+        "PR #299 head 8ee4c3810a59447bd36d99d3790a9668ee610cc8 RED confirmed on f52c55e; GREEN security 46986349593 and privacy 46986349638 passed; CTest 35/35 in security, desktop pending"
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-232:verify",
       "commitSha": "8ee4c3810a59447bd36d99d3790a9668ee610cc8",
