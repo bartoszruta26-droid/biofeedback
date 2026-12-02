@@ -34,6 +34,16 @@
 #include <functional>
 
 namespace games {
+struct TanGameTestAccess
+{
+    static void perfectStep(TanGame& game)
+    {
+        game.m_inputAge = 0.0;
+        game.m_tolerance = 1e9;
+        game.update(0.1);
+    }
+};
+
 struct PongGameTestAccess
 {
     static bool rejectsEarlyCornerBounce(PongGame& game)
@@ -1480,6 +1490,20 @@ int main(int argc, char **argv)
     rhythmAchievements->reset();
     REQUIRE(rhythmAchievements->hasAchievement(QStringLiteral("flawless_round")));
     REQUIRE(rhythmAchievements->personalBestScore() == savedPersonalBest);
+
+    // BF-097: perfect tracking must not promote before the full 12 s window.
+    games::TanGame adaptiveTan;
+    adaptiveTan.resize(640, 480);
+    adaptiveTan.start();
+    adaptiveTan.setAutomaticDifficulty(true);
+    for (int step = 0; step < 119; ++step)
+        games::TanGameTestAccess::perfectStep(adaptiveTan);
+    REQUIRE(adaptiveTan.getDifficultyLevel() == 1);
+    // Allow one extra step for floating-point rounding at 12 seconds.
+    for (int step = 0; step < 2; ++step)
+        games::TanGameTestAccess::perfectStep(adaptiveTan);
+    REQUIRE(adaptiveTan.getDifficultyLevel() == 2);
+    adaptiveTan.stop();
 
     REQUIRE(games::createGame(QStringLiteral("unknown-game")) == nullptr);
     return 0;
