@@ -59,6 +59,17 @@ bool continuous_mode = false;
 // Publish each successful HX711 conversion at most once.
 bool has_new_sample = false;
 uint32_t last_sample_timestamp = 0;
+bool sample_valid = false;
+constexpr uint32_t MAX_SAMPLE_AGE_MS = 100;
+
+bool sampleFresh() {
+    // Latch expiry so a disconnected converter cannot become fresh after rollover.
+    if (sample_valid && static_cast<uint32_t>(millis() - last_sample_timestamp) > MAX_SAMPLE_AGE_MS) {
+        sample_valid = false;
+        has_new_sample = false;
+    }
+    return sample_valid;
+}
 
 // Pseudo-thread timing
 unsigned long thread_timer_hx711 = 0;
@@ -235,6 +246,10 @@ void sendDeviceID() {
 }
 
 void sendForceReadout() {
+    if (!sampleFresh()) {
+        Serial.println(F("ERR,STALE_SAMPLE"));
+        return;
+    }
     // Send human-readable force value in grams
     int32_t raw_value = current_weight - tare_offset;
     float force_grams = raw_value * calibration_factor;
@@ -250,7 +265,7 @@ void sendForceReadout() {
 }
 
 bool sendBinaryData() {
-    if (!has_new_sample) {
+    if (!has_new_sample || !sampleFresh()) {
         return false;
     }
     DataPacket packet;
@@ -297,6 +312,11 @@ void processSerialCommand() {
                     sendDeviceID();
                 }
                 else if (strcmp(upper_buffer, "TARE") == 0 || strcmp(upper_buffer, "CALZERO") == 0) {
+                    if (!sampleFresh()) {
+                        Serial.println(F("ERR,STALE_SAMPLE"));
+                        buffer_index = 0;
+                        continue;
+                    }
                     Serial.println(F("Taring..."));
                     tare_offset = current_weight;
                     Serial.println(F("Tare set!"));
@@ -326,6 +346,11 @@ void processSerialCommand() {
                     resetWatchdog();
                 }
                 else if (strncmp(upper_buffer, "CAL:", 4) == 0) {
+                    if (!sampleFresh()) {
+                        Serial.println(F("ERR,STALE_SAMPLE"));
+                        buffer_index = 0;
+                        continue;
+                    }
                     // Calibration command: CAL:<known_weight_in_grams>.
                     // Parse the entire numeric field and reject NaN/Inf/trailing text.
                     char *end_ptr = nullptr;
@@ -386,6 +411,10 @@ void threadHX711() {
                 current_weight = static_cast<int32_t>(raw);
                 last_sample_timestamp = millis();
                 has_new_sample = true;
+                sample_valid = true;
+            } else {
+                sample_valid = false;
+                has_new_sample = false;
             }
         }
     }
@@ -460,6 +489,7 @@ void setup() {
         tare_offset = initial_reading;
         last_sample_timestamp = millis();
         has_new_sample = true;
+        sample_valid = true;
     }
     
     Serial.println(F("System Ready!"));
@@ -473,6 +503,7 @@ void setup() {
 void loop() {
     // Cooperative multitasking - run all pseudo-threads
     threadHX711();
+    sampleFresh();
     threadSerial();
     threadWatchdog();
     threadContinuousData();

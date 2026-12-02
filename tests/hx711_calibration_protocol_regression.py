@@ -55,3 +55,37 @@ assert "NanoHx711DataPin = 2" in protocol
 assert "NanoHx711ClockPin = 3" in protocol
 
 print("HX711 Nano wire-format and calibration regression: PASS")
+
+# BF-013–015: execute the actual freshness helper with a simulated clock.
+import subprocess
+import tempfile
+start = firmware.index("bool sampleFresh() {")
+end = firmware.index("\n}", start) + 2
+helper = firmware[start:end]
+source = """#include <cstdint>
+#include <cassert>
+uint32_t now = 0, last_sample_timestamp = 0;
+bool sample_valid = false, has_new_sample = false;
+constexpr uint32_t MAX_SAMPLE_AGE_MS = 100;
+uint32_t millis() { return now; }
+""" + helper + """
+int main() {
+    assert(!sampleFresh());
+    sample_valid = has_new_sample = true;
+    last_sample_timestamp = 0xfffffff0u;
+    now = 84; assert(sampleFresh());
+    now = 85; assert(!sampleFresh()); assert(!has_new_sample);
+    now = last_sample_timestamp; assert(!sampleFresh());
+    sample_valid = has_new_sample = true;
+    last_sample_timestamp = now; assert(sampleFresh());
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    cpp = Path(tmp) / "freshness.cpp"
+    exe = Path(tmp) / "freshness"
+    cpp.write_text(source, encoding="utf-8")
+    subprocess.run(["c++", "-std=c++11", str(cpp), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+assert "if (!has_new_sample || !sampleFresh())" in firmware
+assert firmware.count("if (!sampleFresh())") >= 3
+print("HX711 freshness regression: PASS")
