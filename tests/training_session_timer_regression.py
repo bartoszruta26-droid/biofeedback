@@ -27,3 +27,11 @@ for label, passed in checks.items():
 if "m_timer->setInterval(1000);  // 1 Hz" not in source:
     raise SystemExit("Training session UI timer must remain 1 Hz")
 print("Training monotonic clock, pause-aware rest, and interrupted-session regression passed")
+
+# BF-072: resume must check current sensor readiness before changing state.
+resume = source[source.index("void TrainingTab::resumeTraining()"):source.index("bool TrainingTab::isTrainingActive()")]
+transition = resume.index("m_stateMachine.resume()")
+for guard in ("m_serialPort->isConnected()", "m_sensorCalibrationReady",
+              "m_measurementEngine->history()", "latest.isValid()", 'latest.unit != "N"',
+              "latest.ingestMonotonicNs", "MaximumResumeSampleAgeNs"):
+    assert resume.index(guard) < transition, f"resume guard missing or too late: {guard}"
