@@ -1,6 +1,8 @@
 #include "measurement/MeasurementEngine.hpp"
 
 #include <cassert>
+#include <cstdlib>
+#include <future>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -122,6 +124,23 @@ int main() {
     assert(unsubscribeReturned.load(std::memory_order_acquire));
     concurrentEngine.ingest(concurrentInput);
     assert(concurrentEngine.history().size() == 2);
+
+    // BF-032: self-removal must finish and prevent future admission.
+    MeasurementEngine selfEngine;
+    MeasurementEngine::CallbackToken selfToken = 0;
+    int selfCalls = 0;
+    selfToken = selfEngine.subscribe([&](const MeasurementSample&) {
+        ++selfCalls;
+        selfEngine.unsubscribe(selfToken);
+    });
+    auto selfResult = std::async(std::launch::async, [&] {
+        selfEngine.ingest(concurrentInput);
+        selfEngine.ingest(concurrentInput);
+    });
+    if (selfResult.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    selfResult.get();
+    if (selfCalls != 1) std::abort();
 
     // A recovered journal resumes sequence assignment without reusing old IDs.
     MeasurementEngineConfig recoveredConfig;
