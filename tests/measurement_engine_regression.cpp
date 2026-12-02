@@ -183,6 +183,49 @@ int main() {
     mixedEngine.ingest(concurrentInput);
     if (returnedEarly || mixedCalls.load() != 1) std::abort();
 
+    // BF-032: concurrent callbacks must not form a cyclic wait when each
+    // deactivates the other subscription. External removal remains a barrier.
+    MeasurementEngine crossEngine;
+    MeasurementEngine::CallbackToken firstToken = 0, secondToken = 0;
+    std::promise<void> firstEntered, secondEntered;
+    auto firstEnteredFuture = firstEntered.get_future();
+    auto secondEnteredFuture = secondEntered.get_future();
+    std::atomic<int> firstCalls{0}, secondCalls{0};
+    firstToken = crossEngine.subscribe([&](const MeasurementSample& sample) {
+        ++firstCalls;
+        if (sample.sequence != 1) return;
+        firstEntered.set_value();
+        if (secondEnteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+            std::abort();
+        crossEngine.unsubscribe(secondToken);
+    });
+    secondToken = crossEngine.subscribe([&](const MeasurementSample& sample) {
+        ++secondCalls;
+        if (sample.sequence != 2) return;
+        secondEntered.set_value();
+        crossEngine.unsubscribe(firstToken);
+    });
+    auto firstProducer = std::async(std::launch::async, [&] {
+        crossEngine.ingest(concurrentInput);
+    });
+    if (firstEnteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    auto secondProducer = std::async(std::launch::async, [&] {
+        crossEngine.ingest(concurrentInput);
+    });
+    if (firstProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready ||
+        secondProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    firstProducer.get();
+    secondProducer.get();
+    crossEngine.unsubscribe(firstToken);
+    crossEngine.unsubscribe(secondToken);
+    const int firstBefore = firstCalls.load(), secondBefore = secondCalls.load();
+    crossEngine.ingest(concurrentInput);
+    if (firstBefore != 2 || secondBefore != 1 ||
+        firstCalls.load() != firstBefore || secondCalls.load() != secondBefore)
+        std::abort();
+
     // A recovered journal resumes sequence assignment without reusing old IDs.
     MeasurementEngineConfig recoveredConfig;
     recoveredConfig.initialSequence = 301;
