@@ -454,3 +454,6 @@ Walidacja sprzętowa i kliniczna nie została wykonana.
 
 - BF-013–015: PR #289 updated: 3f5856451d74b8d6d8d9dd1b7da6a64b00b7a024 (latched expiry), 593c4aeaf405ff10575e0a7eeea9038253cb2956 (executable simulated-clock regression). Desktop CI queued; firmware CI not yet confirmed. Calibration stability and hardware validation pending.
 - BF-249: PR #290, 43ab254cb0532f374d4822c1c34be4c8d3a5f85f, permissions before QSaveFile commit; regression and platform validation pending. Not merged.
+
+- BF-013–015: PR #289 merged 9557a4f757173f6c26ddd3fa9da4bc77444f8607; five CI workflows passed including Arduino Nano. Codex review failed due to usage limit; no inline review threads returned. Hardware and calibration stability remain unverified.
+- BF-249: PR #290 regression 1d990dc64297d23039b98ec0f3f515fb08bfda16, Desktop/security/privacy CI success; merged 65fde0962c45b7fb0e61945570e24ba30042644b. Permission failure injection and Windows ACL validation remain outstanding.
