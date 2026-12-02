@@ -55,12 +55,19 @@ volatile bool hx711_data_ready = false;
 volatile unsigned long last_hx711_read = 0;
 int32_t current_weight = 0;
 int32_t tare_offset = 0;
+bool tare_valid = false;
 bool continuous_mode = false;
 // Publish each successful HX711 conversion at most once.
 bool has_new_sample = false;
 uint32_t last_sample_timestamp = 0;
 bool sample_valid = false;
 constexpr uint32_t MAX_SAMPLE_AGE_MS = 100;
+
+// The signed 24-bit HX711 endpoint codes indicate ADC saturation.
+// Check the absolute ADC reading, never the tare-adjusted difference.
+bool calibrationRawUsable(int32_t raw) {
+    return raw > -8388608L && raw < 8388607L;
+}
 
 bool sampleFresh() {
     // Latch expiry so a disconnected converter cannot become fresh after rollover.
@@ -317,8 +324,14 @@ void processSerialCommand() {
                         buffer_index = 0;
                         continue;
                     }
+                    if (!calibrationRawUsable(current_weight)) {
+                        Serial.println(F("ERR,ADC_SATURATED"));
+                        buffer_index = 0;
+                        continue;
+                    }
                     Serial.println(F("Taring..."));
                     tare_offset = current_weight;
+                    tare_valid = true;
                     Serial.println(F("Tare set!"));
                 }
                 else if (strcmp(upper_buffer, "DATA") == 0 || strcmp(upper_buffer, "READ") == 0) {
@@ -348,6 +361,16 @@ void processSerialCommand() {
                 else if (strncmp(upper_buffer, "CAL:", 4) == 0) {
                     if (!sampleFresh()) {
                         Serial.println(F("ERR,STALE_SAMPLE"));
+                        buffer_index = 0;
+                        continue;
+                    }
+                    if (!calibrationRawUsable(current_weight)) {
+                        Serial.println(F("ERR,ADC_SATURATED"));
+                        buffer_index = 0;
+                        continue;
+                    }
+                    if (!tare_valid) {
+                        Serial.println(F("ERR,TARE_REQUIRED"));
                         buffer_index = 0;
                         continue;
                     }
@@ -484,9 +507,12 @@ void setup() {
         current_weight = 0;
         tare_offset = 0;
         Serial.println(F("ERR,HX711_NOT_READY"));
+    } else if (!calibrationRawUsable(initial_reading)) {
+        Serial.println(F("ERR,ADC_SATURATED"));
     } else {
         current_weight = initial_reading;
         tare_offset = initial_reading;
+        tare_valid = true;
         last_sample_timestamp = millis();
         has_new_sample = true;
         sample_valid = true;
