@@ -1,6 +1,7 @@
 #include "measurement/MeasurementEngine.hpp"
 
 #include <cassert>
+#include <cstdlib>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -13,6 +14,25 @@
 using namespace biofeedback::measurement;
 
 int main() {
+    // BF-031: a malformed safety range must not silently become permissive.
+    const auto rejectInvalidRange = [](double low, double high) {
+        MeasurementEngineConfig config;
+        config.minimumValue = low;
+        config.maximumValue = high;
+        bool rejected = false;
+        try {
+            MeasurementEngine invalidEngine(config);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        if (!rejected) std::abort();
+    };
+    rejectInvalidRange(10.0, -10.0);
+    rejectInvalidRange(std::numeric_limits<double>::quiet_NaN(), 10.0);
+    rejectInvalidRange(-10.0, std::numeric_limits<double>::quiet_NaN());
+    rejectInvalidRange(-std::numeric_limits<double>::infinity(), 10.0);
+    rejectInvalidRange(-10.0, std::numeric_limits<double>::infinity());
+
     MeasurementEngine engine({-100.0, 100.0, 2});
     int callbackCount = 0;
     const auto token = engine.subscribe([&callbackCount](const MeasurementSample&) {
