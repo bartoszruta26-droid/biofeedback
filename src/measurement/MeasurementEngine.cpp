@@ -50,8 +50,7 @@ MeasurementEngine::MeasurementEngine(MeasurementEngineConfig config)
     if (!std::isfinite(m_config.minimumValue) ||
         !std::isfinite(m_config.maximumValue) ||
         m_config.minimumValue > m_config.maximumValue) {
-        m_config.minimumValue = -1.0e12;
-        m_config.maximumValue = 1.0e12;
+        throw std::invalid_argument("MeasurementEngine bounds must be finite and ordered");
     }
 }
 
