@@ -74,6 +74,11 @@ public:
     bool ingest(const MeasurementInput& input, MeasurementSample& output);
     void setCommitHook(CommitHook hook);
     CallbackToken subscribe(SampleCallback callback);
+    // Stops future admission. Outside measurement callbacks this is also a
+    // drain barrier for admitted invocations. Callback-initiated removal
+    // never waits for a busy subscriber (including another engine's callback)
+    // to avoid cyclic waits. Do not destroy captured subscriber state until
+    // a non-callback caller has completed unsubscribe(token).
     void unsubscribe(CallbackToken token);
     std::vector<MeasurementSample> history() const;
     void clearHistory();
