@@ -206,7 +206,8 @@ void MeasurementEngine::unsubscribe(CallbackToken token) {
         const auto it = m_callbacks.find(token);
         if (it == m_callbacks.end()) return;
         entry = it->second;
-        m_callbacks.erase(it);
+        // Keep the entry discoverable until an external waiter drains it.
+        // Self-removal must not hide an invocation still using subscriber state.
     }
     // Return only after all callbacks already admitted for this subscriber finish.
     std::unique_lock<std::mutex> lock(entry->mutex);
@@ -217,6 +218,9 @@ void MeasurementEngine::unsubscribe(CallbackToken token) {
         if (frame->entry == entry.get()) return;
     }
     entry->idle.wait(lock, [&entry] { return entry->inFlight == 0; });
+    lock.unlock();
+    std::lock_guard<std::mutex> stateLock(m_mutex);
+    m_callbacks.erase(token);
 }
 
 std::vector<MeasurementSample> MeasurementEngine::history() const {
