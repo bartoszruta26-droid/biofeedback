@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "91130874921de55e77d3f226f3765ef04a91c287",
-  "checkpointRevision": 2,
+  "head": "9b839ee6a5f3ec1b1b9809db3af8429405463ace",
+  "checkpointRevision": 3,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -132,18 +132,19 @@
       "priority": 95
     },
     {
-      "id": "BF-232-verify",
-      "state": "VERIFY",
+      "id": "BF-232-merge",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
-        "Exact-head required CI green",
-        "Remaining functional checks and merge readiness reviewed"
+        "RED and exact-head GREEN CI confirmed",
+        "Merge commit and source re-read confirmed"
       ],
       "evidence": [
-        "PR #299 head 8ee4c3810a59447bd36d99d3790a9668ee610cc8 RED confirmed on f52c55e; GREEN security 46986349593 and privacy 46986349638 passed; CTest 35/35 in security, desktop pending"
+        "PR #299 test f52c55e70485fc450f657bb962807d32e1bfb8cb RED run 46985445991; head 8ee4c3810a59447bd36d99d3790a9668ee610cc8 GREEN 3/3, CTest 35/35, DataManager regression passed",
+        "Merged 9b839ee6a5f3ec1b1b9809db3af8429405463ace; source re-read verified"
       ],
-      "operationKey": "bartoszruta26-droid/biofeedback:BF-232:verify",
-      "commitSha": "8ee4c3810a59447bd36d99d3790a9668ee610cc8",
+      "operationKey": "bartoszruta26-droid/biofeedback:main:BF-232:merge",
+      "commitSha": "9b839ee6a5f3ec1b1b9809db3af8429405463ace",
       "priority": 95
     },
     {

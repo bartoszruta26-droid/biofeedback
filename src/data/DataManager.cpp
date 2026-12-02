@@ -604,7 +604,9 @@ void DataManager::setEncryptionKey(const std::string& key) {
         std::lock_guard<std::mutex> lock(logMutex);
         if (!encryptionKey.empty()) OPENSSL_cleanse(encryptionKey.data(), encryptionKey.size());
         encryptionKey = key.size() >= 32 ? key : std::string();
-        encryptionEnabled = !encryptionKey.empty();
+        // Configuring a key is an explicit request for protection. A rejected
+        // replacement must not silently switch storage to plaintext.
+        encryptionEnabled = true;
     }
     if (key.size() >= 32) {
         statistics.encryptionOps++;
@@ -622,7 +624,7 @@ void DataManager::clearEncryptionKey() {
         std::lock_guard<std::mutex> lock(logMutex);
         if (!encryptionKey.empty()) OPENSSL_cleanse(encryptionKey.data(), encryptionKey.size());
         encryptionKey.clear();
-        encryptionEnabled = false;
+        // Keep the requested policy; only an explicit disable allows plaintext.
     }
     logMessage(DataManagerLogLevel::INFO, "Encryption key cleared",
                "DataManager::clearEncryptionKey");
@@ -632,13 +634,17 @@ bool DataManager::isEncryptionEnabled() const {
     return encryptionEnabled;
 }
 
-void DataManager::setEncryptionEnabled(bool enabled) {
-    if (enabled && encryptionKey.empty()) {
-        encryptionEnabled = false;
-        logMessage(DataManagerLogLevel::ERROR, "Encryption cannot be enabled without a configured key", "DataManager::setEncryptionEnabled");
-        return;
+bool DataManager::setEncryptionEnabled(bool enabled) {
+    bool ready = false;
+    {
+        std::lock_guard<std::mutex> lock(logMutex);
+        encryptionEnabled = enabled;
+        ready = !enabled || !encryptionKey.empty();
     }
-    encryptionEnabled = enabled;
+    if (!ready) {
+        logMessage(DataManagerLogLevel::ERROR, "Encryption required but no valid key is configured; writes blocked", "DataManager::setEncryptionEnabled");
+    }
+    return ready;
 }
 
 // ============================================================================
@@ -675,6 +681,7 @@ PatientData DataManager::loadPatientData(const std::string& filename, bool decry
 }
 
 bool DataManager::saveExercises(const std::vector<Exercise>& exercises, const std::string& filename, bool encrypt) {
+    if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return false; }
     std::ostringstream json;
     json << "[\n";
     
@@ -877,6 +884,8 @@ std::string DataManager::readFile(const std::string& filename) const {
 }
 
 bool DataManager::writeFile(const std::string& filename, const std::string& content) {
+    // Defense in depth: no writer may bypass a requested but unavailable key.
+    if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return false; }
     try {
         if (!writeFileAtomically(filename, content)) {
             logMessage(DataManagerLogLevel::ERROR, "Atomic file replacement failed", "DataManager::writeFile");
