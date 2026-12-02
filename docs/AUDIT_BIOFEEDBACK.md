@@ -445,3 +445,9 @@ Pozytywne: optimistic versioning, blokowanie usuwania pacjenta z zależnościami
 | BF-097 | #287 | Scalone | Test regresyjny 84a7be99; CI success 46782071510, 46782071472, 46782071556; merge d8e54a1921c7f6b03e69105fba276aa171743a11. |
 | BF-056 | #288 | Zapisane, CI success, niescalone | ade96170; CI 46782120367, 46782120381, 46782120411; ponowna kontrola mergeability po zmianie main. |
 Walidacja sprzętowa i kliniczna nie została wykonana.
+
+### Rejestr napraw — 2026-12-02
+- BF-097: PR #287 scalony, potwierdzono stan GitHub.
+- BF-056: PR #288, head ade961702347eacd0e26f3093135c2db46aad0b9, trzy procesy CI success (Desktop, security, patient privacy), squash 35c4448689f67286e2f201ef739bf32d12d021c1.
+- BF-013–015: PR #289, cdbf8697ac82f344206c1cfafa6e573cab6891a8, kontrola świeżości 100 ms, testy i walidacja sprzętowa oczekują; nie scalono. BF-014 stabilność kalibracji nadal wymaga weryfikacji.
+- Automatyczna recenzja Codex ograniczona limitem użycia (komentarz PR #287).
