@@ -833,9 +833,16 @@ BiomechanicalParams Formulas::calculateRepParams(const RepetitionData& rep) {
     
     // A single repetition can support these metrics directly. Values that
     // require calibrated mechanics or additional context remain unavailable.
-    for (std::size_t index : {0u, 1u, 2u, 3u, 10u, 11u, 12u, 13u,
-                              25u, 35u, 37u, 38u})
+    for (std::size_t index : {0u, 1u, 2u, 3u, 10u, 11u, 12u, 37u, 38u})
         params.setAvailability(index, ParameterAvailability::Available);
+    if (validDurationSeconds > 0.0 && std::isfinite(params.I_impulse))
+        params.setAvailability(8, ParameterAvailability::Available);
+    if (params.T_ecc > 0.0 && std::isfinite(params.R_CE) && std::isfinite(params.PSI)) {
+        params.setAvailability(13, ParameterAvailability::Available);
+        params.setAvailability(35, ParameterAvailability::Available);
+    }
+    if (params.T_conc > 0.0 && std::isfinite(rep.startForce) && std::isfinite(params.RFD))
+        params.setAvailability(25, ParameterAvailability::Available);
     const bool hasElasticCalibration = std::isfinite(k_elastic_) && k_elastic_ > 0.0;
     const auto calibrationStatus = hasElasticCalibration
         ? ParameterAvailability::Available : ParameterAvailability::RequiresCalibration;
@@ -896,9 +903,15 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
     std::vector<double> repMeanVelocities;
     std::vector<std::vector<SensorSample>> allRepSamples;
     
+    bool allImpulsesAvailable = true;
+    bool allRfdAvailable = true;
+    bool allEccentricPhasesAvailable = true;
     // Oblicz parametry dla każdego powtórzenia
     for (const auto& rep : series.reps) {
         BiomechanicalParams repParams = calculateRepParams(rep);
+        allImpulsesAvailable &= repParams.availabilityAt(8) == ParameterAvailability::Available;
+        allRfdAvailable &= repParams.availabilityAt(25) == ParameterAvailability::Available;
+        allEccentricPhasesAvailable &= repParams.availabilityAt(35) == ParameterAvailability::Available;
         repPeakForces.push_back(repParams.F_peak);
         repMeanForces.push_back(repParams.F_mean);
         repMinForces.push_back(repParams.F_min);
@@ -1060,8 +1073,25 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
 
     // 64. Indeks Kontrolowanego Opuszczania (CEI) - średni dla serii
     double totalCEI = 0.0;
+    bool allCeiAvailable = allEccentricPhasesAvailable;
+    bool allIriInputsAvailable = allRfdAvailable && allEccentricPhasesAvailable;
     for (const auto& rep : series.reps) {
-        double cei = calculateCEI(rep.samples, rep.peakForce, rep.peakTime, rep.endTime);
+        const double cei = calculateCEI(rep.samples, rep.peakForce, rep.peakTime, rep.endTime);
+        const bool positivePeak = std::isfinite(rep.peakForce) && rep.peakForce > 0.0;
+        bool hasEccentricInterval = false;
+        for (std::size_t i = 0; i + 1 < rep.samples.size(); ++i) {
+            const auto& a = rep.samples[i];
+            const auto& b = rep.samples[i + 1];
+            const auto delta = b.timestamp - a.timestamp;
+            if (a.isValid && b.isValid && std::isfinite(a.force) && std::isfinite(b.force) &&
+                a.force >= 0.0 && b.force >= 0.0 && a.timestamp >= rep.peakTime &&
+                b.timestamp <= rep.endTime && delta > 0 && delta < 0x80000000u) {
+                hasEccentricInterval = true;
+                break;
+            }
+        }
+        allCeiAvailable &= positivePeak && hasEccentricInterval && std::isfinite(cei);
+        allIriInputsAvailable &= positivePeak;
         totalCEI += cei;
     }
     params.CEI = totalCEI / series.reps.size();
@@ -1071,18 +1101,43 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
 
     // Explicitly mark only metrics backed by this set's inputs. A value left
     // at its reset value is not evidence that the measured quantity was zero.
-    for (std::size_t index : {4u, 5u, 8u, 9u, 11u, 12u, 13u, 15u, 17u, 19u,
-                              25u, 26u, 27u, 30u, 31u, 32u, 34u, 35u, 36u,
-                              37u, 38u, 48u, 49u, 50u, 51u, 54u, 61u, 63u})
+    for (std::size_t index : {4u, 5u, 11u, 12u, 15u, 17u, 19u,
+                              30u, 32u, 34u, 36u, 37u, 38u, 48u, 49u})
         params.setAvailability(index, ParameterAvailability::Available);
+    if (allImpulsesAvailable && std::isfinite(params.I_set_avg)) {
+        params.setAvailability(8, ParameterAvailability::Available);
+        params.setAvailability(9, ParameterAvailability::Available);
+    }
+    if (allEccentricPhasesAvailable && std::isfinite(params.R_CE) && std::isfinite(params.PSI)) {
+        params.setAvailability(13, ParameterAvailability::Available);
+        params.setAvailability(35, ParameterAvailability::Available);
+        if (std::isfinite(params.MQS)) params.setAvailability(50, ParameterAvailability::Available);
+    }
+    if (allRfdAvailable && std::isfinite(params.RFD_set_avg) && std::isfinite(params.RFD_max)) {
+        for (std::size_t index : {25u, 26u, 27u})
+            params.setAvailability(index, ParameterAvailability::Available);
+        if (std::isfinite(params.NML)) params.setAvailability(51, ParameterAvailability::Available);
+        if (std::isfinite(params.ESI)) params.setAvailability(61, ParameterAvailability::Available);
+    }
+    if (series.reps.size() >= 2 && params.F_set_mean > 0.0 &&
+        std::isfinite(params.F_set_mean) && std::isfinite(params.CV_F))
+        params.setAvailability(31, ParameterAvailability::Available);
+    if (allIriInputsAvailable && std::isfinite(params.IRI))
+        params.setAvailability(54, ParameterAvailability::Available);
+    if (allCeiAvailable && std::isfinite(params.CEI))
+        params.setAvailability(63, ParameterAvailability::Available);
 
     // Mechanics-derived values are unavailable until the elastic system is calibrated.
     const bool hasElasticCalibration = std::isfinite(k_elastic_) && k_elastic_ > 0.0;
     const bool hasPatientMass = std::isfinite(patient_mass_) && patient_mass_ > 0.0;
     const auto elasticStatus = hasElasticCalibration
         ? ParameterAvailability::Available : ParameterAvailability::RequiresCalibration;
-    for (std::size_t index : {6u, 7u, 20u, 21u, 22u, 23u, 28u, 56u})
+    for (std::size_t index : {6u, 7u, 20u, 21u, 22u, 23u, 28u})
         params.setAvailability(index, elasticStatus);
+    params.setAvailability(56, !hasElasticCalibration ? ParameterAvailability::RequiresCalibration
+        : (allImpulsesAvailable && params.I_impulse > 0.0 && params.F_set_mean > 0.0 &&
+           std::isfinite(params.MEI) ? ParameterAvailability::Available
+                                     : ParameterAvailability::InsufficientData));
     params.setAvailability(0, ParameterAvailability::Available);
     params.setAvailability(1, ParameterAvailability::Available);
     params.setAvailability(2, ParameterAvailability::Available);
@@ -1145,6 +1200,7 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
     std::size_t totalReps = 0;
     double weightedMeanForce = 0.0;
     double totalImpulse = 0.0;
+    bool allImpulsesAvailable = true;
     std::vector<std::pair<double, double>> repForceRanges;
     std::vector<double> fatigueIndices;
     std::vector<double> setWorks;
@@ -1171,6 +1227,7 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
         }
         for (const auto& rep : set.reps) {
             const auto repParams = calculateRepParams(rep);
+            allImpulsesAvailable &= repParams.availabilityAt(8) == ParameterAvailability::Available;
             totalImpulse += repParams.I_impulse;
             repForceRanges.emplace_back(repParams.F_mean, repParams.F_range);
         }
@@ -1193,7 +1250,8 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
         result.I_total = totalImpulse;
         result.V_training = calculateTrainingVolume(repForceRanges);
         result.setAvailability(40, ParameterAvailability::Available);
-        result.setAvailability(41, ParameterAvailability::Available);
+        if (allImpulsesAvailable && std::isfinite(totalImpulse))
+            result.setAvailability(41, ParameterAvailability::Available);
         result.setAvailability(42, ParameterAvailability::Available);
     }
 
