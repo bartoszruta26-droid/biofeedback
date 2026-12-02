@@ -9,6 +9,12 @@
 
 namespace biofeedback::measurement {
 namespace {
+struct CallbackFrame {
+    const void* entry;
+    CallbackFrame* previous;
+};
+thread_local CallbackFrame* activeCallback = nullptr;
+
 std::int64_t nowUnixMilliseconds() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
@@ -170,7 +176,10 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
             callback = entry->callback;
             ++entry->inFlight;
         }
+        CallbackFrame frame{entry.get(), activeCallback};
+        activeCallback = &frame;
         try { callback(sample); } catch (...) { /* Subscriber errors do not stop acquisition. */ }
+        activeCallback = frame.previous;
         {
             std::lock_guard<std::mutex> lock(entry->mutex);
             --entry->inFlight;
@@ -202,6 +211,11 @@ void MeasurementEngine::unsubscribe(CallbackToken token) {
     // Return only after all callbacks already admitted for this subscriber finish.
     std::unique_lock<std::mutex> lock(entry->mutex);
     entry->active = false;
+    // A callback cannot wait for its own stack to unwind. The shared entry
+    // remains alive until every admitted invocation finishes.
+    for (auto* frame = activeCallback; frame; frame = frame->previous) {
+        if (frame->entry == entry.get()) return;
+    }
     entry->idle.wait(lock, [&entry] { return entry->inFlight == 0; });
 }
 
