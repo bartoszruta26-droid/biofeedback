@@ -73,6 +73,15 @@ int main(int argc, char** argv) {
     const QByteArray encryptedBytes = encryptedFile.readAll();
     assert(encryptedBytes.startsWith("BFENC:v1:"));
     assert(!encryptedBytes.contains("90010112345"));
+    encryptedFile.close();
+#ifndef Q_OS_WIN
+    const auto forbiddenPermissions = QFileDevice::ReadGroup | QFileDevice::WriteGroup |
+        QFileDevice::ExeGroup | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+    assert(!(QFile::permissions(recordPath) & forbiddenPermissions));
+    // Simulate a legacy record with overly broad permissions.
+    assert(QFile::setPermissions(recordPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+        QFileDevice::ReadGroup | QFileDevice::ReadOther));
+#endif
 
     biofeedback::data::JsonResourceRepository restarted(root, key, true);
     QJsonObject loaded;
@@ -123,6 +132,12 @@ int main(int argc, char** argv) {
     QJsonObject updated;
     assert(restarted.update(QStringLiteral("patients"), id, 1, updatePayload, updated, &error));
     assert(updated.value(QStringLiteral("version")).toInt() == 2);
+#ifndef Q_OS_WIN
+    assert(!(QFile::permissions(recordPath) & forbiddenPermissions));
+#endif
+    QJsonObject persistedUpdate;
+    assert(restarted.get(QStringLiteral("patients"), id, persistedUpdate, &error));
+    assert(persistedUpdate.value(QStringLiteral("version")).toInt() == 2);
     assert(!restarted.update(QStringLiteral("patients"), id, 1, updatePayload, updated, &error));
     assert(error == QStringLiteral("VERSION_CONFLICT"));
 

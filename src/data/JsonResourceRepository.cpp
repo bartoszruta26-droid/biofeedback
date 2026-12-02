@@ -682,15 +682,20 @@ bool JsonResourceRepository::writeRecord(const QString& collection, const QStrin
 
     QSaveFile file(recordPath(collection, id));
     file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly) || file.write(stored) != stored.size() || !file.commit()) {
-        file.cancelWriting();
+    if (!file.open(QIODevice::WriteOnly)) {
         setError(error, QStringLiteral("RESOURCE_WRITE_FAILED"));
         return false;
     }
-    if (!QFile::setPermissions(recordPath(collection, id),
-            QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
-        QFile::remove(recordPath(collection, id));
+    // Restrict the temporary file before publishing it. On failure the
+    // previous record must remain intact.
+    if (!file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        file.cancelWriting();
         setError(error, QStringLiteral("RESOURCE_PERMISSION_FAILED"));
+        return false;
+    }
+    if (file.write(stored) != stored.size() || !file.commit()) {
+        file.cancelWriting();
+        setError(error, QStringLiteral("RESOURCE_WRITE_FAILED"));
         return false;
     }
     return true;
