@@ -185,6 +185,20 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
             --entry->inFlight;
             if (entry->inFlight == 0) entry->idle.notify_all();
         }
+        // Retire inactive entries only after the final invocation drains.
+        // Lock order is state then entry; external waiters retain shared ownership.
+        {
+            std::lock_guard<std::mutex> stateLock(m_mutex);
+            std::lock_guard<std::mutex> entryLock(entry->mutex);
+            if (!entry->active && entry->inFlight == 0) {
+                for (auto it = m_callbacks.begin(); it != m_callbacks.end(); ++it) {
+                    if (it->second == entry) {
+                        m_callbacks.erase(it);
+                        break;
+                    }
+                }
+            }
+        }
     }
     output = sample;
     return true;
