@@ -32,6 +32,35 @@ int main() {
         expect(noKey.savePatientData(developmentPatient, kPatientFile, false), "plaintext development-mode patient write");
         expect(noKey.loadPatientData(kPatientFile, false).id == "development", "plaintext development-mode patient read");
 
+        // BF-232: a failed request to enable encryption must not downgrade
+        // subsequent storage to plaintext, even if a caller ignores the result.
+        const auto readBytes = [](const std::string& path) {
+            std::ifstream input(path, std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        };
+        const std::string before = readBytes(kPatientFile);
+        noKey.setEncryptionEnabled(true);
+        expect(!noKey.savePatientData(developmentPatient, kPatientFile, false),
+               "failed enable must block patient writes");
+        expect(!noKey.saveExercises({}, kPatientFile, false), "failed enable must block exercise writes");
+        expect(!noKey.saveExerciseResults({}, kPatientFile, false), "failed enable must block result writes");
+        expect(!noKey.saveTrainingPlan(TrainingPlan{}, kPatientFile, false), "failed enable must block plan writes");
+        expect(!noKey.exportToJson("should-not-write", kPatientFile), "failed enable must block export");
+        expect(readBytes(kPatientFile) == before, "failed policy must preserve previous bytes");
+        noKey.setEncryptionEnabled(false);
+        expect(noKey.savePatientData(developmentPatient, kPatientFile, false),
+               "explicit development mode remains available");
+
+        DataManager invalidated;
+        invalidated.setEncryptionKey("synthetic-regression-key-material-only");
+        invalidated.clearEncryptionKey();
+        expect(!invalidated.savePatientData(developmentPatient, kPatientFile, false),
+               "clearing an active key must not downgrade encryption policy");
+        invalidated.setEncryptionKey("short");
+        expect(!invalidated.exportToJson("should-not-write", kPatientFile),
+               "invalid replacement key must not downgrade encryption policy");
+        expect(readBytes(kPatientFile) == before, "invalidated key must preserve previous bytes");
+
         DataManager dm;
         dm.setEncryptionKey("regression-key-material-32-bytes");
 
