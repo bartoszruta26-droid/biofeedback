@@ -142,6 +142,47 @@ int main() {
     selfResult.get();
     if (selfCalls != 1) std::abort();
 
+    // BF-032: external removal must still find a self-removed callback
+    // until its admitted invocation has actually returned.
+    MeasurementEngine mixedEngine;
+    MeasurementEngine::CallbackToken mixedToken = 0;
+    std::promise<void> selfRemoved;
+    auto selfRemovedFuture = selfRemoved.get_future();
+    std::promise<void> releaseMixed;
+    auto releaseMixedFuture = releaseMixed.get_future();
+    std::atomic<int> mixedCalls{0};
+    mixedToken = mixedEngine.subscribe([&](const MeasurementSample&) {
+        ++mixedCalls;
+        mixedEngine.unsubscribe(mixedToken);
+        selfRemoved.set_value();
+        releaseMixedFuture.wait();
+    });
+    auto mixedProducer = std::async(std::launch::async, [&] {
+        mixedEngine.ingest(concurrentInput);
+    });
+    if (selfRemovedFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    std::promise<void> removerStarted;
+    auto removerStartedFuture = removerStarted.get_future();
+    auto mixedRemover = std::async(std::launch::async, [&] {
+        removerStarted.set_value();
+        mixedEngine.unsubscribe(mixedToken);
+    });
+    if (removerStartedFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    const bool returnedEarly = mixedRemover.wait_for(std::chrono::milliseconds(100))
+        == std::future_status::ready;
+    mixedEngine.ingest(concurrentInput);
+    releaseMixed.set_value();
+    if (mixedProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready ||
+        mixedRemover.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    mixedProducer.get();
+    mixedRemover.get();
+    mixedEngine.unsubscribe(mixedToken);
+    mixedEngine.ingest(concurrentInput);
+    if (returnedEarly || mixedCalls.load() != 1) std::abort();
+
     // A recovered journal resumes sequence assignment without reusing old IDs.
     MeasurementEngineConfig recoveredConfig;
     recoveredConfig.initialSequence = 301;
