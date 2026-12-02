@@ -231,11 +231,11 @@ void MeasurementEngine::unsubscribe(CallbackToken token) {
     // Return only after all callbacks already admitted for this subscriber finish.
     std::unique_lock<std::mutex> lock(entry->mutex);
     entry->active = false;
-    // A callback cannot wait for its own stack to unwind. The shared entry
-    // remains alive until every admitted invocation finishes.
-    for (auto* frame = activeCallback; frame; frame = frame->previous) {
-        if (frame->entry == entry.get()) return;
-    }
+    // Never block a measurement callback on another admitted callback:
+    // two producers may be executing callbacks that remove each other.
+    // External callers still wait for all admitted invocations; an inactive
+    // busy entry remains discoverable until its final invocation drains.
+    if (activeCallback != nullptr && entry->inFlight != 0) return;
     entry->idle.wait(lock, [&entry] { return entry->inFlight == 0; });
     lock.unlock();
     std::lock_guard<std::mutex> stateLock(m_mutex);
