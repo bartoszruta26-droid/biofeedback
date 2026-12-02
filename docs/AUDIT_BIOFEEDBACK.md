@@ -457,3 +457,5 @@ Walidacja sprzętowa i kliniczna nie została wykonana.
 
 - BF-013–015: PR #289 merged 9557a4f757173f6c26ddd3fa9da4bc77444f8607; five CI workflows passed including Arduino Nano. Codex review failed due to usage limit; no inline review threads returned. Hardware and calibration stability remain unverified.
 - BF-249: PR #290 regression 1d990dc64297d23039b98ec0f3f515fb08bfda16, Desktop/security/privacy CI success; merged 65fde0962c45b7fb0e61945570e24ba30042644b. Permission failure injection and Windows ACL validation remain outstanding.
+
+- BF-031 (P1), PR #294, draft, not merged: regression 3ba327bd79d9d132446be9db88294e8ed04643cc; implementation efb389c953c1e5801bbf386948cb3f8806175a9f. Exact-SHA file re-reads confirmed both. Nonfinite or inverted configured measurement bounds now throw std::invalid_argument rather than silently widening the accepted range. Default and equal finite bounds unchanged. Regression covers NaN, infinity and reversed bounds. CI and startup error propagation remain to be verified; this does not establish a clinically safe default range. State: VERIFY; next: confirm exact-head CI and caller error handling.
