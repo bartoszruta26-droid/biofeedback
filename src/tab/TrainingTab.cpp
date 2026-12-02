@@ -975,6 +975,10 @@ void TrainingTab::setMeasurementEngine(
 void TrainingTab::setSensorCalibrationReady(bool ready)
 {
     m_sensorCalibrationReady = ready;
+    if (!ready && m_stateMachine.running()) {
+        addDebugMessage(tr("Przerwano trening: utrata ważnego profilu kalibracji."), "WARNING");
+        stopTraining(false);
+    }
 }
 
 void TrainingTab::setCurrentPatientContext(const QString& patientPesel,
