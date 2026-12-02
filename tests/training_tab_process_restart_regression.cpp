@@ -8,6 +8,9 @@
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QFile>
+#include <QJsonArray>
+#include <QTextStream>
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -26,6 +29,7 @@ public:
         const QString root = QString::fromLocal8Bit(argv[2]);
         if (!QDir().mkpath(root)) return 91;
 
+        if (mode == "--validate-plan-limits") return validatePlanLimits(root);
         if (mode == "--seed-active") return seedActive(root);
         if (mode == "--verify-active") return verifyActive(root);
         if (mode == "--verify-rest" || mode == "--verify-rest-again")
@@ -92,6 +96,53 @@ private:
         timer->start(10);
     }
 
+    static int validatePlanLimits(const QString& root)
+    {
+        tab::TrainingTab training;
+        const auto initial = plan();
+        training.addExercise(initial[0]);
+        assert(training.getExercisePlan().size() == 1);
+        auto invalid = initial[0];
+        invalid.seriesCount = 21;
+        training.addExercise(invalid);
+        assert(training.getExercisePlan().size() == 1);
+        invalid = initial[0]; invalid.repsPerSeries = 51;
+        training.addExercise(invalid);
+        assert(training.getExercisePlan().size() == 1);
+        invalid = initial[0]; invalid.targetForce = 501.0;
+        training.addExercise(invalid);
+        assert(training.getExercisePlan().size() == 1);
+        invalid = initial[0]; invalid.restTime = 301.0;
+        training.addExercise(invalid);
+        assert(training.getExercisePlan().size() == 1);
+        invalid = initial[0]; invalid.restTime = 1.5;
+        training.addExercise(invalid);
+        assert(training.getExercisePlan().size() == 1);
+
+        const QString csv = QDir(root).filePath(QStringLiteral("plan-limits.csv"));
+        const auto writeCsv = [&csv](const QString& rows) {
+            QFile file(csv);
+            assert(file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
+            QTextStream out(&file);
+            out << "name,series,reps,force,rest,game\n" << rows;
+        };
+        writeCsv(QStringLiteral("valid,3,8,50,60,none\ninvalid,3,8,no-number,60,none\n"));
+        assert(!training.importTrainingPlan(csv));
+        assert(training.getExercisePlan().size() == 1);
+        assert(training.getExercisePlan()[0].name == initial[0].name);
+        writeCsv(QStringLiteral("invalid,21,8,50,60,none\n"));
+        assert(!training.importTrainingPlan(csv));
+        assert(training.getExercisePlan()[0].name == initial[0].name);
+        writeCsv(QStringLiteral("boundary,20,50,500,300,none\n"));
+        assert(training.importTrainingPlan(csv));
+        assert(training.getExercisePlan().size() == 1);
+        assert(training.getExercisePlan()[0].seriesCount == 20);
+        assert(training.getExercisePlan()[0].repsPerSeries == 50);
+        assert(training.getExercisePlan()[0].targetForce == 500.0);
+        assert(training.getExercisePlan()[0].restTime == 300.0);
+        return 0;
+    }
+
     static int seedActive(const QString& root)
     {
         tab::TrainingTab training;
@@ -134,6 +185,29 @@ private:
         tab::TrainingTab training;
         assert(load(training, root));
         assert(training.isTrainingPaused());
+        // A valid recovered session must not accept a checkpoint with a plan
+        // outside the same limits used by the editor and CSV importer.
+        const QJsonObject baseline = training.buildExecutionCheckpoint();
+        const auto rejectPlanValue = [&training, &baseline](const QString& field, double value) {
+            QJsonObject malformed = baseline;
+            QJsonArray exercises = malformed.value("exercise_plan").toArray();
+            QJsonObject exercise = exercises.at(1).toObject();
+            exercise.insert(field, value);
+            exercises.replace(1, exercise);
+            malformed.insert("exercise_plan", exercises);
+            assert(!training.restoreExecutionCheckpoint(malformed));
+            assert(training.m_exercisePlan[1].seriesCount == 3);
+            assert(training.m_exercisePlan[1].targetForce == 50.0);
+            assert(training.isTrainingPaused());
+        };
+        rejectPlanValue(QStringLiteral("series_count"), 21);
+        rejectPlanValue(QStringLiteral("repetitions_per_series"), 51);
+        rejectPlanValue(QStringLiteral("target_force_n"), 501.0);
+        rejectPlanValue(QStringLiteral("rest_seconds"), 301.0);
+        rejectPlanValue(QStringLiteral("rest_seconds"), 1.5);
+        QJsonObject invalidRest = baseline;
+        invalidRest.insert("rest_remaining_ms", 300001.0);
+        assert(!training.restoreExecutionCheckpoint(invalidRest));
         assert(training.m_exercisePlan.size() == 2);
         assert(training.m_exercisePlan[1].name == QStringLiteral("Grip B"));
         assert(training.m_currentExerciseIndex == 1);
@@ -205,6 +279,7 @@ int main(int argc, char** argv)
     const QString executable = QCoreApplication::applicationFilePath();
 
     const QStringList stages = {
+        QStringLiteral("--validate-plan-limits"),
         QStringLiteral("--seed-active"),
         QStringLiteral("--verify-active"),
         QStringLiteral("--verify-rest"),

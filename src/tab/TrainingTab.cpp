@@ -41,6 +41,26 @@
 
 namespace {
 
+// Shared software input bounds, not a patient-specific or device safety limit.
+constexpr double MaximumTargetForceN = 500.0;
+constexpr int MaximumSeriesCount = 20;
+constexpr int MaximumRepetitionsPerSeries = 50;
+constexpr int MaximumRestSeconds = 300;
+constexpr int MaximumPlanExercises = 256;
+constexpr double MaximumRestMs = MaximumRestSeconds * 1000.0;
+
+bool validTrainingExercise(const tab::TrainingExercise& exercise)
+{
+    return !exercise.name.trimmed().isEmpty() &&
+        exercise.seriesCount >= 1 && exercise.seriesCount <= MaximumSeriesCount &&
+        exercise.repsPerSeries >= 1 && exercise.repsPerSeries <= MaximumRepetitionsPerSeries &&
+        std::isfinite(exercise.targetForce) && exercise.targetForce >= 0.0 &&
+        exercise.targetForce <= MaximumTargetForceN &&
+        std::isfinite(exercise.restTime) && exercise.restTime >= 0.0 &&
+        exercise.restTime <= MaximumRestSeconds &&
+        std::floor(exercise.restTime) == exercise.restTime;
+}
+
 class ProportionalWorkspaceSplitter final : public QSplitter {
 public:
     explicit ProportionalWorkspaceSplitter(QWidget* parent = nullptr)
@@ -402,7 +422,7 @@ void TrainingTab::setupUI()
     
     configLayout->addWidget(new QLabel("Siła celu [N]:", this));
     m_targetForceSpin = new QDoubleSpinBox(this);
-    m_targetForceSpin->setRange(0, 500);
+    m_targetForceSpin->setRange(0, MaximumTargetForceN);
     m_targetForceSpin->setValue(50.0);
     m_targetForceSpin->setDecimals(1);
     m_targetForceSpin->setMinimumHeight(35);
@@ -411,7 +431,7 @@ void TrainingTab::setupUI()
     
     configLayout->addWidget(new QLabel("Serie:", this));
     m_seriesSpin = new QSpinBox(this);
-    m_seriesSpin->setRange(1, 20);
+    m_seriesSpin->setRange(1, MaximumSeriesCount);
     m_seriesSpin->setValue(3);
     m_seriesSpin->setMinimumHeight(35);
     m_seriesSpin->setFont(QFont("Arial", 7));
@@ -419,7 +439,7 @@ void TrainingTab::setupUI()
     
     configLayout->addWidget(new QLabel("Powtórzenia:", this));
     m_repsSpin = new QSpinBox(this);
-    m_repsSpin->setRange(1, 50);
+    m_repsSpin->setRange(1, MaximumRepetitionsPerSeries);
     m_repsSpin->setValue(8);
     m_repsSpin->setMinimumHeight(35);
     m_repsSpin->setFont(QFont("Arial", 7));
@@ -427,7 +447,7 @@ void TrainingTab::setupUI()
     
     configLayout->addWidget(new QLabel("Odpoczynek [s]:", this));
     m_restTimeSpin = new QSpinBox(this);
-    m_restTimeSpin->setRange(0, 300);
+    m_restTimeSpin->setRange(0, MaximumRestSeconds);
     m_restTimeSpin->setValue(60);
     m_restTimeSpin->setMinimumHeight(35);
     m_restTimeSpin->setFont(QFont("Arial", 7));
@@ -705,6 +725,11 @@ void TrainingTab::setupUI()
 
 void TrainingTab::addExercise(const TrainingExercise& exercise)
 {
+    if (m_stateMachine.running() || m_exercisePlan.size() >= MaximumPlanExercises ||
+        !validTrainingExercise(exercise)) {
+        addDebugMessage(tr("Odrzucono ćwiczenie: nieprawidłowe parametry lub aktywna sesja."), "WARNING");
+        return;
+    }
     m_exercisePlan.append(exercise);
     ExerciseStats stats;
     stats.exerciseName = exercise.name;
@@ -754,6 +779,12 @@ void TrainingTab::startTraining()
     if (!m_stateMachine.canStart()) return;
     if (m_exercisePlan.isEmpty()) {
         QMessageBox::warning(this, "Brak planu", "Dodaj ćwiczenia przed rozpoczęciem treningu.");
+        return;
+    }
+    if (m_exercisePlan.size() > MaximumPlanExercises ||
+        !std::all_of(m_exercisePlan.cbegin(), m_exercisePlan.cend(), validTrainingExercise)) {
+        QMessageBox::warning(this, tr("Nieprawidłowy plan"),
+                             tr("Sprawdź zakresy parametrów planu treningowego."));
         return;
     }
     if (!m_serialPort || !m_serialPort->isConnected()) {
@@ -1228,36 +1259,41 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
 
 bool TrainingTab::importTrainingPlan(const QString& filename)
 {
+    if (m_stateMachine.running()) return false;
     QFile file(filename);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return false;
-    }
-    
-    clearPlan();
-    
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return false;
+
+    // Validate the entire candidate plan before replacing the live plan.
+    QVector<TrainingExercise> staged;
     QTextStream in(&file);
-    QString line = in.readLine();  // Nagłówek
-    
+    if (in.readLine().isEmpty()) return false; // header
     while (!in.atEnd()) {
-        line = in.readLine();
-        QStringList parts = line.split(",");
-        if (parts.size() >= 5) {
-            TrainingExercise ex;
-            ex.name = parts[0];
-            ex.seriesCount = parts[1].toInt();
-            ex.repsPerSeries = parts[2].toInt();
-            ex.targetForce = parts[3].toDouble();
-            ex.restTime = parts[4].toDouble();
-            if (parts.size() > 5) {
-                ex.gameType = parts[5];
-                if (ex.gameType == QStringLiteral("scored_earth"))
-                    ex.gameType = QStringLiteral("scorched_earth");
-            }
-            addExercise(ex);
+        const QString line = in.readLine();
+        if (line.trimmed().isEmpty()) continue;
+        const QStringList parts = line.split(",");
+        if (parts.size() < 5 || parts.size() > 6 ||
+            staged.size() >= MaximumPlanExercises) return false;
+        TrainingExercise ex;
+        ex.name = parts[0];
+        bool seriesOk = false, repsOk = false, forceOk = false, restOk = false;
+        ex.seriesCount = parts[1].toInt(&seriesOk);
+        ex.repsPerSeries = parts[2].toInt(&repsOk);
+        ex.targetForce = parts[3].toDouble(&forceOk);
+        ex.restTime = parts[4].toDouble(&restOk);
+        if (!seriesOk || !repsOk || !forceOk || !restOk ||
+            !validTrainingExercise(ex)) return false;
+        if (parts.size() > 5) {
+            ex.gameType = parts[5];
+            if (ex.gameType == QStringLiteral("scored_earth"))
+                ex.gameType = QStringLiteral("scorched_earth");
         }
+        staged.append(ex);
     }
-    
+    if (in.status() != QTextStream::Ok || staged.isEmpty()) return false;
     file.close();
+
+    clearPlan();
+    for (const auto& ex : staged) addExercise(ex);
     return true;
 }
 
@@ -2003,7 +2039,7 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
 
     QVector<TrainingExercise> stagedPlan;
     const QJsonArray planValues = checkpoint.value("exercise_plan").toArray();
-    if (planValues.isEmpty() || planValues.size() > 256) return reject(QStringLiteral("validation-4"));
+    if (planValues.isEmpty() || planValues.size() > MaximumPlanExercises) return reject(QStringLiteral("validation-4"));
     for (const QJsonValue& value : planValues) {
         if (!value.isObject()) return reject(QStringLiteral("validation-5"));
         const QJsonObject item = value.toObject();
@@ -2016,11 +2052,7 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
         exercise.gameType = item.value("game_type").toString();
         if (exercise.gameType == QStringLiteral("scored_earth"))
             exercise.gameType = QStringLiteral("scorched_earth");
-        if (exercise.name.trimmed().isEmpty() || exercise.seriesCount < 1 ||
-            exercise.seriesCount > 100 || exercise.repsPerSeries < 1 ||
-            exercise.repsPerSeries > 1000 ||
-            !isFiniteNonNegative(exercise.targetForce) || exercise.targetForce > 100000.0 ||
-            !isFiniteNonNegative(exercise.restTime) || exercise.restTime > 86400.0)
+        if (!validTrainingExercise(exercise))
             return reject(QStringLiteral("validation-6"));
         stagedPlan.append(exercise);
     }
@@ -2064,7 +2096,7 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     const double restMsValue = checkpoint.value("rest_remaining_ms").toDouble(0.0);
     const double sessionMsValue = checkpoint.value("session_elapsed_ms").toDouble(-1.0);
     const double activeMsValue = checkpoint.value("active_elapsed_ms").toDouble(-1.0);
-    if (!isFiniteNonNegative(restMsValue) || restMsValue > 86400000.0 ||
+    if (!isFiniteNonNegative(restMsValue) || restMsValue > MaximumRestMs ||
         !isFiniteNonNegative(sessionMsValue) || sessionMsValue > 9.0e15 ||
         !isFiniteNonNegative(activeMsValue) || activeMsValue > sessionMsValue)
         return reject(QStringLiteral("validation-11"));
