@@ -149,6 +149,63 @@ int main()
     assert(repetitionResult.availabilityAt(20) == ParameterAvailability::Available);
     assert(repetitionResult.availabilityAt(64) == ParameterAvailability::InsufficientData);
 
+    // BF-057: zero is a measured value only when the metric is defined.
+    const auto available = ParameterAvailability::Available;
+    const auto insufficient = ParameterAvailability::InsufficientData;
+    assert(repetitionResult.availabilityAt(8) == available);
+    assert(near(repetitionResult.I_impulse, 2.0));
+    assert(repetitionResult.availabilityAt(13) == available);
+    assert(repetitionResult.availabilityAt(25) == available);
+    assert(repetitionResult.availabilityAt(35) == available);
+    assert(near(repetitionResult.PSI, 0.0));
+
+    RepetitionData noEcc = first;
+    noEcc.peakTime = noEcc.endTime;
+    noEcc.endForce = 20.0;
+    noEcc.samples = {SensorSample(0, 0.0), SensorSample(100, 10.0), SensorSample(200, 20.0)};
+    const auto noEccRep = formulas.calculateRepParams(noEcc);
+    assert(noEccRep.availabilityAt(13) == insufficient);
+    assert(noEccRep.availabilityAt(35) == insufficient);
+    SeriesData noEccSet = series;
+    noEccSet.reps = {noEcc, second};
+    const auto noEccResult = formulas.calculateAllParams(noEccSet);
+    assert(noEccResult.availabilityAt(13) == insufficient);
+    assert(noEccResult.availabilityAt(35) == insufficient);
+    assert(noEccResult.availabilityAt(63) == insufficient);
+    assert(noEccResult.availabilityAt(50) == insufficient);
+
+    RepetitionData noConc = first;
+    noConc.peakTime = noConc.startTime;
+    noConc.startForce = 20.0;
+    noConc.samples = {SensorSample(0, 20.0), SensorSample(100, 10.0), SensorSample(200, 0.0)};
+    assert(formulas.calculateRepParams(noConc).availabilityAt(25) == insufficient);
+    SeriesData noConcSet = series;
+    noConcSet.reps = {noConc, second};
+    const auto noConcResult = formulas.calculateAllParams(noConcSet);
+    for (std::size_t index : {25u, 26u, 27u, 51u, 54u, 61u})
+        assert(noConcResult.availabilityAt(index) == insufficient);
+
+    RepetitionData zero = first;
+    zero.peakForce = 0.0;
+    zero.samples = {SensorSample(0, 0.0), SensorSample(100, 0.0), SensorSample(200, 0.0)};
+    const auto zeroRep = formulas.calculateRepParams(zero);
+    assert(zeroRep.availabilityAt(8) == available && near(zeroRep.I_impulse, 0.0));
+    SeriesData zeroSet = series;
+    zeroSet.reps = {zero};
+    const auto zeroResult = formulas.calculateAllParams(zeroSet);
+    assert(zeroResult.availabilityAt(31) == insufficient);
+    assert(zeroResult.availabilityAt(63) == insufficient);
+
+    RepetitionData gaps = first;
+    gaps.samples = {SensorSample(0, 1.0), SensorSample(), SensorSample(100, 2.0),
+                    SensorSample(), SensorSample(200, 1.0)};
+    assert(formulas.calculateRepParams(gaps).availabilityAt(8) == insufficient);
+    SeriesData gapsSet = series;
+    gapsSet.reps = {gaps, second};
+    const auto gapsResult = formulas.calculateAllParams(gapsSet);
+    assert(gapsResult.availabilityAt(8) == insufficient);
+    assert(gapsResult.availabilityAt(9) == insufficient);
+
     series.reps = {first, second};
     const BiomechanicalParams result = formulas.calculateAllParams(series);
 
