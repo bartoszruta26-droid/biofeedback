@@ -18,6 +18,16 @@
 namespace biofeedback::data {
 namespace {
 constexpr qint64 MaxRecordBytes = 16 * 1024 * 1024;
+
+// Validation and persistence must use the same representation for references.
+QJsonObject normalizedReferences(QJsonObject payload) {
+    for (const QString& field : {QStringLiteral("patient_id"), QStringLiteral("episode_id"),
+                                 QStringLiteral("session_id"), QStringLiteral("training_session_id")}) {
+        const QJsonValue value = payload.value(field);
+        if (value.isString()) payload.insert(field, value.toString().trimmed());
+    }
+    return payload;
+}
 const QStringList Collections = {
     QStringLiteral("patients"),
     QStringLiteral("measurements"),
@@ -126,9 +136,8 @@ bool JsonResourceRepository::create(const QString& collection, const QJsonObject
     if (!isReady()) { setError(error, m_initializationError); return false; }
     if (!isSupportedCollection(collection)) { setError(error, QStringLiteral("UNSUPPORTED_COLLECTION")); return false; }
     if (payload.isEmpty()) { setError(error, QStringLiteral("EMPTY_RESOURCE")); return false; }
-    if (!validatePayload(collection, QString(), payload, error)) return false;
-
-    QJsonObject record = payload;
+    QJsonObject record = normalizedReferences(payload);
+    if (!validatePayload(collection, QString(), record, error)) return false;
     record.remove(QStringLiteral("id"));
     record.remove(QStringLiteral("version"));
     record.remove(QStringLiteral("created_at"));
@@ -159,11 +168,10 @@ bool JsonResourceRepository::update(const QString& collection, const QString& id
 
     QJsonObject current;
     if (!readRecord(collection, id, current, error)) return false;
-    if (!validatePayload(collection, id, payload, error)) return false;
+    QJsonObject record = normalizedReferences(payload);
+    if (!validatePayload(collection, id, record, error)) return false;
     const int version = current.value(QStringLiteral("version")).toInt(0);
     if (version != expectedVersion) { setError(error, QStringLiteral("VERSION_CONFLICT")); return false; }
-
-    QJsonObject record = payload;
     record.remove(QStringLiteral("id"));
     record.remove(QStringLiteral("version"));
     record.remove(QStringLiteral("created_at"));
@@ -221,7 +229,7 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
                     setError(error, readError);
                     return false;
                 }
-                if (dependent.value(referenceField).toString().compare(id, Qt::CaseInsensitive) == 0) {
+                if (dependent.value(referenceField).toString().trimmed().compare(id, Qt::CaseInsensitive) == 0) {
                     setError(error, collection == QStringLiteral("rehabilitation-episodes")
                         ? QStringLiteral("REHABILITATION_EPISODE_HAS_REFERENCES")
                         : QStringLiteral("REHABILITATION_SESSION_HAS_REFERENCES"));
@@ -245,7 +253,7 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
                     setError(error, readError);
                     return false;
                 }
-                if (dependent.value(QStringLiteral("training_session_id")).toString().compare(
+                if (dependent.value(QStringLiteral("training_session_id")).toString().trimmed().compare(
                         id, Qt::CaseInsensitive) == 0) {
                     setError(error, QStringLiteral("TRAINING_SESSION_HAS_RESULTS"));
                     return false;
@@ -274,7 +282,7 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
                     setError(error, readError);
                     return false;
                 }
-                if (dependent.value(QStringLiteral("patient_id")).toString().compare(
+                if (dependent.value(QStringLiteral("patient_id")).toString().trimmed().compare(
                         id, Qt::CaseInsensitive) == 0) {
                     setError(error, QStringLiteral("PATIENT_HAS_REFERENCES"));
                     return false;
@@ -368,7 +376,7 @@ bool JsonResourceRepository::validatePayload(const QString& collection,
                     ? QStringLiteral("REHABILITATION_EPISODE_NOT_FOUND") : episodeError);
                 return false;
             }
-            if (episode.value(QStringLiteral("patient_id")).toString().compare(
+            if (episode.value(QStringLiteral("patient_id")).toString().trimmed().compare(
                     patientId, Qt::CaseInsensitive) != 0) {
                 setError(error, QStringLiteral("REHABILITATION_EPISODE_PATIENT_MISMATCH"));
                 return false;
@@ -389,9 +397,9 @@ bool JsonResourceRepository::validatePayload(const QString& collection,
                     ? QStringLiteral("REHABILITATION_SESSION_NOT_FOUND") : sessionError);
                 return false;
             }
-            if (session.value(QStringLiteral("patient_id")).toString().compare(
+            if (session.value(QStringLiteral("patient_id")).toString().trimmed().compare(
                     patientId, Qt::CaseInsensitive) != 0 ||
-                session.value(QStringLiteral("episode_id")).toString().compare(
+                session.value(QStringLiteral("episode_id")).toString().trimmed().compare(
                     episodeId, Qt::CaseInsensitive) != 0) {
                 setError(error, QStringLiteral("REHABILITATION_SESSION_CONTEXT_MISMATCH"));
                 return false;
@@ -611,7 +619,7 @@ bool JsonResourceRepository::validatePayload(const QString& collection,
                 return false;
             }
             const QString sessionPatientId =
-                trainingSession.value(QStringLiteral("patient_id")).toString();
+                trainingSession.value(QStringLiteral("patient_id")).toString().trimmed();
             if (!patientId.isEmpty() && !sessionPatientId.isEmpty() &&
                 patientId.compare(sessionPatientId, Qt::CaseInsensitive) != 0) {
                 setError(error, QStringLiteral("PATIENT_TRAINING_SESSION_MISMATCH"));
