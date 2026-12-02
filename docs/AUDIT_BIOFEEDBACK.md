@@ -451,3 +451,6 @@ Walidacja sprzętowa i kliniczna nie została wykonana.
 - BF-056: PR #288, head ade961702347eacd0e26f3093135c2db46aad0b9, trzy procesy CI success (Desktop, security, patient privacy), squash 35c4448689f67286e2f201ef739bf32d12d021c1.
 - BF-013–015: PR #289, cdbf8697ac82f344206c1cfafa6e573cab6891a8, kontrola świeżości 100 ms, testy i walidacja sprzętowa oczekują; nie scalono. BF-014 stabilność kalibracji nadal wymaga weryfikacji.
 - Automatyczna recenzja Codex ograniczona limitem użycia (komentarz PR #287).
+
+- BF-013–015: PR #289 updated: 3f5856451d74b8d6d8d9dd1b7da6a64b00b7a024 (latched expiry), 593c4aeaf405ff10575e0a7eeea9038253cb2956 (executable simulated-clock regression). Desktop CI queued; firmware CI not yet confirmed. Calibration stability and hardware validation pending.
+- BF-249: PR #290, 43ab254cb0532f374d4822c1c34be4c8d3a5f85f, permissions before QSaveFile commit; regression and platform validation pending. Not merged.
