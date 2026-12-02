@@ -180,11 +180,16 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
         activeCallback = &frame;
         try { callback(sample); } catch (...) { /* Subscriber errors do not stop acquisition. */ }
         activeCallback = frame.previous;
+        bool retire = false;
         {
             std::lock_guard<std::mutex> lock(entry->mutex);
             --entry->inFlight;
-            if (entry->inFlight == 0) entry->idle.notify_all();
+            if (entry->inFlight == 0) {
+                retire = !entry->active;
+                entry->idle.notify_all();
+            }
         }
+        if (!retire) continue;
         // Retire inactive entries only after the final invocation drains.
         // Lock order is state then entry; external waiters retain shared ownership.
         {
