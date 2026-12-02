@@ -438,3 +438,10 @@ Pozytywne: Application odrzuca brak klucza przy włączonym szyfrowaniu, nie prz
 | BF-249 | P1 | writeRecord po commit przy błędzie setPermissions usuwa plik; podczas update może usunąć nową wersję po zastąpieniu starej. Ustawiać uprawnienia przed commit, test awarii. |
 | BF-250 | P2 | Kontrola unikalności i usuwania skanuje wszystkie pliki zależnych kolekcji pod mutexem; indeksowanie i test skalowania. |
 Pozytywne: optimistic versioning, blokowanie usuwania pacjenta z zależnościami w 11 kolekcjach, walidacja powiązań rehabilitacyjnych, zachowanie legacy przy nieudanym usunięciu kanonicznym. Nie wykonano testów. Rejestr 250 pozycji (149 P1, 101 P2).
+
+## Rejestr napraw — 2026-12-02
+| ID | PR | Stan | Dowody |
+|---|---|---|---|
+| BF-097 | #287 | Scalone | Test regresyjny 84a7be99; CI success 46782071510, 46782071472, 46782071556; merge d8e54a1921c7f6b03e69105fba276aa171743a11. |
+| BF-056 | #288 | Zapisane, CI success, niescalone | ade96170; CI 46782120367, 46782120381, 46782120411; ponowna kontrola mergeability po zmianie main. |
+Walidacja sprzętowa i kliniczna nie została wykonana.
