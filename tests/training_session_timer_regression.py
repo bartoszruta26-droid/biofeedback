@@ -35,3 +35,13 @@ for guard in ("m_serialPort->isConnected()", "m_sensorCalibrationReady",
               "m_measurementEngine->history()", "latest.isValid()", 'latest.unit != "N"',
               "latest.ingestMonotonicNs", "MaximumResumeSampleAgeNs"):
     assert resume.index(guard) < transition, f"resume guard missing or too late: {guard}"
+
+# BF-073: profile reload failure is propagated to the training state machine.
+measurement = Path("src/tab/MeasurementTab.cpp").read_text(encoding="utf-8")
+main_window = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
+assert "emit calibrationReadinessChanged(false);" in measurement
+assert "emit calibrationReadinessChanged(true);" in measurement
+assert "&tab::MeasurementTab::calibrationReadinessChanged" in main_window
+setter = source[source.index("void TrainingTab::setSensorCalibrationReady"):source.index("void TrainingTab::setCurrentPatientContext")]
+assert "if (!ready && m_stateMachine.running())" in setter
+assert "stopTraining(false);" in setter
