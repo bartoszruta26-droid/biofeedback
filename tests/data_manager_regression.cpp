@@ -39,7 +39,8 @@ int main() {
             return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
         };
         const std::string before = readBytes(kPatientFile);
-        noKey.setEncryptionEnabled(true);
+        expect(!noKey.setEncryptionEnabled(true), "enable must report a missing encryption key");
+        expect(noKey.isEncryptionEnabled(), "requested encryption policy must remain active");
         expect(!noKey.savePatientData(developmentPatient, kPatientFile, false),
                "failed enable must block patient writes");
         expect(!noKey.saveExercises({}, kPatientFile, false), "failed enable must block exercise writes");
@@ -47,16 +48,18 @@ int main() {
         expect(!noKey.saveTrainingPlan(TrainingPlan{}, kPatientFile, false), "failed enable must block plan writes");
         expect(!noKey.exportToJson("should-not-write", kPatientFile), "failed enable must block export");
         expect(readBytes(kPatientFile) == before, "failed policy must preserve previous bytes");
-        noKey.setEncryptionEnabled(false);
+        expect(noKey.setEncryptionEnabled(false), "explicit disable must succeed");
         expect(noKey.savePatientData(developmentPatient, kPatientFile, false),
                "explicit development mode remains available");
 
         DataManager invalidated;
         invalidated.setEncryptionKey("synthetic-regression-key-material-only");
         invalidated.clearEncryptionKey();
+        expect(invalidated.isEncryptionEnabled(), "clearing key must retain policy");
         expect(!invalidated.savePatientData(developmentPatient, kPatientFile, false),
                "clearing an active key must not downgrade encryption policy");
         invalidated.setEncryptionKey("short");
+        expect(invalidated.isEncryptionEnabled(), "invalid replacement must retain policy");
         expect(!invalidated.exportToJson("should-not-write", kPatientFile),
                "invalid replacement key must not downgrade encryption policy");
         expect(readBytes(kPatientFile) == before, "invalidated key must preserve previous bytes");
