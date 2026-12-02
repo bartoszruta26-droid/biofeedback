@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cstdlib>
+#include <future>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -142,6 +143,107 @@ int main() {
     assert(unsubscribeReturned.load(std::memory_order_acquire));
     concurrentEngine.ingest(concurrentInput);
     assert(concurrentEngine.history().size() == 2);
+
+    // BF-032: self-removal must finish and prevent future admission.
+    MeasurementEngine selfEngine;
+    MeasurementEngine::CallbackToken selfToken = 0;
+    int selfCalls = 0;
+    selfToken = selfEngine.subscribe([&](const MeasurementSample&) {
+        ++selfCalls;
+        selfEngine.unsubscribe(selfToken);
+    });
+    auto selfResult = std::async(std::launch::async, [&] {
+        selfEngine.ingest(concurrentInput);
+        selfEngine.ingest(concurrentInput);
+    });
+    if (selfResult.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    selfResult.get();
+    if (selfCalls != 1) std::abort();
+
+    // BF-032: external removal must still find a self-removed callback
+    // until its admitted invocation has actually returned.
+    MeasurementEngine mixedEngine;
+    MeasurementEngine::CallbackToken mixedToken = 0;
+    std::promise<void> selfRemoved;
+    auto selfRemovedFuture = selfRemoved.get_future();
+    std::promise<void> releaseMixed;
+    auto releaseMixedFuture = releaseMixed.get_future();
+    std::atomic<int> mixedCalls{0};
+    mixedToken = mixedEngine.subscribe([&](const MeasurementSample&) {
+        ++mixedCalls;
+        mixedEngine.unsubscribe(mixedToken);
+        selfRemoved.set_value();
+        releaseMixedFuture.wait();
+    });
+    auto mixedProducer = std::async(std::launch::async, [&] {
+        mixedEngine.ingest(concurrentInput);
+    });
+    if (selfRemovedFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    std::promise<void> removerStarted;
+    auto removerStartedFuture = removerStarted.get_future();
+    auto mixedRemover = std::async(std::launch::async, [&] {
+        removerStarted.set_value();
+        mixedEngine.unsubscribe(mixedToken);
+    });
+    if (removerStartedFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    const bool returnedEarly = mixedRemover.wait_for(std::chrono::milliseconds(100))
+        == std::future_status::ready;
+    mixedEngine.ingest(concurrentInput);
+    releaseMixed.set_value();
+    if (mixedProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready ||
+        mixedRemover.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    mixedProducer.get();
+    mixedRemover.get();
+    mixedEngine.unsubscribe(mixedToken);
+    mixedEngine.ingest(concurrentInput);
+    if (returnedEarly || mixedCalls.load() != 1) std::abort();
+
+    // BF-032: concurrent callbacks must not form a cyclic wait when each
+    // deactivates the other subscription. External removal remains a barrier.
+    MeasurementEngine crossEngine;
+    MeasurementEngine::CallbackToken firstToken = 0, secondToken = 0;
+    std::promise<void> firstEntered, secondEntered;
+    auto firstEnteredFuture = firstEntered.get_future();
+    auto secondEnteredFuture = secondEntered.get_future();
+    std::atomic<int> firstCalls{0}, secondCalls{0};
+    firstToken = crossEngine.subscribe([&](const MeasurementSample& sample) {
+        ++firstCalls;
+        if (sample.sequence != 1) return;
+        firstEntered.set_value();
+        if (secondEnteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+            std::abort();
+        crossEngine.unsubscribe(secondToken);
+    });
+    secondToken = crossEngine.subscribe([&](const MeasurementSample& sample) {
+        ++secondCalls;
+        if (sample.sequence != 2) return;
+        secondEntered.set_value();
+        crossEngine.unsubscribe(firstToken);
+    });
+    auto firstProducer = std::async(std::launch::async, [&] {
+        crossEngine.ingest(concurrentInput);
+    });
+    if (firstEnteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    auto secondProducer = std::async(std::launch::async, [&] {
+        crossEngine.ingest(concurrentInput);
+    });
+    if (firstProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready ||
+        secondProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    firstProducer.get();
+    secondProducer.get();
+    crossEngine.unsubscribe(firstToken);
+    crossEngine.unsubscribe(secondToken);
+    const int firstBefore = firstCalls.load(), secondBefore = secondCalls.load();
+    crossEngine.ingest(concurrentInput);
+    if (firstBefore != 2 || secondBefore != 1 ||
+        firstCalls.load() != firstBefore || secondCalls.load() != secondBefore)
+        std::abort();
 
     // A recovered journal resumes sequence assignment without reusing old IDs.
     MeasurementEngineConfig recoveredConfig;

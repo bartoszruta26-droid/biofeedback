@@ -9,6 +9,12 @@
 
 namespace biofeedback::measurement {
 namespace {
+struct CallbackFrame {
+    const void* entry;
+    CallbackFrame* previous;
+};
+thread_local CallbackFrame* activeCallback = nullptr;
+
 std::int64_t nowUnixMilliseconds() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
@@ -169,11 +175,33 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
             callback = entry->callback;
             ++entry->inFlight;
         }
+        CallbackFrame frame{entry.get(), activeCallback};
+        activeCallback = &frame;
         try { callback(sample); } catch (...) { /* Subscriber errors do not stop acquisition. */ }
+        activeCallback = frame.previous;
+        bool retire = false;
         {
             std::lock_guard<std::mutex> lock(entry->mutex);
             --entry->inFlight;
-            if (entry->inFlight == 0) entry->idle.notify_all();
+            if (entry->inFlight == 0) {
+                retire = !entry->active;
+                entry->idle.notify_all();
+            }
+        }
+        if (!retire) continue;
+        // Retire inactive entries only after the final invocation drains.
+        // Lock order is state then entry; external waiters retain shared ownership.
+        {
+            std::lock_guard<std::mutex> stateLock(m_mutex);
+            std::lock_guard<std::mutex> entryLock(entry->mutex);
+            if (!entry->active && entry->inFlight == 0) {
+                for (auto it = m_callbacks.begin(); it != m_callbacks.end(); ++it) {
+                    if (it->second == entry) {
+                        m_callbacks.erase(it);
+                        break;
+                    }
+                }
+            }
         }
     }
     output = sample;
@@ -196,12 +224,21 @@ void MeasurementEngine::unsubscribe(CallbackToken token) {
         const auto it = m_callbacks.find(token);
         if (it == m_callbacks.end()) return;
         entry = it->second;
-        m_callbacks.erase(it);
+        // Keep the entry discoverable until an external waiter drains it.
+        // Self-removal must not hide an invocation still using subscriber state.
     }
     // Return only after all callbacks already admitted for this subscriber finish.
     std::unique_lock<std::mutex> lock(entry->mutex);
     entry->active = false;
+    // Never block a measurement callback on another admitted callback:
+    // two producers may be executing callbacks that remove each other.
+    // External callers still wait for all admitted invocations; an inactive
+    // busy entry remains discoverable until its final invocation drains.
+    if (activeCallback != nullptr && entry->inFlight != 0) return;
     entry->idle.wait(lock, [&entry] { return entry->inFlight == 0; });
+    lock.unlock();
+    std::lock_guard<std::mutex> stateLock(m_mutex);
+    m_callbacks.erase(token);
 }
 
 std::vector<MeasurementSample> MeasurementEngine::history() const {
