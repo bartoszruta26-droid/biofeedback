@@ -27,3 +27,21 @@ for label, passed in checks.items():
 if "m_timer->setInterval(1000);  // 1 Hz" not in source:
     raise SystemExit("Training session UI timer must remain 1 Hz")
 print("Training monotonic clock, pause-aware rest, and interrupted-session regression passed")
+
+# BF-072: resume must check current sensor readiness before changing state.
+resume = source[source.index("void TrainingTab::resumeTraining()"):source.index("bool TrainingTab::isTrainingActive()")]
+transition = resume.index("m_stateMachine.resume()")
+for guard in ("m_serialPort->isConnected()", "m_sensorCalibrationReady",
+              "m_measurementEngine->history()", "latest.isValid()", 'latest.unit != "N"',
+              "latest.ingestMonotonicNs", "MaximumResumeSampleAgeNs"):
+    assert resume.index(guard) < transition, f"resume guard missing or too late: {guard}"
+
+# BF-073: profile reload failure is propagated to the training state machine.
+measurement = Path("src/tab/MeasurementTab.cpp").read_text(encoding="utf-8")
+main_window = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
+assert "emit calibrationReadinessChanged(false);" in measurement
+assert "emit calibrationReadinessChanged(true);" in measurement
+assert "&tab::MeasurementTab::calibrationReadinessChanged" in main_window
+setter = source[source.index("void TrainingTab::setSensorCalibrationReady"):source.index("void TrainingTab::setCurrentPatientContext")]
+assert "if (!ready && m_stateMachine.running())" in setter
+assert "stopTraining(false);" in setter
