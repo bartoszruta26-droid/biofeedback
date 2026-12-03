@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "aa32318f15ba38401f1db9975d2089b8ef3023c9",
-  "checkpointRevision": 41,
+  "checkpointRevision": 42,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -733,7 +733,8 @@
         "Core implementation 9132043fae9b7f5162b81b1cf707c554ca4ad413 GREEN 3/3, desktop 47173153676 job 144491729047 CTest 35/35. Persistence test 9dbb598ecd76baae4509289b89c9887bdecd32d6 RED desktop 47174234141 job 144495601374 expected assertion restored excludedRepetitionCount == 2, security also failed. Fix f3bb13602cd4ba322e4c371dd62d80383dd8729c persists and safely parses exclusion count in history and checkpoint export, exact two files verified; privacy green 47175445669, desktop 47175445614 and security 47175445868 pending. Legacy missing count defaults to zero; UI display and clinical interpretation separate.",
         "#325 f3bb13602cd4ba322e4c371dd62d80383dd8729c GREEN 3/3 (47175445868,47175445669,47175445614). Persistence test confirmed. Combined #330 pending.",
         "Cross-module candidate #333 cffdb02c08919a14f2370d10f1c8131d6aab5dd1 GREEN 6/6 incl desktop 47179789141/job 144515533136 35/35; extended #339 869181a8bbdc5cdf275242896ce151464243ae8c GREEN 6/6 (47183153158,47183153374,47183153187,47183153281,47183153337,47183153308). No merge, no clinical/hardware qualification.",
-        "#335 follow-up UI/history/CSV explicit exclusion and peak metric semantics. RED 47180344579/job144517526656 UI; RED 47182590538/job144525665890 CSV; 0ec45255cc2933947b896058d63c2eb6846a871e 34/35 header encoding assertion in 47183604050/job144529336252; explicit UTF-8 follow-up latest, CI pending."
+        "#335 follow-up UI/history/CSV explicit exclusion and peak metric semantics. RED 47180344579/job144517526656 UI; RED 47182590538/job144525665890 CSV; 0ec45255cc2933947b896058d63c2eb6846a871e 34/35 header encoding assertion in 47183604050/job144529336252; explicit UTF-8 follow-up latest, CI pending.",
+        "#335 latest privacy green; desktop/security pending; do not promote UI/export follow-up until green."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-096:repair",
       "commitSha": "cac61bf463898ad3ceba89b51fa96a1a4b96c5c3",
@@ -798,7 +799,8 @@
         "RED 47173616705 job 144493375045 expected active training/game after force loss, 34/35. Implementation 7fb78bf217430f6a5ea8511c58875900ee38a90c exact content verified; invalid, nonfinite or expired force pauses active game/training, resets detector, explicit resume only. GREEN 3/3 (47174530234,47174530241,47174530237); desktop job 144496652305 CTest 35/35. Initial silence and standalone provenance remain.",
         "#329 7fb78bf217430f6a5ea8511c58875900ee38a90c GREEN 3/3. Combined #330 b6e9797779e531bfa6ea4e7fefd6cd0da271f050 with BF-096, includes #323; 1/3 GREEN at observation.",
         "Cross-module candidate #333 cffdb02c08919a14f2370d10f1c8131d6aab5dd1 GREEN 6/6 incl desktop 47179789141/job 144515533136 35/35; extended #339 869181a8bbdc5cdf275242896ce151464243ae8c GREEN 6/6 (47183153158,47183153374,47183153187,47183153281,47183153337,47183153308). No merge, no clinical/hardware qualification.",
-        "#336 standalone MainWindow signal watchdog: RED cfd4de724a47fdc4ae9bc4ee6d9a1287ab6e555e security 47181079293/job144520198755; deterministic tests 5e67247c8c3d23166f24b014771abaa411fe65b5; implementation 528f3856b8212679f17c2ca0e081c673484f18dc; 34/35 then update obsolete static expectation. Latest desktop 47182978386 and privacy 47182978395 green, security 47182978396 pending. GUI watchdog uses existing 250ms engineering policy, not hard realtime. Training initial silence/other GameEngine consumers remain."
+        "#336 standalone MainWindow signal watchdog: RED cfd4de724a47fdc4ae9bc4ee6d9a1287ab6e555e security 47181079293/job144520198755; deterministic tests 5e67247c8c3d23166f24b014771abaa411fe65b5; implementation 528f3856b8212679f17c2ca0e081c673484f18dc; 34/35 then update obsolete static expectation. Latest desktop 47182978386 and privacy 47182978395 green, security 47182978396 pending. GUI watchdog uses existing 250ms engineering policy, not hard realtime. Training initial silence/other GameEngine consumers remain.",
+        "Latest #336 desktop job 144527055845 on 47182978386 CTest 35/35, privacy green, security 47182978396 pending at observation."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-082:repair",
       "commitSha": "7c0e435521839669ef02fba8eb2bfd8cf5a6c802",
@@ -816,7 +818,8 @@
       ],
       "evidence": [
         "PR #332 test-first 848a936a40c7a1948b366b930c6685f8e7633abd verified content; RED pending.",
-        "#332 adds actual fixed-step simulation_ms and clamped_ms; 350ms stall test. RED combined test first failed score reset assertion, not an independently observed BF-085 failure. GREEN 3/3 47180499564/47180499517/47180499483; #339 combined green."
+        "#332 adds actual fixed-step simulation_ms and clamped_ms; 350ms stall test. RED combined test first failed score reset assertion, not an independently observed BF-085 failure. GREEN 3/3 47180499564/47180499517/47180499483; #339 combined green.",
+        "#339 desktop run 47183153337 job 144527672851 confirms 35/35 CTest; combined CI 6/6."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-085:repair",
       "commitSha": "f0f2bda581cf9701c5f33e70c92a5b4ad0db7c6e",
@@ -834,7 +837,8 @@
       ],
       "evidence": [
         "PR #332 test-first 848a936a40c7a1948b366b930c6685f8e7633abd verified content; RED pending.",
-        "#332 RED 848a936a40c7a1948b366b930c6685f8e7633abd desktop 47179436205/job144514230319 reset signal assertion; fix emits zero after completed reset. GREEN 3/3; #339 combined green."
+        "#332 RED 848a936a40c7a1948b366b930c6685f8e7633abd desktop 47179436205/job144514230319 reset signal assertion; fix emits zero after completed reset. GREEN 3/3; #339 combined green.",
+        "#339 desktop run 47183153337 job 144527672851 confirms 35/35 CTest; combined CI 6/6."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-087:repair",
       "commitSha": "f0f2bda581cf9701c5f33e70c92a5b4ad0db7c6e",
@@ -851,7 +855,8 @@
         "CI green; clinical protocol independently specified"
       ],
       "evidence": [
-        "#335 test 168b1e28aa6c51cdecb442de3d4d94ca54b75b90 RED 47180344579/job144517526656; UI fix fc9af90aa2c8108b37843506feb6902a2b455f97; CSV RED 6fc9e88d4386495ac96a29db1867c4695e53efb6, fix 0ec45255cc2933947b896058d63c2eb6846a871e, header assertion then explicit UTF-8 latest. No invented clinical bounds."
+        "#335 test 168b1e28aa6c51cdecb442de3d4d94ca54b75b90 RED 47180344579/job144517526656; UI fix fc9af90aa2c8108b37843506feb6902a2b455f97; CSV RED 6fc9e88d4386495ac96a29db1867c4695e53efb6, fix 0ec45255cc2933947b896058d63c2eb6846a871e, header assertion then explicit UTF-8 latest. No invented clinical bounds.",
+        "#335 cac61bf463898ad3ceba89b51fa96a1a4b96c5c3 privacy 47184622383 green, desktop 47184622257/security 47184622297 pending at observation."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-095:repair",
       "commitSha": "cac61bf463898ad3ceba89b51fa96a1a4b96c5c3",
@@ -866,7 +871,8 @@
         "Valid journal reopen preserved; platform validation"
       ],
       "evidence": [
-        "#337 RED f61b4d47cae1dd9f3b5a228bcc02d919780a45a7 desktop 47182300993/job144524611754; fix regular owner-only POSIX descriptor, no-follow, exclusive creation, bounded header/tail validation. GREEN 3/3 47183443470/47183443462/47183443331. Windows ACL and full tail semantics not established."
+        "#337 RED f61b4d47cae1dd9f3b5a228bcc02d919780a45a7 desktop 47182300993/job144524611754; fix regular owner-only POSIX descriptor, no-follow, exclusive creation, bounded header/tail validation. GREEN 3/3 47183443470/47183443462/47183443331. Windows ACL and full tail semantics not established.",
+        "Desktop job 144528722930 on 47183443331 confirmed CTest 35/35. #340 combined candidate 0c2b8ddf203507bc0daca24ed1407d2a86ee08ea with #338 and #339; four-file diff verified, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-041:repair",
       "commitSha": "fd1dc0517acbae3c283363653234dacae5243097",
@@ -881,7 +887,8 @@
         "Retain background JSON serialization; green CI"
       ],
       "evidence": [
-        "#338 RED d4e0a6dbdeda707441a7a200e24d8ebed86aa38f desktop 47182836039/job144526557830; additional aggregate/nesting tests bed3bc3eca99dfe551718c05597c802e5e809d00; fix d2c1d56e23e99ecaf60943849229f9b59fff653c uses conservative charge, independent bounded JSON copy, 64KiB/16MiB defaults. Privacy green 47184406190, desktop/security pending. Not an exact process RSS bound."
+        "#338 RED d4e0a6dbdeda707441a7a200e24d8ebed86aa38f desktop 47182836039/job144526557830; additional aggregate/nesting tests bed3bc3eca99dfe551718c05597c802e5e809d00; fix d2c1d56e23e99ecaf60943849229f9b59fff653c uses conservative charge, independent bounded JSON copy, 64KiB/16MiB defaults. Privacy green 47184406190, desktop/security pending. Not an exact process RSS bound.",
+        "Standalone #338 d2c1d56e23e99ecaf60943849229f9b59fff653c GREEN 3/3 47184406190/47184406180/47184406196. #340 combines #339, #337, #338 as 0c2b8ddf203507bc0daca24ed1407d2a86ee08ea; compare to #339 verifies exactly four journal-related files, preserves both regression blocks; draft and combined CI pending (runtime 47185345024 green at observation)."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-042:repair",
       "commitSha": "d2c1d56e23e99ecaf60943849229f9b59fff653c",
@@ -891,6 +898,6 @@
   "timeBudget": {
     "startedAt": "2026-12-03T18:53:00Z",
     "deadlineAt": "2026-12-03T19:38:00Z",
-    "lastObservedAt": "2026-12-03T19:17:59Z"
+    "lastObservedAt": "2026-12-03T19:28:10Z"
   }
 }
