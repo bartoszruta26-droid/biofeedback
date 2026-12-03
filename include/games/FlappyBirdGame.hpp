@@ -7,6 +7,7 @@
 #include <QPointF>
 #include <vector>
 #include <memory>
+#include <optional>
 
 
 class QResizeEvent;
@@ -180,7 +181,7 @@ private:
     // Aktualna siła z sensora (znormalizowana 0.0 - 1.0)
     double m_currentForce;
     bool m_wasFlapping;
-    bool m_flapRequested = false;
+    std::optional<double> m_pendingFlapForce;
     
     // Licznik punktów za przeszkody
     int m_obstaclesPassed;

@@ -51,7 +51,7 @@ void FlappyBirdGame::initialize() {
     setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_wasFlapping = false;
-    m_flapRequested = false;
+    m_pendingFlapForce.reset();
     m_obstaclesPassed = 0;
     
     // Zachowaj rozmiar logiczny także wtedy, gdy widget jest jeszcze ukryty.
@@ -206,8 +206,9 @@ bool FlappyBirdGame::handleInput(double value) {
     const bool isPressing = m_wasFlapping
         ? m_currentForce > 0.08
         : m_currentForce >= 0.12;
-    if (isRunning() && isPressing && !m_wasFlapping)
-        m_flapRequested = true;
+    // Keep the first rising-edge sample until physics consumes its impulse.
+    if (isRunning() && isPressing && !m_wasFlapping && !m_pendingFlapForce)
+        m_pendingFlapForce = m_currentForce;
     m_wasFlapping = isPressing;
     return true;
 }
@@ -335,11 +336,11 @@ void FlappyBirdGame::spawnObstacle() {
 void FlappyBirdGame::updateBird(double deltaTime) {
     // Gravity is continuous; sensor, keyboard and pointer input request discrete
     // impulses. Holding a key or sensor force cannot pin the bird in the air.
-    if (m_flapRequested) {
-        const float strength = static_cast<float>(qMax(0.55, m_currentForce));
+    if (m_pendingFlapForce) {
+        const float strength = static_cast<float>(qMax(0.55, *m_pendingFlapForce));
         const double scaleY = qMax(0.5, height() / 480.0);
         m_birdVelocity.setY(m_flapForce * strength * scaleY);
-        m_flapRequested = false;
+        m_pendingFlapForce.reset();
     }
     const double scaleY = qMax(0.5, height() / 480.0);
     m_birdVelocity.setY(m_birdVelocity.y() + m_gravity * scaleY * deltaTime);
