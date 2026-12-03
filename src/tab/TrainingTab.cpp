@@ -1580,6 +1580,18 @@ void TrainingTab::invalidateLiveForce()
     m_forceBar->setFormat(QStringLiteral("—"));
 }
 
+void TrainingTab::pauseGameOnSignalLoss()
+{
+    // Do not turn missing data into a zero-force command. Stop the active
+    // sensor-driven simulation and require the existing explicit resume gate.
+    if (!m_stateMachine.running() || m_stateMachine.paused() ||
+        m_stateMachine.resting() || !m_currentGame ||
+        !m_currentGame->isRunning() || m_currentGame->isPaused()) return;
+    m_repetitionDetector.reset();
+    addDebugMessage(tr("Trening wstrzymany: utrata aktualnego, prawidłowego sygnału siły."), "WARNING");
+    pauseTraining();
+}
+
 void TrainingTab::expireLiveForceIfStale()
 {
     if (m_lastForceSampleNs == 0) return;
@@ -1587,6 +1599,7 @@ void TrainingTab::expireLiveForceIfStale()
     if (!m_stateMachine.running() || m_stateMachine.paused() || m_stateMachine.resting() ||
         !m_sensorCalibrationReady || !freshLiveForce(m_lastForceSampleNs, nowNs)) {
         invalidateLiveForce();
+        pauseGameOnSignalLoss();
         return;
     }
     const auto remaining = MaximumLiveForceAgeNs - (nowNs - m_lastForceSampleNs);
@@ -1672,6 +1685,7 @@ void TrainingTab::onMeasurementSample(
         invalidateLiveForce();
         biofeedback::training::RepetitionRecord discarded;
         m_repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);
+        pauseGameOnSignalLoss();
         return;
     }
 
@@ -1680,6 +1694,7 @@ void TrainingTab::onMeasurementSample(
         invalidateLiveForce();
         biofeedback::training::RepetitionRecord discarded;
         m_repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);
+        pauseGameOnSignalLoss();
         return;
     }
     // Preserve every sample for analysis; coalesce only presentation and
@@ -1689,6 +1704,7 @@ void TrainingTab::onMeasurementSample(
     if (m_pendingUiSamples < std::numeric_limits<quint64>::max())
         ++m_pendingUiSamples;
     expireLiveForceIfStale();
+    if (m_stateMachine.paused() || m_lastForceSampleNs == 0) return;
     scheduleLiveUiRefresh();
 
     biofeedback::training::RepetitionRecord repetition;
