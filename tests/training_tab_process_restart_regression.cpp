@@ -256,6 +256,27 @@ private:
         assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
         assert(training.m_forceBar->value() == 50);
 
+        // BF-074: a saturated bar must distinguish above-target force from
+        // exact target attainment. A training target is not a safety limit.
+        input.deviceTimestampMs += 100;
+        input.value = 50.0;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        assert(training.m_forceBar->value() == 100);
+        assert(!training.m_forceBar->format().contains(QStringLiteral("Powyżej celu")));
+        input.deviceTimestampMs += 100;
+        input.value = 60.0;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("60.00 N"));
+        assert(training.m_forceBar->format().contains(QStringLiteral("Powyżej celu")));
+        input.deviceTimestampMs += 100;
+        input.value = 25.0;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        assert(!training.m_forceBar->format().contains(QStringLiteral("Powyżej celu")));
+        assert(training.m_forceBar->value() == 50);
+
         input.deviceTimestampMs += 100;
         input.sensorValid = false;
         training.onMeasurementSample(engine.ingest(input));
