@@ -350,16 +350,16 @@ int main() {
         const auto readTextFrame = [&](const std::string& text) {
             std::thread device([&]() {
                 std::string command;
-                if (readLine(master, command, 500) && command == "DATA\\n")
+                if (readLine(master, command, 500) && command == "DATA\n")
                     (void)::write(master, text.data(), text.size());
             });
             const auto data = serial.readData(500);
             device.join();
             return data;
         };
-        const auto missingData = readTextFrame("FORCE:25.00g,RAW:777,CAL:1\\r\\n");
+        const auto missingData = readTextFrame("FORCE:25.00g,RAW:777,CAL:1\r\n");
         const auto missing = adapter.processSample(missingData);
-        const auto zeroData = readTextFrame("FORCE:25.00g,RAW:778,TS:0ms,CAL:1\\r\\n");
+        const auto zeroData = readTextFrame("FORCE:25.00g,RAW:778,TS:0ms,CAL:1\r\n");
         const auto zero = adapter.processSample(zeroData);
         using biofeedback::measurement::Quality;
         if (!missingData.isValid || missingData.hasTimestamp ||
@@ -367,7 +367,7 @@ int main() {
             !zeroData.hasTimestamp || !zero.isValid() || zero.deviceTimestampMs != 0 ||
             zero.rawValue != 778 || zero.unit != "kg" ||
             std::abs(zero.value - 0.025) > 1e-9) {
-            std::cerr << "BF-029: text frame timestamp provenance or force conversion failed\\n";
+            std::cerr << "BF-029: text frame timestamp provenance or force conversion failed\n";
             serial.disconnect();
             ::close(master);
             return 1;
@@ -559,7 +559,7 @@ int main() {
         !callbackSamples[1].isValid() || callbackSamples[0].deviceTimestampMs != 0 ||
         callbackSamples[1].deviceTimestampMs != 12 || callbackSamples[0].rawValue != 1000 ||
         callbackSamples[1].rawValue != 1001) {
-        std::cerr << "BF-029: async binary ingestion lost device timestamp provenance\\n";
+        std::cerr << "BF-029: async binary ingestion lost device timestamp provenance\n";
         ::close(master);
         return 1;
     }
