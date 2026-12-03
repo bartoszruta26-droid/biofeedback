@@ -36,6 +36,25 @@ int main() {
     const RepetitionDetector validRatio({50.0, 1.0, 0.1, 2.0, 250, 30000, 500});
     if (validRatio.activationThresholdN() != 50.0) return 1;
 
+    // BF-090: a reset/target change during sustained force must not
+    // manufacture an activation edge. A fresh low sample must precede it.
+    RepetitionDetector arming({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
+    const auto requireNeutral = [&](std::uint32_t t) {
+        if (arming.process(t, 30.0, true, rep) || arming.isActive() ||
+            arming.process(t + 100, 25.0, true, rep) || arming.isActive() ||
+            arming.process(t + 200, 0.0, true, rep) || arming.isActive() ||
+            arming.process(t + 300, 30.0, true, rep) || !arming.isActive()) {
+            std::cerr << "BF-090: detector armed without a new neutral baseline\n";
+            return false;
+        }
+        return true;
+    };
+    if (!requireNeutral(100)) return 1;
+    arming.reset();
+    if (!requireNeutral(1000)) return 1;
+    arming.setTargetForce(60.0);
+    if (!requireNeutral(2000)) return 1;
+
     // A complete contraction: activation, peak, then release below hysteresis.
     assert(!detector.process(100, 0.0, true, rep));
     assert(!detector.process(200, 12.0, true, rep));
