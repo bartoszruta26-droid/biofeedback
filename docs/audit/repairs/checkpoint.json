@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "b52f68cef86639eeda12049459fb044bcfb6b530",
-  "checkpointRevision": 16,
+  "checkpointRevision": 17,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -334,11 +334,71 @@
       "operationKey": "bartoszruta26-droid/biofeedback:BF-038:repair",
       "priority": 90,
       "commitSha": "f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07"
+    },
+    {
+      "id": "BF-089-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Reject nonpositive/nonfinite minimum activation and activation ratio outside (0,1]",
+        "Observe expected RED and verify GREEN; preserve state on rejected restore"
+      ],
+      "evidence": [
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-089:repair",
+      "priority": 90,
+      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+    },
+    {
+      "id": "BF-091-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Recompute restored force-time integral; reject mismatch",
+        "Observe expected RED and verify GREEN; preserve state on rejected restore"
+      ],
+      "evidence": [
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-091:repair",
+      "priority": 90,
+      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+    },
+    {
+      "id": "BF-092-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Check restored peak timestamp against actual earliest maximum",
+        "Observe expected RED and verify GREEN; preserve state on rejected restore"
+      ],
+      "evidence": [
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-092:repair",
+      "priority": 90,
+      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+    },
+    {
+      "id": "BF-093-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Reject restored gaps beyond configured maximum",
+        "Observe expected RED and verify GREEN; preserve state on rejected restore"
+      ],
+      "evidence": [
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-093:repair",
+      "priority": 90,
+      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
     }
   ],
   "timeBudget": {
     "startedAt": "2026-12-03T11:47:42.855Z",
     "deadlineAt": "2026-12-03T12:02:42.855Z",
-    "lastObservedAt": "2026-12-03T11:51:39.345Z"
+    "lastObservedAt": "2026-12-03T11:52:58.679Z"
   }
 }
