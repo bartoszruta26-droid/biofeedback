@@ -46,6 +46,12 @@ struct ArkanoidGameTestAccess
         QResizeEvent event(game.size(), previous);
         game.resizeEvent(&event);
     }
+    static void setPaddleCenter(ArkanoidGame& game, double centerX)
+    {
+        game.m_paddle.moveLeft(centerX - game.m_paddle.width() * 0.5);
+    }
+    static QRectF paddle(const ArkanoidGame& game) { return game.m_paddle; }
+    static void step(ArkanoidGame& game) { game.updatePhysicsStep(1.0 / 240.0); }
     static double nextLaunchSpeed(ArkanoidGame& game)
     {
         game.resetBall();
@@ -588,6 +594,25 @@ int main(int argc, char **argv)
     games::ArkanoidGameTestAccess::resize(resizedArkanoid, QSize(1100, 770));
     REQUIRE(std::abs(games::ArkanoidGameTestAccess::nextLaunchSpeed(resizedArkanoid) - levelTwo) < 1e-8);
     resizedArkanoid.stop();
+
+    // BF-112: clamp the paddle's left edge, accounting for its fitted width.
+    games::ArkanoidGame narrowArkanoid;
+    narrowArkanoid.resize(640, 480);
+    narrowArkanoid.start();
+    games::ArkanoidGameTestAccess::setPaddleCenter(narrowArkanoid, 72.0);
+    games::ArkanoidGameTestAccess::resize(narrowArkanoid, QSize(120, 480));
+    const auto normalPaddle = games::ArkanoidGameTestAccess::paddle(narrowArkanoid);
+    REQUIRE(std::abs(normalPaddle.left() - 10.0) < 1e-8);
+    REQUIRE(normalPaddle.right() <= narrowArkanoid.width() - 10.0);
+    games::ArkanoidGameTestAccess::resize(narrowArkanoid, QSize(16, 480));
+    const auto narrowPaddle = games::ArkanoidGameTestAccess::paddle(narrowArkanoid);
+    REQUIRE(narrowPaddle.width() > 0);
+    REQUIRE(narrowPaddle.left() >= 0.0 && narrowPaddle.right() <= narrowArkanoid.width());
+    narrowArkanoid.handleSensorInput(100.0);
+    games::ArkanoidGameTestAccess::step(narrowArkanoid);
+    const auto afterInput = games::ArkanoidGameTestAccess::paddle(narrowArkanoid);
+    REQUIRE(afterInput.left() >= 0.0 && afterInput.right() <= narrowArkanoid.width());
+    narrowArkanoid.stop();
 
     std::unique_ptr<games::GameEngine> tan(games::createGame(QStringLiteral("tan")));
     auto* tanGame = dynamic_cast<games::TanGame*>(tan.get());

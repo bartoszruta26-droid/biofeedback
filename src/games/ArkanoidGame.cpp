@@ -9,12 +9,27 @@
 #include <cmath>
 #include <utility>
 namespace games {
+namespace {
+struct PaddleLayout {
+ double width;
+ double minLeft;
+ double maxLeft;
+};
+
+PaddleLayout paddleLayout(double playfieldWidth, int difficulty)
+{
+ const double scaleX=qMax(0.5,playfieldWidth/640.0);
+ const double margin=qMin(10.0,playfieldWidth/4.0);
+ const double nominal=qBound(112.0*scaleX,playfieldWidth*(0.22-0.008*(difficulty-1)),160.0*scaleX);
+ const double fitted=qMin(nominal,qMax(0.0,playfieldWidth-2.0*margin));
+ return {fitted,margin,qMax(margin,playfieldWidth-margin-fitted)};
+}
+}
+
 ArkanoidGame::ArkanoidGame(QWidget *parent) : GameEngine(parent), m_currentForce(0.5), m_ballRadius(8.0), m_ballSpeed(245.0), m_paddleWidth(130.0), m_paddleHeight(14.0), m_difficultyLevel(1), m_level(1), m_lives(3) { setFocusPolicy(Qt::NoFocus); }
 QString ArkanoidGame::gameName() const { return QStringLiteral("Arkanoid Force Trainer"); }
 void ArkanoidGame::initialize() {
  m_level=1; m_lives=3; m_currentForce=0.5; m_combo=0; m_comboRemaining=0.0; m_ballTrail.clear(); setDifficultyLevel(m_difficultyLevel);
- const double availableWidth=qMax(40.0,static_cast<double>(width())-20.0);
- m_paddleWidth=qMin(m_paddleWidth,availableWidth);
  m_paddle=QRectF((width()-m_paddleWidth)/2.0,height()-42.0,m_paddleWidth,m_paddleHeight);
  buildLevel(); resetBall();
  m_previousBallPosition=m_ballPosition; m_previousPaddle=m_paddle;
@@ -24,10 +39,14 @@ void ArkanoidGame::setDifficultyLevel(int level) {
  const double scaleX=qMax(0.5,width()/640.0), scaleY=qMax(0.5,height()/480.0);
  m_ballSpeed=205.0+m_difficultyLevel*25.0;
  m_ballRadius=6.0*qMin(scaleX,scaleY);
- m_paddleWidth=qBound(112.0*scaleX,width()*(0.22-0.008*(m_difficultyLevel-1)),160.0*scaleX);
+ const auto layout=paddleLayout(width(),m_difficultyLevel);
+ m_paddleWidth=layout.width;
  m_paddleHeight=14.0*scaleY;
  setScore(0);
- if(!m_paddle.isNull()){const double aw=qMax(40.0,static_cast<double>(width())-20.0);m_paddle.setWidth(qMin(m_paddleWidth,aw));m_paddle.moveLeft(qBound(10.0,m_paddle.left(),qMax(10.0,static_cast<double>(width())-10.0-m_paddle.width())));}
+ if(!m_paddle.isNull()) {
+  m_paddle.setWidth(m_paddleWidth);
+  m_paddle.moveLeft(qBound(layout.minLeft,m_paddle.left(),layout.maxLeft));
+ }
  if(isRunning()){m_level=1;m_lives=3;m_combo=0;m_comboRemaining=0.0;buildLevel();resetBall();}
 }
 int ArkanoidGame::getDifficultyLevel() const{return m_difficultyLevel;}
@@ -53,10 +72,12 @@ void ArkanoidGame::resizeEvent(QResizeEvent *event) {
   }
   const double scaleX=qMax(0.5,newSize.width()/640.0), scaleY=qMax(0.5,newSize.height()/480.0);
   m_ballRadius=6.0*qMin(scaleX,scaleY);
-  m_paddleWidth=qBound(112.0*scaleX,newSize.width()*(0.22-0.008*(m_difficultyLevel-1)),160.0*scaleX);
+  const auto layout=paddleLayout(newSize.width(),m_difficultyLevel);
+  m_paddleWidth=layout.width;
   m_paddleHeight=14.0*scaleY;
-  const double paddleX=qBound(10.0,m_paddle.center().x()*sx,newSize.width()-10.0-m_paddleWidth);
-  m_paddle=QRectF(paddleX-m_paddleWidth/2.0,newSize.height()-42.0*scaleY-m_paddleHeight,m_paddleWidth,m_paddleHeight);
+  const double center=oldSize.width()>0 ? m_paddle.center().x()*sx : newSize.width()*0.5;
+  const double left=qBound(layout.minLeft,center-m_paddleWidth*0.5,layout.maxLeft);
+  m_paddle=QRectF(left,newSize.height()-42.0*scaleY-m_paddleHeight,m_paddleWidth,m_paddleHeight);
   if(oldSize.width()<=0||oldSize.height()<=0) buildLevel();
   // Resizing changes pixel geometry, not the current level's launch speed.
   m_previousPaddle=m_paddle;
@@ -90,10 +111,10 @@ void ArkanoidGame::updatePhysicsStep(double dt){
  if(!isRunning()||width()<=0||height()<=0)return;
  m_previousBallPosition=m_ballPosition;
  m_previousPaddle=m_paddle;
- const double maxX=qMax(10.0,static_cast<double>(width())-10.0-m_paddle.width());
- const double sensorX=10.0+m_currentForce*qMax(0.0,static_cast<double>(width())-20.0-m_paddle.width());
+ const auto layout=paddleLayout(width(),m_difficultyLevel);
+ const double sensorX=layout.minLeft+m_currentForce*(layout.maxLeft-layout.minLeft);
  const double alpha=1.0-std::exp(-dt/0.025);
- m_paddle.moveLeft(qBound(10.0,m_paddle.left()+(sensorX-m_paddle.left())*alpha,maxX));
+ m_paddle.moveLeft(qBound(layout.minLeft,m_paddle.left()+(sensorX-m_paddle.left())*alpha,layout.maxLeft));
  if(m_comboRemaining>0.0){m_comboRemaining=qMax(0.0,m_comboRemaining-dt);if(m_comboRemaining<=0.0)m_combo=0;}
  const QPointF previous=m_ballPosition;m_ballPosition+=m_ballVelocity*dt;m_ballTrail.push_front(m_ballPosition);while(m_ballTrail.size()>7)m_ballTrail.removeLast();
  if(m_ballPosition.x()-m_ballRadius<0){m_ballPosition.setX(m_ballRadius);m_ballVelocity.setX(std::abs(m_ballVelocity.x()));}
