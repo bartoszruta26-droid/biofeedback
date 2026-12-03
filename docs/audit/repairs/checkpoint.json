@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "b4dc348cdda3350b029e2ddedb6fe21adb8c3f59",
-  "checkpointRevision": 26,
+  "checkpointRevision": 27,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -161,11 +161,12 @@
         "Verify exact-head CI before merge"
       ],
       "evidence": [
-        "PR #311 test-first; exact SHA readback verified. Hold first callback, require second sample commit independently and no overtaking before release. RED pending; BF-032 concurrent admission tests need explicit contract review before implementation."
+        "PR #311 test-first; exact SHA readback verified. Hold first callback, require second sample commit independently and no overtaking before release. RED pending; BF-032 concurrent admission tests need explicit contract review before implementation.",
+        "PR #311 RED: test head ca9babb52ea90fbf8197449aca64faa5ee253c9c, Desktop 47103105588 job 144241688267 expected overtaking diagnostic. Implementation 69da48380641a3f2d09d9d5380f619d99b86bdfa exact file content and branch verified; FIFO single dispatch owner, bounded admission, reentrant order and cross-engine BF-032 tests. GREEN pending. Downstream ingress-rejection diagnostics remain open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-033:repair",
       "priority": 90,
-      "commitSha": "ca9babb52ea90fbf8197449aca64faa5ee253c9c"
+      "commitSha": "69da48380641a3f2d09d9d5380f619d99b86bdfa"
     },
     {
       "id": "BF-030-repair",
