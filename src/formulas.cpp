@@ -2,6 +2,7 @@
 #include <cmath>
 #include <algorithm>
 #include <numeric>
+#include <stdexcept>
 
 // ============================================================================
 // BiomechanicalParams - Implementacja
@@ -476,32 +477,42 @@ double Formulas::calculateSmoothnessIndex(const std::vector<SensorSample>& sampl
 }
 
 double Formulas::calculateEntropy(const std::vector<double>& forces, int numBins) {
-    if (forces.empty()) return 0.0;
-    
-    double minF = *std::min_element(forces.begin(), forces.end());
-    double maxF = *std::max_element(forces.begin(), forces.end());
-    double range = maxF - minF;
-    
-    if (range <= 0) return 0.0;
-    
-    std::vector<int> histogram(numBins, 0);
-    double binWidth = range / numBins;
-    
-    for (double f : forces) {
-        int bin = static_cast<int>((f - minF) / binWidth);
-        if (bin >= numBins) bin = numBins - 1;
-        histogram[bin]++;
+    // Bound the allocation independently of the caller-provided integer.
+    constexpr int MaximumEntropyBins = 65536;
+    if (numBins < 1 || numBins > MaximumEntropyBins)
+        throw std::invalid_argument("Entropy bin count must be between 1 and 65536");
+    if (!std::all_of(forces.begin(), forces.end(), [](double value) { return std::isfinite(value); }))
+        throw std::invalid_argument("Entropy samples must be finite");
+    if (forces.empty() || numBins == 1) return 0.0;
+
+    const auto limits = std::minmax_element(forces.begin(), forces.end());
+    const double minF = *limits.first;
+    const double maxF = *limits.second;
+    if (minF == maxF) return 0.0;
+
+    // Avoid overflow for opposite-sign extreme finite samples, and avoid
+    // underflow from dividing a subnormal range by the number of bins.
+    const bool scale = !std::isfinite(maxF - minF);
+    const double lower = scale ? minF * 0.5 : minF;
+    const double upper = scale ? maxF * 0.5 : maxF;
+    const double range = upper - lower;
+    const auto bins = static_cast<std::size_t>(numBins);
+    std::vector<std::size_t> histogram(bins, 0);
+    for (double force : forces) {
+        const double value = scale ? force * 0.5 : force;
+        const double fraction = std::clamp((value - lower) / range, 0.0, 1.0);
+        const auto bin = std::min(bins - 1, static_cast<std::size_t>(fraction * numBins));
+        ++histogram[bin];
     }
-    
+
     double entropy = 0.0;
-    double n = forces.size();
-    for (int count : histogram) {
-        if (count > 0) {
-            double p = count / n;
-            entropy -= p * std::log2(p);
+    const double n = static_cast<double>(forces.size());
+    for (std::size_t count : histogram) {
+        if (count != 0) {
+            const double probability = static_cast<double>(count) / n;
+            entropy -= probability * std::log2(probability);
         }
     }
-    
     return entropy;
 }
 

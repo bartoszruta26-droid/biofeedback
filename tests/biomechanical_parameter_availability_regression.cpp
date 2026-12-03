@@ -2,6 +2,8 @@
 
 #include <cassert>
 #include <cstdlib>
+#include <limits>
+#include <stdexcept>
 #include <cmath>
 #include <iostream>
 #include <set>
@@ -18,6 +20,32 @@ bool near(double actual, double expected, double tolerance = 1e-9)
 int main()
 {
     Formulas formulas(100.0, 70.0, 100.0);
+
+    // BF-047: reject malformed entropy inputs before allocation/indexing.
+    // Constant data intentionally exercises the old early-return path safely.
+    const auto rejectsEntropy = [](const std::vector<double>& values, int bins) {
+        try {
+            (void)Formulas::calculateEntropy(values, bins);
+        } catch (const std::invalid_argument&) {
+            return true;
+        }
+        return false;
+    };
+    if (!rejectsEntropy({1.0, 1.0}, 0) ||
+        !rejectsEntropy({1.0, 1.0}, -1) ||
+        !rejectsEntropy({1.0, 1.0}, 65537) ||
+        !rejectsEntropy({std::numeric_limits<double>::quiet_NaN(), 1.0}, 10) ||
+        !rejectsEntropy({1.0, std::numeric_limits<double>::infinity()}, 10))
+        std::abort();
+    if (!near(Formulas::calculateEntropy({0.0, 1.0}, 2), 1.0) ||
+        !near(Formulas::calculateEntropy({1.0, 1.0}, 2), 0.0) ||
+        !near(Formulas::calculateEntropy({}, 2), 0.0) ||
+        !near(Formulas::calculateEntropy({0.0, 1.0}, 1), 0.0) ||
+        !near(Formulas::calculateEntropy({-std::numeric_limits<double>::max(),
+                                          std::numeric_limits<double>::max()}, 2), 1.0) ||
+        !near(Formulas::calculateEntropy({0.0, std::numeric_limits<double>::denorm_min()}, 2), 1.0))
+        std::abort();
+
 
     // Non-uniform intervals: trapezoidal integral is 1.5 + 4.0 = 5.5 N*s.
     const std::vector<SensorSample> irregular{
