@@ -96,6 +96,29 @@ struct MarioGameTestAccess
         return start - game.m_collectibles.first().rect.left() -
             (game.worldScrollDistance() - previousWorld);
     }
+    static bool cleanPassScoring(MarioGame& game)
+    {
+        const int initialScore = game.getScore();
+        game.m_obstacles.clear();
+        // Keep the game alive; collision must invalidate the bonus even when
+        // damage is suppressed by temporary protection.
+        game.m_invulnerabilityRemaining = 1.0;
+        game.m_obstacles.append(MarioGame::Obstacle{
+            game.m_player.body, MarioGame::Obstacle::PIPE, false});
+        game.updateObstacles(0.01);
+        if (!game.m_obstacles.first().collided)
+            return false;
+        const double left = game.m_player.body.left();
+        game.m_obstacles.first().rect = QRectF(left - 24.0, 0.0, 12.0, 12.0);
+        game.updateObstacles(0.01);
+        if (game.getScore() != initialScore || game.m_obstaclesPassed != 1)
+            return false;
+        game.m_obstacles.append(MarioGame::Obstacle{
+            QRectF(left - 24.0, 0.0, 12.0, 12.0), MarioGame::Obstacle::PIPE, false});
+        game.updateObstacles(0.01);
+        game.updateObstacles(0.01);
+        return game.getScore() == initialScore + 10 && game.m_obstaclesPassed == 2;
+    }
     static bool fatalObstacleStopsEnemyUpdate(MarioGame& game)
     {
         game.m_lives = 1;
@@ -695,6 +718,9 @@ int main(int argc, char **argv)
             game.start();
             REQUIRE(std::abs(games::MarioGameTestAccess::collectibleTravel(game)) < 1e-9);
         }
+        game.stop();
+        game.start();
+        REQUIRE(games::MarioGameTestAccess::cleanPassScoring(game));
         game.stop();
         game.start();
         REQUIRE(games::MarioGameTestAccess::fatalObstacleStopsEnemyUpdate(game));

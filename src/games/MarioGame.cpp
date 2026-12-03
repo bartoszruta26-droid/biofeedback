@@ -732,7 +732,10 @@ void MarioGame::updateObstacles(double deltaTime)
         if (!obs.passed && obs.rect.right() < m_player.body.left()) {
             obs.passed = true;
             m_obstaclesPassed++;
-            addScore(10);
+            // Progress tracks obstacles passed; points reward only a clean pass.
+            // Neither is a clinical measurement of contraction quality.
+            if (!obs.collided)
+                addScore(10);
             
             // Sprawdzenie awansu na kolejny poziom
             if (m_obstaclesPassed >= m_obstaclesToNextLevel) {
@@ -742,6 +745,7 @@ void MarioGame::updateObstacles(double deltaTime)
         
         // Wykrywanie kolizji
         if (checkCollision(m_player, obs)) {
+            obs.collided = true;
             applyDamage();
             if (!isRunning()) return;
         }

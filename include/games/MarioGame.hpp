@@ -93,6 +93,7 @@ private:
         QRectF rect;           // Prostokąt przeszkody
         enum Type { SPIKE, PIPE, PLATFORM, GAP } type;  // Typ przeszkody
         bool passed;           // Czy gracz minął przeszkodę
+        bool collided = false;  // Kontakt z przeszkodą wyklucza premię za czyste minięcie.
     };
 
     /**
