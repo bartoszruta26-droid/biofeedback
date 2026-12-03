@@ -25,8 +25,18 @@ if "bool hasTimestamp;" not in serial_header or "hasTimestamp(false)" not in ser
     raise SystemExit("SensorData must distinguish a missing timestamp from timestamp value zero")
 if "sample.hasTimestamp = true;" not in serial_source or "fallback.hasTimestamp = true;" not in serial_source:
     raise SystemExit("Both binary batch frames and text fallback frames must mark an explicitly parsed timestamp")
-if adapter.count("input.hasTimestamp = true;") < 2 or adapter.count("steady_clock::now()") < 2:
-    raise SystemExit("MeasurementSerialAdapter must synthesize monotonic timestamps for legacy frames in both ingest paths")
+# BF-029: device time and host ingress time are distinct. Both serial
+# paths must use the same conversion; behavior is exercised in serial_pty_regression.
+if "input.hasTimestamp = data.hasTimestamp;" not in adapter or \
+        "input.deviceTimestampMs = data.hasTimestamp ? data.timestamp : 0;" not in adapter:
+    raise SystemExit("MeasurementSerialAdapter must preserve device timestamp presence and value")
+if "engineLocked->ingest(makeInput(data, sourceCopy, unitCopy))" not in adapter or \
+        "m_engine->ingest(makeInput(data, m_source, m_unit))" not in adapter:
+    raise SystemExit("Both serial ingest paths must share timestamp-preserving conversion")
+if "input.hasTimestamp = true;" in adapter or "steady_clock::now()" in adapter:
+    raise SystemExit("MeasurementSerialAdapter must not fabricate device timestamps")
+if "sample.ingestMonotonicNs" not in engine_source or "steady_clock::now()" not in engine_source:
+    raise SystemExit("MeasurementEngine must retain independent host ingress time")
 if "bool hasTimestamp{false};" not in engine_header:
     raise SystemExit("MeasurementInput must carry explicit timestamp validity")
 if "else if (!input.hasTimestamp)" not in engine_source:
