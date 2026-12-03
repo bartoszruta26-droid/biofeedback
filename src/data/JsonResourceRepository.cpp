@@ -636,8 +636,7 @@ bool JsonResourceRepository::validatePayload(const QString& collection,
             }
             const QString sessionPatientId =
                 trainingSession.value(QStringLiteral("patient_id")).toString().trimmed();
-            if (!patientId.isEmpty() && !sessionPatientId.isEmpty() &&
-                patientId.compare(sessionPatientId, Qt::CaseInsensitive) != 0) {
+            if (patientId.compare(sessionPatientId, Qt::CaseInsensitive) != 0) {
                 setError(error, QStringLiteral("PATIENT_TRAINING_SESSION_MISMATCH"));
                 return false;
             }
