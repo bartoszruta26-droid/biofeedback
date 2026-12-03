@@ -131,6 +131,7 @@ protected:
     void renderInterpolated(QPainter& painter, double alpha) override;
 
 private:
+    friend struct FlappyBirdGameTestAccess;
     // Struktura reprezentująca przeszkodę (gałęzie drzewa)
     struct Obstacle {
         float xPosition;          ///< Pozycja X przeszkody

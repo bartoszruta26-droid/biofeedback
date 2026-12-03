@@ -44,6 +44,22 @@ struct TanGameTestAccess
     }
 };
 
+struct FlappyBirdGameTestAccess
+{
+    static void setProgress(FlappyBirdGame& game)
+    {
+        game.m_obstacles.resize(2);
+        game.m_obstacles.front().passed = true;
+        game.m_obstaclesPassed = 1;
+        game.setScore(10);
+    }
+
+    static int obstaclesPassed(const FlappyBirdGame& game)
+    {
+        return game.m_obstaclesPassed;
+    }
+};
+
 struct PongGameTestAccess
 {
     static bool rejectsEarlyCornerBounce(PongGame& game)
@@ -713,6 +729,22 @@ int main(int argc, char **argv)
     REQUIRE(releasedFlappy.birdVerticalVelocity() > velocityAfterFlap);
     heldFlappy.stop();
     releasedFlappy.stop();
+
+    games::FlappyBirdGame progressFlappy;
+    progressFlappy.resize(640, 480);
+    progressFlappy.start();
+    games::FlappyBirdGameTestAccess::setProgress(progressFlappy);
+    progressFlappy.setDifficultyLevel(5);
+    REQUIRE(progressFlappy.getDifficultyLevel() == 5);
+    REQUIRE(progressFlappy.getScore() == 10);
+    REQUIRE(games::FlappyBirdGameTestAccess::obstaclesPassed(progressFlappy) == 1);
+    REQUIRE(progressFlappy.activeObstacleCount() == 2);
+    progressFlappy.stop();
+    progressFlappy.start();
+    REQUIRE(progressFlappy.getScore() == 0);
+    REQUIRE(games::FlappyBirdGameTestAccess::obstaclesPassed(progressFlappy) == 0);
+    REQUIRE(progressFlappy.activeObstacleCount() == 0);
+    progressFlappy.stop();
 
     std::unique_ptr<games::GameEngine> pong(games::createGame(QStringLiteral("pong")));
     auto* pongGame = dynamic_cast<games::PongGame*>(pong.get());
