@@ -24,8 +24,8 @@
 
 | ID | PR | HEAD | Stan |
 |---|---:|---|---|
-| BF-025/026 | #305 | `4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759` | Prior GREEN 4/4; integrated previous main, new CI 3/4, Desktop pending |
-| BF-074 | #306 | `5121c8972fab7940c82c35607542f8364168b2c4` | Test-first; RED pending |
-| BF-047 | #307 | `e0f628a12ce633a61a2f0327597e64c892e0d735` | Test-first; RED pending |
+| BF-025/026 | #305 | `2400a0305230098b2b2be253c996bfcbe1d8ae6a` | Prior GREEN 4/4; integrated BF-233 main, repeat CI 2/4 |
+| BF-074 | #306 | `fdccc1ace7fd7fcaf8cc102d4eba2dec51bbb818` | RED confirmed; implementation saved and re-read, GREEN pending |
+| BF-047 | #307 | `0d343643e5c49f0a34b01cb9ff36a82098f598fc` | RED confirmed; implementation saved and re-read, GREEN pending |
 
 Wpisy szczegółowe są przechowywane oddzielnie (np. [BF-022](BF-022.md), [BF-057](BF-057.md), [BF-247](BF-247.md)), aby uniknąć konfliktów dopisywania do wspólnego audytu. [Checkpoint JSON](checkpoint.json) zawiera kolejkę wznowienia i dowody. Przed kolejną mutacją należy odświeżyć HEAD, PR i CI. Ograniczenia kliniczne, sprzętowe i platformowe nadal obowiązują.
