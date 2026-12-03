@@ -12,6 +12,20 @@ on:
       - 'tests/**'
       - 'resources/**'
       - 'config/**'
+      - 'data/**'
+      - 'packaging/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/raspberry-pi-trixie-arm64.yml'
+      - 'CMakeLists.txt'
+      - 'include/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'resources/**'
+      - 'config/**'
+      - 'data/**'
       - 'packaging/**'
   workflow_dispatch:
 
@@ -45,7 +59,7 @@ jobs:
           test "$VERSION_CODENAME" = trixie
           ldd --version | head -n 1
       - name: Configure Release build
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBIOFEEDBACK_REQUIRE_GUI=ON
       - name: Build application and regression targets
         run: cmake --build build --parallel 2
       - name: Run regression tests with per-test timeout

@@ -295,8 +295,13 @@ add_executable(legacy_xor_migration_regression tests/legacy_xor_migration_regres
 target_link_libraries(legacy_xor_migration_regression PRIVATE biofeedback_core)
 add_test(NAME legacy_xor_migration_regression COMMAND legacy_xor_migration_regression)
 
-# Build GUI app only when Qt5 development packages are available.
+# The headless API remains buildable without GUI dependencies, but desktop
+# release and packaging pipelines must opt into strict GUI configuration.
+option(BIOFEEDBACK_REQUIRE_GUI "Fail configuration if the desktop GUI cannot be built" OFF)
 find_package(Qt5 QUIET COMPONENTS Core Widgets Charts)
+if(BIOFEEDBACK_REQUIRE_GUI AND NOT Qt5_FOUND)
+    message(FATAL_ERROR "Desktop GUI is required: install Qt5 Core, Widgets and Charts development packages.")
+endif()
 if(Qt5_FOUND)
     find_package(nlohmann_json REQUIRED)
     pkg_check_modules(LIBSERIALPORT REQUIRED libserialport)
