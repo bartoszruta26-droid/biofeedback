@@ -1,9 +1,26 @@
 #include "sensor/MeasurementSerialAdapter.hpp"
 
 #include <utility>
-#include <chrono>
 
 namespace sensor {
+namespace {
+
+biofeedback::measurement::MeasurementInput makeInput(const SensorData& data,
+    const std::string& source, const std::string& unit) {
+    biofeedback::measurement::MeasurementInput input;
+    // Host ingress time is recorded separately by MeasurementEngine.
+    // Zero is a valid device timestamp only when the frame includes TS.
+    input.deviceTimestampMs = data.hasTimestamp ? data.timestamp : 0;
+    input.hasTimestamp = data.hasTimestamp;
+    input.rawValue = data.value;
+    input.value = unit == "count" ? static_cast<double>(data.value) : data.calibratedValue;
+    input.sensorValid = data.isValid && (unit == "count" || data.hasCalibratedValue);
+    input.unit = unit;
+    input.source = source;
+    return input;
+}
+
+} // namespace
 
 MeasurementSerialAdapter::MeasurementSerialAdapter(
     SerialCommunication& serial,
@@ -28,21 +45,7 @@ MeasurementSerialAdapter::MeasurementSerialAdapter(
             const auto engineLocked = weakEngine.lock();
             if (!engineLocked) return;
 
-            biofeedback::measurement::MeasurementInput input;
-            input.deviceTimestampMs = data.hasTimestamp
-                ? data.timestamp
-                : static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now().time_since_epoch()).count());
-            // Older Nano firmware frames may omit TS. Keep valid RAW samples
-            // flowing by assigning a host-monotonic timestamp at ingress.
-            input.hasTimestamp = true;
-            input.rawValue = data.value;
-            input.value = unitCopy == "count" ? static_cast<double>(data.value)
-                                               : data.calibratedValue;
-            input.sensorValid = data.isValid && (unitCopy == "count" || data.hasCalibratedValue);
-            input.unit = unitCopy;
-            input.source = sourceCopy;
-            engineLocked->ingest(input);
+            engineLocked->ingest(makeInput(data, sourceCopy, unitCopy));
         });
 }
 
@@ -53,18 +56,7 @@ MeasurementSerialAdapter::~MeasurementSerialAdapter() {
 
 biofeedback::measurement::MeasurementSample MeasurementSerialAdapter::processSample(const SensorData& data) {
     if (!m_engine) return {};
-    biofeedback::measurement::MeasurementInput input;
-    input.deviceTimestampMs = data.hasTimestamp
-        ? data.timestamp
-        : static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch()).count());
-    input.hasTimestamp = true;
-    input.rawValue = data.value;
-    input.value = m_unit == "count" ? static_cast<double>(data.value) : data.calibratedValue;
-    input.sensorValid = data.isValid && (m_unit == "count" || data.hasCalibratedValue);
-    input.unit = m_unit;
-    input.source = m_source;
-    return m_engine->ingest(input);
+    return m_engine->ingest(makeInput(data, m_source, m_unit));
 }
 
 bool MeasurementSerialAdapter::isAttached() const noexcept {
