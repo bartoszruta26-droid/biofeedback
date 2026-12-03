@@ -174,6 +174,30 @@ int main()
     // segment contributes to the eccentric integral.
     assert(near(formulas.calculateCEI(eccentricWithGap, 20.0, 100, 250),
                 (0.25 * 0.05) / 0.15));
+    // BF-049: the eccentric phase can span uint32 clock rollover.
+    const std::vector<SensorSample> wrappedEccentric{
+        SensorSample(0xffffff80u, 0.0),
+        SensorSample(0xfffffff0u, 20.0),
+        SensorSample(0u, 10.0),
+        SensorSample(0x10u, 0.0)
+    };
+    RepetitionData wrappedRep = first;
+    wrappedRep.startTime = 0xffffff80u;
+    wrappedRep.peakTime = 0xfffffff0u;
+    wrappedRep.endTime = 0x10u;
+    wrappedRep.samples = wrappedEccentric;
+    SeriesData wrappedSet = series;
+    wrappedSet.startTime = wrappedRep.startTime;
+    wrappedSet.endTime = wrappedRep.endTime;
+    wrappedSet.reps = {wrappedRep};
+    const auto wrappedResult = formulas.calculateAllParams(wrappedSet);
+    if (!near(formulas.calculateCEI(wrappedEccentric, 20.0, wrappedRep.peakTime, wrappedRep.endTime), 0.5) ||
+        wrappedResult.availabilityAt(63) != ParameterAvailability::Available ||
+        !near(wrappedResult.CEI, 0.5)) {
+        std::cerr << "BF-049: eccentric rollover integral or availability incorrect\n";
+        std::abort();
+    }
+
     assert(repetitionResult.availabilityAt(0) == ParameterAvailability::Available);
     assert(repetitionResult.availabilityAt(20) == ParameterAvailability::Available);
     assert(repetitionResult.availabilityAt(64) == ParameterAvailability::InsufficientData);
