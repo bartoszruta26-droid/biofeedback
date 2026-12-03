@@ -1,6 +1,6 @@
 # Rejestr napraw — punkt wznowienia 2026-12-03
 
-Źródło: [audyt BF-001–BF-250](../../AUDIT_BIOFEEDBACK.md). Stan odnosi się do main `ff6be618368bba152571eceb57960c1c221875ed` oraz wskazanych HEAD PR. Nie jest raportem walidacji klinicznej ani sprzętowej. Status scalony oznacza wyłącznie zakres faktycznie wdrożonej poprawki, nie pełne rozwiązanie wszystkich ograniczeń.
+Źródło: [audyt BF-001–BF-250](../../AUDIT_BIOFEEDBACK.md). Stan odnosi się do main `36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4` oraz wskazanych HEAD PR. Nie jest raportem walidacji klinicznej ani sprzętowej. Status scalony oznacza wyłącznie zakres faktycznie wdrożonej poprawki, nie pełne rozwiązanie wszystkich ograniczeń.
 
 ## Scalone weryfikowane poprawki
 
@@ -17,11 +17,12 @@
 
 | BF-248 | #301 | `b448c380156ff1392bdb3f5791c08094fb09e465` | `ff6be618368bba152571eceb57960c1c221875ed` | RED confirmed; GREEN 3/3 CI; source re-read |
 
+| BF-072/073 | #297 | `52d7b8e68594f96aae26c9876af1ac79925d33a8` | `36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4` | 3/3 CI; CTest 35/35; offscreen synthetic PTY regression passed |
+
 ## Otwarte naprawy
 
 | ID | PR | HEAD | Stan |
 |---|---:|---|---|
-| BF-072-073 | #297 | `52d7b8e68594f96aae26c9876af1ac79925d33a8` | Offscreen synthetic PTY regression added; CI pending |
 | BF-233 | #302 | `42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd` | RED confirmed; Desktop GREEN 35/35, privacy passed; security pending |
 | BF-076 | #304 | `7d8bf3c7d238ada03ff68db0cc0fa319f5e59ef4` | Test-first offscreen force freshness; RED pending |
 | BF-025/026 | #305 | `77190ee354e14843b2b0361a5b6fe03b454364fb` | Test-first parser backlog; RED pending |
