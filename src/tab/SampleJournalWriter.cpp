@@ -4,6 +4,7 @@
 #include <QFileDevice>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QJsonArray>
 
 #include <cerrno>
 #include <cstring>
@@ -17,9 +18,73 @@
 #include <utility>
 
 namespace tab {
+namespace {
+// Conservative payload/structure charge, not a process-RSS measurement.
+// Limit recursion before copying; never retain an unbounded shared JSON backing store.
+bool consume(std::size_t& remaining, std::size_t amount)
+{
+    if (amount > remaining)
+        return false;
+    remaining -= amount;
+    return true;
+}
 
-SampleJournalWriter::SampleJournalWriter(std::size_t capacity)
-    : m_capacity(std::max<std::size_t>(1, capacity))
+bool chargeString(const QString& value, std::size_t& remaining)
+{
+    const auto length = static_cast<std::size_t>(value.size());
+    if (length > remaining / 6)
+        return false;
+    return consume(remaining, length * 6);
+}
+
+bool boundedCopy(const QJsonValue& value, QJsonValue& result,
+                 std::size_t& remaining, unsigned depth)
+{
+    if (depth > 32 || !consume(remaining, 64))
+        return false;
+    if (value.isObject()) {
+        QJsonObject copy;
+        const auto source = value.toObject();
+        for (auto it = source.constBegin(); it != source.constEnd(); ++it) {
+            const QString key = it.key();
+            if (!chargeString(key, remaining))
+                return false;
+            QJsonValue child;
+            if (!boundedCopy(it.value(), child, remaining, depth + 1))
+                return false;
+            copy.insert(QString(key.constData(), key.size()), child);
+        }
+        result = copy;
+    } else if (value.isArray()) {
+        QJsonArray copy;
+        const auto source = value.toArray();
+        for (const auto& item : source) {
+            QJsonValue child;
+            if (!boundedCopy(item, child, remaining, depth + 1))
+                return false;
+            copy.append(child);
+        }
+        result = copy;
+    } else if (value.isString()) {
+        const auto string = value.toString();
+        if (!chargeString(string, remaining))
+            return false;
+        result = QString(string.constData(), string.size());
+    } else if (value.isUndefined()) {
+        return false;
+    } else {
+        result = value;
+    }
+    return true;
+}
+} // namespace
+
+SampleJournalWriter::SampleJournalWriter(std::size_t capacity,
+                                         std::size_t recordByteLimit,
+                                         std::size_t pendingByteLimit)
+    : m_capacity(std::max<std::size_t>(1, capacity)),
+      m_recordByteLimit(std::max<std::size_t>(1, recordByteLimit)),
+      m_pendingByteLimit(std::max<std::size_t>(1, pendingByteLimit))
 {
 }
 
@@ -35,6 +100,7 @@ bool SampleJournalWriter::open(const QString& path, const QByteArray& headerLine
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         m_queue.clear();
+        m_pendingBytes = 0;
         m_path = path;
         m_headerLine = headerLine;
         m_error.clear();
@@ -92,6 +158,17 @@ bool SampleJournalWriter::appendJsonDurably(const QJsonObject& record)
     return enqueueJson(record, true);
 }
 
+bool SampleJournalWriter::rejectBudgetLocked()
+{
+    m_failed = true;
+    m_accepting = false;
+    m_stopRequested = true;
+    m_error = QStringLiteral("Sample journal byte or nesting limit exceeded; acquisition must stop");
+    m_changed.notify_one();
+    m_completed.notify_all();
+    return false;
+}
+
 bool SampleJournalWriter::enqueueJson(const QJsonObject& record, bool durable)
 {
     std::unique_lock<std::mutex> lock(m_mutex);
@@ -111,9 +188,18 @@ bool SampleJournalWriter::enqueueJson(const QJsonObject& record, bool durable)
         PendingRecord pending;
         pending.ticket = ticket;
         pending.durable = durable;
-        pending.jsonObject = record;
+        const auto budget = std::min(m_recordByteLimit, m_pendingByteLimit - m_pendingBytes);
+        auto remaining = budget;
+        QJsonValue boundedRecord;
+        if (!consume(remaining, 1) ||
+            !boundedCopy(QJsonValue(record), boundedRecord, remaining, 0))
+            return rejectBudgetLocked();
+        const auto charge = budget - remaining;
+        pending.jsonObject = boundedRecord.toObject();
         pending.isJsonObject = true;
+        pending.byteCharge = charge;
         m_queue.push_back(std::move(pending));
+        m_pendingBytes += charge;
     } catch (...) {
         m_failed = true;
         m_accepting = false;
@@ -152,11 +238,17 @@ bool SampleJournalWriter::enqueue(const QByteArray& line, bool durable)
 
     const std::uint64_t ticket = ++m_nextTicket;
     try {
+        const auto budget = std::min(m_recordByteLimit, m_pendingByteLimit - m_pendingBytes);
+        const auto charge = static_cast<std::size_t>(line.size());
+        if (charge > budget)
+            return rejectBudgetLocked();
         PendingRecord pending;
-        pending.line = line;
+        pending.line = QByteArray(line.constData(), line.size());
+        pending.byteCharge = charge;
         pending.ticket = ticket;
         pending.durable = durable;
         m_queue.push_back(std::move(pending));
+        m_pendingBytes += charge;
     } catch (...) {
         m_failed = true;
         m_accepting = false;
@@ -326,6 +418,7 @@ void SampleJournalWriter::run()
             m_stopRequested = true;
             m_error = error;
             m_queue.clear();
+            m_pendingBytes = 0;
             m_completed.notify_all();
             break;
         }
@@ -339,6 +432,7 @@ void SampleJournalWriter::run()
                 m_stopRequested = true;
                 m_error = error;
                 m_queue.clear();
+                m_pendingBytes = 0;
                 m_completed.notify_all();
                 break;
             }
@@ -346,6 +440,7 @@ void SampleJournalWriter::run()
         }
         {
             std::lock_guard<std::mutex> lock(m_mutex);
+            m_pendingBytes -= record.byteCharge;
             m_completedTicket = std::max(m_completedTicket, record.ticket);
             m_completed.notify_all();
         }
