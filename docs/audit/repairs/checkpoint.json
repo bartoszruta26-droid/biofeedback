@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "2abcb4f844c70d44ed99388bafb09f781cf35d0a",
-  "checkpointRevision": 9,
+  "checkpointRevision": 10,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -261,6 +261,24 @@
       "operationKey": "bartoszruta26-droid/biofeedback:BF-026:repair",
       "priority": 60,
       "commitSha": "4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759"
+    },
+    {
+      "id": "BF-074-repair",
+      "state": "VERIFY",
+      "dependsOn": [
+        "BF-076-repair"
+      ],
+      "acceptance": [
+        "Distinguish above-target force from target attainment in training UI",
+        "Observe RED, implement minimal correction, verify GREEN before merge",
+        "Do not present target force as a clinically validated safety limit"
+      ],
+      "evidence": [
+        "PR #306 test-first head 5121c8972fab7940c82c35607542f8364168b2c4, exact-SHA readback verified; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-074:repair",
+      "priority": 90,
+      "commitSha": "5121c8972fab7940c82c35607542f8364168b2c4"
     }
   ]
 }
