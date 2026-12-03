@@ -219,41 +219,81 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
     return true;
 }
 
+bool isValidRepetitionRecord(const RepetitionRecord& rep) noexcept {
+    if (!std::isfinite(rep.peakForceN) || !std::isfinite(rep.meanForceN) ||
+        rep.peakForceN < 0.0 || rep.meanForceN < 0.0 ||
+        rep.meanForceN - rep.peakForceN > 1e-9 * std::max(1.0, rep.peakForceN) ||
+        rep.durationMs == 0 || rep.durationMs != rep.endTimestampMs - rep.startTimestampMs ||
+        rep.timeToPeakMs > rep.durationMs || rep.sampleCount < 2)
+        return false;
+
+    // Legacy persisted summaries can omit the raw trace. Do not invent it.
+    if (rep.samples.empty()) return true;
+    if (rep.samples.size() != rep.sampleCount ||
+        rep.samples.front().timestampMs != rep.startTimestampMs ||
+        rep.samples.back().timestampMs != rep.endTimestampMs)
+        return false;
+
+    std::uint32_t previousOffset = 0, peakOffset = 0;
+    double peak = 0.0;
+    for (std::size_t index = 0; index < rep.samples.size(); ++index) {
+        const auto& sample = rep.samples[index];
+        const std::uint32_t offset = sample.timestampMs - rep.startTimestampMs;
+        if (!std::isfinite(sample.forceN) || sample.forceN < 0.0 ||
+            offset > rep.durationMs || (index != 0 && offset <= previousOffset))
+            return false;
+        previousOffset = offset;
+        if (index == 0 || sample.forceN > peak) {
+            peak = sample.forceN;
+            peakOffset = offset;
+        }
+    }
+    return std::abs(peak - rep.peakForceN) <= 1e-9 * std::max(1.0, peak) &&
+        peakOffset == rep.timeToPeakMs;
+}
+
 SeriesSummary summarizeSeries(const std::vector<RepetitionRecord>& repetitions,
                               double targetForceN) noexcept {
     SeriesSummary result;
-    result.repetitionCount = repetitions.size();
-    if (repetitions.empty()) return result;
-
-    double sumPeak = 0.0;
-    double sumDuration = 0.0;
-    double sumTimeToPeak = 0.0;
-    double sumSquaredDeviation = 0.0;
+    double sumDuration = 0.0, sumTimeToPeak = 0.0;
     std::size_t targetHits = 0;
+    const bool targetValid = std::isfinite(targetForceN) && targetForceN > 0.0;
 
     for (const auto& rep : repetitions) {
-        sumPeak += rep.peakForceN;
+        if (!isValidRepetitionRecord(rep)) {
+            ++result.excludedRepetitionCount;
+            continue;
+        }
+        ++result.repetitionCount;
         sumDuration += rep.durationMs;
         sumTimeToPeak += rep.timeToPeakMs;
         result.maximumPeakForceN = std::max(result.maximumPeakForceN, rep.peakForceN);
-        if (targetForceN > 0.0 && rep.peakForceN >= targetForceN) ++targetHits;
+        if (targetValid && rep.peakForceN >= targetForceN) ++targetHits;
     }
-
-    const double count = static_cast<double>(repetitions.size());
-    result.averagePeakForceN = sumPeak / count;
+    if (result.repetitionCount == 0) return result;
+    const double count = static_cast<double>(result.repetitionCount);
     result.averageDurationMs = sumDuration / count;
     result.averageTimeToPeakMs = sumTimeToPeak / count;
 
-    for (const auto& rep : repetitions) {
-        const double difference = rep.peakForceN - result.averagePeakForceN;
-        sumSquaredDeviation += difference * difference;
+    // Scale peaks before calculating mean and variance. Finite representable
+    // inputs cannot overflow a sum or a squared deviation merely by aggregation.
+    if (result.maximumPeakForceN > 0.0) {
+        double mean = 0.0, m2 = 0.0;
+        std::size_t seen = 0;
+        for (const auto& rep : repetitions) {
+            if (!isValidRepetitionRecord(rep)) continue;
+            const double scaled = rep.peakForceN / result.maximumPeakForceN;
+            const double delta = scaled - mean;
+            mean += delta / static_cast<double>(++seen);
+            m2 += delta * (scaled - mean);
+        }
+        result.averagePeakForceN = result.maximumPeakForceN * std::clamp(mean, 0.0, 1.0);
+        if (mean > 0.0) {
+            result.peakForceCoefficientOfVariationPercent =
+                std::sqrt(std::max(0.0, m2 / count)) / mean * 100.0;
+        }
     }
-    const double standardDeviation = std::sqrt(sumSquaredDeviation / count);
-    if (result.averagePeakForceN > std::numeric_limits<double>::epsilon()) {
-        result.peakForceCoefficientOfVariationPercent =
-            standardDeviation / result.averagePeakForceN * 100.0;
-    }
-    result.targetAchievementPercent = targetForceN > 0.0
+    result.targetAchievementPercent = targetValid
         ? static_cast<double>(targetHits) / count * 100.0 : 0.0;
     return result;
 }

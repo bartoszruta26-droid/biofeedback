@@ -21,6 +21,8 @@
 #include <QtCharts/QLineSeries>
 #include <QtCharts/QValueAxis>
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace tab {
 
@@ -279,6 +281,13 @@ void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
             const QJsonObject seriesObject = seriesValue.toObject();
             biofeedback::training::SeriesSummary summary;
             summary.repetitionCount = static_cast<std::size_t>(seriesObject.value("repetition_count").toDouble());
+            // Legacy histories did not record exclusions. Only accept an integral,
+            // representable count from newer histories.
+            const double excluded = seriesObject.value("excluded_repetition_count").toDouble(-1.0);
+            if (std::isfinite(excluded) && excluded >= 0.0 && std::floor(excluded) == excluded &&
+                excluded < std::ldexp(1.0, std::numeric_limits<std::size_t>::digits)) {
+                summary.excludedRepetitionCount = static_cast<std::size_t>(excluded);
+            }
             summary.averagePeakForceN = seriesObject.value("average_peak_force_n").toDouble();
             summary.maximumPeakForceN = seriesObject.value("maximum_peak_force_n").toDouble();
             summary.averageDurationMs = seriesObject.value("average_duration_ms").toDouble();
@@ -408,6 +417,7 @@ bool TrainingAnalyticsWidget::persistCurrentSession(bool showFeedback, bool fina
             QJsonObject seriesEntry;
             seriesEntry.insert("series_index", index + 1);
             seriesEntry.insert("repetition_count", static_cast<double>(series.repetitionCount));
+            seriesEntry.insert("excluded_repetition_count", static_cast<double>(series.excludedRepetitionCount));
             seriesEntry.insert("average_peak_force_n", series.averagePeakForceN);
             seriesEntry.insert("maximum_peak_force_n", series.maximumPeakForceN);
             seriesEntry.insert("average_duration_ms", series.averageDurationMs);

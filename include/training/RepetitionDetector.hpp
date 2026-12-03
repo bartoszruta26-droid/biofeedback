@@ -40,6 +40,8 @@ struct SeriesSummary {
     double averageTimeToPeakMs{0.0};
     double peakForceCoefficientOfVariationPercent{0.0};
     double targetAchievementPercent{0.0};
+    // Invalid records are excluded from aggregates, never silently counted as zero.
+    std::size_t excludedRepetitionCount{0};
 };
 
 // Serializable, versioned snapshot of the detector's in-flight repetition.
@@ -90,6 +92,10 @@ private:
     std::size_t m_sampleCount{0};
     std::vector<ForceSample> m_samples;
 };
+
+// Historical summary-only records may omit the trace; if present, its
+// count, timestamps and first peak must agree with the record metadata.
+bool isValidRepetitionRecord(const RepetitionRecord& repetition) noexcept;
 
 SeriesSummary summarizeSeries(const std::vector<RepetitionRecord>& repetitions,
                               double targetForceN) noexcept;
