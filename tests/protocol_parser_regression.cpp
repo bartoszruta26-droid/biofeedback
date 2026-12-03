@@ -1,6 +1,7 @@
 #include "sensor/ProtocolParser.hpp"
 
 #include <cassert>
+#include <cstdlib>
 #include <cstdint>
 #include <iostream>
 #include <vector>
@@ -58,6 +59,24 @@ int main() {
     assert(parser.discardedByteCount() == 0);
     parser.feed(nullptr, 0);
     assert(!parser.takeFrame());
+
+    // BF-025/BF-026: repeated feed without a consumer retains a bounded
+    // newest-frame window, in wire order. Explicit checks also run in Release.
+    constexpr uint32_t capacity = 1024;
+    constexpr uint32_t count = 3 * capacity;
+    for (uint32_t i = 1; i <= count; ++i) {
+        const auto packet = frame(i, 0);
+        parser.feed(packet.data(), packet.size());
+    }
+    for (uint32_t expected = count - capacity + 1; expected <= count; ++expected) {
+        const auto next = parser.takeFrame();
+        if (!next || next->timestampMs != expected) {
+            std::cerr << "BF-025: bounded FIFO newest window violated\n";
+            std::abort();
+        }
+    }
+    if (parser.takeFrame()) std::abort();
+    parser.reset();
 
     std::cout << "protocol_parser_regression: PASS\n";
 }
