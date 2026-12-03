@@ -8,6 +8,9 @@
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QThread>
+#include <QLabel>
+#include <QProgressBar>
 #include <QFile>
 #include <QJsonArray>
 #include <QTextStream>
@@ -30,6 +33,7 @@ public:
         if (!QDir().mkpath(root)) return 91;
 
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
+        if (mode == "--validate-force-freshness") return validateForceFreshness(root);
         if (mode == "--seed-active") return seedActive(root);
         if (mode == "--verify-active") return verifyActive(root);
         if (mode == "--verify-rest" || mode == "--verify-rest-again")
@@ -140,6 +144,52 @@ private:
         assert(training.getExercisePlan()[0].repsPerSeries == 50);
         assert(training.getExercisePlan()[0].targetForce == 500.0);
         assert(training.getExercisePlan()[0].restTime == 300.0);
+        return 0;
+    }
+
+    static int validateForceFreshness(const QString& root)
+    {
+        tab::TrainingTab training;
+        training.addExercise(plan()[0]);
+        training.m_analyticsWidget->setHistoryFilePath(
+            QDir(root).filePath(QStringLiteral("force-freshness-history.json")));
+        assert(training.m_analyticsWidget->beginSession());
+        using biofeedback::training::SessionState;
+        assert(training.m_stateMachine.restore(SessionState::Active));
+        training.m_sessionClock.start();
+        training.m_currentExerciseIndex = 0;
+        training.setSensorCalibrationReady(true);
+        biofeedback::measurement::MeasurementEngine engine;
+        biofeedback::measurement::MeasurementInput input;
+        input.hasTimestamp = true;
+        input.deviceTimestampMs = 100;
+        input.sensorValid = true;
+        input.source = "synthetic-freshness";
+        input.unit = "N";
+        input.value = 25.0;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
+        assert(training.m_forceBar->value() == 50);
+
+        input.deviceTimestampMs += 100;
+        input.sensorValid = false;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        // Missing data must never be shown as a measured force of zero.
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
+        assert(training.m_forceBar->value() <= 0);
+
+        input.deviceTimestampMs += 100;
+        input.sensorValid = true;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
+        QThread::msleep(350);
+        training.onTimerTick();
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
+        assert(training.m_forceBar->value() <= 0);
+        training.stopTraining(false);
         return 0;
     }
 
@@ -280,6 +330,7 @@ int main(int argc, char** argv)
 
     const QStringList stages = {
         QStringLiteral("--validate-plan-limits"),
+        QStringLiteral("--validate-force-freshness"),
         QStringLiteral("--seed-active"),
         QStringLiteral("--verify-active"),
         QStringLiteral("--verify-rest"),
