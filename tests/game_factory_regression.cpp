@@ -52,6 +52,19 @@ struct ArkanoidGameTestAccess
     }
     static QRectF paddle(const ArkanoidGame& game) { return game.m_paddle; }
     static void step(ArkanoidGame& game) { game.updatePhysicsStep(1.0 / 240.0); }
+    static int hitsAfterPaddleBounce(ArkanoidGame& game, double brickTop)
+    {
+        game.m_paddle = QRectF(270.0, 300.0, 100.0, 12.0);
+        game.m_currentForce = 0.5;
+        game.m_ballRadius = 6.0;
+        game.m_ballPosition = QPointF(320.0, 293.0);
+        game.m_ballVelocity = QPointF(0.0, 960.0);
+        // Keep the tested brick active after one collision, so the subsequent
+        // level transition cannot hide the hit count.
+        game.m_bricks = {{QRectF(315.0, brickTop, 10.0, 2.0), 2, true, 0}};
+        step(game);
+        return game.m_bricks.front().hits;
+    }
     static double nextLaunchSpeed(ArkanoidGame& game)
     {
         game.resetBall();
@@ -613,6 +626,15 @@ int main(int argc, char **argv)
     const auto afterInput = games::ArkanoidGameTestAccess::paddle(narrowArkanoid);
     REQUIRE(afterInput.left() >= 0.0 && afterInput.right() <= narrowArkanoid.width());
     narrowArkanoid.stop();
+
+    games::ArkanoidGame reboundArkanoid;
+    reboundArkanoid.resize(640, 480);
+    reboundArkanoid.start();
+    // At this step the pre-bounce ball overlaps [301,303]; once corrected
+    // against the paddle, its Y bounds are [287.5,299.5].
+    REQUIRE(games::ArkanoidGameTestAccess::hitsAfterPaddleBounce(reboundArkanoid, 301.0) == 2);
+    REQUIRE(games::ArkanoidGameTestAccess::hitsAfterPaddleBounce(reboundArkanoid, 288.0) == 1);
+    reboundArkanoid.stop();
 
     std::unique_ptr<games::GameEngine> tan(games::createGame(QStringLiteral("tan")));
     auto* tanGame = dynamic_cast<games::TanGame*>(tan.get());
