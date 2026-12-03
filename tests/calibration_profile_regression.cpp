@@ -6,8 +6,46 @@
 #include <iostream>
 #include <string>
 
+#include <cstdlib>
+#include <new>
+#include <iostream>
+#include <limits>
+
+// This isolated test executable injects one failed ordinary allocation.
+namespace { thread_local bool failNextAllocation = false; }
+void* operator new(std::size_t size) {
+    if (failNextAllocation) {
+        failNextAllocation = false;
+        throw std::bad_alloc();
+    }
+    if (void* p = std::malloc(size ? size : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+
 int main()
 {
+    // BF-036: the median accepts at most 1000 values, so bounded working
+    // storage can avoid a heap allocation in its noexcept path.
+    const std::vector<int32_t> boundedInput{10, 100, -20, 20};
+    failNextAllocation = true;
+    const auto medianWithoutHeap = sensor::CalibrationMath::medianRaw(boundedInput);
+    const bool noHeapAllocation = failNextAllocation;
+    failNextAllocation = false;
+    if (!noHeapAllocation || !medianWithoutHeap || *medianWithoutHeap != 15.0 ||
+        boundedInput != std::vector<int32_t>{10, 100, -20, 20}) {
+        std::cerr << "BF-036: bounded median unexpectedly allocated or modified input\n";
+        return 1;
+    }
+    std::vector<int32_t> boundary(1000, std::numeric_limits<int32_t>::min());
+    for (std::size_t i = 500; i < boundary.size(); ++i)
+        boundary[i] = std::numeric_limits<int32_t>::max();
+    const auto boundaryMedian = sensor::CalibrationMath::medianRaw(boundary);
+    if (!boundaryMedian || *boundaryMedian != -0.5) return 1;
+    boundary.push_back(1);
+    if (sensor::CalibrationMath::medianRaw(boundary)) return 1;
+
     const auto directory = std::filesystem::temp_directory_path() / "biofeedback-calibration-regression";
     std::filesystem::create_directories(directory);
     const auto path = (directory / "device-123.json").string();
