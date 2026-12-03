@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <new>
 #include <stdexcept>
 
 namespace biofeedback::training {
@@ -195,6 +196,14 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
          std::abs(recomputedArea - value.areaForceMs) >
              1e-9 * std::max(1.0, recomputedArea)))
         return false;
+    // Allocate before touching any existing state. The public restore contract
+    // remains noexcept and a failed copy must leave the detector unchanged.
+    std::vector<ForceSample> stagedSamples;
+    try {
+        stagedSamples = value.samples;
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
     m_active = value.active;
     m_waitingForRelease = value.waitingForRelease;
     m_startTimestampMs = value.startTimestampMs;
@@ -204,7 +213,7 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
     m_areaForceMs = recomputedArea;
     m_previousForceN = value.previousForceN;
     m_sampleCount = value.sampleCount;
-    m_samples = value.samples;
+    m_samples.swap(stagedSamples);
     return true;
 }
 
