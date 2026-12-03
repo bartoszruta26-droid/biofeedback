@@ -318,6 +318,7 @@ private:
         training.m_sessionClock.start();
         training.m_repetitionDetector.setTargetForce(50.0);
         biofeedback::training::RepetitionRecord completed;
+        assert(!training.m_repetitionDetector.process(900, 0.0, true, completed));
         assert(!training.m_repetitionDetector.process(1000, 15.0, true, completed));
         assert(!training.m_repetitionDetector.process(1100, 30.0, true, completed));
         assert(training.m_repetitionDetector.isActive());
