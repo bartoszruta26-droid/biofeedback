@@ -132,6 +132,8 @@ void ArkanoidGame::updatePhysicsStep(double dt){
   m_ballVelocity=QPointF(vx/directionLength*logicalSpeed*scaleX,
                          vy/directionLength*logicalSpeed*scaleY);
   m_ballPosition.setY(m_paddle.top()-m_ballRadius-0.5);m_ballTrail.clear();
+  // Brick checks must use the corrected position, not the pre-bounce overlap.
+  bounds.moveTop(m_ballPosition.y()-m_ballRadius);
  }
  for(Brick& b:m_bricks){
   if(!b.active||!bounds.intersects(b.rect))continue;
