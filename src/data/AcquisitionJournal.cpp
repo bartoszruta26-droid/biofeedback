@@ -33,7 +33,9 @@ bool decodeBatch(const QByteArray& encrypted, const QString& key,
         const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(plain), &parseError);
         if (parseError.error != QJsonParseError::NoError || !doc.isObject()) return false;
         const QJsonObject root = doc.object();
-        if (root.value(QStringLiteral("first_sequence")).toVariant().toULongLong() != expectedFirst ||
+        if (!root.value(QStringLiteral("format_version")).isDouble() ||
+            root.value(QStringLiteral("format_version")).toDouble() != 1.0 ||
+            root.value(QStringLiteral("first_sequence")).toVariant().toULongLong() != expectedFirst ||
             root.value(QStringLiteral("last_sequence")).toVariant().toULongLong() != expectedLast ||
             !root.value(QStringLiteral("samples")).isArray()) return false;
         const QJsonArray samples = root.value(QStringLiteral("samples")).toArray();
@@ -99,10 +101,11 @@ QString AcquisitionJournal::batchPath(quint64 first, quint64 last) const {
 bool AcquisitionJournal::recover(QString* error) {
     QMutexLocker lock(&m_mutex);
     const QFileInfoList files = QDir(m_directoryPath).entryInfoList(
-        QStringList{QStringLiteral("*.bfj")}, QDir::Files | QDir::Readable, QDir::Name);
+        QStringList{QStringLiteral("*.bfj")}, QDir::Files | QDir::Hidden | QDir::System, QDir::Name);
     quint64 last = 0;
     for (const QFileInfo& info : files) {
-        if (info.isSymLink() || info.size() <= 0 || info.size() > MaxEncryptedBatchBytes) {
+        if (info.isSymLink() || !info.isFile() || !info.isReadable() ||
+            info.size() <= 0 || info.size() > MaxEncryptedBatchBytes) {
             setError(error, QStringLiteral("JOURNAL_BATCH_INVALID"));
             return false;
         }
@@ -155,6 +158,11 @@ bool AcquisitionJournal::append(quint64 sequence, const QJsonObject& payload, QS
     if (payloadBytes <= 0 || payloadBytes > MaxBatchPlainBytes) {
         setError(error, QStringLiteral("JOURNAL_SAMPLE_TOO_LARGE"));
         return false;
+    }
+    // Commit the existing batch before admitting a record that would exceed
+    // its byte budget. On failure the new sequence has not been accepted.
+    if (!m_pending.isEmpty() && m_pendingBytes > MaxBatchPlainBytes - payloadBytes) {
+        if (!flushLocked(error)) return false;
     }
     m_pending.append({sequence, payload});
     m_pendingBytes += payloadBytes;
@@ -234,13 +242,16 @@ QVector<AcquisitionJournal::Entry> AcquisitionJournal::readAfter(
     if (error) error->clear();
     if (!isReady()) { setError(error, m_initializationError); return result; }
     const QFileInfoList files = QDir(m_directoryPath).entryInfoList(
-        QStringList{QStringLiteral("*.bfj")}, QDir::Files | QDir::Readable, QDir::Name);
+        QStringList{QStringLiteral("*.bfj")}, QDir::Files | QDir::Hidden | QDir::System, QDir::Name);
+    quint64 previousLast = 0;
     for (const QFileInfo& info : files) {
         const QStringList range = info.completeBaseName().split(QLatin1Char('-'));
         bool firstOk = false, lastOk = false;
         const quint64 first = range.size() == 2 ? range.at(0).toULongLong(&firstOk) : 0;
         const quint64 last = range.size() == 2 ? range.at(1).toULongLong(&lastOk) : 0;
-        if (!firstOk || !lastOk || info.isSymLink() || info.size() <= 0 ||
+        if (!firstOk || !lastOk || first == 0 || last < first ||
+            last > static_cast<quint64>(std::numeric_limits<qint64>::max()) ||
+            info.isSymLink() || !info.isFile() || !info.isReadable() || info.size() <= 0 ||
             info.size() > MaxEncryptedBatchBytes || batchName(first, last) != info.fileName()) {
             setError(error, QStringLiteral("JOURNAL_BATCH_INVALID"));
             return {};
@@ -250,13 +261,28 @@ QVector<AcquisitionJournal::Entry> AcquisitionJournal::readAfter(
             setError(error, QStringLiteral("JOURNAL_READ_FAILED"));
             return {};
         }
+        if (first != previousLast + 1) {
+            setError(error, QStringLiteral("JOURNAL_SEQUENCE_INVALID"));
+            return {};
+        }
+        const QByteArray encrypted = file.readAll();
+        if (file.error() != QFileDevice::NoError) {
+            setError(error, QStringLiteral("JOURNAL_READ_FAILED"));
+            return {};
+        }
         QVector<Entry> decoded;
-        if (!decodeBatch(file.readAll(), m_encryptionKey, first, last, &decoded)) {
+        if (!decodeBatch(encrypted, m_encryptionKey, first, last, &decoded)) {
             setError(error, QStringLiteral("JOURNAL_AUTHENTICATION_OR_FORMAT_FAILED"));
             return {};
         }
+        previousLast = last;
         for (const Entry& entry : decoded)
             if (entry.sequence > sequence) result.append(entry);
+    }
+    // Detect disappearance of an already committed tail as well as a gap.
+    if (previousLast != m_persistedSequence) {
+        setError(error, QStringLiteral("JOURNAL_SEQUENCE_INVALID"));
+        return {};
     }
     for (const Entry& entry : m_pending)
         if (entry.sequence > sequence) result.append(entry);
