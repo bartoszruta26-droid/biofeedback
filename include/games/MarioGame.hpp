@@ -69,6 +69,8 @@ protected:
     bool handleInput(double value) override;
 
 private:
+    friend struct MarioGameTestAccess;
+
     /**
      * @brief Struktura reprezentująca gracza (Mario)
      */

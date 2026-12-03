@@ -78,6 +78,45 @@ struct PongGameTestAccess
     }
 };
 
+struct MarioGameTestAccess
+{
+    static bool input(MarioGame& game, double force) { return game.handleInput(force); }
+    static double spawnInterval(const MarioGame& game) { return game.m_obstacleSpawnInterval; }
+    static void advanceLevel(MarioGame& game) { game.increaseDifficulty(); }
+    static double collectibleTravel(MarioGame& game)
+    {
+        game.m_collectibles.clear();
+        const double start = game.width() + 50.0;
+        game.m_collectibles.append(MarioGame::Collectible{
+            QRectF(start, 0.0, 18.0, 18.0), MarioGame::Collectible::COIN, 0.0});
+        const double previousWorld = game.worldScrollDistance();
+        game.update(0.05);
+        if (game.m_collectibles.size() != 1)
+            return -1.0;
+        return start - game.m_collectibles.first().rect.left() -
+            (game.worldScrollDistance() - previousWorld);
+    }
+    static bool fatalObstacleStopsEnemyUpdate(MarioGame& game)
+    {
+        game.m_lives = 1;
+        game.m_invulnerabilityRemaining = 0.0;
+        game.m_obstacles.clear();
+        game.m_enemies.clear();
+        game.m_timeSinceLastObstacle = 0.0;
+        game.m_enemySpawnTimer = 0.0;
+        game.m_obstacles.append(MarioGame::Obstacle{
+            game.m_player.body, MarioGame::Obstacle::PIPE, false});
+        const QRectF enemyRect(game.width() + 100.0, 0.0, 29.0, 29.0);
+        game.m_enemies.append(MarioGame::Enemy{
+            enemyRect, MarioGame::Enemy::GOOMBA, 0.0, true});
+        game.update(0.01);
+        return !game.isRunning() && game.livesRemaining() == 0 &&
+            game.m_enemies.size() == 1 &&
+            game.m_enemies.first().rect == enemyRect &&
+            game.m_enemies.first().phase == 0.0;
+    }
+};
+
 struct PrecisionCraneGameTestAccess
 {
     static bool collideWithFirstObstacle(PrecisionCraneGame& game)
@@ -619,6 +658,47 @@ int main(int argc, char **argv)
     sinusGame->handleSensorInput(std::numeric_limits<double>::infinity());
     REQUIRE(sinusGame->isRunning());
     sinusGame->stop();
+
+    // BF-122/123/124/126: direct, deterministic game-state regressions.
+    {
+        games::MarioGame game;
+        game.resize(640, 480);
+        game.reset();
+        REQUIRE(!games::MarioGameTestAccess::input(game, 100.0));
+        REQUIRE(!game.playerCharging());
+        game.start();
+        game.pause();
+        REQUIRE(!games::MarioGameTestAccess::input(game, 100.0));
+        REQUIRE(!game.playerCharging());
+        game.resume();
+        REQUIRE(games::MarioGameTestAccess::input(game, 100.0));
+        REQUIRE(game.playerCharging());
+        game.stop();
+        game.reset();
+
+        double previous = games::MarioGameTestAccess::spawnInterval(game);
+        REQUIRE(std::abs(previous - 2.0) < 1e-9);
+        games::MarioGameTestAccess::advanceLevel(game);
+        double next = games::MarioGameTestAccess::spawnInterval(game);
+        REQUIRE(next < previous);
+        for (int level = 0; level < 20; ++level) {
+            previous = next;
+            games::MarioGameTestAccess::advanceLevel(game);
+            next = games::MarioGameTestAccess::spawnInterval(game);
+            REQUIRE(next <= previous);
+            REQUIRE(next >= 1.7);
+        }
+
+        for (int viewWidth : {320, 640, 1280}) {
+            game.stop();
+            game.resize(viewWidth, 480);
+            game.start();
+            REQUIRE(std::abs(games::MarioGameTestAccess::collectibleTravel(game)) < 1e-9);
+        }
+        game.stop();
+        game.start();
+        REQUIRE(games::MarioGameTestAccess::fatalObstacleStopsEnemyUpdate(game));
+    }
 
     // Mario Run: sensor-only double jump, enemies, lives and animated world.
     std::unique_ptr<games::GameEngine> marioBase(games::createGame(QStringLiteral("mario")));

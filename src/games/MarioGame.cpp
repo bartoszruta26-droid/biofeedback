@@ -212,7 +212,7 @@ void MarioGame::updateCollectibles(double deltaTime)
 {
     for (int i = m_collectibles.size() - 1; i >= 0; --i) {
         Collectible& item = m_collectibles[i];
-        item.rect.translate(-PLAYER_SPEED * deltaTime, 0.0);
+        item.rect.translate(-PLAYER_SPEED * qMax(0.5, width() / 640.0) * deltaTime, 0.0);
         item.phase += deltaTime * 4.0;
         if (item.rect.right() < 0.0) {
             m_collectibles.removeAt(i);
@@ -498,7 +498,7 @@ void MarioGame::increaseDifficulty()
     m_obstaclesToNextLevel = 12 + (m_currentLevel * 3);
     
     // Zmniejsz interwał spawnowania przeszkód
-    m_obstacleSpawnInterval = qMax(1.7, 2.6 - ((m_currentLevel - 1) * 0.08));
+    m_obstacleSpawnInterval = qMax(1.7, 2.0 - ((m_currentLevel - 1) * 0.08));
 }
 
 void MarioGame::update(double deltaTime)
@@ -529,6 +529,7 @@ void MarioGame::update(double deltaTime)
     generateObstacles(deltaTime);
     generateEnemies(deltaTime);
     updateObstacles(deltaTime);
+    if (!isRunning()) return;
     updateEnemies(deltaTime);
     if (!isRunning()) return;
     updateCollectibles(deltaTime);
@@ -772,7 +773,7 @@ bool MarioGame::checkCollision(const Player& player, const Obstacle& obstacle)
 
 bool MarioGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
     // Schmitt trigger: 30% to press, 20% to release. This avoids repeated
