@@ -53,8 +53,10 @@ int FunctionTrackGame::difficultyLevel() const { return m_difficulty; }
 
 void FunctionTrackGame::setTrackWidth(double normalizedWidth)
 {
-    if (std::isfinite(normalizedWidth))
-        m_trackWidth = qBound(0.12, normalizedWidth, 0.48);
+    if (!std::isfinite(normalizedWidth))
+        return;
+    m_trackWidth = qBound(0.12, normalizedWidth, 0.48);
+    m_sinusWidth = m_tangentWidth = m_trapezoidWidth = m_trackWidth;
     updateTarget();
 }
 

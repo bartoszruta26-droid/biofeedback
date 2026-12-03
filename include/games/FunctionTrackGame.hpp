@@ -15,7 +15,10 @@ public:
     QString gameName() const override;
     void setDifficultyLevel(int level);
     int difficultyLevel() const;
+    // Sets a baseline amplitude for all waveforms. A later per-waveform
+    // setter overrides only its corresponding waveform.
     void setTrackWidth(double normalizedWidth);
+    // Last requested common baseline, not a per-waveform override.
     double trackWidth() const;
     void setSinusWidth(double normalizedWidth);
     void setTangentWidth(double normalizedWidth);
@@ -29,6 +32,7 @@ protected:
     bool handleInput(double value) override;
 
 private:
+    friend struct FunctionTrackGameTestAccess;
     double targetAt(double x) const;
     void updateTarget();
     Mode m_mode;

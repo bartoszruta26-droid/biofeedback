@@ -1,5 +1,6 @@
 #include "games/GameFactory.hpp"
 #include "games/TanGame.hpp"
+#include "games/FunctionTrackGame.hpp"
 #include "games/SinGame.hpp"
 #include "games/ArkanoidGame.hpp"
 #include "games/FlappyBirdGame.hpp"
@@ -34,6 +35,15 @@
 #include <functional>
 
 namespace games {
+struct FunctionTrackGameTestAccess
+{
+    static double targetAtStart(FunctionTrackGame& game, double elapsed)
+    {
+        game.m_elapsed = elapsed;
+        return game.targetAt(0.0);
+    }
+};
+
 struct TanGameTestAccess
 {
     static void perfectStep(TanGame& game)
@@ -1504,6 +1514,40 @@ int main(int argc, char **argv)
         games::TanGameTestAccess::perfectStep(adaptiveTan);
     REQUIRE(adaptiveTan.getDifficultyLevel() == 2);
     adaptiveTan.stop();
+
+    // BF-105: common amplitude changes each waveform, including Mixed transitions.
+    using TrackMode = games::FunctionTrackGame::Mode;
+    const auto distanceForWidth = [](TrackMode mode, double elapsed) {
+        games::FunctionTrackGame track(mode);
+        track.resize(640, 480);
+        track.setTrackWidth(0.18);
+        const double narrow = std::abs(games::FunctionTrackGameTestAccess::targetAtStart(track, elapsed)
+                                       - track.height() * 0.5);
+        track.setTrackWidth(0.31);
+        const double wide = std::abs(games::FunctionTrackGameTestAccess::targetAtStart(track, elapsed)
+                                     - track.height() * 0.5);
+        return wide > narrow + 1.0;
+    };
+    REQUIRE(distanceForWidth(TrackMode::Cotangent, 0.0));
+    REQUIRE(distanceForWidth(TrackMode::Trapezoid, 0.0));
+    for (double phaseSeconds : {0.0, 4.0, 10.0, 14.0})
+        REQUIRE(distanceForWidth(TrackMode::Mixed, phaseSeconds));
+
+    games::FunctionTrackGame widthOverride(TrackMode::Cotangent);
+    widthOverride.resize(640, 480);
+    widthOverride.setTrackWidth(0.22);
+    const double common = games::FunctionTrackGameTestAccess::targetAtStart(widthOverride, 0.0);
+    widthOverride.setTangentWidth(0.35);
+    const double specific = games::FunctionTrackGameTestAccess::targetAtStart(widthOverride, 0.0);
+    REQUIRE(std::abs(specific - common) > 1.0);
+    widthOverride.setTrapezoidWidth(0.37);
+    widthOverride.setTrackWidth(std::numeric_limits<double>::quiet_NaN());
+    REQUIRE(games::FunctionTrackGameTestAccess::targetAtStart(widthOverride, 0.0) == specific);
+    REQUIRE(std::abs(widthOverride.trackWidth() - 0.22) < 1e-9);
+    widthOverride.setTrackWidth(1.0);
+    REQUIRE(std::abs(widthOverride.trackWidth() - 0.48) < 1e-9);
+    widthOverride.setTrackWidth(0.0);
+    REQUIRE(std::abs(widthOverride.trackWidth() - 0.12) < 1e-9);
 
     REQUIRE(games::createGame(QStringLiteral("unknown-game")) == nullptr);
     return 0;
