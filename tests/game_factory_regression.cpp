@@ -37,10 +37,10 @@
 namespace games {
 struct FunctionTrackGameTestAccess
 {
-    static double targetAtStart(FunctionTrackGame& game, double elapsed)
+    static double targetAt(FunctionTrackGame& game, double elapsed, double x = 0.0)
     {
         game.m_elapsed = elapsed;
-        return game.targetAt(0.0);
+        return game.targetAt(x);
     }
 };
 
@@ -1521,10 +1521,10 @@ int main(int argc, char **argv)
         games::FunctionTrackGame track(mode);
         track.resize(640, 480);
         track.setTrackWidth(0.18);
-        const double narrow = std::abs(games::FunctionTrackGameTestAccess::targetAtStart(track, elapsed)
+        const double narrow = std::abs(games::FunctionTrackGameTestAccess::targetAt(track, elapsed)
                                        - track.height() * 0.5);
         track.setTrackWidth(0.31);
-        const double wide = std::abs(games::FunctionTrackGameTestAccess::targetAtStart(track, elapsed)
+        const double wide = std::abs(games::FunctionTrackGameTestAccess::targetAt(track, elapsed)
                                      - track.height() * 0.5);
         return wide > narrow + 1.0;
     };
@@ -1533,16 +1533,32 @@ int main(int argc, char **argv)
     for (double phaseSeconds : {0.0, 4.0, 10.0, 14.0})
         REQUIRE(distanceForWidth(TrackMode::Mixed, phaseSeconds));
 
+    // BF-104: even the largest configured amplitude stays in the drawable rows.
+    const auto targetStaysVisible = [](TrackMode mode, double elapsed) {
+        games::FunctionTrackGame track(mode);
+        track.resize(640, 480);
+        track.setTrackWidth(0.48);
+        for (int x = 0; x <= track.width(); x += 5) {
+            const double y = games::FunctionTrackGameTestAccess::targetAt(track, elapsed, x);
+            if (!(y >= 0.0 && y < track.height()))
+                return false;
+        }
+        return true;
+    };
+    REQUIRE(targetStaysVisible(TrackMode::Cotangent, 0.0));
+    REQUIRE(targetStaysVisible(TrackMode::Mixed, 7.0));
+    REQUIRE(targetStaysVisible(TrackMode::Mixed, 9.0));
+
     games::FunctionTrackGame widthOverride(TrackMode::Cotangent);
     widthOverride.resize(640, 480);
     widthOverride.setTrackWidth(0.22);
-    const double common = games::FunctionTrackGameTestAccess::targetAtStart(widthOverride, 0.0);
+    const double common = games::FunctionTrackGameTestAccess::targetAt(widthOverride, 0.0);
     widthOverride.setTangentWidth(0.35);
-    const double specific = games::FunctionTrackGameTestAccess::targetAtStart(widthOverride, 0.0);
+    const double specific = games::FunctionTrackGameTestAccess::targetAt(widthOverride, 0.0);
     REQUIRE(std::abs(specific - common) > 1.0);
     widthOverride.setTrapezoidWidth(0.37);
     widthOverride.setTrackWidth(std::numeric_limits<double>::quiet_NaN());
-    REQUIRE(games::FunctionTrackGameTestAccess::targetAtStart(widthOverride, 0.0) == specific);
+    REQUIRE(games::FunctionTrackGameTestAccess::targetAt(widthOverride, 0.0) == specific);
     REQUIRE(std::abs(widthOverride.trackWidth() - 0.22) < 1e-9);
     widthOverride.setTrackWidth(1.0);
     REQUIRE(std::abs(widthOverride.trackWidth() - 0.48) < 1e-9);

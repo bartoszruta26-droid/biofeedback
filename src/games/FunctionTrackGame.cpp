@@ -165,7 +165,9 @@ double FunctionTrackGame::targetAt(double x) const
         }
     }
     const double amplitude = h * selectedWidth;
-    return h * 0.5 - value * amplitude;
+    // At the highest amplitude, tangent-like shapes can overshoot the plot.
+    // Use the same on-screen target for drawing and scoring.
+    return qBound(0.0, h * 0.5 - value * amplitude, h - 1.0);
 }
 
 void FunctionTrackGame::updateTarget()
