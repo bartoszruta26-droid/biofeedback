@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "9b839ee6a5f3ec1b1b9809db3af8429405463ace",
-  "checkpointRevision": 3,
+  "head": "7ecb14a9085d5a01ff39020c9853c21a0294a2c8",
+  "checkpointRevision": 4,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -87,17 +87,18 @@
     },
     {
       "id": "BF-246-verify",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Exact-head required CI green",
         "Remaining functional checks and merge readiness reviewed"
       ],
       "evidence": [
-        "PR #296 head bda805af6379db72b5adc9af002a932aba1325f7: CI 1/3; combined BF-247 regression pending"
+        "PR #296 tested head b40130f461f58b28c4f6eb45499cd6e325ff7ada: CI 3/3; CTest 35/35; json_resource_repository_regression passed",
+        "Merged 7ecb14a9085d5a01ff39020c9853c21a0294a2c8; source re-read verified. Directory enumeration and Windows ACL remain unvalidated."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-246:verify",
-      "commitSha": "bda805af6379db72b5adc9af002a932aba1325f7",
+      "commitSha": "7ecb14a9085d5a01ff39020c9853c21a0294a2c8",
       "priority": 95
     },
     {
@@ -109,10 +110,10 @@
         "Remaining functional checks and merge readiness reviewed"
       ],
       "evidence": [
-        "PR #297 head 319bcc7c99f38ad3dbe7ad3b20c65e2424aa04fc: CI 3/3; dynamic GUI validation pending"
+        "PR #297 head 58ffc347107ab3dd3acb04f731aad1d052ac10cf: CI 3/3; dynamic GUI validation pending"
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-072-073:verify",
-      "commitSha": "319bcc7c99f38ad3dbe7ad3b20c65e2424aa04fc",
+      "commitSha": "58ffc347107ab3dd3acb04f731aad1d052ac10cf",
       "priority": 95
     },
     {
@@ -187,27 +188,34 @@
     },
     {
       "id": "BF-248-repair",
-      "state": "READY",
+      "state": "VERIFY",
       "dependsOn": [],
       "acceptance": [
         "Implement audit-scoped correction and regression",
         "Verify exact-head CI before merge"
       ],
-      "evidence": [],
+      "evidence": [
+        "PR #301 test head 12827c311b2af555bd3a2ed0a9a58a8be8b7891c: RED 34/35; json_resource_repository_regression aborted",
+        "Fix 872cf9ee6a2161162be670db4fb3f568af7561d3; integrated BF-246 at b448c380156ff1392bdb3f5791c08094fb09e465; exact-head CI pending"
+      ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-248:repair",
-      "priority": 90
+      "priority": 90,
+      "commitSha": "b448c380156ff1392bdb3f5791c08094fb09e465"
     },
     {
       "id": "BF-233-repair",
-      "state": "READY",
+      "state": "VERIFY",
       "dependsOn": [],
       "acceptance": [
         "Implement audit-scoped correction and regression",
         "Verify exact-head CI before merge"
       ],
-      "evidence": [],
+      "evidence": [
+        "PR #302 test-first 506da706ba471ceb8d6cfd0950314580146e5fcf; RED CI pending; no production implementation yet"
+      ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-233:repair",
-      "priority": 90
+      "priority": 90,
+      "commitSha": "506da706ba471ceb8d6cfd0950314580146e5fcf"
     },
     {
       "id": "BF-025-repair",
