@@ -4,12 +4,26 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <new>
 #include <stdexcept>
 #include <cmath>
 #include <cstdint>
 #include <vector>
 
 using namespace biofeedback::training;
+
+// Isolated executable: fail exactly the next ordinary allocation in this thread.
+namespace { thread_local bool failNextAllocation = false; }
+void* operator new(std::size_t size) {
+    if (failNextAllocation) {
+        failNextAllocation = false;
+        throw std::bad_alloc();
+    }
+    if (void* p = std::malloc(size ? size : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 int main() {
     RepetitionDetector detector({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
@@ -180,6 +194,26 @@ int main() {
     assert(std::abs(summary.averageDurationMs - 400.0) < 1e-9);
     assert(std::abs(summary.targetAchievementPercent - (200.0 / 3.0)) < 1e-9);
     assert(summary.peakForceCoefficientOfVariationPercent > 0.0);
+
+    // BF-094: restoring a valid nonempty snapshot must not terminate the
+    // process when allocating its sample buffer fails, nor change old state.
+    RepetitionDetector allocationGuard({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
+    const auto beforeAllocationFailure = allocationGuard.snapshot();
+    failNextAllocation = true;
+    const bool restoredWithoutMemory = allocationGuard.restore(snapshot);
+    const bool allocationWasAttempted = !failNextAllocation;
+    failNextAllocation = false;
+    const auto afterAllocationFailure = allocationGuard.snapshot();
+    if (!allocationWasAttempted || restoredWithoutMemory ||
+        afterAllocationFailure.active != beforeAllocationFailure.active ||
+        afterAllocationFailure.waitingForRelease != beforeAllocationFailure.waitingForRelease ||
+        afterAllocationFailure.lastTimestampMs != beforeAllocationFailure.lastTimestampMs ||
+        afterAllocationFailure.sampleCount != beforeAllocationFailure.sampleCount ||
+        !afterAllocationFailure.samples.empty()) {
+        std::cerr << "BF-094: allocation failure was not handled transactionally\n";
+        return 1;
+    }
+    if (!allocationGuard.restore(snapshot) || !allocationGuard.isActive()) return 1;
 
     return 0;
 }
