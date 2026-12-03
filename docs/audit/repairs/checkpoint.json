@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "ff6be618368bba152571eceb57960c1c221875ed",
-  "checkpointRevision": 6,
+  "head": "36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4",
+  "checkpointRevision": 7,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -103,7 +103,7 @@
     },
     {
       "id": "BF-072-073-verify",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Exact-head required CI green",
@@ -111,10 +111,11 @@
       ],
       "evidence": [
         "PR #297 head 58ffc347107ab3dd3acb04f731aad1d052ac10cf: CI 3/3; dynamic GUI validation pending",
-        "PR #297 added executable offscreen resume/interruption regression with synthetic PTY; exact-SHA re-read confirmed; current CI 1/3, others pending."
+        "PR #297 added executable offscreen resume/interruption regression with synthetic PTY; exact-SHA re-read confirmed; current CI 1/3, others pending.",
+        "PR #297 head 52d7b8e68594f96aae26c9876af1ac79925d33a8 CI 3/3 on current main ff6be618368bba152571eceb57960c1c221875ed; Desktop run 47049536548 job 144057656471: training_tab_process_restart_regression passed, 35/35 CTest. Merged 36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4; source and dynamic regression re-read verified. External profile invalidation and clinical/hardware remain open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-072-073:verify",
-      "commitSha": "52d7b8e68594f96aae26c9876af1ac79925d33a8",
+      "commitSha": "36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4",
       "priority": 95
     },
     {
@@ -217,7 +218,8 @@
       ],
       "evidence": [
         "PR #302 test-first 506da706ba471ceb8d6cfd0950314580146e5fcf; RED CI pending; no production implementation yet",
-        "RED confirmed on 506da706ba471ceb8d6cfd0950314580146e5fcf, core CI 47044340982, data_manager_regression failed: exercise catalog must follow configured encryption policy. Fix 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd re-read verified; exact-head GREEN pending."
+        "RED confirmed on 506da706ba471ceb8d6cfd0950314580146e5fcf, core CI 47044340982, data_manager_regression failed: exercise catalog must follow configured encryption policy. Fix 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd re-read verified; exact-head GREEN pending.",
+        "GREEN Desktop run 47049333268 job 144056971353: data_manager_regression passed, 35/35 CTest on head 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd; privacy passed, security pending at observation."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-233:repair",
       "priority": 90,
