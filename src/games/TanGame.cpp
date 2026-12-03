@@ -78,7 +78,7 @@ QString TanGame::gameName() const
 
 void TanGame::initialize()
 {
-    setDifficultyLevel(1);
+    applyDifficultyLevel(m_configuredDifficultyLevel);
     m_currentForce = 0.0;
     m_targetY = height() * 0.5;
     m_cursorY = height() * 0.5;
@@ -112,7 +112,14 @@ void TanGame::updateSpatialFrequency()
 
 void TanGame::setDifficultyLevel(int level)
 {
-    m_difficultyLevel = qBound(1, level, 5);
+    // Keep an explicit selection as the next session's starting level.
+    m_configuredDifficultyLevel = qBound(1, level, 5);
+    applyDifficultyLevel(m_configuredDifficultyLevel);
+}
+
+void TanGame::applyDifficultyLevel(int level)
+{
+    m_difficultyLevel = level;
     const double scaleY = qMax(0.5, height() / 480.0);
     const double toleranceRatio = 0.25 - (m_difficultyLevel - 1) * 0.012;
     m_tolerance = qBound(40.0 * scaleY,
@@ -196,9 +203,9 @@ void TanGame::updateAutomaticDifficulty(double deltaTime)
         return;
     const double ratio = m_accuracyWindowHitSeconds / m_accuracyWindowSeconds;
     if (ratio >= 0.90 && m_difficultyLevel < 5)
-        setDifficultyLevel(m_difficultyLevel + 1);
+        applyDifficultyLevel(m_difficultyLevel + 1);
     else if (ratio < 0.35 && m_difficultyLevel > 1)
-        setDifficultyLevel(m_difficultyLevel - 1);
+        applyDifficultyLevel(m_difficultyLevel - 1);
     m_accuracyWindowSeconds = 0.0;
     m_accuracyWindowHitSeconds = 0.0;
 }

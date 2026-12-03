@@ -47,6 +47,7 @@ private:
     friend struct TanGameTestAccess;
     void calculateTargetY(double x);
     void updateSpatialFrequency();
+    void applyDifficultyLevel(int level);
     void updateAutomaticDifficulty(double deltaTime);
     QColor getDifficultyColor() const;
 
@@ -65,6 +66,7 @@ private:
     bool m_nearAsymptote;
 
     int m_difficultyLevel;
+    int m_configuredDifficultyLevel{1};
     double m_scrollSpeed;
     double m_tolerance;
     double m_frequency;

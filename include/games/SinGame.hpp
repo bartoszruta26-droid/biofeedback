@@ -68,6 +68,7 @@ private:
     bool m_isHit;
 
     int m_difficultyLevel;
+    int m_configuredDifficultyLevel{1};
     double m_scrollSpeed;        // Wave scroll speed in pixels per second
     double m_tolerance;          // Target-band half-width in pixels
     double m_frequency;          // Wave spatial frequency, radians per pixel
@@ -97,6 +98,7 @@ private:
     void normalizeForceValue(double rawValue);
     double waveformValue(double phase) const;
     void refreshGeometryParameters();
+    void applyDifficultyLevel(int level);
     void updateAutomaticDifficulty(double deltaTime);
 };
 
