@@ -17,6 +17,8 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'resources/**'
+      - 'config/**'
+      - 'data/**'
       - 'packaging/**'
       - 'docs/**'
       - '.github/workflows/desktop-gui-build.yml'
