@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "repository": "bartoszruta26-droid/biofeedback",
+  "branch": "sync/autopilot-bf122-mario-state",
+  "head": "43dfd9232e63a946f1efbb8158947effbaf22a5f",
+  "checkpointRevision": 1,
+  "timeBudget": {
+    "startedAt": "2026-12-03T23:24:00Z",
+    "deadlineAt": "2026-12-03T23:54:00Z",
+    "lastObservedAt": "2026-12-03T23:43:43Z"
+  },
+  "tasks": [
+    {
+      "id": "BF-122",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 43dfd9232e63a946f1efbb8158947effbaf22a5f; Input guard, spawn interval, collectible scroll, collision-aware scoring, stop on fatal obstacle, stable render identity.",
+        "Linux desktop GUI build run 47228079480 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success",
+        "security-regression run 47228079520 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf122-mario-state:BF-122:repair",
+      "commitSha": "43dfd9232e63a946f1efbb8158947effbaf22a5f"
+    },
+    {
+      "id": "BF-123",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 43dfd9232e63a946f1efbb8158947effbaf22a5f; Input guard, spawn interval, collectible scroll, collision-aware scoring, stop on fatal obstacle, stable render identity.",
+        "Linux desktop GUI build run 47228079480 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success",
+        "security-regression run 47228079520 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf122-mario-state:BF-123:repair",
+      "commitSha": "43dfd9232e63a946f1efbb8158947effbaf22a5f"
+    },
+    {
+      "id": "BF-124",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 43dfd9232e63a946f1efbb8158947effbaf22a5f; Input guard, spawn interval, collectible scroll, collision-aware scoring, stop on fatal obstacle, stable render identity.",
+        "Linux desktop GUI build run 47228079480 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success",
+        "security-regression run 47228079520 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf122-mario-state:BF-124:repair",
+      "commitSha": "43dfd9232e63a946f1efbb8158947effbaf22a5f"
+    },
+    {
+      "id": "BF-125",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 43dfd9232e63a946f1efbb8158947effbaf22a5f; Input guard, spawn interval, collectible scroll, collision-aware scoring, stop on fatal obstacle, stable render identity.",
+        "Linux desktop GUI build run 47228079480 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success",
+        "security-regression run 47228079520 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf122-mario-state:BF-125:repair",
+      "commitSha": "43dfd9232e63a946f1efbb8158947effbaf22a5f"
+    },
+    {
+      "id": "BF-126",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 43dfd9232e63a946f1efbb8158947effbaf22a5f; Input guard, spawn interval, collectible scroll, collision-aware scoring, stop on fatal obstacle, stable render identity.",
+        "Linux desktop GUI build run 47228079480 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success",
+        "security-regression run 47228079520 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf122-mario-state:BF-126:repair",
+      "commitSha": "43dfd9232e63a946f1efbb8158947effbaf22a5f"
+    },
+    {
+      "id": "BF-127-Mario",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 43dfd9232e63a946f1efbb8158947effbaf22a5f; Input guard, spawn interval, collectible scroll, collision-aware scoring, stop on fatal obstacle, stable render identity.",
+        "Linux desktop GUI build run 47228079480 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success",
+        "security-regression run 47228079520 on 43dfd9232e63a946f1efbb8158947effbaf22a5f: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf122-mario-state:BF-127-Mario:repair",
+      "commitSha": "43dfd9232e63a946f1efbb8158947effbaf22a5f"
+    }
+  ]
+}

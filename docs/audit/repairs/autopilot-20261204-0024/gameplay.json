@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "repository": "bartoszruta26-droid/biofeedback",
+  "branch": "sync/autopilot-bf110-gameplay-contracts",
+  "head": "3511a06eee34716caab58de558b8aac4cdb7ca8a",
+  "checkpointRevision": 1,
+  "timeBudget": {
+    "startedAt": "2026-12-03T23:24:00Z",
+    "deadlineAt": "2026-12-03T23:54:00Z",
+    "lastObservedAt": "2026-12-03T23:43:43Z"
+  },
+  "tasks": [
+    {
+      "id": "BF-110",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 3511a06eee34716caab58de558b8aac4cdb7ca8a; Preserve Pong match, Archer contact score, CarRace boost distance, simulated position consistency.",
+        "security-regression run 47228766294 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: in_progress",
+        "Linux desktop GUI build run 47228766295 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf110-gameplay-contracts:BF-110:repair",
+      "commitSha": "3511a06eee34716caab58de558b8aac4cdb7ca8a"
+    },
+    {
+      "id": "BF-132",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 3511a06eee34716caab58de558b8aac4cdb7ca8a; Preserve Pong match, Archer contact score, CarRace boost distance, simulated position consistency.",
+        "security-regression run 47228766294 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: in_progress",
+        "Linux desktop GUI build run 47228766295 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf110-gameplay-contracts:BF-132:repair",
+      "commitSha": "3511a06eee34716caab58de558b8aac4cdb7ca8a"
+    },
+    {
+      "id": "BF-137",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 3511a06eee34716caab58de558b8aac4cdb7ca8a; Preserve Pong match, Archer contact score, CarRace boost distance, simulated position consistency.",
+        "security-regression run 47228766294 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: in_progress",
+        "Linux desktop GUI build run 47228766295 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf110-gameplay-contracts:BF-137:repair",
+      "commitSha": "3511a06eee34716caab58de558b8aac4cdb7ca8a"
+    },
+    {
+      "id": "BF-139",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful"
+      ],
+      "evidence": [
+        "Exact-head 3511a06eee34716caab58de558b8aac4cdb7ca8a; Preserve Pong match, Archer contact score, CarRace boost distance, simulated position consistency.",
+        "security-regression run 47228766294 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: in_progress",
+        "Linux desktop GUI build run 47228766295 on 3511a06eee34716caab58de558b8aac4cdb7ca8a: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf110-gameplay-contracts:BF-139:repair",
+      "commitSha": "3511a06eee34716caab58de558b8aac4cdb7ca8a"
+    }
+  ]
+}

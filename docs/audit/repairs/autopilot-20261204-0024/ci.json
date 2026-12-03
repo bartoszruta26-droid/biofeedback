@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "bartoszruta26-droid/biofeedback",
+  "branch": "sync/autopilot-bf203-ci-paths",
+  "head": "6db36ed92d7e460fa602b6621ce06747f9f86e50",
+  "checkpointRevision": 1,
+  "timeBudget": {
+    "startedAt": "2026-12-03T23:24:00Z",
+    "deadlineAt": "2026-12-03T23:54:00Z",
+    "lastObservedAt": "2026-12-03T23:43:43Z"
+  },
+  "tasks": [
+    {
+      "id": "BF-203",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful; pull_request trigger behavior verified"
+      ],
+      "evidence": [
+        "Exact-head 6db36ed92d7e460fa602b6621ce06747f9f86e50; Desktop config/data and Pico shared-header pull_request paths; static re-read verified. No actual PR event triggered.",
+        "Linux desktop GUI build run 47229205004 on 6db36ed92d7e460fa602b6621ce06747f9f86e50: success",
+        "security-regression run 47229204955 on 6db36ed92d7e460fa602b6621ce06747f9f86e50: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf203-ci-paths:BF-203:repair",
+      "commitSha": "6db36ed92d7e460fa602b6621ce06747f9f86e50"
+    },
+    {
+      "id": "BF-204",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head source and regression changes re-read",
+        "Required exact-head CI successful; pull_request trigger behavior verified"
+      ],
+      "evidence": [
+        "Exact-head 6db36ed92d7e460fa602b6621ce06747f9f86e50; Desktop config/data and Pico shared-header pull_request paths; static re-read verified. No actual PR event triggered.",
+        "Linux desktop GUI build run 47229205004 on 6db36ed92d7e460fa602b6621ce06747f9f86e50: success",
+        "security-regression run 47229204955 on 6db36ed92d7e460fa602b6621ce06747f9f86e50: success"
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf203-ci-paths:BF-204:repair",
+      "commitSha": "6db36ed92d7e460fa602b6621ce06747f9f86e50"
+    }
+  ]
+}
