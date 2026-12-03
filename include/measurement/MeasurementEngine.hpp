@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <condition_variable>
@@ -88,6 +89,10 @@ public:
     void unsubscribe(CallbackToken token);
     std::vector<MeasurementSample> history() const;
     void clearHistory();
+    // Lifetime aggregate only: no exception strings, subscriber identities or samples.
+    std::uint64_t subscriberFailureCount() const noexcept {
+        return m_subscriberFailureCount.load(std::memory_order_relaxed);
+    }
 
     static bool normalizeUnit(const std::string& inputUnit,
                               std::string& canonicalUnit,
@@ -114,6 +119,7 @@ private:
     // Protected by m_ingestMutex; callbacks never run while holding it.
     std::deque<Publication> m_publications;
     bool m_dispatching{false};
+    std::atomic<std::uint64_t> m_subscriberFailureCount{0};
     void drainPublications();
     void publish(const Publication& publication);
     std::map<CallbackToken, std::shared_ptr<CallbackEntry>> m_callbacks;

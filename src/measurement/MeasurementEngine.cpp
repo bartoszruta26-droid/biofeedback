@@ -205,7 +205,15 @@ void MeasurementEngine::publish(const Publication& publication) {
         }
         CallbackFrame frame{entry.get(), activeCallback};
         activeCallback = &frame;
-        try { entry->callback(publication.sample); } catch (...) { /* Subscriber errors do not stop acquisition. */ }
+        try {
+            entry->callback(publication.sample);
+        } catch (...) {
+            // Ordered publication has one dispatch owner. The relaxed atomic
+            // permits concurrent diagnostic reads without copying clinical data.
+            const auto failures = m_subscriberFailureCount.load(std::memory_order_relaxed);
+            if (failures != std::numeric_limits<std::uint64_t>::max())
+                m_subscriberFailureCount.store(failures + 1, std::memory_order_relaxed);
+        }
         activeCallback = frame.previous;
         bool retire = false;
         {
