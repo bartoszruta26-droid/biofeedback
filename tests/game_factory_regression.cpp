@@ -96,6 +96,50 @@ struct MarioGameTestAccess
         return start - game.m_collectibles.first().rect.left() -
             (game.worldScrollDistance() - previousWorld);
     }
+    static bool interpolatesByIdentity(MarioGame& game)
+    {
+        const auto prepare = [](auto& current, auto& previous, auto sample) {
+            auto removed = sample;
+            removed.renderId = 1;
+            removed.rect = QRectF(10.0, 20.0, 10.0, 10.0);
+            auto survivor = sample;
+            survivor.renderId = 2;
+            survivor.rect = QRectF(100.0, 120.0, 10.0, 10.0);
+            previous = {removed, survivor};
+            survivor.rect = QRectF(90.0, 110.0, 10.0, 10.0);
+            auto created = sample;
+            created.renderId = 3;
+            created.rect = QRectF(200.0, 220.0, 10.0, 10.0);
+            current = {survivor, created};
+        };
+        prepare(game.m_obstacles, game.m_previousObstacles, MarioGame::Obstacle{});
+        prepare(game.m_enemies, game.m_previousEnemies, MarioGame::Enemy{});
+        prepare(game.m_collectibles, game.m_previousCollectibles, MarioGame::Collectible{});
+        game.interpolateMovingRects(0.5);
+        const auto correct = [](const auto& items) {
+            return items[0].rect == QRectF(95.0, 115.0, 10.0, 10.0) &&
+                   items[1].rect == QRectF(200.0, 220.0, 10.0, 10.0);
+        };
+        return correct(game.m_obstacles) && correct(game.m_enemies) &&
+               correct(game.m_collectibles);
+    }
+    static bool spawnedObjectsHaveIdentity(MarioGame& game)
+    {
+        game.generateObstacles(2.0);
+        game.generateEnemies(4.0);
+        if (game.m_obstacles.isEmpty() || game.m_enemies.isEmpty())
+            return false;
+        QVector<quint64> ids;
+        const auto check = [&ids](const auto& objects) {
+            for (const auto& object : objects) {
+                if (object.renderId == 0 || ids.contains(object.renderId))
+                    return false;
+                ids.append(object.renderId);
+            }
+            return true;
+        };
+        return check(game.m_obstacles) && check(game.m_enemies) && check(game.m_collectibles);
+    }
     static bool cleanPassScoring(MarioGame& game)
     {
         const int initialScore = game.getScore();
@@ -718,6 +762,10 @@ int main(int argc, char **argv)
             game.start();
             REQUIRE(std::abs(games::MarioGameTestAccess::collectibleTravel(game)) < 1e-9);
         }
+        game.stop();
+        game.start();
+        REQUIRE(games::MarioGameTestAccess::spawnedObjectsHaveIdentity(game));
+        REQUIRE(games::MarioGameTestAccess::interpolatesByIdentity(game));
         game.stop();
         game.start();
         REQUIRE(games::MarioGameTestAccess::cleanPassScoring(game));

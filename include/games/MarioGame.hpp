@@ -7,6 +7,7 @@
 #include <QVector>
 #include <QRectF>
 #include <QRandomGenerator>
+#include <QtGlobal>
 #include <memory>
 
 class QResizeEvent;
@@ -94,6 +95,7 @@ private:
         enum Type { SPIKE, PIPE, PLATFORM, GAP } type;  // Typ przeszkody
         bool passed;           // Czy gracz minął przeszkodę
         bool collided = false;  // Kontakt z przeszkodą wyklucza premię za czyste minięcie.
+        quint64 renderId = 0;
     };
 
     /**
@@ -104,12 +106,14 @@ private:
         enum Type { GOOMBA, PIRANHA_PLANT } type;
         double phase;
         bool alive;
+        quint64 renderId = 0;
     };
 
     struct Collectible {
         QRectF rect;
         enum Type { COIN, STAR } type;
         double phase;
+        quint64 renderId = 0;
     };
 
     struct Cloud {
@@ -130,6 +134,7 @@ private:
     // Aktualizacja przeszkód
     void updateObstacles(double deltaTime);
     void updateCollectibles(double deltaTime);
+    void interpolateMovingRects(double alpha);
     void generateEnemies(double deltaTime);
     void updateEnemies(double deltaTime);
     void renderEnemies(QPainter& painter);
@@ -196,6 +201,7 @@ private:
     QVector<Cloud> m_previousClouds;
     QVector<Collectible> m_collectibles;
     QVector<Enemy> m_enemies;
+    quint64 m_nextRenderId = 1;
     double m_enemySpawnTimer = 0.0;
     QVector<Cloud> m_clouds;
     double m_worldDistance = 0.0;

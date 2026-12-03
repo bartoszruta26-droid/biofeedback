@@ -4,6 +4,7 @@
 #include <QResizeEvent>
 #include <QPolygonF>
 #include <cmath>
+#include <algorithm>
 
 namespace games {
 
@@ -88,6 +89,7 @@ void MarioGame::generateEnemies(double deltaTime)
     while (m_enemySpawnTimer >= interval) {
         m_enemySpawnTimer -= interval;
         Enemy enemy;
+        enemy.renderId = m_nextRenderId++;
         enemy.type = Enemy::GOOMBA;
         enemy.rect = QRectF(width() + 12.0, groundY - 29.0, 29.0, 29.0);
         enemy.phase = QRandomGenerator::global()->generateDouble() * 6.283185307179586;
@@ -476,6 +478,7 @@ void MarioGame::resetLevel()
     m_obstacles.clear();
     m_collectibles.clear();
     m_enemies.clear();
+    m_nextRenderId = 1;
     m_worldDistance = 0.0;
     m_animationTime = 0.0;
     m_enemySpawnTimer = 0.0;
@@ -645,6 +648,7 @@ void MarioGame::generateObstacles(double deltaTime)
         m_timeSinceLastObstacle -= m_obstacleSpawnInterval;
         
         Obstacle obstacle;
+        obstacle.renderId = m_nextRenderId++;
         obstacle.passed = false;
         
         // Losowanie typu przeszkody z uwzględnieniem poziomu trudności
@@ -683,6 +687,7 @@ void MarioGame::generateObstacles(double deltaTime)
         m_obstacles.append(obstacle);
         if (obstacle.type == Obstacle::PIPE && QRandomGenerator::global()->bounded(100) < 38) {
             Enemy plant;
+            plant.renderId = m_nextRenderId++;
             plant.type = Enemy::PIRANHA_PLANT;
             plant.rect = QRectF(obstacle.rect.center().x() - 13.0, obstacle.rect.top() - 42.0,
                                 26.0, 42.0);
@@ -697,6 +702,7 @@ void MarioGame::generateObstacles(double deltaTime)
             for (int coin = 0; coin < coinCount; ++coin) {
                 const double arc = std::sin((coin + 1) * 3.14159265358979323846 / (coinCount + 1));
                 Collectible item;
+                item.renderId = m_nextRenderId++;
                 item.type = Collectible::COIN;
                 item.rect = QRectF(width() + 35.0 + coin * 30.0,
                                    groundY - 48.0 - arc * 62.0, 18.0, 18.0);
@@ -706,6 +712,7 @@ void MarioGame::generateObstacles(double deltaTime)
         }
         if (QRandomGenerator::global()->bounded(100) < 8) {
             Collectible star;
+            star.renderId = m_nextRenderId++;
             star.type = Collectible::STAR;
             star.rect = QRectF(width() + 150.0, groundY - 112.0, 24.0, 24.0);
             star.phase = QRandomGenerator::global()->generateDouble() * 6.283185307179586;
@@ -807,6 +814,33 @@ bool MarioGame::handleInput(double value)
     return m_sensorPressed && m_player.isCharging;
 }
 
+void MarioGame::interpolateMovingRects(double alpha)
+{
+    // Match the same object, not the same index: a removal and a spawn can
+    // leave the vector size unchanged while replacing an object.
+    const auto interpolateRects = [alpha](auto& current, const auto& previous) {
+        for (auto& object : current) {
+            if (object.renderId == 0)
+                continue;
+            const auto prior = std::find_if(previous.cbegin(), previous.cend(),
+                [&object](const auto& candidate) {
+                    return candidate.renderId == object.renderId;
+                });
+            if (prior == previous.cend())
+                continue; // Newly spawned object: no earlier position.
+            const QRectF now = object.rect;
+            const QRectF before = prior->rect;
+            object.rect = QRectF(
+                before.x() + (now.x() - before.x()) * alpha,
+                before.y() + (now.y() - before.y()) * alpha,
+                now.width(), now.height());
+        }
+    };
+    interpolateRects(m_obstacles, m_previousObstacles);
+    interpolateRects(m_enemies, m_previousEnemies);
+    interpolateRects(m_collectibles, m_previousCollectibles);
+}
+
 void MarioGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
@@ -824,21 +858,7 @@ void MarioGame::renderInterpolated(QPainter& painter, double alpha)
     m_worldDistance = m_previousWorldDistance +
         (currentWorldDistance - m_previousWorldDistance) * alpha;
 
-    const auto interpolateRects = [alpha](auto& current, const auto& previous) {
-        if (current.size() != previous.size())
-            return;
-        for (int i = 0; i < current.size(); ++i) {
-            const QRectF now = current[i].rect;
-            const QRectF before = previous[i].rect;
-            current[i].rect = QRectF(
-                before.x() + (now.x() - before.x()) * alpha,
-                before.y() + (now.y() - before.y()) * alpha,
-                now.width(), now.height());
-        }
-    };
-    interpolateRects(m_obstacles, m_previousObstacles);
-    interpolateRects(m_enemies, m_previousEnemies);
-    interpolateRects(m_collectibles, m_previousCollectibles);
+    interpolateMovingRects(alpha);
     for (int i = 0; i < m_clouds.size() && i < m_previousClouds.size(); ++i) {
         m_clouds[i].pos = m_previousClouds[i].pos +
             (currentClouds[i].pos - m_previousClouds[i].pos) * alpha;
