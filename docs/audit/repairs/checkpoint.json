@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "e290606c5757fcbafcf8302229322328ccf3bae8",
-  "checkpointRevision": 23,
+  "checkpointRevision": 24,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -152,7 +152,7 @@
     },
     {
       "id": "BF-033-repair",
-      "state": "READY",
+      "state": "VERIFY",
       "dependsOn": [
         "BF-032-merge"
       ],
@@ -160,9 +160,12 @@
         "Implement audit-scoped correction and regression",
         "Verify exact-head CI before merge"
       ],
-      "evidence": [],
+      "evidence": [
+        "PR #311 test-first; exact SHA readback verified. Hold first callback, require second sample commit independently and no overtaking before release. RED pending; BF-032 concurrent admission tests need explicit contract review before implementation."
+      ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-033:repair",
-      "priority": 90
+      "priority": 90,
+      "commitSha": "ca9babb52ea90fbf8197449aca64faa5ee253c9c"
     },
     {
       "id": "BF-030-repair",
