@@ -418,9 +418,10 @@
       const status = await api.getStatus();
       const label = status && status.status ? String(status.status) : "API dostępne";
       apiStatus.textContent = label;
-      apiStatus.classList.remove("status-pending");
-      apiStatus.classList.add("status-ok");
-      document.getElementById("apiSummary").textContent = "API dostępne";
+      const ready = status?.status === "ready" && status?.shared_data_ready === true;
+      apiStatus.classList.toggle("status-pending", !ready);
+      apiStatus.classList.toggle("status-ok", ready);
+      document.getElementById("apiSummary").textContent = ready ? "API dostępne" : "API: magazyn danych niedostępny";
       document.getElementById("apiSummaryDetail").textContent = label;
     } catch (error) {
       apiStatus.textContent = error.status ? "Błąd HTTP " + error.status : "API nieosiągalne";

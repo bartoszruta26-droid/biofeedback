@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "api/ApiVersion.hpp"
 #include "core/Authentication.hpp"
 #include "core/RuntimePaths.hpp"
 
@@ -277,6 +278,15 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
             return;
         }
 
+        // Liveness remains independent of the shared data store. Readiness
+        // is deliberately limited to shared-resource availability.
+        if (method == "GET" && path == "/readyz") {
+            const bool ready = m_resources && m_resources->isReady();
+            sendJson(socket, ready ? 200 : 503,
+                     QJsonDocument(QJsonObject{{"ready", ready}}).toJson(QJsonDocument::Compact));
+            return;
+        }
+
         if (method == "GET" && path == "/api/v1/status") {
             QJsonArray capabilities;
             capabilities.append(QStringLiteral("health"));
@@ -301,8 +311,8 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
             if (sharedDataReady) capabilities.append(QStringLiteral("shared_resource_crud"));
             else limitations.append(QStringLiteral("shared_resource_store_unavailable"));
             const QJsonObject status{
-                {"status", QStringLiteral("ready")},
-                {"version", QStringLiteral("0.3.0")},
+                {"status", sharedDataReady ? QStringLiteral("ready") : QStringLiteral("degraded")},
+                {"version", QString::fromLatin1(kApiVersion)},
                 {"mode", QStringLiteral("shared-data-api")},
                 {"timestamp", QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
                 {"shared_data_ready", sharedDataReady},

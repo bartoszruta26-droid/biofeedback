@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "api/ApiVersion.hpp"
 #include "application/AcquisitionService.hpp"
 #include "application/DeviceService.hpp"
 #include "application/MeasurementService.hpp"
@@ -276,6 +277,33 @@ int main(int argc, char** argv) {
     const QByteArray statusResponse = transact(
         port, "GET /api/v1/status HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     assert(statusCode(statusResponse) == 200);
+    const auto readyStatus = QJsonDocument::fromJson(responseBody(statusResponse)).object();
+    assert(readyStatus.value("status").toString() == QStringLiteral("ready"));
+    assert(readyStatus.value("shared_data_ready").toBool());
+    assert(readyStatus.value("version").toString() == QString::fromLatin1(biofeedback::api::kApiVersion));
+    const QByteArray readinessRequest =
+        "GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+    const auto readyResponse = transact(port, readinessRequest);
+    assert(statusCode(readyResponse) == 200);
+    assert(QJsonDocument::fromJson(responseBody(readyResponse)).object().value("ready").toBool());
+
+    biofeedback::api::HttpApiServer degradedServer(usersPath);
+    assert(degradedServer.listen(QHostAddress::LocalHost, 0));
+    const auto degradedPort = degradedServer.serverPort();
+    const auto health = transact(degradedPort,
+        "GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    assert(statusCode(health) == 200);
+    const auto notReady = transact(degradedPort, readinessRequest);
+    assert(statusCode(notReady) == 503);
+    assert(!QJsonDocument::fromJson(responseBody(notReady)).object().value("ready").toBool(true));
+    const auto degraded = transact(degradedPort,
+        "GET /api/v1/status HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    assert(statusCode(degraded) == 200);
+    const auto degradedStatus = QJsonDocument::fromJson(responseBody(degraded)).object();
+    assert(degradedStatus.value("status").toString() == QStringLiteral("degraded"));
+    assert(!degradedStatus.value("shared_data_ready").toBool(true));
+    assert(degradedStatus.value("version") == readyStatus.value("version"));
+    degradedServer.close();
 
     server.close();
     std::cout << "api_auth_regression: PASS\n";
