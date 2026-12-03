@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "b1fecccc54e9b853d8dcc0a4ab19f2ae618e4439",
-  "checkpointRevision": 21,
+  "head": "e290606c5757fcbafcf8302229322328ccf3bae8",
+  "checkpointRevision": 22,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -309,7 +309,7 @@
     },
     {
       "id": "BF-037-repair",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Reject unsupported baud; verify actual configured rate",
@@ -318,15 +318,16 @@
       "evidence": [
         "PR #308 test-first f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07 verified exact-SHA; synthetic PTY; RED pending.",
         "PR #308 RED: test head f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07, Desktop 47099918877 job 144230661397, both expected diagnostic lines observed. Implementation and branch verified; actual POSIX baud and raw flags checked, GREEN pending.",
-        "Current PR #308 CI 3/5; Desktop and security pending at 12:01:15 UTC."
+        "Current PR #308 CI 3/5; Desktop and security pending at 12:01:15 UTC.",
+        "PR #308 exact head bedf25b53f483a503e1e5ffc5acfd9c9e4bb5ff4 CI 5/5; Desktop 47100843765 job 144233869321 serial_pty_regression passed, CTest 35/35. Merged e290606c5757fcbafcf8302229322328ccf3bae8; main and source re-read verified. Windows DCB and physical validation remain open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-037:repair",
       "priority": 90,
-      "commitSha": "bedf25b53f483a503e1e5ffc5acfd9c9e4bb5ff4"
+      "commitSha": "e290606c5757fcbafcf8302229322328ccf3bae8"
     },
     {
       "id": "BF-038-repair",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Clear inherited POSIX input, local and output processing; enforce 8N1",
@@ -335,11 +336,12 @@
       "evidence": [
         "PR #308 test-first f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07 verified exact-SHA; synthetic PTY; RED pending.",
         "PR #308 RED: test head f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07, Desktop 47099918877 job 144230661397, both expected diagnostic lines observed. Implementation and branch verified; actual POSIX baud and raw flags checked, GREEN pending.",
-        "Current PR #308 CI 3/5; Desktop and security pending at 12:01:15 UTC."
+        "Current PR #308 CI 3/5; Desktop and security pending at 12:01:15 UTC.",
+        "PR #308 exact head bedf25b53f483a503e1e5ffc5acfd9c9e4bb5ff4 CI 5/5; Desktop 47100843765 job 144233869321 serial_pty_regression passed, CTest 35/35. Merged e290606c5757fcbafcf8302229322328ccf3bae8; main and source re-read verified. Windows DCB and physical validation remain open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-038:repair",
       "priority": 90,
-      "commitSha": "bedf25b53f483a503e1e5ffc5acfd9c9e4bb5ff4"
+      "commitSha": "e290606c5757fcbafcf8302229322328ccf3bae8"
     },
     {
       "id": "BF-089-repair",
