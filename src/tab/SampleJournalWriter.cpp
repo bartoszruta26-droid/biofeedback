@@ -7,16 +7,54 @@
 
 #include <cerrno>
 #include <cstring>
+#include <cmath>
 
 #ifdef Q_OS_UNIX
 #include <fcntl.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #endif
 
 #include <algorithm>
 #include <utility>
 
 namespace tab {
+namespace {
+
+constexpr qint64 MaximumHeaderBytes = 64 * 1024;
+
+bool validJournalHeader(const QByteArray& line)
+{
+    if (line.isEmpty() || line.size() > MaximumHeaderBytes || !line.endsWith('\n'))
+        return false;
+    QJsonParseError parseError;
+    const auto document = QJsonDocument::fromJson(line, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject())
+        return false;
+    const auto header = document.object();
+    const double sequence = header.value(QStringLiteral("firstSequence")).toDouble(-1.0);
+    return header.value(QStringLiteral("recordType")).toString() == QStringLiteral("header") &&
+        header.value(QStringLiteral("schemaVersion")).toDouble(-1.0) == 1.0 &&
+        std::isfinite(sequence) && sequence >= 1.0 && std::floor(sequence) == sequence &&
+        sequence < std::ldexp(1.0, 63);
+}
+
+bool validateExistingJournal(QFile& file, QString& error)
+{
+    if (!file.seek(0) || !validJournalHeader(file.readLine(MaximumHeaderBytes + 1))) {
+        error = QStringLiteral("Existing sample journal has an invalid or oversized header");
+        return false;
+    }
+    const auto size = file.size();
+    if (size <= 0 || !file.seek(size - 1) || file.read(1) != QByteArray(1, '\n') ||
+        !file.seek(size)) {
+        error = QStringLiteral("Existing sample journal has an incomplete trailing record");
+        return false;
+    }
+    return true;
+}
+
+} // namespace
 
 SampleJournalWriter::SampleJournalWriter(std::size_t capacity)
     : m_capacity(std::max<std::size_t>(1, capacity))
@@ -260,22 +298,70 @@ bool SampleJournalWriter::writeDurably(QFile& file, const QByteArray& bytes,
 void SampleJournalWriter::run()
 {
     QFile file(m_path);
-    const bool newFile = !QFile::exists(m_path);
-    bool opened = file.open(QIODevice::WriteOnly | QIODevice::Append);
     QString error;
+    bool newFile = false;
+    bool opened = false;
 
-    if (!opened) {
-        error = file.errorString();
-    } else if (newFile) {
-        // Restrict access before the first patient-linked byte is written.
-        if (!QFile::setPermissions(m_path,
-                                   QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+#ifdef Q_OS_UNIX
+    // Open the actual file descriptor without following a final-component
+    // symlink. Nonblocking avoids waiting on a hostile special file; fstat
+    // below restricts the descriptor to a private regular file.
+    const QByteArray encodedPath = QFile::encodeName(m_path);
+    const int flags = O_RDWR | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK;
+    int fd = ::open(encodedPath.constData(), flags);
+    if (fd < 0 && errno == ENOENT) {
+        if (!validJournalHeader(m_headerLine)) {
+            error = QStringLiteral("New sample journal requires a valid bounded header");
+        } else {
+            fd = ::open(encodedPath.constData(), flags | O_CREAT | O_EXCL,
+                        S_IRUSR | S_IWUSR);
+            if (fd >= 0) newFile = true;
+            else if (errno == EEXIST) fd = ::open(encodedPath.constData(), flags);
+        }
+    }
+    if (fd >= 0) {
+        struct stat metadata {};
+        if (::fstat(fd, &metadata) != 0 || !S_ISREG(metadata.st_mode) ||
+            metadata.st_uid != ::geteuid() ||
+            (metadata.st_mode & (S_IRWXG | S_IRWXO)) != 0 ||
+            (metadata.st_mode & (S_IRUSR | S_IWUSR)) != (S_IRUSR | S_IWUSR)) {
+            error = QStringLiteral("Sample journal is not a private regular file owned by the current user");
+            ::close(fd);
+        } else if (!file.open(fd, QIODevice::ReadWrite | QIODevice::Append,
+                             QFileDevice::AutoCloseHandle)) {
+            error = QStringLiteral("Unable to attach sample journal descriptor");
+            ::close(fd);
+        } else {
+            opened = true;
+        }
+    } else if (error.isEmpty()) {
+        error = QStringLiteral("Unable to safely open sample journal");
+    }
+#else
+    // Qt's portable file metadata cannot establish Windows ACL equivalence.
+    // Validate regular-file/header integrity here; native ACL audit is separate.
+    const QFileInfo info(m_path);
+    newFile = !info.exists();
+    if (info.isSymLink() || (!newFile && !info.isFile())) {
+        error = QStringLiteral("Sample journal is not a regular file");
+    } else if (newFile && !validJournalHeader(m_headerLine)) {
+        error = QStringLiteral("New sample journal requires a valid bounded header");
+    } else {
+        opened = file.open(QIODevice::ReadWrite | QIODevice::Append);
+        if (!opened) error = file.errorString();
+        if (opened && newFile && !QFile::setPermissions(m_path,
+                QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
             error = QStringLiteral("Unable to restrict sample journal file permissions");
             opened = false;
-        } else if (!writeDurably(file, m_headerLine, error) ||
-                   !syncParentDirectory(m_path, error)) {
-            opened = false;
         }
+    }
+#endif
+
+    if (opened && newFile) {
+        if (!writeDurably(file, m_headerLine, error) ||
+            !syncParentDirectory(m_path, error)) opened = false;
+    } else if (opened) {
+        opened = validateExistingJournal(file, error);
     }
 
     if (!opened && file.isOpen()) {
