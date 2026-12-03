@@ -2321,8 +2321,8 @@ void MeasurementTab::onReadSingleSample()
         m_lblStatus->setStyleSheet("color: red; font-weight: bold;");
         return;
     }
-    if (!m_lastSensorData.isValid) {
-        m_lblStatus->setText(tr("Status: OCZEKIWANIE NA POPRAWNĄ PRÓBKĘ RAW"));
+    if (!m_lastSensorData.isValid || !m_lastSensorData.hasTimestamp) {
+        m_lblStatus->setText(tr("Status: OCZEKIWANIE NA POPRAWNĄ PRÓBKĘ RAW Z CZASEM URZĄDZENIA"));
         m_lblStatus->setStyleSheet("color: orange; font-weight: bold;");
         return;
     }
@@ -3158,8 +3158,8 @@ void MeasurementTab::onSensorDataReceived(const sensor::SensorData& data)
     // Always replace the last frame, including rejected frames, so manual
     // capture can never reuse a stale calibrated sample.
     m_lastSensorData = data;
-    if (!data.isValid) {
-        addDebugMessage(tr("Otrzymano nieprawidłową ramkę z czujnika"), "WARNING");
+    if (!data.isValid || !data.hasTimestamp) {
+        addDebugMessage(tr("Otrzymano nieprawidłową ramkę lub ramkę bez czasu urządzenia"), "WARNING");
         return;
     }
     // Desktop acquisition intentionally accepts valid RAW frames without firmware calibration.
