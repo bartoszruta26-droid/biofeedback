@@ -38,6 +38,7 @@ public:
 
         if (mode == "--validate-queue-loss") return validateQueueLoss();
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
+        if (mode == "--validate-game-signal-loss") return validateGameSignalLoss(root);
         if (mode == "--validate-force-freshness") return validateForceFreshness(root);
         if (mode == "--validate-sensor-resume") return validateSensorResume(root);
         if (mode == "--seed-active") return seedActive(root);
@@ -48,6 +49,74 @@ public:
     }
 
 private:
+    class SignalLossGame final : public games::GameEngine {
+    public:
+        using GameEngine::GameEngine;
+        QString gameName() const override { return QStringLiteral("SignalLossRegression"); }
+        int delivered{0};
+    protected:
+        void initialize() override {}
+        void update(double) override {}
+        void render(QPainter&) override {}
+        bool handleInput(double) override { ++delivered; return true; }
+    };
+
+    static int validateGameSignalLoss(const QString& root)
+    {
+        for (const bool invalidFrame : {false, true}) {
+            tab::TrainingTab training;
+            training.addExercise(plan()[0]);
+            training.m_analyticsWidget->setHistoryFilePath(QDir(root).filePath(
+                invalidFrame ? QStringLiteral("invalid-game-force.json")
+                             : QStringLiteral("expired-game-force.json")));
+            assert(training.m_analyticsWidget->beginSession());
+            using biofeedback::training::SessionState;
+            assert(training.m_stateMachine.restore(SessionState::Active));
+            training.m_sessionClock.start();
+            training.m_currentExerciseIndex = 0;
+            training.setSensorCalibrationReady(true);
+            auto* game = new SignalLossGame(&training);
+            training.m_currentGame = game;
+            game->start();
+
+            biofeedback::measurement::MeasurementEngine engine;
+            biofeedback::measurement::MeasurementInput input;
+            input.hasTimestamp = input.sensorValid = true;
+            input.unit = "N";
+            input.source = "synthetic-game-signal";
+            input.value = 25.0;
+            input.deviceTimestampMs = 100;
+            training.onMeasurementSample(engine.ingest(input));
+            training.refreshLiveUi();
+            if (game->delivered != 1 || game->isPaused()) return 1;
+
+            if (invalidFrame) {
+                input.sensorValid = false;
+                input.deviceTimestampMs += 12;
+                training.onMeasurementSample(engine.ingest(input));
+            } else {
+                // Use the existing 250 ms host freshness policy.
+                QThread::msleep(350);
+                training.expireLiveForceIfStale();
+            }
+            if (!game->isPaused() || !training.isTrainingPaused() ||
+                training.m_lblCurrentForce->text() != QStringLiteral("—") ||
+                training.m_repetitionDetector.isActive()) {
+                qCritical() << "BF-082: game or training continued after loss of valid force";
+                training.stopTraining(false);
+                return 1;
+            }
+            input.sensorValid = true;
+            input.deviceTimestampMs += 12;
+            training.onMeasurementSample(engine.ingest(input));
+            training.refreshLiveUi();
+            if (!game->isPaused() || game->delivered != 1 || !training.isTrainingPaused())
+                return 1;
+            training.stopTraining(false);
+        }
+        return 0;
+    }
+
     static int validateQueueLoss()
     {
         tab::TrainingTab training;
@@ -475,6 +544,7 @@ int main(int argc, char** argv)
         QStringLiteral("--validate-queue-loss"),
         QStringLiteral("--validate-plan-limits"),
         QStringLiteral("--validate-force-freshness"),
+        QStringLiteral("--validate-game-signal-loss"),
         QStringLiteral("--validate-sensor-resume"),
         QStringLiteral("--seed-active"),
         QStringLiteral("--verify-active"),
