@@ -178,18 +178,20 @@ void ArcherGame::update(double deltaTime)
         const int samples = qMax(1, static_cast<int>(std::ceil(
             std::hypot(segment.x(), segment.y()) / 6.0)));
         bool hit = false;
+        QPointF contact;
         for (int sample = 1; sample <= samples; ++sample) {
             const QPointF point = previous + segment * (static_cast<double>(sample) / samples);
             const double rx = qMax(1.0, m_target.width() * 0.5);
             const double ry = qMax(1.0, m_target.height() * 0.5);
             const double nx = (point.x() - m_target.center().x()) / rx;
             const double ny = (point.y() - m_target.center().y()) / ry;
-            if (nx * nx + ny * ny <= 1.0) { hit = true; break; }
+            if (nx * nx + ny * ny <= 1.0) { contact = point; hit = true; break; }
         }
         if (hit) {
             arrow.active = false;
-            const double dx = (arrow.position.x() - m_target.center().x()) / qMax(1.0, m_target.width() * 0.5);
-            const double dy = (arrow.position.y() - m_target.center().y()) / qMax(1.0, m_target.height() * 0.5);
+            arrow.position = contact;
+            const double dx = (contact.x() - m_target.center().x()) / qMax(1.0, m_target.width() * 0.5);
+            const double dy = (contact.y() - m_target.center().y()) / qMax(1.0, m_target.height() * 0.5);
             const double radial = std::sqrt(dx * dx + dy * dy);
             addScore(radial <= 0.22 ? 30 : (radial <= 0.55 ? 20 : 10));
             ++m_successfulHits;

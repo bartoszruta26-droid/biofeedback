@@ -46,6 +46,32 @@ struct TanGameTestAccess
 
 struct PongGameTestAccess
 {
+    static bool difficultyPreservesMatch(PongGame& game)
+    {
+        game.m_playerScore = 3;
+        game.m_aiScore = 2;
+        game.setScore(30);
+        game.m_ballPos = QPointF(100.0, 130.0);
+        game.m_ballVel = QPointF(200.0, -50.0);
+        game.m_serveDelayRemaining = 0.1;
+        const auto sameMatch = [&]() {
+            return game.getScore() == 30 && game.playerMatchScore() == 3 &&
+                game.aiMatchScore() == 2 && game.m_ballPos == QPointF(100.0, 130.0) &&
+                game.m_ballVel == QPointF(200.0, -50.0) &&
+                game.m_serveDelayRemaining == 0.1;
+        };
+        game.setDifficultyLevel(5);
+        if (!sameMatch() || game.getDifficultyLevel() != 5)
+            return false;
+        game.pause();
+        game.setDifficultyLevel(2);
+        if (!sameMatch() || game.getDifficultyLevel() != 2)
+            return false;
+        game.stop();
+        game.start();
+        return game.getScore() == 0 && game.playerMatchScore() == 0 &&
+            game.aiMatchScore() == 0 && game.getDifficultyLevel() == 2;
+    }
     static bool rejectsEarlyCornerBounce(PongGame& game)
     {
         const double maxY = qMax(0.0, static_cast<double>(game.height()) - game.m_paddleHeight);
@@ -189,6 +215,56 @@ struct RhythmForceGameTestAccess
 struct CarRaceGameTestAccess
 {
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
+    static bool distanceMatchesMotion(CarRaceGame& game, bool boost)
+    {
+        game.m_distance = 0.0;
+        game.m_boostTimer = boost ? 1.0 : 0.0;
+        game.m_scoreDistanceAccumulator = 230.0;
+        game.m_spawnTimer = 0.0;
+        game.m_obstacles.clear();
+        game.setScore(0);
+        game.update(0.1);
+        const double expected = 170.0 * (boost ? 1.35 : 1.0) * 0.1;
+        const double scale = qMax(0.5, game.height() / 480.0);
+        const double remainder = 230.0 + expected - (boost ? 250.0 : 0.0);
+        return std::abs(game.m_distance - expected) < 1e-8 &&
+            std::abs(game.m_roadSpeed * 0.1 / scale - expected) < 1e-8 &&
+            std::abs(game.m_scoreDistanceAccumulator - remainder) < 1e-8 &&
+            game.getScore() == (boost ? 1 : 0);
+    }
+};
+
+struct ArcherGameTestAccess
+{
+    static bool scoresAtContact(ArcherGame& game)
+    {
+        game.m_target = QRectF(300.0, 200.0, 100.0, 100.0);
+        game.m_targetSpeed = 0.0;
+        game.m_gravity = 0.0;
+        game.m_hasSensorSample = false;
+        game.m_arrows = {{QPointF(350.0, 250.0), QPointF(600.0, 0.0), true}};
+        game.update(0.1);
+        return game.getScore() == 30 && game.successfulHits() == 1 &&
+            game.activeArrowCount() == 0;
+    }
+};
+
+struct ScorchedEarthGameTestAccess
+{
+    static bool positionMatchesSweptPath(ScorchedEarthGame& game)
+    {
+        game.m_gravity = 200.0;
+        game.m_wind = 25.0;
+        game.m_projectiles = {{QPointF(100.0, 100.0), QPointF(20.0, -30.0), true, true}};
+        game.update(0.1);
+        if (game.m_projectiles.size() != 1)
+            return false;
+        const auto& shot = game.m_projectiles.front();
+        return std::abs(shot.position.x() - 102.01) < 1e-8 &&
+            std::abs(shot.position.y() - 98.0) < 1e-8 &&
+            std::abs(shot.velocity.x() - 20.2) < 1e-8 &&
+            std::abs(shot.velocity.y() + 10.0) < 1e-8;
+    }
 };
 
 struct ReactionForceGameTestAccess
@@ -621,6 +697,33 @@ int main(int argc, char **argv)
     sinusGame->stop();
 
     // Mario Run: sensor-only double jump, enemies, lives and animated world.
+    {
+        games::PongGame match;
+        match.resize(640, 480);
+        match.start();
+        REQUIRE(games::PongGameTestAccess::difficultyPreservesMatch(match));
+        match.stop();
+
+        games::ArcherGame archerContact;
+        archerContact.resize(640, 480);
+        archerContact.start();
+        REQUIRE(games::ArcherGameTestAccess::scoresAtContact(archerContact));
+        archerContact.stop();
+
+        games::CarRaceGame distance;
+        distance.resize(640, 960);
+        distance.start();
+        REQUIRE(games::CarRaceGameTestAccess::distanceMatchesMotion(distance, false));
+        REQUIRE(games::CarRaceGameTestAccess::distanceMatchesMotion(distance, true));
+        distance.stop();
+
+        games::ScorchedEarthGame simulatedTrajectory;
+        simulatedTrajectory.resize(640, 480);
+        simulatedTrajectory.start();
+        REQUIRE(games::ScorchedEarthGameTestAccess::positionMatchesSweptPath(simulatedTrajectory));
+        simulatedTrajectory.stop();
+    }
+
     std::unique_ptr<games::GameEngine> marioBase(games::createGame(QStringLiteral("mario")));
     auto* mario = dynamic_cast<games::MarioGame*>(marioBase.get());
     REQUIRE(mario != nullptr);

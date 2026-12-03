@@ -245,8 +245,11 @@ void CarRaceGame::update(double deltaTime)
 
     const double scaleY = qMax(0.5, height() / 480.0);
     const double baseLogicalSpeed = qMin(360.0, 170.0 + m_distance * 0.009);
-    m_roadSpeed = baseLogicalSpeed * scaleY * (m_boostTimer > 0.0 ? 1.35 : 1.0);
-    m_distance += baseLogicalSpeed * deltaTime;
+    // Logical game distance and its bonus follow the same boost-adjusted
+    // speed as the road. Viewport scaling affects pixels, not distance.
+    const double logicalSpeed = baseLogicalSpeed * (m_boostTimer > 0.0 ? 1.35 : 1.0);
+    m_roadSpeed = logicalSpeed * scaleY;
+    m_distance += logicalSpeed * deltaTime;
     m_spawnInterval = qMax(0.95, 1.55 - m_distance / 20000.0);
     m_spawnTimer += deltaTime;
     if (m_spawnTimer >= m_spawnInterval) {
@@ -254,7 +257,7 @@ void CarRaceGame::update(double deltaTime)
         spawnObstacle();
     }
 
-    m_scoreDistanceAccumulator += baseLogicalSpeed * deltaTime;
+    m_scoreDistanceAccumulator += logicalSpeed * deltaTime;
     while (m_scoreDistanceAccumulator >= 250.0) {
         m_scoreDistanceAccumulator -= 250.0;
         addScore(1);

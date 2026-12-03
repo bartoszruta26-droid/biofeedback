@@ -247,18 +247,22 @@ void ScorchedEarthGame::update(double deltaTime)
         // segment so fast shells cannot tunnel through tanks or terrain.
         const QPointF oldPosition = projectile.position;
         const QPointF oldVelocity = projectile.velocity;
-        projectile.velocity.ry() += m_gravity * deltaTime;
-        projectile.velocity.rx() += m_wind * 0.08 * scaleX * deltaTime;
-        const QPointF displacement = projectile.velocity * deltaTime;
+        const QPointF acceleration(m_wind * 0.08 * scaleX, m_gravity);
+        projectile.velocity = oldVelocity + acceleration * deltaTime;
+        // Bound the swept path length even when acceleration reverses motion.
+        const double pathLengthBound = std::hypot(oldVelocity.x(), oldVelocity.y()) * deltaTime +
+            0.5 * std::hypot(acceleration.x(), acceleration.y()) * deltaTime * deltaTime;
         const int samples = qBound(1, static_cast<int>(std::ceil(
-            std::hypot(displacement.x(), displacement.y()) / maxSegmentLength)), 256);
+            pathLengthBound / maxSegmentLength)), 256);
+        const auto positionAt = [&](double elapsed) {
+            return oldPosition + oldVelocity * elapsed +
+                acceleration * (0.5 * elapsed * elapsed);
+        };
         bool impacted = false;
 
         for (int sample = 1; sample <= samples; ++sample) {
             const double fraction = static_cast<double>(sample) / samples;
-            const QPointF current = oldPosition + oldVelocity * (deltaTime * fraction) +
-                QPointF(0.5 * m_wind * 0.08 * scaleX * deltaTime * deltaTime * fraction * fraction,
-                        0.5 * m_gravity * deltaTime * deltaTime * fraction * fraction);
+            const QPointF current = positionAt(deltaTime * fraction);
             const bool outside = current.x() < 0.0 || current.x() > width() ||
                 current.y() > height() || current.y() < -height();
             const bool hitTerrain = !outside &&
@@ -292,7 +296,7 @@ void ScorchedEarthGame::update(double deltaTime)
         }
 
         if (!impacted)
-            projectile.position = oldPosition + displacement;
+            projectile.position = positionAt(deltaTime);
     }
 
     m_projectiles.erase(std::remove_if(m_projectiles.begin(), m_projectiles.end(),
