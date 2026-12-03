@@ -1214,7 +1214,8 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
                 {QStringLiteral("average_duration_ms"), summary.averageDurationMs},
                 {QStringLiteral("average_time_to_peak_ms"), summary.averageTimeToPeakMs},
                 {QStringLiteral("peak_force_cv_percent"), summary.peakForceCoefficientOfVariationPercent},
-                {QStringLiteral("target_achievement_percent"), summary.targetAchievementPercent}
+                {QStringLiteral("target_achievement_percent"), summary.targetAchievementPercent},
+                {QStringLiteral("target_metric"), QStringLiteral("peak_at_or_above_target")}
             });
         }
 
@@ -1910,7 +1911,7 @@ void TrainingTab::finishCurrentSeries()
         QString("Powtórzenia: %1 | Serie ukończone: %2/%3\n"
                 "Ostatnia seria: średni szczyt %4 N, maksymalny %5 N\n"
                 "Czas powtórzenia: %6 ms | czas do szczytu: %7 ms\n"
-                "Trafienia w cel: %8% | zmienność szczytu (CV): %9%")
+                "Szczyt ≥ próg: %8% | zmienność szczytu (CV): %9% | wykluczone: %10")
             .arg(stats.completedReps).arg(stats.completedSeries)
             .arg(exercise.seriesCount)
             .arg(summary.averagePeakForceN, 0, 'f', 2)
@@ -1918,7 +1919,8 @@ void TrainingTab::finishCurrentSeries()
             .arg(summary.averageDurationMs, 0, 'f', 0)
             .arg(summary.averageTimeToPeakMs, 0, 'f', 0)
             .arg(summary.targetAchievementPercent, 0, 'f', 0)
-            .arg(summary.peakForceCoefficientOfVariationPercent, 0, 'f', 1));
+            .arg(summary.peakForceCoefficientOfVariationPercent, 0, 'f', 1)
+            .arg(static_cast<qulonglong>(summary.excludedRepetitionCount)));
     emit seriesCompleted(m_currentExerciseIndex, completedSeriesIndex);
 
     if (m_currentGame && m_currentGame->isRunning()) m_currentGame->stop();
