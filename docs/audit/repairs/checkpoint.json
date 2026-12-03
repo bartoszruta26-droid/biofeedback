@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "e290606c5757fcbafcf8302229322328ccf3bae8",
-  "checkpointRevision": 22,
+  "checkpointRevision": 23,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -301,11 +301,12 @@
         "PR #307 test-first head e0f628a12ce633a61a2f0327597e64c892e0d735 exact-SHA readback confirmed; RED pending.",
         "RED: #307 test head e0f628a12ce633a61a2f0327597e64c892e0d735, Desktop 47067864502 job 144119392533 expected regression aborted; implementation 0d343643e5c49f0a34b01cb9ff36a82098f598fc verified, GREEN pending. Bin cap 65536 is engineering policy; invalid_argument is documented.",
         "Prior exact head 0d343643e5c49f0a34b01cb9ff36a82098f598fc passed 3/3 CI; integrated current main preserving all four repair blobs, new head verified; repeat CI pending.",
-        "PR #307 prior head cfa9fe03a06aa8d0ea72d09b213246339bae8c82 GREEN 3/3; integrated BF-074 main and verified unchanged repair blobs. Current head cd7997b15185636e962c651d48f10d4ddb8b9774 CI pending."
+        "PR #307 prior head cfa9fe03a06aa8d0ea72d09b213246339bae8c82 GREEN 3/3; integrated BF-074 main and verified unchanged repair blobs. Current head cd7997b15185636e962c651d48f10d4ddb8b9774 CI pending.",
+        "Prior exact head cd7997b15185636e962c651d48f10d4ddb8b9774 passed CI 3/3; integrated main e290606c5757fcbafcf8302229322328ccf3bae8 without altering repair blobs; branch 777680b0a21b846e9445f49ab063f11b7680aa0e verified; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-047:repair",
       "priority": 90,
-      "commitSha": "cd7997b15185636e962c651d48f10d4ddb8b9774"
+      "commitSha": "777680b0a21b846e9445f49ab063f11b7680aa0e"
     },
     {
       "id": "BF-037-repair",
@@ -354,11 +355,12 @@
       "evidence": [
         "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
         "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending.",
-        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC."
+        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC.",
+        "Prior exact head c0ff4032e1ed49f278387c10b1478b8ac8780f85 passed CI 3/3; integrated main e290606c5757fcbafcf8302229322328ccf3bae8 without altering repair blobs; branch 332ef4e930db19b4b5096d806aa86beee3eb8e63 verified; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-089:repair",
       "priority": 90,
-      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
+      "commitSha": "332ef4e930db19b4b5096d806aa86beee3eb8e63"
     },
     {
       "id": "BF-091-repair",
@@ -371,11 +373,12 @@
       "evidence": [
         "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
         "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending.",
-        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC."
+        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC.",
+        "Prior exact head c0ff4032e1ed49f278387c10b1478b8ac8780f85 passed CI 3/3; integrated main e290606c5757fcbafcf8302229322328ccf3bae8 without altering repair blobs; branch 332ef4e930db19b4b5096d806aa86beee3eb8e63 verified; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-091:repair",
       "priority": 90,
-      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
+      "commitSha": "332ef4e930db19b4b5096d806aa86beee3eb8e63"
     },
     {
       "id": "BF-092-repair",
@@ -388,11 +391,12 @@
       "evidence": [
         "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
         "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending.",
-        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC."
+        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC.",
+        "Prior exact head c0ff4032e1ed49f278387c10b1478b8ac8780f85 passed CI 3/3; integrated main e290606c5757fcbafcf8302229322328ccf3bae8 without altering repair blobs; branch 332ef4e930db19b4b5096d806aa86beee3eb8e63 verified; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-092:repair",
       "priority": 90,
-      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
+      "commitSha": "332ef4e930db19b4b5096d806aa86beee3eb8e63"
     },
     {
       "id": "BF-093-repair",
@@ -405,11 +409,12 @@
       "evidence": [
         "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
         "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending.",
-        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC."
+        "Current PR #309 CI 1/3; Desktop and security pending at 12:01:15 UTC.",
+        "Prior exact head c0ff4032e1ed49f278387c10b1478b8ac8780f85 passed CI 3/3; integrated main e290606c5757fcbafcf8302229322328ccf3bae8 without altering repair blobs; branch 332ef4e930db19b4b5096d806aa86beee3eb8e63 verified; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-093:repair",
       "priority": 90,
-      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
+      "commitSha": "332ef4e930db19b4b5096d806aa86beee3eb8e63"
     },
     {
       "id": "BF-049-repair",
@@ -422,11 +427,12 @@
       ],
       "evidence": [
         "PR #310 test-first head 8e5df0a2463f3e9700a73d13c1232d3f1442a670 verified exact-SHA; RED pending.",
-        "PR #310 RED: test head 8e5df0a2463f3e9700a73d13c1232d3f1442a670, Desktop run 47100361979 job 144232195554 expected rollover diagnostic. Implementation exact content and branch verified; current CI 1/3, GREEN pending."
+        "PR #310 RED: test head 8e5df0a2463f3e9700a73d13c1232d3f1442a670, Desktop run 47100361979 job 144232195554 expected rollover diagnostic. Implementation exact content and branch verified; current CI 1/3, GREEN pending.",
+        "Prior exact head 138a53b5eb17a84521ec9c54b391ec3041320ff8 passed CI 3/3; integrated main e290606c5757fcbafcf8302229322328ccf3bae8 without altering repair blobs; branch 0868da399bc580270511f6964d995633be959e02 verified; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-049:repair",
       "priority": 90,
-      "commitSha": "138a53b5eb17a84521ec9c54b391ec3041320ff8"
+      "commitSha": "0868da399bc580270511f6964d995633be959e02"
     }
   ],
   "timeBudget": {
