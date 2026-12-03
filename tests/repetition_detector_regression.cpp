@@ -1,6 +1,10 @@
 #include "training/RepetitionDetector.hpp"
 
 #include <cassert>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -10,6 +14,27 @@ using namespace biofeedback::training;
 int main() {
     RepetitionDetector detector({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
     RepetitionRecord rep;
+
+    bool validationOk = true;
+    const auto rejectsConfig = [](double minimum, double ratio) {
+        RepDetectorConfig config;
+        config.minimumActivationN = minimum;
+        config.activationRatio = ratio;
+        try { RepetitionDetector invalid(config); }
+        catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    if (!rejectsConfig(0.0, 0.2) || !rejectsConfig(-1.0, 0.2) ||
+        !rejectsConfig(std::numeric_limits<double>::quiet_NaN(), 0.2) ||
+        !rejectsConfig(std::numeric_limits<double>::infinity(), 0.2) ||
+        !rejectsConfig(2.0, 0.0) || !rejectsConfig(2.0, 1.1) ||
+        !rejectsConfig(2.0, std::numeric_limits<double>::quiet_NaN()) ||
+        !rejectsConfig(2.0, std::numeric_limits<double>::infinity())) {
+        std::cerr << "BF-089: invalid activation configuration accepted\n";
+        validationOk = false;
+    }
+    const RepetitionDetector validRatio({50.0, 1.0, 0.1, 2.0, 250, 30000, 500});
+    if (validRatio.activationThresholdN() != 50.0) return 1;
 
     // A complete contraction: activation, peak, then release below hysteresis.
     assert(!detector.process(100, 0.0, true, rep));
@@ -46,6 +71,37 @@ int main() {
     assert(rep.endTimestampMs == 2300);
     assert(rep.sampleCount == 4);
     assert(std::abs(rep.peakForceN - 45.0) < 1e-9);
+
+    // BF-091/092/093: independently corrupt each derived checkpoint field.
+    RepetitionDetector integrity({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
+    if (!integrity.restore(snapshot)) return 1;
+    auto wrongArea = snapshot;
+    wrongArea.areaForceMs += 100.0;
+    if (integrity.restore(wrongArea)) {
+        std::cerr << "BF-091: inconsistent persisted integral accepted\n";
+        validationOk = false;
+    }
+    auto wrongPeak = snapshot;
+    wrongPeak.peakTimestampMs = wrongPeak.startTimestampMs;
+    if (integrity.restore(wrongPeak)) {
+        std::cerr << "BF-092: peak timestamp not tied to maximum sample\n";
+        validationOk = false;
+    }
+    auto excessiveGap = snapshot;
+    excessiveGap.lastTimestampMs = excessiveGap.startTimestampMs + 501;
+    excessiveGap.peakTimestampMs = excessiveGap.lastTimestampMs;
+    excessiveGap.samples.back().timestampMs = excessiveGap.lastTimestampMs;
+    excessiveGap.areaForceMs = (excessiveGap.samples.front().forceN +
+        excessiveGap.samples.back().forceN) * 0.5 * 501.0;
+    if (integrity.restore(excessiveGap)) {
+        std::cerr << "BF-093: excessive persisted sample gap accepted\n";
+        validationOk = false;
+    }
+    if (!validationOk) return 1;
+    const auto intact = integrity.snapshot();
+    if (intact.areaForceMs != snapshot.areaForceMs ||
+        intact.peakTimestampMs != snapshot.peakTimestampMs ||
+        intact.lastTimestampMs != snapshot.lastTimestampMs) return 1;
 
     // A malformed checkpoint is rejected without modifying a separate
     // detector that was already restored from the valid snapshot.
