@@ -3,9 +3,11 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QJsonDocument>
 #include <QTemporaryDir>
 
 #include <cassert>
+#include <cstdlib>
 #include <iostream>
 
 int main(int argc, char** argv) {
@@ -369,6 +371,44 @@ int main(int argc, char** argv) {
                              collisionUpdate.value(QStringLiteral("version")).toInt(), &error));
     assert(!restarted.get(QStringLiteral("patients"), id, loaded, &error));
     assert(error == QStringLiteral("RESOURCE_NOT_FOUND"));
+
+    // BF-247: normalized references must be stored consistently and protect
+    // both new and pre-existing padded records from orphaning on deletion.
+    const QString relationRoot = directory.filePath(QStringLiteral("relation-store"));
+    biofeedback::data::JsonResourceRepository relations(relationRoot, QString(), false);
+    QJsonObject relationPatient, relationMeasurement, relationUpdated, relationLoaded;
+    if (!relations.create(QStringLiteral("patients"), patientPayload, relationPatient, &error))
+        std::abort();
+    const QString relationId = relationPatient.value(QStringLiteral("id")).toString();
+    const QString paddedId = QStringLiteral("  ") + relationId + QStringLiteral("\t ");
+    QJsonObject paddedMeasurement{{QStringLiteral("patient_id"), paddedId},
+                                  {QStringLiteral("sample_count"), 1}};
+    if (!relations.create(QStringLiteral("measurements"), paddedMeasurement, relationMeasurement, &error) ||
+        relationMeasurement.value(QStringLiteral("patient_id")).toString() != relationId)
+        std::abort();
+    const QString relationMeasurementId = relationMeasurement.value(QStringLiteral("id")).toString();
+    if (!relations.update(QStringLiteral("measurements"), relationMeasurementId, 1,
+                          paddedMeasurement, relationUpdated, &error) ||
+        relationUpdated.value(QStringLiteral("patient_id")).toString() != relationId ||
+        !relations.get(QStringLiteral("measurements"), relationMeasurementId, relationLoaded, &error) ||
+        relationLoaded.value(QStringLiteral("patient_id")).toString() != relationId)
+        std::abort();
+
+    if (relations.remove(QStringLiteral("patients"), relationId, 1, &error) ||
+        error != QStringLiteral("PATIENT_HAS_REFERENCES")) std::abort();
+
+    // Simulate an existing record created by a pre-fix version (synthetic data).
+    relationLoaded.insert(QStringLiteral("patient_id"), paddedId);
+    QFile legacyReference(QDir(relationRoot).filePath(
+        QStringLiteral("measurements/") + relationMeasurementId + QStringLiteral(".json")));
+    const QByteArray legacyBytes = QJsonDocument(relationLoaded).toJson(QJsonDocument::Compact);
+    if (!legacyReference.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
+        legacyReference.write(legacyBytes) != legacyBytes.size()) std::abort();
+    legacyReference.close();
+    if (relations.remove(QStringLiteral("patients"), relationId, 1, &error) ||
+        error != QStringLiteral("PATIENT_HAS_REFERENCES")) std::abort();
+    if (!relations.remove(QStringLiteral("measurements"), relationMeasurementId, 2, &error) ||
+        !relations.remove(QStringLiteral("patients"), relationId, 1, &error)) std::abort();
 
     biofeedback::data::JsonResourceRepository missingKey(root, QString(), true);
     assert(!missingKey.isReady());

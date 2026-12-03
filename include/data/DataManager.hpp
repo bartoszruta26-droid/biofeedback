@@ -228,8 +228,12 @@ public:
      * @brief Sprawdza czy szyfrowanie jest włączone
      * @return true jeśli szyfrowanie jest aktywne
      */
+    // Requested encryption policy, not proof that the key is available.
     bool isEncryptionEnabled() const;
-    void setEncryptionEnabled(bool enabled);
+    // Returns false if encryption is required but the key is missing. The
+    // requirement remains active, blocking writes until a key is configured
+    // or plaintext mode is explicitly selected.
+    bool setEncryptionEnabled(bool enabled);
     
     // ==================== Zapis i odczyt danych pacjenta ====================
     /**

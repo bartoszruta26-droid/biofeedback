@@ -89,3 +89,37 @@ with tempfile.TemporaryDirectory() as tmp:
 assert "if (!has_new_sample || !sampleFresh())" in firmware
 assert firmware.count("if (!sampleFresh())") >= 3
 print("HX711 freshness regression: PASS")
+
+# BF-022: exercise the exact signed 24-bit ADC rail predicate.
+start = firmware.index("bool calibrationRawUsable(int32_t raw) {")
+end = firmware.index("\n}", start) + 2
+helper = firmware[start:end]
+source = """#include <cstdint>
+#include <cassert>
+""" + helper + """
+int main() {
+    assert(!calibrationRawUsable(-8388608));
+    assert(!calibrationRawUsable(8388607));
+    assert(!calibrationRawUsable(-8388609));
+    assert(!calibrationRawUsable(8388608));
+    assert(!calibrationRawUsable(INT32_MIN));
+    assert(calibrationRawUsable(-8388607));
+    assert(calibrationRawUsable(8388606));
+    assert(calibrationRawUsable(0));
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    cpp = Path(tmp) / "rails.cpp"
+    exe = Path(tmp) / "rails"
+    cpp.write_text(source, encoding="utf-8")
+    subprocess.run(["c++", "-std=c++11", str(cpp), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+
+# The absolute ADC reading, not the tare-adjusted value, determines saturation.
+tare = firmware.split('strcmp(upper_buffer, "TARE")', 1)[1].split('strcmp(upper_buffer, "DATA")', 1)[0]
+cal = firmware.split('strncmp(upper_buffer, "CAL:", 4)', 1)[1]
+assert tare.index("!calibrationRawUsable(current_weight)") < tare.index("tare_offset = current_weight")
+assert cal.index("!calibrationRawUsable(current_weight)") < cal.index("calibration_factor = proposed_factor")
+assert cal.index("!tare_valid") < cal.index("calibration_factor = proposed_factor")
+assert "if (!calibrationRawUsable(initial_reading))" in firmware
+print("HX711 calibration rail regression: PASS")

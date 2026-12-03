@@ -207,7 +207,8 @@ bool Application::initialize()
         // Patient-linked files follow the same policy.
         m_dataManager = std::make_unique<DataManager>();
         if (!encryptionKey.empty()) m_dataManager->setEncryptionKey(encryptionKey);
-        m_dataManager->setEncryptionEnabled(encryptionEnabled);
+        if (!m_dataManager->setEncryptionEnabled(encryptionEnabled))
+            throw std::runtime_error("Patient data encryption is required but not configured.");
 
         // One repository instance is shared by Desktop and the in-process API.
         m_sharedResources = std::make_shared<data::JsonResourceRepository>(
