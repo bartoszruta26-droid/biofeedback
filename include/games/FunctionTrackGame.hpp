@@ -35,6 +35,8 @@ private:
     friend struct FunctionTrackGameTestAccess;
     double targetAt(double x) const;
     void updateTarget();
+    double tolerancePixels() const;
+    QString hudText() const;
     Mode m_mode;
     int m_difficulty{1};
     double m_trackWidth{0.30};
@@ -49,7 +51,6 @@ private:
     double m_previousTargetY{0.0};
     double m_force{0.0};
     double m_inputAge{1.0};
-    double m_tolerance{80.0};
     double m_elapsed{0.0};
     double m_hitTime{0.0};
     double m_scoreFraction{0.0};

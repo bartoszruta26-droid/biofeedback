@@ -45,8 +45,6 @@ void FunctionTrackGame::initialize()
 void FunctionTrackGame::setDifficultyLevel(int level)
 {
     m_difficulty = qBound(1, level, 5);
-    // Tolerance is deliberately independent of screen resolution and track width.
-    m_tolerance = height() * (0.22 - (m_difficulty - 1) * 0.03);
 }
 
 int FunctionTrackGame::difficultyLevel() const { return m_difficulty; }
@@ -180,7 +178,6 @@ void FunctionTrackGame::update(double deltaTime)
     if (!isRunning() || width() <= 0 || height() <= 0 ||
         !std::isfinite(deltaTime) || deltaTime <= 0.0) return;
     const double dt = qMin(deltaTime, 0.05);
-    m_tolerance = height() * (0.22 - (m_difficulty - 1) * 0.03);
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
@@ -199,7 +196,7 @@ void FunctionTrackGame::update(double deltaTime)
         return;
     }
     const double distance = std::abs(m_cursorY - m_targetY);
-    const double tolerance = m_tolerance;
+    const double tolerance = tolerancePixels();
     if (distance <= tolerance) {
         m_hitTime += dt;
         const double accuracy = qBound(0.0, 1.0 - distance / tolerance, 1.0);
@@ -229,6 +226,19 @@ void FunctionTrackGame::renderInterpolated(QPainter& painter, double alpha)
     m_phase = phase; m_cursorY = cursor; m_targetY = target;
 }
 
+double FunctionTrackGame::tolerancePixels() const
+{
+    // Scale the permitted distance to the current height, regardless of amplitude.
+    return height() * (0.22 - (m_difficulty - 1) * 0.03);
+}
+
+QString FunctionTrackGame::hudText() const
+{
+    const int tolerancePercent = height() > 0 ? qRound(100.0 * tolerancePixels() / height()) : 0;
+    return QStringLiteral("Siła: %1%   Wynik: %2   Tolerancja: ±%3% wys.   Poziom: %4")
+        .arg(qRound(m_force * 100.0)).arg(getScore()).arg(tolerancePercent).arg(m_difficulty);
+}
+
 void FunctionTrackGame::render(QPainter& painter)
 {
     painter.save();
@@ -245,7 +255,7 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.drawPath(path);
 
     const double gateX = w * 0.72;
-    const double tolerance = m_tolerance;
+    const double tolerance = tolerancePixels();
     painter.setPen(QPen(QColor(100, 220, 170, 75), 1, Qt::DashLine));
     painter.drawLine(QPointF(gateX, m_targetY - tolerance), QPointF(gateX, m_targetY + tolerance));
     painter.setPen(QPen(QColor(235, 240, 250, 150), 1.5, Qt::DashLine));
@@ -264,9 +274,7 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.setPen(stale ? QColor(255,190,90) : QColor(170,235,205));
     painter.drawText(QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter, m_feedback);
     painter.setPen(QColor(210,220,235));
-    painter.drawText(QRect(16, h - 38, w - 32, 24), Qt::AlignLeft | Qt::AlignVCenter,
-        QStringLiteral("Siła: %1%   Wynik: %2   Pasmo tolerancji: szerokie   Poziom: %3")
-        .arg(qRound(m_force * 100.0)).arg(getScore()).arg(m_difficulty));
+    painter.drawText(QRect(16, h - 38, w - 32, 24), Qt::AlignLeft | Qt::AlignVCenter, hudText());
     painter.restore();
 }
 } // namespace games

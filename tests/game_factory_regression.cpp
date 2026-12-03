@@ -42,6 +42,8 @@ struct FunctionTrackGameTestAccess
         game.m_elapsed = elapsed;
         return game.targetAt(x);
     }
+    static QString hudText(const FunctionTrackGame& game) { return game.hudText(); }
+    static double tolerancePixels(const FunctionTrackGame& game) { return game.tolerancePixels(); }
 };
 
 struct TanGameTestAccess
@@ -1564,6 +1566,20 @@ int main(int argc, char **argv)
     REQUIRE(std::abs(widthOverride.trackWidth() - 0.48) < 1e-9);
     widthOverride.setTrackWidth(0.0);
     REQUIRE(std::abs(widthOverride.trackWidth() - 0.12) < 1e-9);
+
+    // BF-107: the caption and pixel distance reflect the same current tolerance.
+    games::FunctionTrackGame toleranceDisplay(TrackMode::Mixed);
+    for (int h : {480, 720}) {
+        toleranceDisplay.resize(640, h);
+        toleranceDisplay.setDifficultyLevel(1);
+        REQUIRE(games::FunctionTrackGameTestAccess::hudText(toleranceDisplay).contains(QStringLiteral("±22%")));
+        REQUIRE(std::abs(games::FunctionTrackGameTestAccess::tolerancePixels(toleranceDisplay)
+                         - toleranceDisplay.height() * 0.22) < 1e-8);
+        toleranceDisplay.setDifficultyLevel(5);
+        REQUIRE(games::FunctionTrackGameTestAccess::hudText(toleranceDisplay).contains(QStringLiteral("±10%")));
+        REQUIRE(std::abs(games::FunctionTrackGameTestAccess::tolerancePixels(toleranceDisplay)
+                         - toleranceDisplay.height() * 0.10) < 1e-8);
+    }
 
     REQUIRE(games::createGame(QStringLiteral("unknown-game")) == nullptr);
     return 0;
