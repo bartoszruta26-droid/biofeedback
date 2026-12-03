@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QString>
 #include <atomic>
+#include <mutex>
 #include "core/DebugManager.hpp"
 
 namespace games {
@@ -226,6 +227,14 @@ protected:
     std::atomic_bool m_pendingSensorValueAvailable{false};
     std::atomic_bool m_sensorDispatchQueued{false};
     std::atomic<quint64> m_sensorDispatchGeneration{0};
+
+private:
+    // Protect admission and generation changes as a single transaction.
+    std::mutex m_sensorMailboxMutex;
+    bool m_acceptSensorInput{false};
+    void setSensorAdmission(bool enabled);
+
+protected:
 
     // Wartość wejściowa z sensora
     double m_sensorValue;
