@@ -681,56 +681,37 @@ PatientData DataManager::loadPatientData(const std::string& filename, bool decry
 }
 
 bool DataManager::saveExercises(const std::vector<Exercise>& exercises, const std::string& filename, bool encrypt) {
+    (void)encrypt; // Legacy flag cannot override the configured protection policy.
     if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return false; }
-    std::ostringstream json;
-    json << "[\n";
-    
-    for (size_t i = 0; i < exercises.size(); ++i) {
-        json << "  " << exercises[i].toJson();
-        if (i < exercises.size() - 1) {
-            json << ",";
+    try {
+        std::ostringstream json;
+        json << "[\n";
+        for (std::size_t i = 0; i < exercises.size(); ++i) {
+            json << "  " << exercises[i].toJson();
+            if (i + 1 < exercises.size()) json << ",";
+            json << "\n";
         }
-        json << "\n";
-    }
-    
-    json << "]";
-    
-    std::string content = json.str();
-    
-    if (encrypt && encryptionEnabled) {
-        try {
-            content = Encryption::encrypt(content, encryptionKey);
-        } catch (...) {
-            return false;
-        }
-    }
-    
-    return writeFile(filename, content);
+        json << "]";
+        const std::string serialized = json.str();
+        return writeFile(filename, encryptionEnabled ? Encryption::encrypt(serialized, encryptionKey) : serialized);
+    } catch (...) { ++statistics.errors; return false; }
 }
 
 std::vector<Exercise> DataManager::loadExercises(const std::string& filename, bool decrypt) {
+    (void)decrypt;
     std::vector<Exercise> exercises;
-    std::string content = readFile(filename);
-    
-    if (content.empty()) {
-        return exercises;
-    }
-    
-    if (decrypt && encryptionEnabled) {
-        try {
-            content = Encryption::decrypt(content, encryptionKey);
-        } catch (...) {
-            return exercises;
+    if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return exercises; }
+    try {
+        const std::string stored = readFile(filename);
+        if (stored.empty()) return exercises;
+        const bool encryptedFile = stored.rfind("BFENC:v1:", 0) == 0;
+        if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return exercises; }
+        const std::string content = encryptedFile ? Encryption::decrypt(stored, encryptionKey) : stored;
+        for (const auto& objectJson : splitJsonObjectsFromArray(content)) {
+            Exercise exercise = Exercise::fromJson(objectJson);
+            if (!exercise.id.empty() || !exercise.name.empty()) exercises.push_back(exercise);
         }
-    }
-    
-    for (const auto& objectJson : splitJsonObjectsFromArray(content)) {
-        Exercise exercise = Exercise::fromJson(objectJson);
-        if (!exercise.id.empty() || !exercise.name.empty()) {
-            exercises.push_back(exercise);
-        }
-    }
-    
+    } catch (...) { ++statistics.errors; exercises.clear(); }
     return exercises;
 }
 
