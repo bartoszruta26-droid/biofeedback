@@ -218,8 +218,12 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
         for (const QString& dependentCollection : dependents) {
             const QDir directory(collectionPath(dependentCollection));
             if (!directory.exists()) continue;
+            if (!QFileInfo(directory.absolutePath()).isReadable()) {
+                setError(error, QStringLiteral("RESOURCE_READ_FAILED"));
+                return false;
+            }
             const QFileInfoList files = directory.entryInfoList(
-                QStringList{QStringLiteral("*.json")}, QDir::Files | QDir::Readable, QDir::Name);
+                QStringList{QStringLiteral("*.json")}, QDir::Files, QDir::Name);
             for (const QFileInfo& fileInfo : files) {
                 const QString dependentId = fileInfo.completeBaseName();
                 if (!validId(dependentId)) continue;
@@ -241,8 +245,12 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
     if (collection == QStringLiteral("training-sessions")) {
         const QDir directory(collectionPath(QStringLiteral("training-results")));
         if (directory.exists()) {
+            if (!QFileInfo(directory.absolutePath()).isReadable()) {
+                setError(error, QStringLiteral("RESOURCE_READ_FAILED"));
+                return false;
+            }
             const QFileInfoList files = directory.entryInfoList(
-                QStringList{QStringLiteral("*.json")}, QDir::Files | QDir::Readable, QDir::Name);
+                QStringList{QStringLiteral("*.json")}, QDir::Files, QDir::Name);
             for (const QFileInfo& fileInfo : files) {
                 const QString dependentId = fileInfo.completeBaseName();
                 if (!validId(dependentId)) continue;
@@ -271,8 +279,12 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
                  QStringLiteral("rehabilitation-decisions")}) {
             const QDir directory(collectionPath(dependentCollection));
             if (!directory.exists()) continue;
+            if (!QFileInfo(directory.absolutePath()).isReadable()) {
+                setError(error, QStringLiteral("RESOURCE_READ_FAILED"));
+                return false;
+            }
             const QFileInfoList files = directory.entryInfoList(
-                QStringList{QStringLiteral("*.json")}, QDir::Files | QDir::Readable, QDir::Name);
+                QStringList{QStringLiteral("*.json")}, QDir::Files, QDir::Name);
             for (const QFileInfo& fileInfo : files) {
                 const QString dependentId = fileInfo.completeBaseName();
                 if (!validId(dependentId)) continue;
@@ -314,8 +326,12 @@ bool JsonResourceRepository::validatePayload(const QString& collection,
 
         const QDir directory(collectionPath(collection));
         if (!directory.exists()) return true;
+        if (!QFileInfo(directory.absolutePath()).isReadable()) {
+            setError(error, QStringLiteral("RESOURCE_READ_FAILED"));
+            return false;
+        }
         const QFileInfoList files = directory.entryInfoList(QStringList{QStringLiteral("*.json")},
-                                                             QDir::Files | QDir::Readable, QDir::Name);
+                                                             QDir::Files, QDir::Name);
         for (const QFileInfo& fileInfo : files) {
             const QString existingId = fileInfo.completeBaseName();
             if (!validId(existingId) || existingId.compare(idToExclude, Qt::CaseInsensitive) == 0)

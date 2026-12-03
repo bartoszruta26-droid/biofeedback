@@ -439,6 +439,47 @@ int main(int argc, char** argv) {
     if (!relations.remove(QStringLiteral("measurements"), relationMeasurementId, 2, &error) ||
         !relations.remove(QStringLiteral("patients"), relationId, 1, &error)) std::abort();
 
+#ifndef Q_OS_WIN
+    // BF-246: an unreadable dependent record must not disappear from
+    // relationship scans. Synthetic data only. On privileged runners the
+    // file may remain readable, but the operation must still be rejected.
+    const QString scanRoot = directory.filePath(QStringLiteral("scan-store"));
+    biofeedback::data::JsonResourceRepository scanRepo(scanRoot, QString(), false);
+    QJsonObject scanPatient, scanMeasurement, duplicate;
+    if (!scanRepo.create(QStringLiteral("patients"), patientPayload, scanPatient, &error))
+        std::abort();
+    const QString scanId = scanPatient.value(QStringLiteral("id")).toString();
+    const QString scanPatientPath = QDir(scanRoot).filePath(
+        QStringLiteral("patients/") + scanId + QStringLiteral(".json"));
+    if (!QFile::setPermissions(scanPatientPath, QFileDevice::WriteOwner)) std::abort();
+    const bool duplicateCreated = scanRepo.create(QStringLiteral("patients"), patientPayload,
+                                                 duplicate, &error);
+    const QString duplicateError = error;
+    if (!QFile::setPermissions(scanPatientPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner))
+        std::abort();
+    if (duplicateCreated || (duplicateError != QStringLiteral("RESOURCE_READ_FAILED") &&
+                             duplicateError != QStringLiteral("DUPLICATE_PATIENT_REFERENCE")))
+        std::abort();
+
+    QJsonObject scanPayload{{QStringLiteral("patient_id"), scanId},
+                            {QStringLiteral("sample_count"), 1}};
+    if (!scanRepo.create(QStringLiteral("measurements"), scanPayload, scanMeasurement, &error))
+        std::abort();
+    const QString scanMeasurementId = scanMeasurement.value(QStringLiteral("id")).toString();
+    const QString scanMeasurementPath = QDir(scanRoot).filePath(
+        QStringLiteral("measurements/") + scanMeasurementId + QStringLiteral(".json"));
+    if (!QFile::setPermissions(scanMeasurementPath, QFileDevice::WriteOwner)) std::abort();
+    const bool patientRemoved = scanRepo.remove(QStringLiteral("patients"), scanId, 1, &error);
+    const QString deletionError = error;
+    if (!QFile::setPermissions(scanMeasurementPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner))
+        std::abort();
+    if (patientRemoved || (deletionError != QStringLiteral("RESOURCE_READ_FAILED") &&
+                           deletionError != QStringLiteral("PATIENT_HAS_REFERENCES")))
+        std::abort();
+    if (!scanRepo.remove(QStringLiteral("measurements"), scanMeasurementId, 1, &error) ||
+        !scanRepo.remove(QStringLiteral("patients"), scanId, 1, &error)) std::abort();
+#endif
+
     biofeedback::data::JsonResourceRepository missingKey(root, QString(), true);
     assert(!missingKey.isReady());
     assert(missingKey.initializationError() == QStringLiteral("ENCRYPTION_KEY_REQUIRED"));
