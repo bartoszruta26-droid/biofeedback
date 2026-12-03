@@ -5,6 +5,11 @@
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFileInfo>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#include <sys/stat.h>
+#endif
 
 #include <cstdlib>
 #include <iostream>
@@ -74,6 +79,58 @@ int main()
     require(file.readAll().count('\n') == 4002,
             "reopening duplicated the header or lost the final record");
     file.close();
+
+    // BF-041: an existing journal must be a private regular file with a valid
+    // bounded header and complete newline-delimited records. Failed admission
+    // must not rewrite the existing data.
+    const auto writeFixture = [&](const QString& name, const QByteArray& bytes) {
+        const QString fixture = directory.filePath(name);
+        QFile output(fixture);
+        require(output.open(QIODevice::WriteOnly | QIODevice::Truncate), "fixture open failed");
+        require(output.write(bytes) == bytes.size(), "fixture write failed");
+        output.close();
+        require(QFile::setPermissions(fixture, QFileDevice::ReadOwner | QFileDevice::WriteOwner),
+                "fixture permissions failed");
+        return fixture;
+    };
+    const auto rejectUnchanged = [&](const QString& fixture, const QByteArray& before) {
+        tab::SampleJournalWriter writer;
+        require(!writer.open(fixture, QByteArray{}), "BF-041: unsafe existing journal accepted");
+        require(!writer.isAccepting(), "BF-041: rejected journal is accepting");
+        QFile original(fixture);
+        require(original.open(QIODevice::ReadOnly), "fixture reopen failed");
+        require(original.readAll() == before, "BF-041: rejected journal was modified");
+    };
+    const QByteArray malformed = "not-a-json-header\n";
+    rejectUnchanged(writeFixture("bad-header.jsonl", malformed), malformed);
+    const QByteArray wrongSchema = "{\"recordType\":\"header\",\"schemaVersion\":2,\"firstSequence\":1}\n";
+    rejectUnchanged(writeFixture("wrong-schema.jsonl", wrongSchema), wrongSchema);
+    const QByteArray wrongSequence = "{\"recordType\":\"header\",\"schemaVersion\":1,\"firstSequence\":0}\n";
+    rejectUnchanged(writeFixture("wrong-sequence.jsonl", wrongSequence), wrongSequence);
+    const QByteArray tornTail = header + "{\"sequence\":1";
+    rejectUnchanged(writeFixture("torn-tail.jsonl", tornTail), tornTail);
+    const QByteArray longHeader = QByteArray(65537, 'x') + '\n';
+    rejectUnchanged(writeFixture("long-header.jsonl", longHeader), longHeader);
+
+#ifdef Q_OS_UNIX
+    const auto exposed = writeFixture("exposed.jsonl", header);
+    require(::chmod(QFile::encodeName(exposed).constData(), 0644) == 0, "fixture chmod failed");
+    rejectUnchanged(exposed, header);
+    const auto symlinkTarget = writeFixture("link-target.jsonl", header);
+    const auto symlinkPath = directory.filePath("link.jsonl");
+    require(::symlink(QFile::encodeName(symlinkTarget).constData(),
+                      QFile::encodeName(symlinkPath).constData()) == 0, "fixture symlink failed");
+    rejectUnchanged(symlinkPath, header);
+#endif
+
+    // A real resumed session passes an empty expected header for an existing
+    // file. The validated original header must remain intact.
+    const auto validResume = writeFixture("valid-resume.jsonl", header);
+    {
+        tab::SampleJournalWriter writer;
+        require(writer.open(validResume, QByteArray{}), "BF-041: valid existing journal rejected");
+        require(writer.finish(), "BF-041: valid existing journal did not finish");
+    }
 
     // The durable commit hook runs before subscribers. Even if the GUI
     // subscriber intentionally discards every update, the archive remains complete.
