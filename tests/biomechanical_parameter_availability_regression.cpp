@@ -40,7 +40,10 @@ int main()
     if (!near(Formulas::calculateEntropy({0.0, 1.0}, 2), 1.0) ||
         !near(Formulas::calculateEntropy({1.0, 1.0}, 2), 0.0) ||
         !near(Formulas::calculateEntropy({}, 2), 0.0) ||
-        !near(Formulas::calculateEntropy({0.0, 1.0}, 1), 0.0))
+        !near(Formulas::calculateEntropy({0.0, 1.0}, 1), 0.0) ||
+        !near(Formulas::calculateEntropy({-std::numeric_limits<double>::max(),
+                                          std::numeric_limits<double>::max()}, 2), 1.0) ||
+        !near(Formulas::calculateEntropy({0.0, std::numeric_limits<double>::denorm_min()}, 2), 1.0))
         std::abort();
 
 
