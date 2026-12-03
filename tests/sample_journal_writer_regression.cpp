@@ -127,6 +127,29 @@ int main()
     }
     committedFile.close();
 
+    // BF-042: queue admission must enforce a byte budget, not just record count.
+    // Already accepted records must still drain; the rejected oversized record
+    // must not reach disk or leave acquisition silently accepting.
+    for (const bool jsonRecord : {false, true}) {
+        const auto boundedPath = directory.filePath(jsonRecord ?
+            QStringLiteral("bounded-json.jsonl") : QStringLiteral("bounded-raw.jsonl"));
+        tab::SampleJournalWriter boundedWriter;
+        require(boundedWriter.open(boundedPath, header), "bounded journal open failed");
+        const QByteArray small = "{\"sequence\":1}\n";
+        require(boundedWriter.append(small), "small record rejected unexpectedly");
+        const bool accepted = jsonRecord
+            ? boundedWriter.appendJson(QJsonObject{{QStringLiteral("payload"),
+                  QString(65537, QLatin1Char('x'))}})
+            : boundedWriter.append(QByteArray(65537, 'x') + '\n');
+        require(!accepted, "BF-042: oversized record accepted by journal");
+        require(!boundedWriter.isAccepting(), "BF-042: journal still accepting after byte overflow");
+        require(!boundedWriter.finish(), "BF-042: byte overflow not reported by finish");
+        QFile boundedFile(boundedPath);
+        require(boundedFile.open(QIODevice::ReadOnly), "bounded journal reopen failed");
+        require(boundedFile.readAll() == header + small,
+                "BF-042: rejected oversized record reached disk or accepted record was lost");
+    }
+
     tab::SampleJournalWriter failedWriter;
     require(!failedWriter.open(directory.filePath("missing/subdir/journal.jsonl"),
                                header, nullptr),
