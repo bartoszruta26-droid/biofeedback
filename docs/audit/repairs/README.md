@@ -1,6 +1,6 @@
 # Rejestr napraw — punkt wznowienia 2026-12-03
 
-Źródło: [audyt BF-001–BF-250](../../AUDIT_BIOFEEDBACK.md). Stan odnosi się do main `3ff565e16c5e5717448a558cefba7e45e97465d4` oraz wskazanych HEAD PR. Nie jest raportem walidacji klinicznej ani sprzętowej. Status scalony oznacza wyłącznie zakres faktycznie wdrożonej poprawki, nie pełne rozwiązanie wszystkich ograniczeń.
+Źródło: [audyt BF-001–BF-250](../../AUDIT_BIOFEEDBACK.md). Stan odnosi się do main `b1fecccc54e9b853d8dcc0a4ab19f2ae618e4439` oraz wskazanych HEAD PR. Nie jest raportem walidacji klinicznej ani sprzętowej. Status scalony oznacza wyłącznie zakres faktycznie wdrożonej poprawki, nie pełne rozwiązanie wszystkich ograniczeń.
 
 ## Scalone weryfikowane poprawki
 
@@ -19,13 +19,16 @@
 
 | BF-076 | #304 | `41ff28f4dbd364a9c58228f315602b1b78a493ce` | `2abcb4f844c70d44ed99388bafb09f781cf35d0a` | RED confirmed; GREEN 3/3, CTest 35/35 |
 | BF-233 | #302 | `5f60931036a812a96173769fa74712ec26534c29` | `3ff565e16c5e5717448a558cefba7e45e97465d4` | RED confirmed; GREEN 3/3, CTest 35/35 |
+| BF-025/026 | #305 | `2400a0305230098b2b2be253c996bfcbe1d8ae6a` | `b52f68cef86639eeda12049459fb044bcfb6b530` | RED confirmed; GREEN 4/4; CTest 35/35 |
+| BF-074 | #306 | `7684a364c3b014a14ed797c427f0b51e28076b04` | `b1fecccc54e9b853d8dcc0a4ab19f2ae618e4439` | RED confirmed; GREEN 3/3; CTest 35/35 |
 
 ## Otwarte naprawy
 
 | ID | PR | HEAD | Stan |
 |---|---:|---|---|
-| BF-025/026 | #305 | `2400a0305230098b2b2be253c996bfcbe1d8ae6a` | Prior GREEN 4/4; integrated BF-233 main, repeat CI 2/4 |
-| BF-074 | #306 | `fdccc1ace7fd7fcaf8cc102d4eba2dec51bbb818` | RED confirmed; implementation saved and re-read, GREEN pending |
-| BF-047 | #307 | `0d343643e5c49f0a34b01cb9ff36a82098f598fc` | RED confirmed; implementation saved and re-read, GREEN pending |
+| BF-047 | #307 | `cd7997b15185636e962c651d48f10d4ddb8b9774` | Prior GREEN 3/3; new main integrated, repeat CI pending |
+| BF-037/038 | #308 | `bedf25b53f483a503e1e5ffc5acfd9c9e4bb5ff4` | RED confirmed for both, implementation verified; CI 3/5 |
+| BF-089/091–093 | #309 | `c0ff4032e1ed49f278387c10b1478b8ac8780f85` | RED confirmed for all four; implementation verified; CI 1/3 |
+| BF-049 | #310 | `138a53b5eb17a84521ec9c54b391ec3041320ff8` | RED confirmed; implementation verified; CI 1/3 |
 
 Wpisy szczegółowe są przechowywane oddzielnie (np. [BF-022](BF-022.md), [BF-057](BF-057.md), [BF-247](BF-247.md)), aby uniknąć konfliktów dopisywania do wspólnego audytu. [Checkpoint JSON](checkpoint.json) zawiera kolejkę wznowienia i dowody. Przed kolejną mutacją należy odświeżyć HEAD, PR i CI. Ograniczenia kliniczne, sprzętowe i platformowe nadal obowiązują.
