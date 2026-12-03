@@ -36,6 +36,7 @@ public:
         const QString root = QString::fromLocal8Bit(argv[2]);
         if (!QDir().mkpath(root)) return 91;
 
+        if (mode == "--validate-queue-loss") return validateQueueLoss();
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
         if (mode == "--validate-force-freshness") return validateForceFreshness(root);
         if (mode == "--validate-sensor-resume") return validateSensorResume(root);
@@ -47,6 +48,42 @@ public:
     }
 
 private:
+    static int validateQueueLoss()
+    {
+        tab::TrainingTab training;
+        biofeedback::measurement::MeasurementSample sample;
+        // Do not process the queued GUI event until checking the mailbox.
+        for (std::uint64_t seq = 1; seq <= 64; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        if (training.m_measurementQueue.size() != 64 || training.m_droppedMeasurementSamples != 0)
+            return 1;
+        sample.sequence = 65;
+        training.enqueueMeasurementSample(sample);
+        if (training.m_measurementQueue.size() != 1 ||
+            training.m_measurementQueue.front().sequence != 65 ||
+            training.m_droppedMeasurementSamples != 64) {
+            qCritical() << "BF-077: retained sample counted as dropped";
+            return 1;
+        }
+        for (std::uint64_t seq = 66; seq <= 129; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        if (training.m_measurementQueue.size() != 1 ||
+            training.m_measurementQueue.front().sequence != 129 ||
+            training.m_droppedMeasurementSamples != 128) {
+            qCritical() << "BF-077: repeated overflow loss accounting mismatch";
+            return 1;
+        }
+        training.drainMeasurementSamples();
+        if (!training.m_measurementQueue.empty() || training.m_droppedMeasurementSamples != 0 ||
+            training.m_measurementDrainScheduled)
+            return 1;
+        return 0;
+    }
+
     static QVector<tab::ExerciseStats> emptyStats()
     {
         QVector<tab::ExerciseStats> stats(2);
@@ -434,6 +471,7 @@ int main(int argc, char** argv)
     const QString executable = QCoreApplication::applicationFilePath();
 
     const QStringList stages = {
+        QStringLiteral("--validate-queue-loss"),
         QStringLiteral("--validate-plan-limits"),
         QStringLiteral("--validate-force-freshness"),
         QStringLiteral("--validate-sensor-resume"),
