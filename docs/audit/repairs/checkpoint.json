@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "aa32318f15ba38401f1db9975d2089b8ef3023c9",
-  "checkpointRevision": 33,
+  "checkpointRevision": 34,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -164,11 +164,12 @@
         "PR #311 test-first; exact SHA readback verified. Hold first callback, require second sample commit independently and no overtaking before release. RED pending; BF-032 concurrent admission tests need explicit contract review before implementation.",
         "PR #311 RED: test head ca9babb52ea90fbf8197449aca64faa5ee253c9c, Desktop 47103105588 job 144241688267 expected overtaking diagnostic. Implementation 69da48380641a3f2d09d9d5380f619d99b86bdfa exact file content and branch verified; FIFO single dispatch owner, bounded admission, reentrant order and cross-engine BF-032 tests. GREEN pending. Downstream ingress-rejection diagnostics remain open.",
         "PR #311 head: 3/3 CI succeeded (47106672453, 47106672628, 47106672315); Desktop job 144254199185 reports CTest 35/35.",
-        "Draft, main comparison behind 2 commits; revalidate combined current main before merge. Subscriber ordering, reentrant producers and bounded queue tested; downstream handling of rejected ingress remains open."
+        "Draft, main comparison behind 2 commits; revalidate combined current main before merge. Subscriber ordering, reentrant producers and bounded queue tested; downstream handling of rejected ingress remains open.",
+        "Updated draft PR #311 to current main aa32318f15ba38401f1db9975d2089b8ef3023c9; no overlapping paths; verified branch ref, both parents and compare behind=0, exactly 4 repair files. New head CI 3/3 succeeded (47165037262, 47165037268, 47165037353). Still draft; merge requires authorization and review."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-033:repair",
       "priority": 90,
-      "commitSha": "69da48380641a3f2d09d9d5380f619d99b86bdfa"
+      "commitSha": "67cfb769e23ff50b862ab7c2b2fdb4e4558549d0"
     },
     {
       "id": "BF-030-repair",
@@ -178,7 +179,9 @@
         "Implement audit-scoped correction and regression",
         "Verify exact-head CI before merge"
       ],
-      "evidence": [],
+      "evidence": [
+        "Source investigation on main aa32318f: MeasurementEngine checks explicit TS presence but not clock ordering; training rejects wrong unit and stale host ingress and RepetitionDetector rejects invalid active-interval deltas. MeasurementTab::readSingleSample uses unsigned elapsed from origin without checking forward order; manual capture uses m_lastSensorData.isValid without checking hasTimestamp. Engine tests intentionally use same timestamps for generic callback concurrency; global rejection would change generic engine contract. Next: define explicit stream/epoch ownership and reconnect/restart handling, distinguish duplicate/out-of-order and host age, test each live acquisition boundary. Do not invent clinical gap threshold."
+      ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-030:repair",
       "priority": 90
     },
@@ -461,11 +464,12 @@
         "PR #312 test-first e87de90451f9974a07922310549aec39648e7c02 exact-SHA readback verified; RED pending.",
         "PR #312 RED e87de90451f9974a07922310549aec39648e7c02, Desktop 47106844342 job 144254809769 failed pausedInputs assertion. Implementation 2ff2ddf7432f30716387d4ebf184da39fb4449e5 verified by readback and branch; GREEN pending. BF-084 simultaneous transition stress remains open.",
         "PR #312 head: 3/3 CI succeeded (47108312797, 47108312196, 47108312381); Desktop job 144259942019 reports CTest 35/35.",
-        "Draft, main comparison behind 1 commit; combined main and BF-084 producer-lifetime stress remain open. No hardware verification."
+        "Draft, main comparison behind 1 commit; combined main and BF-084 producer-lifetime stress remain open. No hardware verification.",
+        "Updated draft PR #312 to current main; exact ref verified, compare behind=0, 4 repair files only. New head privacy 47165141283 and security 47165141171 succeeded; desktop 47165141179 pending at observation."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-083:repair",
       "priority": 90,
-      "commitSha": "2ff2ddf7432f30716387d4ebf184da39fb4449e5"
+      "commitSha": "6d309cf48223d40c86cf1641dc7df334385836c6"
     },
     {
       "id": "BF-090-repair",
@@ -480,11 +484,12 @@
         "PR #313 RED d35442f6eb38f7fd98365fb59c8a010b4169b33e, Desktop 47106916568 job 144255061934 expected neutral baseline failure. Implementation 1e80439f2b288c2496c3f34b53c244106ddb8e92 exact content and branch verified; GREEN pending.",
         "Prior head 1e80439f2b288c2496c3f34b53c244106ddb8e92: Desktop job 144259109048 failed 2/35 in measurement_training_pipeline_regression and training_tab_process_restart_regression; fixtures omitted required neutral sample.",
         "Commit 0145c0e69ea51205d7d2b3843af19d1814c8111c saved and diff verified; integration and restart fixtures now establish measured neutral sample, with explicit gap activation and deactivation checks.",
-        "Latest PR #313 head: privacy run 47163918432 succeeded; security 47163918612 and desktop 47163918414 in progress at observation. Do not mark DONE until final CI and integration."
+        "Latest PR #313 head: privacy run 47163918432 succeeded; security 47163918612 and desktop 47163918414 in progress at observation. Do not mark DONE until final CI and integration.",
+        "Prior head 0145c0e69ea51205d7d2b3843af19d1814c8111c GREEN 3/3, desktop job 144458629722 CTest 35/35. Updated branch to main, no overlapping paths, exact ref and compare behind=0 verified. New head privacy 47165960812 passed; desktop/security pending at observation."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-090:repair",
       "priority": 90,
-      "commitSha": "0145c0e69ea51205d7d2b3843af19d1814c8111c"
+      "commitSha": "ac6e7bbbe3cca080043900e8d45fd20132d37e62"
     },
     {
       "id": "BF-029-repair",
@@ -499,11 +504,107 @@
         "RED PR #314 head e073dd27296cd9958c63c34c93526de831fff1ff: Desktop job 144257779669 failed serial_pty_regression with BF-029 missing device timestamp diagnostic, 34/35.",
         "0655ad33abb79a2d97397e2c23ce985732bc270c unified serial input conversion; security job 144458266943 exposed obsolete synthetic timestamp contract.",
         "53bd1cc3ae678d86ddf8d51ec4caeb52e05a4924 replaced obsolete static contract with device/host provenance assertions; ccad18bc9512a41b85fdc489887cd76a884a3bba extended PTY text and async binary coverage; 637b1f3c7d57b1c51a2844ef2a53752632b2e9a2 corrected fixture escapes. All commit diffs re-read.",
-        "Final head 637b1f3c7d57b1c51a2844ef2a53752632b2e9a2 CI runs 47164411848, 47164411956, 47164411870, 47164411914 in progress at observation. Legacy frames without TS are diagnostic-only; physical firmware validation pending."
+        "Final head 637b1f3c7d57b1c51a2844ef2a53752632b2e9a2 CI runs 47164411848, 47164411956, 47164411870, 47164411914 in progress at observation. Legacy frames without TS are diagnostic-only; physical firmware validation pending.",
+        "Desktop run 47164411914 job 144460409837 CTest 35/35; privacy 47164411956 and runtime safety 47164411848 succeeded, security 47164411870 pending at observation."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-029:repair",
       "commitSha": "637b1f3c7d57b1c51a2844ef2a53752632b2e9a2",
       "priority": 90
+    },
+    {
+      "id": "BF-094-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Allocation failure returns false without modifying detector; retry succeeds",
+        "Exact-head CI and combined integration"
+      ],
+      "evidence": [
+        "PR #315 RED 34850a4342c700c469c3d35c13aadb6ad42b0530 security run 47165382849 job 144463922922: bad_alloc termination, 34/35 CTest.",
+        "Implementation 0c370692441d4afed8f33b6b0027a1f757cf15b5 staged copy then swap; diff verified; GREEN pending. Overlap with BF-090 needs integration."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-094:repair",
+      "commitSha": "0c370692441d4afed8f33b6b0027a1f757cf15b5",
+      "priority": 60
+    },
+    {
+      "id": "BF-077-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Retained incoming sample excluded from loss count, repeated overflow and drain tested",
+        "Exact-head CI and combined integration"
+      ],
+      "evidence": [
+        "PR #316 RED 5245136c12c81449898be4edfa5597b213053ff5 desktop run 47165605592 job 144464716119 expected retained-sample loss diagnostic, 34/35.",
+        "Implementation d1bdb5304f118d29509e5759257d8aca36850ea5 diff verified; GREEN pending. BF-078 persistent quality remains open."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-077:repair",
+      "commitSha": "d1bdb5304f118d29509e5759257d8aca36850ea5",
+      "priority": 60
+    },
+    {
+      "id": "BF-099-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Render actual short circular arc across phase wrap and preserve simulation phase",
+        "Exact-head CI and combined integration"
+      ],
+      "evidence": [
+        "PR #317 RED a2d6662da45dcbafb96c14e8f72c024d174c58e8 desktop run 47165829396 job 144465526041 expected image comparison failure, 34/35.",
+        "Implementation 7101fd25037deb50ba33f30c0028ef4f9e778172 remainder-based shortest angular displacement; diff verified; GREEN pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-099:repair",
+      "commitSha": "7101fd25037deb50ba33f30c0028ef4f9e778172",
+      "priority": 60
+    },
+    {
+      "id": "BF-064-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "FORCE metadata only attached to unique matching RAW and TS frame",
+        "Exact-head RED and GREEN; legacy compatibility"
+      ],
+      "evidence": [
+        "PR #318 test-first; exact commit diff verified. Firmware hx711_advanced.ino sends same last_sample_timestamp and raw value in DATA binary/text pair. Mixed PTY batch tests wrong frame, no matching frame. RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-064:repair",
+      "commitSha": "fca65ff1f2ebaab122ba826f2dd3fd3a7dd6b752",
+      "priority": 90
+    },
+    {
+      "id": "BF-065-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Reject malformed and overflowing numeric fields; do not fabricate device timestamp",
+        "Exact-head RED and GREEN; preserve diagnostic-only missing TS behavior BF-029"
+      ],
+      "evidence": [
+        "PR #318 test-first; PTY malformed RAW, TS negative/overflow/partial, CAL and force token cases. Exact diff verified; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-065:repair",
+      "commitSha": "fca65ff1f2ebaab122ba826f2dd3fd3a7dd6b752",
+      "priority": 90
+    },
+    {
+      "id": "BF-086-repair",
+      "state": "VERIFY",
+      "dependsOn": [
+        "BF-083-repair"
+      ],
+      "acceptance": [
+        "Separate finite derived rejection counter from invalid inputs; reset counters",
+        "Exact-head RED and GREEN; integrate after BF-083"
+      ],
+      "evidence": [
+        "PR #319 stacked on fix/bf083-game-input-state, test-first exact diff verified; RED pending. Do not retarget until dependency integrated."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-086:repair",
+      "commitSha": "a4896d3b85a5d82a4cfeb8f181d9602e55bc7a87",
+      "priority": 60
     }
   ],
   "timeBudget": {
