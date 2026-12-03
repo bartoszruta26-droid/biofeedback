@@ -78,14 +78,25 @@ void ArkanoidGame::resizeEvent(QResizeEvent *event) {
   const double center=oldSize.width()>0 ? m_paddle.center().x()*sx : newSize.width()*0.5;
   const double left=qBound(layout.minLeft,center-m_paddleWidth*0.5,layout.maxLeft);
   m_paddle=QRectF(left,newSize.height()-42.0*scaleY-m_paddleHeight,m_paddleWidth,m_paddleHeight);
-  if(oldSize.width()<=0||oldSize.height()<=0) buildLevel();
+  if(isBoardPlayable()&&m_bricks.empty()){buildLevel();resetBall();}
   // Resizing changes pixel geometry, not the current level's launch speed.
   m_previousPaddle=m_paddle;
  }
  GameEngine::resizeEvent(event);
 }
+bool ArkanoidGame::isBoardPlayable() const{
+ if(width()<=0||height()<=120)return false;
+ const double sx=qMax(0.5,width()/640.0),sy=qMax(0.5,height()/480.0);
+ const int rows=qBound(4,4+(m_level-1)/2,7);
+ // Same geometry as buildLevel: minimum brick widths, margins and gaps.
+ const double minWidth=(2.0*24.0+7.0*6.0+8.0*12.0)*sx;
+ const double bottom=(58.0+(rows-1)*24.0+18.0)*sy;
+ const double paddleTop=height()-(42.0+14.0)*sy;
+ const double radius=6.0*qMin(sx,sy);
+ return width()>=minWidth && paddleTop-bottom>=2.0*radius+1.0;
+}
 void ArkanoidGame::buildLevel(){
- m_bricks.clear();if(width()<=0||height()<=120)return;
+ m_bricks.clear();if(!isBoardPlayable())return;
  const double scaleX=qMax(0.5,width()/640.0),scaleY=qMax(0.5,height()/480.0);
  constexpr int columns=8;const int rows=qBound(4,4+(m_level-1)/2,7);
  const double margin=24.0*scaleX,gap=6.0*scaleX,brickHeight=18.0*scaleY,totalGap=gap*(columns-1);
@@ -103,12 +114,12 @@ void ArkanoidGame::resetBall(){
 bool ArkanoidGame::hasActiveBricks() const{return std::any_of(m_bricks.cbegin(),m_bricks.cend(),[](const Brick& b){return b.active;});}
 void ArkanoidGame::advanceLevel(){++m_level;m_ballSpeed=qMin(m_ballSpeed*1.025,560.0);m_combo=0;m_comboRemaining=0.0;addScore(100);buildLevel();resetBall();}
 void ArkanoidGame::update(double dt){
- if(!isRunning()||!std::isfinite(dt)||dt<=0.0||width()<=0||height()<=0)return;
+ if(!isRunning()||isPaused()||!std::isfinite(dt)||dt<=0.0||!isBoardPlayable())return;
  dt=qMin(dt,0.1);constexpr double maxStep=1.0/240.0;const int steps=qBound(1,static_cast<int>(std::ceil(dt/maxStep)),24);const double step=dt/steps;
  for(int i=0;i<steps&&isRunning();++i)updatePhysicsStep(step);
 }
 void ArkanoidGame::updatePhysicsStep(double dt){
- if(!isRunning()||width()<=0||height()<=0)return;
+ if(!isRunning()||isPaused()||!isBoardPlayable())return;
  m_previousBallPosition=m_ballPosition;
  m_previousPaddle=m_paddle;
  const auto layout=paddleLayout(width(),m_difficultyLevel);
@@ -149,6 +160,7 @@ QColor ArkanoidGame::brickColor(const Brick& b) const{
  if(b.hits>1)return QColor(245,90,90);switch(b.row%5){case 0:return QColor(245,110,110);case 1:return QColor(245,170,80);case 2:return QColor(235,215,90);case 3:return QColor(100,200,130);default:return QColor(90,160,230);}
 }
 void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
+ if(!isBoardPlayable()){render(p);return;}
  alpha=qBound(0.0,alpha,1.0);
  const QPointF currentBall=m_ballPosition;
  const QRectF currentPaddle=m_paddle;
@@ -169,7 +181,12 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
  m_paddle=currentPaddle;
 }
 void ArkanoidGame::render(QPainter& p){
- p.setRenderHint(QPainter::Antialiasing, true);p.fillRect(rect(),QColor(12,18,32));p.setPen(QPen(QColor(35,48,68),1));
+ p.setRenderHint(QPainter::Antialiasing, true);p.fillRect(rect(),QColor(12,18,32));
+ if(!isBoardPlayable()){
+  p.setPen(Qt::white);p.setFont(QFont(QStringLiteral("Arial"),10,QFont::Bold));
+  p.drawText(rect().adjusted(4,4,-4,-4),Qt::AlignCenter|Qt::TextWordWrap,QStringLiteral("Powiększ okno, aby kontynuować grę"));return;
+ }
+ p.setPen(QPen(QColor(35,48,68),1));
  for(int x=20;x<width();x+=40)p.drawLine(x,55,x,height()-28);
  for(const Brick& b:m_bricks){if(!b.active)continue;p.setBrush(brickColor(b));p.setPen(QPen(QColor(20,25,40),1));p.drawRoundedRect(b.rect,3,3);if(b.hits>1){p.setPen(QPen(QColor(255,235,235),1.5));p.drawLine(b.rect.left()+5,b.rect.center().y(),b.rect.right()-5,b.rect.center().y());}}
  p.setPen(Qt::NoPen);p.setBrush(QColor(90,210,235,35));p.drawRoundedRect(m_paddle.adjusted(-4,-3,4,3),8,8);p.setBrush(QColor(90,210,235));p.drawRoundedRect(m_paddle,6,6);

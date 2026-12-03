@@ -34,6 +34,7 @@ private:
  friend struct ArkanoidGameTestAccess;
  struct Brick{QRectF rect;int hits{1};bool active{true};int row{0};};
  void updatePhysicsStep(double deltaTime);
+ bool isBoardPlayable() const;
  void buildLevel();
  void resetBall();
  void advanceLevel();

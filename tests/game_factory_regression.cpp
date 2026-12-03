@@ -52,6 +52,11 @@ struct ArkanoidGameTestAccess
     }
     static QRectF paddle(const ArkanoidGame& game) { return game.m_paddle; }
     static void step(ArkanoidGame& game) { game.updatePhysicsStep(1.0 / 240.0); }
+    static bool playable(const ArkanoidGame& game) { return game.isBoardPlayable(); }
+    static int lives(const ArkanoidGame& game) { return game.m_lives; }
+    static int brickCount(const ArkanoidGame& game) { return static_cast<int>(game.m_bricks.size()); }
+    static QPointF ballPosition(const ArkanoidGame& game) { return game.m_ballPosition; }
+    static void update(ArkanoidGame& game) { game.update(0.1); }
     static int hitsAfterPaddleBounce(ArkanoidGame& game, double brickTop)
     {
         game.m_paddle = QRectF(270.0, 300.0, 100.0, 12.0);
@@ -594,6 +599,40 @@ int main(int argc, char **argv)
     REQUIRE(arkanoidGame->isRunning());
     arkanoidGame->resize(640, 480);
     arkanoidGame->stop();
+
+    // BF-113: starting or shrinking below the usable board geometry must
+    // freeze play without consuming lives, and enlargement restores the board.
+    {
+        games::ArkanoidGame compact;
+        games::ArkanoidGameTestAccess::resize(compact, QSize(640, 100));
+        compact.start();
+        REQUIRE(!games::ArkanoidGameTestAccess::playable(compact));
+        REQUIRE(games::ArkanoidGameTestAccess::brickCount(compact) == 0);
+        const auto initialBall = games::ArkanoidGameTestAccess::ballPosition(compact);
+        games::ArkanoidGameTestAccess::update(compact);
+        REQUIRE(games::ArkanoidGameTestAccess::ballPosition(compact) == initialBall);
+        REQUIRE(games::ArkanoidGameTestAccess::lives(compact) == 3);
+        games::ArkanoidGameTestAccess::resize(compact, QSize(640, 480));
+        REQUIRE(games::ArkanoidGameTestAccess::playable(compact));
+        const int brickCount = games::ArkanoidGameTestAccess::brickCount(compact);
+        REQUIRE(brickCount > 0);
+        const int score = compact.getScore();
+        games::ArkanoidGameTestAccess::resize(compact, QSize(80, 100));
+        REQUIRE(!games::ArkanoidGameTestAccess::playable(compact));
+        const auto frozenBall = games::ArkanoidGameTestAccess::ballPosition(compact);
+        games::ArkanoidGameTestAccess::step(compact);
+        games::ArkanoidGameTestAccess::update(compact);
+        REQUIRE(games::ArkanoidGameTestAccess::ballPosition(compact) == frozenBall);
+        REQUIRE(games::ArkanoidGameTestAccess::lives(compact) == 3);
+        REQUIRE(compact.getScore() == score);
+        games::ArkanoidGameTestAccess::resize(compact, QSize(640, 480));
+        REQUIRE(games::ArkanoidGameTestAccess::brickCount(compact) == brickCount);
+        REQUIRE(games::ArkanoidGameTestAccess::playable(compact));
+        const auto resumedBall = games::ArkanoidGameTestAccess::ballPosition(compact);
+        games::ArkanoidGameTestAccess::step(compact);
+        REQUIRE(games::ArkanoidGameTestAccess::ballPosition(compact) != resumedBall);
+        compact.stop();
+    }
 
     // BF-114: changing window size must not reset the launch speed earned by advancing a level.
     games::ArkanoidGame resizedArkanoid;
