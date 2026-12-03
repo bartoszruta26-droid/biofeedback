@@ -33,7 +33,14 @@ if late_checks:
 
 if "MaxResponseBytes = 4096" not in body:
     raise SystemExit("Serial command response must remain bounded")
-if "std::chrono::seconds(2)" not in body:
-    raise SystemExit("Serial command response must retain a bounded timeout")
+# BF-067: retain the public 2s default, but allow a validated caller budget.
+if "return sendCommandWithTimeout(cmd, waitForResponse, 2000);" not in body:
+    raise SystemExit("Public serial command default response timeout changed")
+if "std::chrono::steady_clock::now() +" not in body or "std::chrono::milliseconds(timeoutMs)" not in body:
+    raise SystemExit("Serial command response must retain a bounded monotonic timeout")
+if body.find("if (timeoutMs < 0)") < 0 or body.find("if (timeoutMs < 0)") >= write_position:
+    raise SystemExit("Negative response timeout must be rejected before transmission")
+if 'sendCommandWithTimeout("ID", true, timeout)' not in source:
+    raise SystemExit("Identification must forward the requested response timeout")
 
 print("Serial command validation and bounded I/O policy passed.")
