@@ -76,7 +76,25 @@ int main(int argc, char **argv)
     waitForEvents(40);
     REQUIRE(std::abs(game.lastDelta() - pausedDelta) < 1e-12);
     REQUIRE(game.isPaused());
+    // BF-083: direct and queued samples must not mutate paused games.
+    const int pausedInputs = game.inputCount();
+    const double pausedValue = game.lastInput();
+    game.handleSensorInput(17.0);
+    std::thread pausedWorker([&game]() { game.handleSensorInput(18.0); });
+    pausedWorker.join();
+    waitForEvents(10);
+    REQUIRE(game.inputCount() == pausedInputs);
+    REQUIRE(game.lastInput() == pausedValue);
     game.resume();
+
+    // Input admitted before pause must not cross the pause/resume boundary.
+    const int beforePauseBoundary = game.inputCount();
+    std::thread boundaryWorker([&game]() { game.handleSensorInput(19.0); });
+    boundaryWorker.join();
+    game.pause();
+    game.resume();
+    waitForEvents(10);
+    REQUIRE(game.inputCount() == beforePauseBoundary);
 
     const int inputsBeforeBurst = game.inputCount();
     std::thread worker([&game]() {
@@ -138,6 +156,14 @@ int main(int argc, char **argv)
 
     game.stop();
     REQUIRE(!game.isRunning() && !game.isPaused());
+    const int stoppedInputs = game.inputCount();
+    const double stoppedValue = game.lastInput();
+    game.handleSensorInput(21.0);
+    std::thread stoppedWorker([&game]() { game.handleSensorInput(22.0); });
+    stoppedWorker.join();
+    waitForEvents(10);
+    REQUIRE(game.inputCount() == stoppedInputs);
+    REQUIRE(game.lastInput() == stoppedValue);
     game.resetGameStats();
     const QString stats = game.getGameStats();
     REQUIRE(stats.contains(QStringLiteral("elapsed_ms=0")));
