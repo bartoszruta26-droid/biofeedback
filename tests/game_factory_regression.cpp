@@ -25,6 +25,7 @@
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QKeyEvent>
+#include <QResizeEvent>
 #include <QStringList>
 #include <cstdio>
 #include <cstdlib>
@@ -34,6 +35,26 @@
 #include <functional>
 
 namespace games {
+struct ArkanoidGameTestAccess
+{
+    static void advanceLevel(ArkanoidGame& game) { game.advanceLevel(); }
+    static void resize(ArkanoidGame& game, const QSize& size)
+    {
+        const QSize previous = game.size();
+        game.resize(size);
+        // Hidden widgets can defer resize events until first show.
+        QResizeEvent event(game.size(), previous);
+        game.resizeEvent(&event);
+    }
+    static double nextLaunchSpeed(ArkanoidGame& game)
+    {
+        game.resetBall();
+        const double sx = qMax(0.5, game.width() / 640.0);
+        const double sy = qMax(0.5, game.height() / 480.0);
+        return std::hypot(game.m_ballVelocity.x() / sx, game.m_ballVelocity.y() / sy);
+    }
+};
+
 struct TanGameTestAccess
 {
     static void perfectStep(TanGame& game)
@@ -554,6 +575,19 @@ int main(int argc, char **argv)
     REQUIRE(arkanoidGame->isRunning());
     arkanoidGame->resize(640, 480);
     arkanoidGame->stop();
+
+    // BF-114: changing window size must not reset the launch speed earned by advancing a level.
+    games::ArkanoidGame resizedArkanoid;
+    resizedArkanoid.resize(640, 480);
+    resizedArkanoid.setDifficultyLevel(3);
+    resizedArkanoid.start();
+    const double levelOne = games::ArkanoidGameTestAccess::nextLaunchSpeed(resizedArkanoid);
+    games::ArkanoidGameTestAccess::advanceLevel(resizedArkanoid);
+    const double levelTwo = games::ArkanoidGameTestAccess::nextLaunchSpeed(resizedArkanoid);
+    REQUIRE(levelTwo > levelOne);
+    games::ArkanoidGameTestAccess::resize(resizedArkanoid, QSize(1100, 770));
+    REQUIRE(std::abs(games::ArkanoidGameTestAccess::nextLaunchSpeed(resizedArkanoid) - levelTwo) < 1e-8);
+    resizedArkanoid.stop();
 
     std::unique_ptr<games::GameEngine> tan(games::createGame(QStringLiteral("tan")));
     auto* tanGame = dynamic_cast<games::TanGame*>(tan.get());

@@ -58,7 +58,7 @@ void ArkanoidGame::resizeEvent(QResizeEvent *event) {
   const double paddleX=qBound(10.0,m_paddle.center().x()*sx,newSize.width()-10.0-m_paddleWidth);
   m_paddle=QRectF(paddleX-m_paddleWidth/2.0,newSize.height()-42.0*scaleY-m_paddleHeight,m_paddleWidth,m_paddleHeight);
   if(oldSize.width()<=0||oldSize.height()<=0) buildLevel();
-  m_ballSpeed=205.0+m_difficultyLevel*25.0;
+  // Resizing changes pixel geometry, not the current level's launch speed.
   m_previousPaddle=m_paddle;
  }
  GameEngine::resizeEvent(event);
