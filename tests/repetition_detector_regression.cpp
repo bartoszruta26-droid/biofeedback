@@ -4,12 +4,37 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <new>
 #include <stdexcept>
 #include <cmath>
 #include <cstdint>
 #include <vector>
 
 using namespace biofeedback::training;
+
+// Isolated executable: fail exactly the next ordinary allocation in this thread.
+namespace { thread_local bool failNextAllocation = false; }
+void* operator new(std::size_t size) {
+    if (failNextAllocation) {
+        failNextAllocation = false;
+        throw std::bad_alloc();
+    }
+    if (void* p = std::malloc(size ? size : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+
+// Keep the test runnable on the pre-fix API.
+template <typename Summary>
+auto excludedCount(const Summary& summary, int)
+    -> decltype(summary.excludedRepetitionCount) {
+    return summary.excludedRepetitionCount;
+}
+template <typename Summary>
+std::size_t excludedCount(const Summary&, long) {
+    return std::numeric_limits<std::size_t>::max();
+}
 
 int main() {
     RepetitionDetector detector({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
@@ -36,6 +61,25 @@ int main() {
     const RepetitionDetector validRatio({50.0, 1.0, 0.1, 2.0, 250, 30000, 500});
     if (validRatio.activationThresholdN() != 50.0) return 1;
 
+    // BF-090: a reset/target change during sustained force must not
+    // manufacture an activation edge. A fresh low sample must precede it.
+    RepetitionDetector arming({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
+    const auto requireNeutral = [&](std::uint32_t t) {
+        if (arming.process(t, 30.0, true, rep) || arming.isActive() ||
+            arming.process(t + 100, 25.0, true, rep) || arming.isActive() ||
+            arming.process(t + 200, 0.0, true, rep) || arming.isActive() ||
+            arming.process(t + 300, 30.0, true, rep) || !arming.isActive()) {
+            std::cerr << "BF-090: detector armed without a new neutral baseline\n";
+            return false;
+        }
+        return true;
+    };
+    if (!requireNeutral(100)) return 1;
+    arming.reset();
+    if (!requireNeutral(1000)) return 1;
+    arming.setTargetForce(60.0);
+    if (!requireNeutral(2000)) return 1;
+
     // A complete contraction: activation, peak, then release below hysteresis.
     assert(!detector.process(100, 0.0, true, rep));
     assert(!detector.process(200, 12.0, true, rep));
@@ -57,6 +101,7 @@ int main() {
 
     // Simulate a process restart in the middle of a contraction.
     detector.reset();
+    assert(!detector.process(1900, 0.0, true, rep));
     assert(!detector.process(2000, 15.0, true, rep));
     assert(!detector.process(2100, 28.0, true, rep));
     const auto snapshot = detector.snapshot();
@@ -122,6 +167,7 @@ int main() {
 
     // A short spike is discarded, not counted as a repetition.
     detector.reset();
+    assert(!detector.process(650, 0.0, true, rep));
     assert(!detector.process(700, 15.0, true, rep));
     assert(!detector.process(800, 0.0, true, rep));
     assert(!detector.isActive());
@@ -133,12 +179,14 @@ int main() {
     assert(!detector.isActive());
 
     // Missing sample intervals reset the active repetition.
+    assert(!detector.process(1050, 0.0, true, rep));
     assert(!detector.process(1100, 20.0, true, rep));
     assert(!detector.process(1800, 25.0, true, rep));
     assert(!detector.isActive());
 
     // Device timestamp wrap is handled by unsigned elapsed-time arithmetic.
     detector.reset();
+    assert(!detector.process(0xffffff80u, 0.0, true, rep));
     assert(!detector.process(0xfffffff0u, 15.0, true, rep));
     assert(!detector.process(0x00000090u, 25.0, true, rep));
     assert(detector.process(0x00000130u, 4.0, true, rep));
@@ -180,6 +228,68 @@ int main() {
     assert(std::abs(summary.averageDurationMs - 400.0) < 1e-9);
     assert(std::abs(summary.targetAchievementPercent - (200.0 / 3.0)) < 1e-9);
     assert(summary.peakForceCoefficientOfVariationPercent > 0.0);
+
+    // BF-094: restoring a valid nonempty snapshot must not terminate the
+    // process when allocating its sample buffer fails, nor change old state.
+    RepetitionDetector allocationGuard({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
+    const auto beforeAllocationFailure = allocationGuard.snapshot();
+    failNextAllocation = true;
+    const bool restoredWithoutMemory = allocationGuard.restore(snapshot);
+    const bool allocationWasAttempted = !failNextAllocation;
+    failNextAllocation = false;
+    const auto afterAllocationFailure = allocationGuard.snapshot();
+    if (!allocationWasAttempted || restoredWithoutMemory ||
+        afterAllocationFailure.active != beforeAllocationFailure.active ||
+        afterAllocationFailure.waitingForRelease != beforeAllocationFailure.waitingForRelease ||
+        afterAllocationFailure.lastTimestampMs != beforeAllocationFailure.lastTimestampMs ||
+        afterAllocationFailure.sampleCount != beforeAllocationFailure.sampleCount ||
+        !afterAllocationFailure.samples.empty()) {
+        std::cerr << "BF-094: allocation failure was not handled transactionally\n";
+        return 1;
+    }
+    if (!allocationGuard.restore(snapshot) || !allocationGuard.isActive()) return 1;
+
+    // BF-096: invalid metadata cannot contaminate the valid subset.
+    // Summary-only historical records with no trace remain supported.
+    const RepetitionRecord valid{0xfffffff0u, 84u, 100u, 50u, 40.0, 20.0, 5, {}};
+    auto nanPeak = valid;
+    nanPeak.peakForceN = std::numeric_limits<double>::quiet_NaN();
+    auto invalidMean = valid;
+    invalidMean.meanForceN = 41.0;
+    auto wrongDuration = valid;
+    wrongDuration.durationMs = 101;
+    auto wrongPeakTime = valid;
+    wrongPeakTime.timeToPeakMs = 101;
+    auto noSamples = valid;
+    noSamples.sampleCount = 0;
+    auto inconsistentTrace = valid;
+    inconsistentTrace.samples = {{valid.startTimestampMs, 20.0}, {84u, 0.0}};
+    const auto mixed = summarizeSeries({valid, nanPeak, invalidMean, wrongDuration,
+        wrongPeakTime, noSamples, inconsistentTrace}, 30.0);
+    if (mixed.repetitionCount != 1 || excludedCount(mixed, 0) != 6 ||
+        mixed.averagePeakForceN != 40.0 || mixed.maximumPeakForceN != 40.0 ||
+        mixed.averageDurationMs != 100.0 || mixed.averageTimeToPeakMs != 50.0 ||
+        mixed.targetAchievementPercent != 100.0 ||
+        mixed.peakForceCoefficientOfVariationPercent != 0.0) {
+        std::cerr << "BF-096: invalid records contaminated the series summary\n";
+        return 1;
+    }
+    const auto allInvalid = summarizeSeries({nanPeak, wrongDuration}, 30.0);
+    if (allInvalid.repetitionCount != 0 || excludedCount(allInvalid, 0) != 2 ||
+        !std::isfinite(allInvalid.averagePeakForceN) ||
+        allInvalid.targetAchievementPercent != 0.0) return 1;
+
+    // Avoid overflow in means and variance even for representable extreme inputs.
+    auto huge = valid;
+    huge.peakForceN = std::numeric_limits<double>::max();
+    huge.meanForceN = huge.peakForceN;
+    const auto extreme = summarizeSeries({huge, huge, valid}, 30.0);
+    if (extreme.repetitionCount != 3 || excludedCount(extreme, 0) != 0 ||
+        !std::isfinite(extreme.averagePeakForceN) ||
+        !std::isfinite(extreme.peakForceCoefficientOfVariationPercent)) {
+        std::cerr << "BF-096: finite input overflowed aggregate statistics\n";
+        return 1;
+    }
 
     return 0;
 }

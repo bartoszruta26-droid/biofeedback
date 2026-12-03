@@ -261,12 +261,13 @@ if(UNIX)
     add_executable(serial_pty_regression
         tests/serial_pty_regression.cpp
         src/sensor/SerialCommunication.cpp
+        src/sensor/MeasurementSerialAdapter.cpp
         src/core/DebugManager.cpp
         include/core/DebugManager.hpp
     )
     set_target_properties(serial_pty_regression PROPERTIES AUTOMOC ON)
     target_include_directories(serial_pty_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
-    target_link_libraries(serial_pty_regression PRIVATE biofeedback_sensor_protocol Qt5::Core pthread)
+    target_link_libraries(serial_pty_regression PRIVATE biofeedback_measurement biofeedback_sensor_protocol Qt5::Core pthread)
     add_test(NAME serial_pty_regression COMMAND serial_pty_regression)
 endif()
 

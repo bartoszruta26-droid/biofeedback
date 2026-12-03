@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -66,11 +67,15 @@ json toJson(const CalibrationProfile& profile)
 
 std::optional<double> CalibrationMath::medianRaw(const std::vector<int32_t>& samples) noexcept
 {
-    if (samples.empty() || samples.size() > 1000) return std::nullopt;
-    std::vector<int32_t> sorted = samples;
-    std::sort(sorted.begin(), sorted.end());
-    const std::size_t middle = sorted.size() / 2;
-    if (sorted.size() % 2 != 0) return static_cast<double>(sorted[middle]);
+    constexpr std::size_t MaximumSamples = 1000;
+    if (samples.empty() || samples.size() > MaximumSamples) return std::nullopt;
+    // The existing sample-count bound permits 4 KiB of stack scratch storage.
+    // Avoid allocation in this noexcept calibration helper.
+    std::array<int32_t, MaximumSamples> sorted;
+    std::copy(samples.begin(), samples.end(), sorted.begin());
+    std::sort(sorted.begin(), sorted.begin() + samples.size());
+    const std::size_t middle = samples.size() / 2;
+    if (samples.size() % 2 != 0) return static_cast<double>(sorted[middle]);
     return (static_cast<double>(sorted[middle - 1]) + static_cast<double>(sorted[middle])) * 0.5;
 }
 

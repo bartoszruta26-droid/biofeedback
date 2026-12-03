@@ -16,6 +16,21 @@ if "m_lastSensorData" not in manual or "readSingleSample(value, m_lastSensorData
 if "if (m_isMeasuring)" not in manual or "AKTYWNY POMIAR ZAPISUJE PRÓBKI AUTOMATYCZNIE" not in manual:
     raise SystemExit("Manual capture must not replay a sample while the asynchronous session is recording")
 
+# BF-030 first boundary: preview and manual capture must not plot or
+# archive a fabricated zero timestamp when a frame lacks device time.
+manual_guard = "if (!m_lastSensorData.isValid || !m_lastSensorData.hasTimestamp)"
+if manual_guard not in manual or manual.index(manual_guard) > manual.index("readSingleSample(value,"):
+    raise SystemExit("BF-030: manual capture must require an explicit device timestamp")
+
+preview_start = source.index("void MeasurementTab::onSensorDataReceived(")
+preview_end = source.index("void MeasurementTab::enqueueMeasurementSample(", preview_start)
+preview = source[preview_start:preview_end]
+preview_guard = "if (!data.isValid || !data.hasTimestamp)"
+if preview_guard not in preview or preview.index(preview_guard) > preview.index("m_forcePlot->addSample(previewValue"):
+    raise SystemExit("BF-030: idle preview must require an explicit device timestamp")
+if preview.index("m_lastSensorData = data;") > preview.index(preview_guard):
+    raise SystemExit("Invalid or untimed frames must replace cached manual input")
+
 # The desktop adapter always commits unmodified ADC counts. The durable journal
 # stores those counts independently of the currently selected presentation unit.
 if '"desktop-hx711", "count"' not in source:

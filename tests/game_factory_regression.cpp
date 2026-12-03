@@ -36,6 +36,33 @@
 namespace games {
 struct TanGameTestAccess
 {
+    static bool rendersShortArcAcrossWrap(TanGame& game)
+    {
+        constexpr double pi = 3.14159265358979323846;
+        // Hold cursor/target positions constant: isolate phase interpolation.
+        game.m_previousCursorY = game.m_cursorY;
+        game.m_previousTargetY = game.m_targetY;
+        game.m_previousPhase = -pi + 0.1;
+        game.m_phase = pi - 0.1;
+        QImage interpolated(game.size(), QImage::Format_ARGB32_Premultiplied);
+        interpolated.fill(Qt::transparent);
+        {
+            QPainter painter(&interpolated);
+            game.renderInterpolated(painter, 0.5);
+        }
+        if (game.m_phase != pi - 0.1) return false;
+        // Reference midpoint is near the wrap boundary, not phase zero.
+        QImage reference(game.size(), QImage::Format_ARGB32_Premultiplied);
+        reference.fill(Qt::transparent);
+        game.m_phase = -pi;
+        {
+            QPainter painter(&reference);
+            game.render(painter);
+        }
+        game.m_phase = pi - 0.1;
+        return interpolated == reference;
+    }
+
     static void perfectStep(TanGame& game)
     {
         game.m_inputAge = 0.0;
@@ -1504,6 +1531,8 @@ int main(int argc, char **argv)
         games::TanGameTestAccess::perfectStep(adaptiveTan);
     REQUIRE(adaptiveTan.getDifficultyLevel() == 2);
     adaptiveTan.stop();
+    // BF-099: rendering at a wrapped phase must take the short circular arc.
+    REQUIRE(games::TanGameTestAccess::rendersShortArcAcrossWrap(adaptiveTan));
 
     REQUIRE(games::createGame(QStringLiteral("unknown-game")) == nullptr);
     return 0;

@@ -273,6 +273,7 @@ private:
     void scheduleLiveUiRefresh();
     void refreshLiveUi();
     void invalidateLiveForce();
+    void pauseGameOnSignalLoss();
     void expireLiveForceIfStale();
     void setupUI();
     void updateDisplay();

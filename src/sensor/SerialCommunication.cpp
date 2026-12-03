@@ -36,6 +36,9 @@
 #include <system_error>
 #include <filesystem>
 #include <set>
+#include <charconv>
+#include <locale>
+#include <string_view>
 
 // ============================================================================
 // DEBUG FLAGS AND CONFIGURATION
@@ -792,7 +795,7 @@ int SerialCommunication::getBaudRate() const {
 ArduinoInfo SerialCommunication::identifyArduino(int timeout) {
     ArduinoInfo info;
     if (!m_impl->isConnected) return info;
-    std::string resp = sendCommand("ID", true);
+    std::string resp = sendCommandWithTimeout("ID", true, timeout);
     if (resp.find("DEVICE:") != std::string::npos) {
         std::istringstream iss(resp); std::string line;
         while (std::getline(iss, line)) {
@@ -889,61 +892,97 @@ std::vector<SensorData> SerialCommunication::readDataBatch(int timeout) {
         }
     }
 
-    // FORCE text describes the DATA transaction, not each extra continuous frame.
+    // A FORCE record describes exactly one DATA sample. Never attach it to
+    // an unrelated binary frame or borrow fields from another text line.
     const std::string response(rawData.begin(), rawData.end());
     const std::size_t forcePos = response.find("FORCE:");
     if (forcePos != std::string::npos) {
-        const std::size_t gramsEnd = response.find("g,", forcePos);
-        bool calibrationConfirmed = false;
-        const std::size_t calibrationPos = response.find("CAL:", forcePos);
-        if (calibrationPos != std::string::npos) {
-            try {
-                calibrationConfirmed = std::stoi(response.substr(calibrationPos + 4)) == 1;
-            } catch (...) {}
-        }
-        // A text-only response still carries its raw value and device timestamp.
-        // Parse those fields before creating the calibrated sample; otherwise
-        // emplacing the sample for FORCE would skip the fallback RAW/TS parser.
         SensorData fallback;
-        const std::size_t rawPos = response.find("RAW:", forcePos);
-        if (rawPos != std::string::npos) {
-            const std::size_t rawEnd = response.find(",", rawPos + 4);
-            if (rawEnd != std::string::npos) {
-                try {
-                    fallback.value = std::stoi(
-                        response.substr(rawPos + 4, rawEnd - rawPos - 4));
-                } catch (...) {}
-            }
-            const std::size_t timestampPos = response.find("TS:", rawPos);
-            if (timestampPos != std::string::npos) {
-                const std::size_t timestampEnd = response.find("ms", timestampPos);
-                if (timestampEnd != std::string::npos) {
-                    try {
-                        fallback.timestamp = static_cast<uint32_t>(std::stoul(
-                            response.substr(timestampPos + 3,
-                                timestampEnd - timestampPos - 3)));
-                        fallback.hasTimestamp = true;
-                    } catch (...) {}
+        fallback.hasFrame = true;
+        const auto lineEnd = response.find_first_of("\r\n", forcePos);
+        bool rawValid = false;
+        bool forceValid = false;
+        bool timestampSeen = false;
+        bool calibrationSeen = false;
+        bool fieldsValid = true;
+        bool calibrationConfirmed = false;
+        double grams = 0.0;
+
+        if (lineEnd != std::string::npos) {
+            const std::string_view line(response.data() + forcePos, lineEnd - forcePos);
+            const auto rawMarker = line.find("g,RAW:");
+            if (rawMarker != std::string_view::npos && rawMarker >= 6) {
+                const auto forceToken = line.substr(6, rawMarker - 6);
+                std::istringstream forceStream{std::string(forceToken)};
+                forceStream.imbue(std::locale::classic());
+                forceStream >> std::noskipws >> grams;
+                forceValid = !forceStream.fail() && forceStream.eof() && std::isfinite(grams);
+
+                const auto rawStart = rawMarker + 6;
+                auto comma = line.find(',', rawStart);
+                const auto rawToken = line.substr(rawStart, comma == std::string_view::npos
+                    ? std::string_view::npos : comma - rawStart);
+                const auto parsedRaw = std::from_chars(rawToken.data(),
+                    rawToken.data() + rawToken.size(), fallback.value);
+                rawValid = !rawToken.empty() && parsedRaw.ec == std::errc{} &&
+                    parsedRaw.ptr == rawToken.data() + rawToken.size();
+
+                while (comma != std::string_view::npos) {
+                    const auto fieldStart = comma + 1;
+                    comma = line.find(',', fieldStart);
+                    const auto field = line.substr(fieldStart, comma == std::string_view::npos
+                        ? std::string_view::npos : comma - fieldStart);
+                    if (field.substr(0, 3) == "TS:") {
+                        if (timestampSeen) { fieldsValid = false; continue; }
+                        timestampSeen = true;
+                        if (field.size() > 5 && field.substr(field.size() - 2) == "ms") {
+                            const auto token = field.substr(3, field.size() - 5);
+                            const auto parsedTs = std::from_chars(token.data(),
+                                token.data() + token.size(), fallback.timestamp);
+                            if (parsedTs.ec == std::errc{} &&
+                                parsedTs.ptr == token.data() + token.size()) {
+                                fallback.hasTimestamp = true;
+                            }
+                        }
+                        if (!fallback.hasTimestamp) {
+                            fallback.timestamp = 0;
+                            fieldsValid = false;
+                        }
+                    } else if (field.substr(0, 4) == "CAL:") {
+                        if (calibrationSeen) { fieldsValid = false; continue; }
+                        calibrationSeen = true;
+                        calibrationConfirmed = field == "CAL:1";
+                        if (field != "CAL:0" && field != "CAL:1") fieldsValid = false;
+                    } else {
+                        fieldsValid = false;
+                    }
                 }
             }
         }
 
+        // Raw diagnostics may exist without a timestamp; the measurement
+        // engine rejects them for quantitative analysis (BF-029).
+        fallback.isValid = rawValid && forceValid;
+        if (!fieldsValid) calibrationConfirmed = false;
+        if (fallback.isValid) {
+            fallback.calibratedValue = grams;
+            fallback.hasCalibratedValue = calibrationConfirmed;
+        }
         if (samples.empty()) {
-            fallback.hasFrame = !rawData.empty();
             samples.push_back(fallback);
-        }
-
-        if (gramsEnd != std::string::npos) {
-            try {
-                const double grams = std::stod(
-                    response.substr(forcePos + 6, gramsEnd - forcePos - 6));
-                if (std::isfinite(grams)) {
-                    samples.front().calibratedValue = grams;
-                    samples.front().hasCalibratedValue = calibrationConfirmed;
-                    samples.front().hasFrame = !rawData.empty();
-                    samples.front().isValid = true;
+        } else if (fallback.isValid && fallback.hasTimestamp && fieldsValid) {
+            SensorData* matched = nullptr;
+            for (auto& sample : samples) {
+                if (sample.timestamp == fallback.timestamp && sample.value == fallback.value) {
+                    // Duplicate matching frames are ambiguous; fail closed.
+                    if (matched) { matched = nullptr; break; }
+                    matched = &sample;
                 }
-            } catch (...) {}
+            }
+            if (matched) {
+                matched->calibratedValue = grams;
+                matched->hasCalibratedValue = calibrationConfirmed;
+            }
         }
     } else if (samples.empty() && !rawData.empty()) {
         SensorData responseOnly;
@@ -1221,6 +1260,15 @@ int32_t SerialCommunication::getTimestampOffset() const {
 }
 
 std::string SerialCommunication::sendCommand(const std::string& cmd, bool waitForResponse) {
+    return sendCommandWithTimeout(cmd, waitForResponse, 2000);
+}
+
+std::string SerialCommunication::sendCommandWithTimeout(
+    const std::string& cmd, bool waitForResponse, int timeoutMs) {
+    if (timeoutMs < 0) {
+        m_impl->setLastError("Serial command rejected: negative response timeout");
+        return "";
+    }
     // The wire protocol is line-oriented. Never allow a caller to append
     // another command or inject control bytes into the serial stream.
     constexpr std::size_t MaxCommandLength = 128;
@@ -1273,7 +1321,8 @@ std::string SerialCommunication::sendCommand(const std::string& cmd, bool waitFo
         std::string response;
         response.reserve(512);
         uint8_t buffer[256];
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(timeoutMs);
         while (response.size() < MaxResponseBytes &&
                std::chrono::steady_clock::now() < deadline) {
             const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(

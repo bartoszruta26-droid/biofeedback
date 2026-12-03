@@ -30,6 +30,8 @@ int main() {
         return detector.process(timestamp, forceN, sample.isValid(), repetition);
     };
 
+    // Establish a measured neutral baseline before starting a contraction.
+    assert(!ingestForce(0, 0.0));
     assert(!ingestForce(100, 100.0));
     assert(!ingestForce(200, 200.0));
     assert(!ingestForce(300, 100.0));
@@ -45,9 +47,12 @@ int main() {
     // contraction. A baseline sample is required before the next repetition.
     detector.reset();
     RepetitionRecord afterGap;
+    assert(!detector.process(900, 0.0, true, afterGap));
     assert(!detector.process(1000, 10.0, true, afterGap));
+    assert(detector.isActive());
     assert(!detector.process(1100, 12.0, true, afterGap));
     assert(!detector.process(1800, 12.0, true, afterGap)); // gap > 500 ms
+    assert(!detector.isActive());
     assert(!detector.process(1900, 12.0, true, afterGap)); // still contracted
     assert(!detector.process(2000, 0.0, true, afterGap));  // release baseline
     assert(!detector.process(2100, 10.0, true, afterGap)); // new contraction

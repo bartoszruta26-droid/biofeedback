@@ -317,7 +317,10 @@ void TanGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
     const double phase = m_phase, cursor = m_cursorY, target = m_targetY;
-    m_phase = m_previousPhase + (phase - m_previousPhase) * alpha;
+    // Interpolate the shortest angular displacement, not the numerical jump
+    // between opposite representations of the same circular boundary.
+    const double phaseDelta = std::remainder(phase - m_previousPhase, 2.0 * kPi);
+    m_phase = std::remainder(m_previousPhase + phaseDelta * alpha, 2.0 * kPi);
     m_cursorY = m_previousCursorY + (cursor - m_previousCursorY) * alpha;
     m_targetY = m_previousTargetY + (target - m_previousTargetY) * alpha;
     render(painter);
