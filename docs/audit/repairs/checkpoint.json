@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4",
-  "checkpointRevision": 8,
+  "head": "2abcb4f844c70d44ed99388bafb09f781cf35d0a",
+  "checkpointRevision": 9,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -178,7 +178,7 @@
     },
     {
       "id": "BF-076-repair",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Implement audit-scoped correction and regression",
@@ -186,11 +186,12 @@
       ],
       "evidence": [
         "PR #304 test-first: invalid and expired force must clear display, then recover with fresh sample; exact-SHA re-read confirmed; RED pending.",
-        "RED: #304 test head 7d8bf3c7d238ada03ff68db0cc0fa319f5e59ef4, Desktop 47049719916 job 144058287941, failed expected invalid-force display assertion. Implementation 41ff28f4dbd364a9c58228f315602b1b78a493ce exact source/header/test/doc re-read and branch SHA verified; GREEN pending."
+        "RED: #304 test head 7d8bf3c7d238ada03ff68db0cc0fa319f5e59ef4, Desktop 47049719916 job 144058287941, failed expected invalid-force display assertion. Implementation 41ff28f4dbd364a9c58228f315602b1b78a493ce exact source/header/test/doc re-read and branch SHA verified; GREEN pending.",
+        "PR #304 exact head 41ff28f4dbd364a9c58228f315602b1b78a493ce passed CI 3/3, Desktop 47050487835 job 144060917274, CTest 35/35, merged 2abcb4f844c70d44ed99388bafb09f781cf35d0a; source re-read verified. Game stale-input behavior and clinical validation remain open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-076:repair",
       "priority": 90,
-      "commitSha": "41ff28f4dbd364a9c58228f315602b1b78a493ce"
+      "commitSha": "2abcb4f844c70d44ed99388bafb09f781cf35d0a"
     },
     {
       "id": "BF-248-repair",
@@ -220,11 +221,12 @@
       "evidence": [
         "PR #302 test-first 506da706ba471ceb8d6cfd0950314580146e5fcf; RED CI pending; no production implementation yet",
         "RED confirmed on 506da706ba471ceb8d6cfd0950314580146e5fcf, core CI 47044340982, data_manager_regression failed: exercise catalog must follow configured encryption policy. Fix 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd re-read verified; exact-head GREEN pending.",
-        "GREEN Desktop run 47049333268 job 144056971353: data_manager_regression passed, 35/35 CTest on head 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd; privacy passed, security pending at observation."
+        "GREEN Desktop run 47049333268 job 144056971353: data_manager_regression passed, 35/35 CTest on head 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd; privacy passed, security pending at observation.",
+        "PR #302 prior head 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd GREEN 3/3; merged current main into branch without source/test blob changes, verified 5f60931036a812a96173769fa74712ec26534c29; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-233:repair",
       "priority": 90,
-      "commitSha": "42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd"
+      "commitSha": "5f60931036a812a96173769fa74712ec26534c29"
     },
     {
       "id": "BF-025-repair",
@@ -236,11 +238,12 @@
       ],
       "evidence": [
         "PR #305 test-first bounded FIFO newest window 1024 of 3072 frames; exact-SHA re-read confirmed; RED pending.",
-        "RED: #305 test head 77190ee354e14843b2b0361a5b6fe03b454364fb, Desktop 47049852576 job 144058747923, bounded FIFO newest window violated. Implementation 2241ef3b2f90a24278863d23d4139cc42d069398 verified; cap 1024, overflow counter, reset/recovery; GREEN pending."
+        "RED: #305 test head 77190ee354e14843b2b0361a5b6fe03b454364fb, Desktop 47049852576 job 144058747923, bounded FIFO newest window violated. Implementation 2241ef3b2f90a24278863d23d4139cc42d069398 verified; cap 1024, overflow counter, reset/recovery; GREEN pending.",
+        "PR #305 prior head 2241ef3b2f90a24278863d23d4139cc42d069398 GREEN 4/4; integrated current main, unchanged source/header/test/doc blobs, verified new head 4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759; repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-025:repair",
       "priority": 60,
-      "commitSha": "2241ef3b2f90a24278863d23d4139cc42d069398"
+      "commitSha": "4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759"
     },
     {
       "id": "BF-026-repair",
@@ -252,11 +255,12 @@
       ],
       "evidence": [
         "Combined PR #305 with BF-025; constant-time queue removal implementation pending RED. Test-first backlog/order regression saved.",
-        "Combined #305 deque implementation and constant-time pop_front, exact source/header/test/doc re-read and branch SHA verified. GREEN and sustained load validation pending."
+        "Combined #305 deque implementation and constant-time pop_front, exact source/header/test/doc re-read and branch SHA verified. GREEN and sustained load validation pending.",
+        "PR #305 deque implementation prior CI 4/4; new combined main head verified, repeat CI pending. Sustained hardware load validation remains open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-026:repair",
       "priority": 60,
-      "commitSha": "2241ef3b2f90a24278863d23d4139cc42d069398"
+      "commitSha": "4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759"
     }
   ]
 }
