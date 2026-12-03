@@ -1208,6 +1208,7 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         for (const biofeedback::training::SeriesSummary& summary : stats.series) {
             series.append(QJsonObject{
                 {QStringLiteral("repetition_count"), static_cast<qint64>(summary.repetitionCount)},
+                {QStringLiteral("excluded_repetition_count"), static_cast<double>(summary.excludedRepetitionCount)},
                 {QStringLiteral("average_peak_force_n"), summary.averagePeakForceN},
                 {QStringLiteral("maximum_peak_force_n"), summary.maximumPeakForceN},
                 {QStringLiteral("average_duration_ms"), summary.averageDurationMs},
