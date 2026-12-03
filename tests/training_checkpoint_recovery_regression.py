@@ -101,7 +101,8 @@ checks = {
     ),
     "restored elapsed values are finite and ordered": (
         "activeMsValue > sessionMsValue" in tab and
-        "restMsValue > 86400000.0" in tab
+        "restMsValue > MaximumRestMs" in tab
+        and "MaximumRestMs = MaximumRestSeconds * 1000.0" in tab
     ),
     "no patient identifier is serialized in crash checkpoints": (
         '"patient_pesel"' not in tab[tab.index("QJsonObject TrainingTab::buildExecutionCheckpoint"):
