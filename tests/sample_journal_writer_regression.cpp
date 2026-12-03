@@ -8,6 +8,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <type_traits>
 
 namespace {
 void require(bool condition, const char* message)
@@ -15,6 +16,25 @@ void require(bool condition, const char* message)
     if (!condition) {
         std::cerr << message << std::endl;
         std::exit(1);
+    }
+}
+template <typename Writer>
+void checkPendingBudget(const QString& path, const QByteArray& header)
+{
+    if constexpr (std::is_constructible_v<Writer, std::size_t, std::size_t, std::size_t>) {
+        // This payload fits the per-record budget but not the aggregate budget.
+        // No scheduling race is necessary to exercise the second gate.
+        Writer writer(8192, 1024, 256);
+        require(writer.open(path, header), "pending-byte journal open failed");
+        require(!writer.append(QByteArray(512, 'x') + '\n'),
+                "BF-042: aggregate byte budget not enforced");
+        require(!writer.isAccepting() && !writer.finish(),
+                "BF-042: aggregate overflow not propagated");
+        QFile original(path);
+        require(original.open(QIODevice::ReadOnly), "pending-byte journal reopen failed");
+        require(original.readAll() == header, "BF-042: aggregate-rejected record reached disk");
+    } else {
+        require(false, "BF-042: configurable pending byte budget unavailable");
     }
 }
 }
@@ -148,6 +168,21 @@ int main()
         require(boundedFile.open(QIODevice::ReadOnly), "bounded journal reopen failed");
         require(boundedFile.readAll() == header + small,
                 "BF-042: rejected oversized record reached disk or accepted record was lost");
+    }
+
+    checkPendingBudget<tab::SampleJournalWriter>(
+        directory.filePath(QStringLiteral("pending-byte-limit.jsonl")), header);
+
+    // Reject pathological nesting even when the serialized payload is small.
+    QJsonObject nested{{QStringLiteral("leaf"), 1}};
+    for (int level = 0; level < 40; ++level)
+        nested = QJsonObject{{QStringLiteral("nested"), nested}};
+    {
+        tab::SampleJournalWriter writer;
+        const auto nestedPath = directory.filePath(QStringLiteral("nested-limit.jsonl"));
+        require(writer.open(nestedPath, header), "nested journal open failed");
+        require(!writer.appendJson(nested), "BF-042: excessive JSON nesting accepted");
+        require(!writer.finish(), "BF-042: nesting failure not reported");
     }
 
     tab::SampleJournalWriter failedWriter;
