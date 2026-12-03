@@ -344,15 +344,36 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
             return false;
         }
         
-        // Walidacja baud rate
+        // A requested rate is a contract, not a hint. Never silently substitute.
         if (baudRate <= 0 || baudRate > 921600) {
-            core::DebugManager::instance().sendDebugMessage(
-                QString("Invalid baud rate %1. Using default %2.").arg(baudRate).arg(protocol::DefaultBaudRate),
-                core::DebugLevel::WARNING,
-                "SerialCommunication::openPort"
-            );
-            baudRate = protocol::DefaultBaudRate;
+            m_impl->setLastError("Invalid baud rate: " + std::to_string(baudRate));
+            return false;
         }
+#ifndef _WIN32
+        speed_t spd;
+        switch (baudRate) {
+        case 1200: spd = B1200; break;
+        case 2400: spd = B2400; break;
+        case 4800: spd = B4800; break;
+        case 9600: spd = B9600; break;
+        case 19200: spd = B19200; break;
+        case 38400: spd = B38400; break;
+        case 57600: spd = B57600; break;
+        case 115200: spd = B115200; break;
+#ifdef B230400
+        case 230400: spd = B230400; break;
+#endif
+#ifdef B460800
+        case 460800: spd = B460800; break;
+#endif
+#ifdef B921600
+        case 921600: spd = B921600; break;
+#endif
+        default:
+            m_impl->setLastError("Unsupported POSIX baud rate: " + std::to_string(baudRate));
+            return false;
+        }
+#endif
 
 #if DEBUG_CONNECTION
         core::DebugManager::instance().sendDebugMessage(
@@ -383,7 +404,6 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
             { std::lock_guard<std::mutex> stateLock(m_impl->stateMutex); m_impl->portName.clear(); }
         }
         
-        { std::lock_guard<std::mutex> stateLock(m_impl->stateMutex); m_impl->baudRate = baudRate; }
         intptr_t newPortHandle = -1;
         
 #ifdef _WIN32
@@ -450,11 +470,16 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
             );
             return false; 
         }
-        speed_t spd = B115200;
-        switch(baudRate) { case 9600:spd=B9600;break; case 19200:spd=B19200;break; case 38400:spd=B38400;break; case 57600:spd=B57600;break; case 230400:spd=B230400;break; }
-        cfsetospeed(&tty, spd); cfsetispeed(&tty, spd);
-        tty.c_cflag |= (CREAD|CLOCAL|CS8); tty.c_cflag &= ~(PARENB|CSTOPB|CRTSCTS);
-        tty.c_lflag &= ~(ICANON|ECHO|ISIG); tty.c_oflag &= ~OPOST; tty.c_iflag &= ~(IXON|IXOFF);
+        // Clear inherited terminal transformations before decoding binary frames.
+        cfmakeraw(&tty);
+        tty.c_iflag &= ~(IXON | IXOFF | IXANY | INPCK | IGNPAR);
+        tty.c_cflag &= ~(CSIZE | PARENB | CSTOPB | CRTSCTS);
+        tty.c_cflag |= CREAD | CLOCAL | CS8;
+        if (cfsetospeed(&tty, spd) != 0 || cfsetispeed(&tty, spd) != 0) {
+            m_impl->setLastError("Cannot set requested POSIX baud rate: " + std::to_string(baudRate));
+            close(fd);
+            return false;
+        }
         tty.c_cc[VMIN] = 0; tty.c_cc[VTIME] = 10;
         tcflush(fd, TCIFLUSH);
         if (tcsetattr(fd, TCSANOW, &tty)) {
@@ -468,7 +493,24 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
             );
             return false; 
         }
-        int fl = fcntl(fd, F_GETFL); fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
+        termios actual{};
+        if (tcgetattr(fd, &actual) != 0 ||
+            cfgetispeed(&actual) != spd || cfgetospeed(&actual) != spd ||
+            (actual.c_cflag & CSIZE) != CS8 ||
+            (actual.c_cflag & (PARENB | CSTOPB | CRTSCTS)) != 0 ||
+            (actual.c_iflag & (ICRNL | INLCR | IGNCR | ISTRIP | IXON | IXOFF | IXANY)) != 0 ||
+            (actual.c_lflag & (ICANON | ECHO | ISIG | IEXTEN)) != 0 ||
+            (actual.c_oflag & OPOST) != 0) {
+            m_impl->setLastError("Terminal did not accept requested raw 8N1 configuration");
+            close(fd);
+            return false;
+        }
+        const int fl = fcntl(fd, F_GETFL);
+        if (fl < 0 || fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) < 0) {
+            m_impl->setLastError("Cannot configure blocking serial descriptor");
+            close(fd);
+            return false;
+        }
         newPortHandle = fd;
 #endif
         // Publish the native handle and connected state atomically with respect
@@ -480,6 +522,7 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
             {
                 std::lock_guard<std::mutex> stateLock(m_impl->stateMutex);
                 m_impl->portName = portName;
+                m_impl->baudRate = baudRate;
             }
             m_impl->isConnected.store(true, std::memory_order_release);
         }
