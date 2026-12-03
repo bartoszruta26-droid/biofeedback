@@ -632,6 +632,17 @@ int main(int argc, char **argv)
         games::ArkanoidGameTestAccess::step(compact);
         REQUIRE(games::ArkanoidGameTestAccess::ballPosition(compact) != resumedBall);
         compact.stop();
+
+        // Horizontal scaling also controls the vertical brick gap.
+        games::ArkanoidGame wide;
+        games::ArkanoidGameTestAccess::resize(wide, QSize(1920, 130));
+        wide.start();
+        REQUIRE(!games::ArkanoidGameTestAccess::playable(wide));
+        REQUIRE(games::ArkanoidGameTestAccess::brickCount(wide) == 0);
+        games::ArkanoidGameTestAccess::resize(wide, QSize(640, 480));
+        REQUIRE(games::ArkanoidGameTestAccess::playable(wide));
+        REQUIRE(games::ArkanoidGameTestAccess::brickCount(wide) > 0);
+        wide.stop();
     }
 
     // BF-114: changing window size must not reset the launch speed earned by advancing a level.

@@ -90,7 +90,9 @@ bool ArkanoidGame::isBoardPlayable() const{
  const int rows=qBound(4,4+(m_level-1)/2,7);
  // Same geometry as buildLevel: minimum brick widths, margins and gaps.
  const double minWidth=(2.0*24.0+7.0*6.0+8.0*12.0)*sx;
- const double bottom=(58.0+(rows-1)*24.0+18.0)*sy;
+ double bottom=76.0*sy+(rows-1)*(18.0*sy+6.0*sx);
+ // Existing bricks are scaled on resize; account for their actual geometry too.
+ for(const Brick& brick:m_bricks)if(brick.active)bottom=qMax(bottom,brick.rect.bottom());
  const double paddleTop=height()-(42.0+14.0)*sy;
  const double radius=6.0*qMin(sx,sy);
  return width()>=minWidth && paddleTop-bottom>=2.0*radius+1.0;
