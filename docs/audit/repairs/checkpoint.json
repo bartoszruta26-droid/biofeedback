@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "3ff565e16c5e5717448a558cefba7e45e97465d4",
-  "checkpointRevision": 12,
+  "checkpointRevision": 13,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -240,11 +240,12 @@
       "evidence": [
         "PR #305 test-first bounded FIFO newest window 1024 of 3072 frames; exact-SHA re-read confirmed; RED pending.",
         "RED: #305 test head 77190ee354e14843b2b0361a5b6fe03b454364fb, Desktop 47049852576 job 144058747923, bounded FIFO newest window violated. Implementation 2241ef3b2f90a24278863d23d4139cc42d069398 verified; cap 1024, overflow counter, reset/recovery; GREEN pending.",
-        "PR #305 prior head 2241ef3b2f90a24278863d23d4139cc42d069398 GREEN 4/4; integrated current main, unchanged source/header/test/doc blobs, verified new head 4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759; repeat CI pending."
+        "PR #305 prior head 2241ef3b2f90a24278863d23d4139cc42d069398 GREEN 4/4; integrated current main, unchanged source/header/test/doc blobs, verified new head 4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759; repeat CI pending.",
+        "PR #305 head 4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759 GREEN 4/4; integrated BF-233 main, unchanged verified repair blobs, new head 2400a0305230098b2b2be253c996bfcbe1d8ae6a CI 2/4, remaining pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-025:repair",
       "priority": 60,
-      "commitSha": "4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759"
+      "commitSha": "2400a0305230098b2b2be253c996bfcbe1d8ae6a"
     },
     {
       "id": "BF-026-repair",
@@ -257,11 +258,12 @@
       "evidence": [
         "Combined PR #305 with BF-025; constant-time queue removal implementation pending RED. Test-first backlog/order regression saved.",
         "Combined #305 deque implementation and constant-time pop_front, exact source/header/test/doc re-read and branch SHA verified. GREEN and sustained load validation pending.",
-        "PR #305 deque implementation prior CI 4/4; new combined main head verified, repeat CI pending. Sustained hardware load validation remains open."
+        "PR #305 deque implementation prior CI 4/4; new combined main head verified, repeat CI pending. Sustained hardware load validation remains open.",
+        "Combined PR #305 prior GREEN 4/4; current-main integration verified, repeat CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-026:repair",
       "priority": 60,
-      "commitSha": "4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759"
+      "commitSha": "2400a0305230098b2b2be253c996bfcbe1d8ae6a"
     },
     {
       "id": "BF-074-repair",
@@ -275,11 +277,12 @@
         "Do not present target force as a clinically validated safety limit"
       ],
       "evidence": [
-        "PR #306 test-first head 5121c8972fab7940c82c35607542f8364168b2c4, exact-SHA readback verified; RED pending."
+        "PR #306 test-first head 5121c8972fab7940c82c35607542f8364168b2c4, exact-SHA readback verified; RED pending.",
+        "RED: #306 test head 5121c8972fab7940c82c35607542f8364168b2c4, Desktop 47067612279 job 144118549394 expected above-target label assertion failed; implementation fdccc1ace7fd7fcaf8cc102d4eba2dec51bbb818 verified, current CI 1/3; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-074:repair",
       "priority": 90,
-      "commitSha": "5121c8972fab7940c82c35607542f8364168b2c4"
+      "commitSha": "fdccc1ace7fd7fcaf8cc102d4eba2dec51bbb818"
     },
     {
       "id": "BF-047-repair",
@@ -291,11 +294,12 @@
         "Observe RED and verify GREEN before merge"
       ],
       "evidence": [
-        "PR #307 test-first head e0f628a12ce633a61a2f0327597e64c892e0d735 exact-SHA readback confirmed; RED pending."
+        "PR #307 test-first head e0f628a12ce633a61a2f0327597e64c892e0d735 exact-SHA readback confirmed; RED pending.",
+        "RED: #307 test head e0f628a12ce633a61a2f0327597e64c892e0d735, Desktop 47067864502 job 144119392533 expected regression aborted; implementation 0d343643e5c49f0a34b01cb9ff36a82098f598fc verified, GREEN pending. Bin cap 65536 is engineering policy; invalid_argument is documented."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-047:repair",
       "priority": 90,
-      "commitSha": "e0f628a12ce633a61a2f0327597e64c892e0d735"
+      "commitSha": "0d343643e5c49f0a34b01cb9ff36a82098f598fc"
     }
   ]
 }
