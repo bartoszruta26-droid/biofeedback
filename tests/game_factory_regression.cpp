@@ -58,6 +58,37 @@ struct FlappyBirdGameTestAccess
     {
         return game.m_obstaclesPassed;
     }
+
+    static bool interpolatesByIdentity(FlappyBirdGame& game)
+    {
+        game.m_obstacles.clear();
+        game.spawnObstacle();
+        game.spawnObstacle();
+        auto& first = game.m_obstacles[0];
+        auto& second = game.m_obstacles[1];
+        first.xPosition = 10.0f;
+        first.gapY = 20.0f;
+        second.xPosition = 100.0f;
+        second.gapY = 120.0f;
+        const auto firstId = first.renderId;
+        const auto secondId = second.renderId;
+        game.m_previousObstacles = game.m_obstacles;
+        game.m_obstacles.erase(game.m_obstacles.begin());
+        game.m_obstacles.front().xPosition = 90.0f;
+        game.m_obstacles.front().gapY = 110.0f;
+        game.spawnObstacle();
+        auto& created = game.m_obstacles.back();
+        created.xPosition = 200.0f;
+        created.gapY = 220.0f;
+        const auto createdId = created.renderId;
+        game.interpolateObstaclePositions(0.5);
+        return firstId != 0 && secondId != 0 && createdId != 0 &&
+            firstId != secondId && createdId != firstId && createdId != secondId &&
+            game.m_obstacles.front().xPosition == 95.0f &&
+            game.m_obstacles.front().gapY == 115.0f &&
+            game.m_obstacles.back().xPosition == 200.0f &&
+            game.m_obstacles.back().gapY == 220.0f;
+    }
 };
 
 struct PongGameTestAccess
@@ -748,6 +779,7 @@ int main(int argc, char **argv)
     games::FlappyBirdGame progressFlappy;
     progressFlappy.resize(640, 480);
     progressFlappy.start();
+    REQUIRE(games::FlappyBirdGameTestAccess::interpolatesByIdentity(progressFlappy));
     games::FlappyBirdGameTestAccess::setProgress(progressFlappy);
     progressFlappy.setDifficultyLevel(5);
     REQUIRE(progressFlappy.getDifficultyLevel() == 5);

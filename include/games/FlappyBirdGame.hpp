@@ -5,6 +5,7 @@
 #include "sensor/SerialCommunication.hpp"
 #include <QRectF>
 #include <QPointF>
+#include <QtGlobal>
 #include <vector>
 #include <memory>
 #include <optional>
@@ -138,6 +139,7 @@ private:
         float gapY;               ///< Pozycja Y luki między gałęziami
         float gapHeight;          ///< Wysokość luki
         bool passed;              ///< Czy ptak już minął tę przeszkodę
+        quint64 renderId = 0;     ///< Identity within one game session.
         
         Obstacle() : xPosition(0), gapY(0), gapHeight(0), passed(false) {}
     };
@@ -163,6 +165,7 @@ private:
     
     // Stan gry - Przeszkody
     std::vector<Obstacle> m_obstacles;  ///< Lista aktywnych przeszkód
+    quint64 m_nextRenderId = 1;
     float m_obstacleWidth;              ///< Szerokość przeszkody
     float m_obstacleSpawnTimer;         ///< Timer do generowania przeszkód
     float m_obstacleSpawnInterval;      ///< Odstęp czasu między przeszkodami
@@ -191,6 +194,7 @@ private:
     void adaptToSize(const QSize& oldSize, const QSize& newSize);
     void resetBird();
     void spawnObstacle();
+    void interpolateObstaclePositions(double alpha);
     void normalizeForceValue(double rawValue);
     QColor getDifficultyColor() const;
     void checkCollisions();

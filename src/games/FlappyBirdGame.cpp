@@ -10,6 +10,7 @@
 #include <QRectF>
 #include <QRandomGenerator>
 #include <cmath>
+#include <algorithm>
 
 namespace games {
 
@@ -66,6 +67,7 @@ void FlappyBirdGame::initialize() {
     m_obstacles.clear();
     m_previousBirdPos = m_birdPos;
     m_previousObstacles.clear();
+    m_nextRenderId = 1;
     m_obstacleSpawnTimer = 0.0f;
     
     // Sensor samples are routed by MainWindow or TrainingTab; games never own callbacks.
@@ -318,6 +320,7 @@ void FlappyBirdGame::resizeEvent(QResizeEvent* event) {
 
 void FlappyBirdGame::spawnObstacle() {
     Obstacle obs;
+    obs.renderId = m_nextRenderId++;
     obs.xPosition = static_cast<float>(width());
     obs.passed = false;
     
@@ -446,22 +449,33 @@ void FlappyBirdGame::update(double deltaTime) {
     checkCollisions();
 }
 
+void FlappyBirdGame::interpolateObstaclePositions(double alpha)
+{
+    // A surviving obstacle may have changed index when another was removed.
+    // New obstacles have no previous position and are rendered where spawned.
+    for (auto& obstacle : m_obstacles) {
+        if (obstacle.renderId == 0)
+            continue;
+        const auto previous = std::find_if(m_previousObstacles.cbegin(),
+            m_previousObstacles.cend(), [&obstacle](const Obstacle& candidate) {
+                return candidate.renderId == obstacle.renderId;
+            });
+        if (previous == m_previousObstacles.cend())
+            continue;
+        obstacle.xPosition = static_cast<float>(previous->xPosition +
+            (obstacle.xPosition - previous->xPosition) * alpha);
+        obstacle.gapY = static_cast<float>(previous->gapY +
+            (obstacle.gapY - previous->gapY) * alpha);
+    }
+}
+
 void FlappyBirdGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
     const QPointF currentBird = m_birdPos;
     const auto currentObstacles = m_obstacles;
     m_birdPos = m_previousBirdPos + (currentBird - m_previousBirdPos) * alpha;
-    if (m_previousObstacles.size() == m_obstacles.size()) {
-        for (std::size_t i = 0; i < m_obstacles.size(); ++i) {
-            m_obstacles[i].xPosition = static_cast<float>(
-                m_previousObstacles[i].xPosition +
-                (currentObstacles[i].xPosition - m_previousObstacles[i].xPosition) * alpha);
-            m_obstacles[i].gapY = static_cast<float>(
-                m_previousObstacles[i].gapY +
-                (currentObstacles[i].gapY - m_previousObstacles[i].gapY) * alpha);
-        }
-    }
+    interpolateObstaclePositions(alpha);
     render(painter);
     m_birdPos = currentBird;
     m_obstacles = currentObstacles;
