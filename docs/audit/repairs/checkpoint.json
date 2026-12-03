@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "b52f68cef86639eeda12049459fb044bcfb6b530",
-  "checkpointRevision": 18,
+  "head": "b1fecccc54e9b853d8dcc0a4ab19f2ae618e4439",
+  "checkpointRevision": 19,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -269,7 +269,7 @@
     },
     {
       "id": "BF-074-repair",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [
         "BF-076-repair"
       ],
@@ -281,11 +281,12 @@
       "evidence": [
         "PR #306 test-first head 5121c8972fab7940c82c35607542f8364168b2c4, exact-SHA readback verified; RED pending.",
         "RED: #306 test head 5121c8972fab7940c82c35607542f8364168b2c4, Desktop 47067612279 job 144118549394 expected above-target label assertion failed; implementation fdccc1ace7fd7fcaf8cc102d4eba2dec51bbb818 verified, current CI 1/3; GREEN pending.",
-        "Prior exact head fdccc1ace7fd7fcaf8cc102d4eba2dec51bbb818 passed 3/3 CI; integrated BF-025/026 main preserving all three repair blobs, new head verified; repeat CI pending."
+        "Prior exact head fdccc1ace7fd7fcaf8cc102d4eba2dec51bbb818 passed 3/3 CI; integrated BF-025/026 main preserving all three repair blobs, new head verified; repeat CI pending.",
+        "PR #306 exact head 7684a364c3b014a14ed797c427f0b51e28076b04 CI 3/3, Desktop 47099684213 job 144229856451 CTest 35/35; merged b1fecccc54e9b853d8dcc0a4ab19f2ae618e4439; main and source re-read verified. Target force is not a clinical safety threshold."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-074:repair",
       "priority": 90,
-      "commitSha": "7684a364c3b014a14ed797c427f0b51e28076b04"
+      "commitSha": "b1fecccc54e9b853d8dcc0a4ab19f2ae618e4439"
     },
     {
       "id": "BF-047-repair",
@@ -415,6 +416,6 @@
   "timeBudget": {
     "startedAt": "2026-12-03T11:47:42.855Z",
     "deadlineAt": "2026-12-03T12:02:42.855Z",
-    "lastObservedAt": "2026-12-03T11:54:24.102Z"
+    "lastObservedAt": "2026-12-03T11:55:38.232Z"
   }
 }
