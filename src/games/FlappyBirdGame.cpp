@@ -46,8 +46,9 @@ QString FlappyBirdGame::gameName() const {
 }
 
 void FlappyBirdGame::initialize() {
-    setDifficultyLevel(1);
-    m_gameSpeed = 1.0f;
+    // Reapply difficulty geometry for the current widget without discarding
+    // the settings selected before starting or restarting this session.
+    setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_wasFlapping = false;
     m_flapRequested = false;
