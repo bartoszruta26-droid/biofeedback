@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "2abcb4f844c70d44ed99388bafb09f781cf35d0a",
-  "checkpointRevision": 10,
+  "checkpointRevision": 11,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -279,6 +279,22 @@
       "operationKey": "bartoszruta26-droid/biofeedback:BF-074:repair",
       "priority": 90,
       "commitSha": "5121c8972fab7940c82c35607542f8364168b2c4"
+    },
+    {
+      "id": "BF-047-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Reject invalid histogram bin counts and nonfinite inputs before allocation or indexing",
+        "Preserve finite entropy calculation and empty/constant data behavior",
+        "Observe RED and verify GREEN before merge"
+      ],
+      "evidence": [
+        "PR #307 test-first head e0f628a12ce633a61a2f0327597e64c892e0d735 exact-SHA readback confirmed; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-047:repair",
+      "priority": 90,
+      "commitSha": "e0f628a12ce633a61a2f0327597e64c892e0d735"
     }
   ]
 }
