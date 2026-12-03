@@ -27,7 +27,7 @@ find_package(PkgConfig REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Network)
 
-# Core library (no Qt dependency) available in all environments.
+# Core library uses Qt5 Core and OpenSSL, but does not require Qt Widgets or Charts.
 add_library(biofeedback_core STATIC
     src/core/Logger.cpp
     src/core/PasswordHasher.cpp
@@ -49,7 +49,7 @@ target_link_libraries(biofeedback_core
     PUBLIC
         OpenSSL::SSL
         OpenSSL::Crypto
-        pthread
+        Threads::Threads
         Qt5::Core
 )
 
@@ -220,7 +220,7 @@ set_tests_properties(api_auth_regression PROPERTIES TIMEOUT 20)
 
 install(TARGETS biofeedback_api DESTINATION bin)
 
-# Regression targets that can be built without Qt.
+# Non-GUI regression targets; Qt5 Core remains a transitive dependency.
 add_executable(encryption_regression tests/encryption_regression.cpp)
 target_link_libraries(encryption_regression PRIVATE biofeedback_core)
 add_test(NAME encryption_regression COMMAND encryption_regression)
@@ -266,7 +266,7 @@ if(UNIX)
     )
     set_target_properties(serial_pty_regression PROPERTIES AUTOMOC ON)
     target_include_directories(serial_pty_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
-    target_link_libraries(serial_pty_regression PRIVATE biofeedback_sensor_protocol Qt5::Core pthread)
+    target_link_libraries(serial_pty_regression PRIVATE biofeedback_sensor_protocol Qt5::Core Threads::Threads)
     add_test(NAME serial_pty_regression COMMAND serial_pty_regression)
 endif()
 
@@ -579,7 +579,7 @@ if(Qt5_FOUND)
         biofeedback_data_repository
         Qt5::Core Qt5::Widgets Qt5::Charts
         ${LIBSERIALPORT_LIBRARIES}
-        OpenSSL::SSL OpenSSL::Crypto pthread
+        OpenSSL::SSL OpenSSL::Crypto Threads::Threads
     )
     add_test(NAME training_tab_process_restart_regression
         COMMAND training_tab_process_restart_regression
@@ -617,7 +617,7 @@ if(Qt5_FOUND)
         nlohmann_json::nlohmann_json
         OpenSSL::SSL
         OpenSSL::Crypto
-        pthread
+        Threads::Threads
     )
 
     target_link_libraries(qt5_mandatory_example
@@ -711,17 +711,25 @@ set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
 include(CPack)
 
-# Keep assertions enabled in regression executables even in Release builds.
-# Several tests intentionally perform the operation being checked inside assert();
-# compiling them with NDEBUG removes those operations and can cause hangs or crashes.
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    get_property(BIOFEEDBACK_DIRECTORY_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
-    foreach(BIOFEEDBACK_TARGET IN LISTS BIOFEEDBACK_DIRECTORY_TARGETS)
-        if(BIOFEEDBACK_TARGET MATCHES "regression$")
-            target_compile_options(${BIOFEEDBACK_TARGET} PRIVATE
-                "$<$<CONFIG:Release>:-UNDEBUG>"
-            )
+# Assertions must remain active in regression executables in every build
+# configuration, including RelWithDebInfo and MinSizeRel. Some legacy tests
+# perform operations inside assert(). Visit subdirectories after add_subdirectory.
+function(biofeedback_enable_regression_assertions directory)
+    get_property(targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS targets)
+        get_target_property(kind "${target}" TYPE)
+        if(kind STREQUAL "EXECUTABLE" AND target MATCHES "regression$")
+            if(MSVC)
+                target_compile_options("${target}" PRIVATE /UNDEBUG)
+            elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+                target_compile_options("${target}" PRIVATE -UNDEBUG)
+            endif()
         endif()
     endforeach()
-endif()
+    get_property(children DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+    foreach(child IN LISTS children)
+        biofeedback_enable_regression_assertions("${child}")
+    endforeach()
+endfunction()
+biofeedback_enable_regression_assertions("${CMAKE_CURRENT_SOURCE_DIR}")
 

@@ -1,5 +1,8 @@
 #include "rehabilitation/ProgressionRules.hpp"
 
+#ifdef NDEBUG
+#error "Regression assertions must remain enabled in every build configuration"
+#endif
 #include <cassert>
 #include <limits>
 using namespace biofeedback::rehabilitation;
