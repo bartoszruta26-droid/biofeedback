@@ -192,6 +192,8 @@ void MainWindow::setupTabs()
         m_debugTab->setSerialConnection(m_serialPort);
     }
 
+    connect(m_measurementTab, &tab::MeasurementTab::calibrationReadinessChanged,
+            m_trainingTab, &tab::TrainingTab::setSensorCalibrationReady);
     connect(m_patientTab, &tab::PatientTab::currentPatientChanged,
             m_trainingTab, &tab::TrainingTab::setCurrentPatientContext);
     connect(m_patientTab, &tab::PatientTab::currentPatientChanged,

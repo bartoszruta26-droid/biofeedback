@@ -65,6 +65,7 @@ private:
     int m_totalReps;
     double m_targetForce;
     double m_currentForce;
+    bool m_forceAvailable{false};
     std::deque<double> m_forceHistory;
     int m_sessionTime;
     
@@ -271,6 +272,8 @@ private:
     void onMeasurementSample(const biofeedback::measurement::MeasurementSample& sample);
     void scheduleLiveUiRefresh();
     void refreshLiveUi();
+    void invalidateLiveForce();
+    void expireLiveForceIfStale();
     void setupUI();
     void updateDisplay();
     void updateProgressWidgets();
@@ -382,6 +385,8 @@ private:
     bool m_measurementDrainScheduled{false};
     std::size_t m_droppedMeasurementSamples{0};
     QTimer* m_liveUiTimer{nullptr};
+    QTimer* m_forceExpiryTimer{nullptr};
+    std::uint64_t m_lastForceSampleNs{0};
     QVector<double> m_uiDispatchLatencyWindowMs;
     qint64 m_lastDispatchLatencyReportMs{0};
     quint64 m_pendingUiSamples{0};

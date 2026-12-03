@@ -8,7 +8,6 @@
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QTimer>
-#include <QThread>
 #include <QLabel>
 #include <QProgressBar>
 #include <QFile>
@@ -20,6 +19,11 @@
 #endif
 #include <cassert>
 #include <cstdlib>
+#include <QThread>
+#ifdef Q_OS_LINUX
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace tab {
 class TrainingTabProcessRestartRegression {
@@ -34,6 +38,7 @@ public:
 
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
         if (mode == "--validate-force-freshness") return validateForceFreshness(root);
+        if (mode == "--validate-sensor-resume") return validateSensorResume(root);
         if (mode == "--seed-active") return seedActive(root);
         if (mode == "--verify-active") return verifyActive(root);
         if (mode == "--verify-rest" || mode == "--verify-rest-again")
@@ -144,6 +149,85 @@ private:
         assert(training.getExercisePlan()[0].repsPerSeries == 50);
         assert(training.getExercisePlan()[0].targetForce == 500.0);
         assert(training.getExercisePlan()[0].restTime == 300.0);
+        return 0;
+    }
+
+    static int validateSensorResume(const QString& root)
+    {
+        tab::TrainingTab training;
+        training.addExercise(plan()[0]);
+        training.m_analyticsWidget->setHistoryFilePath(
+            QDir(root).filePath(QStringLiteral("sensor-resume-history.json")));
+        assert(training.m_analyticsWidget->beginSession());
+        using biofeedback::training::SessionState;
+        assert(training.m_stateMachine.restore(SessionState::Paused, SessionState::Active));
+        training.m_sessionClock.start();
+        int resumed = 0, stopped = 0;
+        QObject::connect(&training, &TrainingTab::trainingResumed, &training, [&] { ++resumed; });
+        QObject::connect(&training, &TrainingTab::trainingStopped, &training, [&] { ++stopped; });
+        auto engine = std::make_shared<biofeedback::measurement::MeasurementEngine>();
+        training.setMeasurementEngine(engine);
+        training.setSensorCalibrationReady(true);
+
+        // Modal warning is closed by the existing offscreen dialog helper.
+        answerRecoveryPrompt();
+        training.resumeTraining();
+        assert(training.isTrainingPaused() && resumed == 0);
+
+#ifdef Q_OS_LINUX
+        // Use the real serial implementation and a synthetic PTY, never hardware.
+        const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
+        assert(master >= 0 && ::grantpt(master) == 0 && ::unlockpt(master) == 0);
+        char slaveName[256]{};
+        assert(::ptsname_r(master, slaveName, sizeof(slaveName)) == 0);
+        auto serial = std::make_shared<sensor::SerialCommunication>();
+        assert(serial->connect(slaveName, 115200));
+        training.setSerialConnection(serial);
+
+        // Connected and calibrated, but no committed sample.
+        answerRecoveryPrompt();
+        training.resumeTraining();
+        assert(training.isTrainingPaused() && resumed == 0);
+
+        biofeedback::measurement::MeasurementInput input;
+        input.hasTimestamp = true;
+        input.deviceTimestampMs = 100;
+        input.sensorValid = true;
+        input.source = "synthetic-pty";
+        input.unit = "N";
+        input.value = 25.0;
+        assert(engine->ingest(input).isValid());
+        QThread::msleep(350);
+        answerRecoveryPrompt();
+        training.resumeTraining();
+        assert(training.isTrainingPaused() && resumed == 0);
+
+        // A newly committed rejected sample is not a valid resume permit.
+        input.deviceTimestampMs += 100;
+        input.sensorValid = false;
+        assert(!engine->ingest(input).isValid());
+        answerRecoveryPrompt();
+        training.resumeTraining();
+        assert(training.isTrainingPaused() && resumed == 0);
+
+        input.deviceTimestampMs += 100;
+        input.sensorValid = true;
+        assert(engine->ingest(input).isValid());
+        training.resumeTraining();
+        assert(training.isTrainingActive() && resumed == 1);
+        training.m_timer->start();
+#endif
+
+        // Loss of calibration interrupts both active and paused sessions.
+        training.setSensorCalibrationReady(false);
+        assert(training.m_stateMachine.state() == SessionState::Interrupted);
+        assert(stopped == 1 && !training.m_timer->isActive() && !training.m_restTimer->isActive());
+        training.setSensorCalibrationReady(false);
+        assert(stopped == 1);
+#ifdef Q_OS_LINUX
+        serial->disconnect();
+        ::close(master);
+#endif
         return 0;
     }
 
@@ -331,6 +415,7 @@ int main(int argc, char** argv)
     const QStringList stages = {
         QStringLiteral("--validate-plan-limits"),
         QStringLiteral("--validate-force-freshness"),
+        QStringLiteral("--validate-sensor-resume"),
         QStringLiteral("--seed-active"),
         QStringLiteral("--verify-active"),
         QStringLiteral("--verify-rest"),

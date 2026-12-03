@@ -3452,12 +3452,16 @@ bool MeasurementTab::loadCalibrationProfile(QString* error)
             starterFile.commit();
         }
         m_hasCalibrationProfile = false;
+        if (m_trainingMeasurementEngine) m_trainingMeasurementEngine->clearHistory();
+        emit calibrationReadinessChanged(false);
         if (error) *error = tr("Utworzono domyślny plik profilu kalibracji (nie skalibrowano): %1. Wprowadź rzeczywiste wartości wzorcowe przed użyciem N/kg.")
                                 .arg(profilePath);
         return false;
     }
     if (!profileFile.open(QIODevice::ReadOnly)) {
         m_hasCalibrationProfile = false;
+        if (m_trainingMeasurementEngine) m_trainingMeasurementEngine->clearHistory();
+        emit calibrationReadinessChanged(false);
         if (error) *error = tr("Nie można otworzyć pliku: %1").arg(profilePath);
         return false;
     }
@@ -3465,12 +3469,16 @@ bool MeasurementTab::loadCalibrationProfile(QString* error)
     const QJsonDocument profileJson = QJsonDocument::fromJson(profileFile.readAll(), &profileParseError);
     if (profileParseError.error != QJsonParseError::NoError || !profileJson.isObject()) {
         m_hasCalibrationProfile = false;
+        if (m_trainingMeasurementEngine) m_trainingMeasurementEngine->clearHistory();
+        emit calibrationReadinessChanged(false);
         if (error) *error = tr("Nieprawidłowy JSON profilu: %1").arg(profilePath);
         return false;
     }
     const QString deviceId = profileJson.object().value(QStringLiteral("deviceId")).toString();
     if (deviceId.isEmpty()) {
         m_hasCalibrationProfile = false;
+        if (m_trainingMeasurementEngine) m_trainingMeasurementEngine->clearHistory();
+        emit calibrationReadinessChanged(false);
         if (error) *error = tr("Profil nie zawiera deviceId.");
         return false;
     }
@@ -3480,12 +3488,16 @@ bool MeasurementTab::loadCalibrationProfile(QString* error)
         profilePath.toStdString(), deviceId.toStdString(), &loadError);
     if (!profile) {
         m_hasCalibrationProfile = false;
+        if (m_trainingMeasurementEngine) m_trainingMeasurementEngine->clearHistory();
+        emit calibrationReadinessChanged(false);
         if (error) *error = QString::fromStdString(loadError);
         return false;
     }
     m_calibrationZeroOffsetRaw = profile->zeroOffsetRaw;
     m_calibrationScaleFactor = profile->scaleFactor;
     m_hasCalibrationProfile = true;
+    if (m_trainingMeasurementEngine) m_trainingMeasurementEngine->clearHistory();
+    emit calibrationReadinessChanged(true);
     if (error) error->clear();
     return true;
 }

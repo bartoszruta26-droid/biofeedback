@@ -48,6 +48,15 @@ constexpr int MaximumRepetitionsPerSeries = 50;
 constexpr int MaximumRestSeconds = 300;
 constexpr int MaximumPlanExercises = 256;
 constexpr double MaximumRestMs = MaximumRestSeconds * 1000.0;
+// Software display freshness policy, not a clinically validated limit.
+constexpr std::uint64_t MaximumLiveForceAgeNs = 250000000ULL;
+std::uint64_t monotonicNowNs() {
+    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+bool freshLiveForce(std::uint64_t sampleNs, std::uint64_t nowNs) {
+    return sampleNs != 0 && sampleNs <= nowNs && nowNs - sampleNs < MaximumLiveForceAgeNs;
+}
 
 bool validTrainingExercise(const tab::TrainingExercise& exercise)
 {
@@ -132,6 +141,7 @@ void TrainingProgressWidget::setCurrentForce(double force)
     if (!std::isfinite(force))
         return;
     m_currentForce = force;
+    m_forceAvailable = true;
     constexpr std::size_t MaximumTraceSamples = 600; // 7.5 s at 80 SPS
     m_forceHistory.push_back(force);
     while (m_forceHistory.size() > MaximumTraceSamples)
@@ -143,6 +153,7 @@ void TrainingProgressWidget::clearForceHistory()
 {
     m_forceHistory.clear();
     m_currentForce = 0.0;
+    m_forceAvailable = false;
     update();
 }
 
@@ -252,20 +263,21 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
     painter.drawRoundedRect(margin, barY, barWidth, barHeight, 5, 5);
     
     // Wypełnienie paska
-    double forceRatio = m_targetForce > 0 ? m_currentForce / m_targetForce : 0;
+    double forceRatio = m_forceAvailable && m_targetForce > 0 ? m_currentForce / m_targetForce : 0;
     forceRatio = qBound(0.0, forceRatio, 1.0);
     
     QColor forceColor = getForceColorStatic(m_currentForce, m_targetForce);
     painter.setBrush(forceColor);
     painter.setPen(forceColor);
     int fillWidth = static_cast<int>(barWidth * forceRatio);
-    painter.drawRoundedRect(margin, barY, fillWidth, barHeight, 5, 5);
+    if (m_forceAvailable && fillWidth > 0)
+        painter.drawRoundedRect(margin, barY, fillWidth, barHeight, 5, 5);
     
     // Tekst na pasku
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 7, QFont::Bold));
     painter.drawText(margin, barY, barWidth, barHeight, Qt::AlignCenter,
-                    QString("%1 N").arg(m_currentForce, 0, 'f', 1));
+                    m_forceAvailable ? QString("%1 N").arg(m_currentForce, 0, 'f', 1) : QStringLiteral("—"));
 }
 
 QColor TrainingProgressWidget::getForceColorStatic(double current, double target)
@@ -332,6 +344,7 @@ TrainingTab::TrainingTab(QWidget *parent)
     , m_serialPort(nullptr)
     , m_measurementEngine(nullptr)
     , m_liveUiTimer(new QTimer(this))
+    , m_forceExpiryTimer(new QTimer(this))
 {
     m_liveUiTimer->setSingleShot(true);
     m_liveUiTimer->setTimerType(Qt::PreciseTimer);
@@ -339,6 +352,9 @@ TrainingTab::TrainingTab(QWidget *parent)
     // remain authoritative and are coalesced to the newest value.
     m_liveUiTimer->setInterval(8);
     connect(m_liveUiTimer, &QTimer::timeout, this, &TrainingTab::refreshLiveUi);
+    m_forceExpiryTimer->setSingleShot(true);
+    m_forceExpiryTimer->setTimerType(Qt::PreciseTimer);
+    connect(m_forceExpiryTimer, &QTimer::timeout, this, &TrainingTab::expireLiveForceIfStale);
     setupUI();
 }
 
@@ -619,7 +635,7 @@ void TrainingTab::setupUI()
     QHBoxLayout* forceLayout = new QHBoxLayout();
     forceLayout->addWidget(new QLabel("Aktualna siła:", this));
     
-    m_lblCurrentForce = new QLabel("0.0 N", this);
+    m_lblCurrentForce = new QLabel(QStringLiteral("—"), this);
     m_lblCurrentForce->setFont(QFont("Arial", 8, QFont::Bold));
     forceLayout->addWidget(m_lblCurrentForce);
     
@@ -630,7 +646,7 @@ void TrainingTab::setupUI()
     m_forceBar = new QProgressBar(this);
     m_forceBar->setRange(0, 100);
     m_forceBar->setValue(0);
-    m_forceBar->setFormat("%v%");
+    m_forceBar->setFormat(QStringLiteral("—"));
     forceLayout->addWidget(m_forceBar);
     
     m_lblRestTimer = new QLabel("", this);
@@ -815,6 +831,7 @@ void TrainingTab::startTraining()
     m_sessionClock.start();
     m_uiDispatchLatencyWindowMs.clear();
     m_lastDispatchLatencyReportMs = 0;
+    invalidateLiveForce();
     m_progressWidget->clearForceHistory();
     m_activeSessionId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_sessionStartedAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -872,8 +889,7 @@ void TrainingTab::stopTraining(bool completed)
     }
 
     m_repetitionDetector.reset();
-    if (m_liveUiTimer) m_liveUiTimer->stop();
-    m_pendingUiSamples = 0;
+    invalidateLiveForce();
     
     // Aktualizacja UI
     m_btnStartStop->setText("Start");
@@ -896,6 +912,7 @@ void TrainingTab::pauseTraining()
 {
     if (!m_stateMachine.running() || !m_stateMachine.pause()) return;
 
+    invalidateLiveForce();
     updateSessionClocks();
     if (m_stateMachine.resting() && m_restClock.isValid()) {
         // Preserve the exact millisecond remainder; the label is rounded up
@@ -919,7 +936,34 @@ void TrainingTab::pauseTraining()
 
 void TrainingTab::resumeTraining()
 {
-    if (!m_stateMachine.running() || !m_stateMachine.resume()) return;
+    if (!m_stateMachine.running() || !m_stateMachine.paused()) return;
+    if (!m_serialPort || !m_serialPort->isConnected() || !m_sensorCalibrationReady ||
+        !m_measurementEngine) {
+        QMessageBox::warning(this, tr("Brak gotowości czujnika"),
+                             tr("Przed wznowieniem przywróć połączenie i kalibrację czujnika."));
+        return;
+    }
+
+    // Use the latest committed sample, not the last displayed GUI value.
+    // 250 ms is a conservative host-side freshness policy, not a validated
+    // metrological or clinical safety threshold.
+    constexpr std::uint64_t MaximumResumeSampleAgeNs = 250000000ULL;
+    const auto history = m_measurementEngine->history();
+    const auto nowNs = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+    if (history.empty()) {
+        QMessageBox::warning(this, tr("Brak pomiaru"), tr("Poczekaj na aktualny pomiar siły."));
+        return;
+    }
+    const auto& latest = history.back();
+    if (!latest.isValid() || latest.unit != "N" || !std::isfinite(latest.value) ||
+        latest.ingestMonotonicNs == 0 || latest.ingestMonotonicNs > nowNs ||
+        nowNs - latest.ingestMonotonicNs > MaximumResumeSampleAgeNs) {
+        QMessageBox::warning(this, tr("Nieaktualny pomiar"), tr("Poczekaj na aktualny, prawidłowy pomiar siły."));
+        return;
+    }
+    if (!m_stateMachine.resume()) return;
 
     if (m_stateMachine.resting()) {
         // m_restDurationMs already contains the exact frozen remainder.
@@ -967,6 +1011,7 @@ void TrainingTab::setMeasurementEngine(
         m_measurementQueue.clear();
         m_droppedMeasurementSamples = 0;
     }
+    invalidateLiveForce();
     m_measurementEngine = std::move(engine);
     if (!m_measurementEngine) return;
 
@@ -979,6 +1024,10 @@ void TrainingTab::setMeasurementEngine(
 void TrainingTab::setSensorCalibrationReady(bool ready)
 {
     m_sensorCalibrationReady = ready;
+    if (!ready && m_stateMachine.running()) {
+        addDebugMessage(tr("Przerwano trening: utrata ważnego profilu kalibracji."), "WARNING");
+        stopTraining(false);
+    }
 }
 
 void TrainingTab::setCurrentPatientContext(const QString& patientPesel,
@@ -1398,6 +1447,7 @@ void TrainingTab::onExerciseSelected(int index)
 void TrainingTab::onTimerTick()
 {
     if (!m_stateMachine.running()) return;
+    expireLiveForceIfStale();
     updateSessionClocks();
     if (m_stateMachine.resting() && !m_stateMachine.paused()) updateRestDisplay();
 
@@ -1510,8 +1560,36 @@ void TrainingTab::scheduleLiveUiRefresh()
         m_liveUiTimer->start();
 }
 
+void TrainingTab::invalidateLiveForce()
+{
+    if (m_forceExpiryTimer) m_forceExpiryTimer->stop();
+    if (m_liveUiTimer) m_liveUiTimer->stop();
+    if (m_lastForceSampleNs == 0 && m_pendingUiSamples == 0) return;
+    m_lastForceSampleNs = 0;
+    m_pendingUiSamples = 0;
+    m_currentForce = 0.0; // internal placeholder only; never presented as a measurement
+    m_progressWidget->clearForceHistory();
+    m_lblCurrentForce->setText(QStringLiteral("—"));
+    m_forceBar->setValue(0);
+    m_forceBar->setFormat(QStringLiteral("—"));
+}
+
+void TrainingTab::expireLiveForceIfStale()
+{
+    if (m_lastForceSampleNs == 0) return;
+    const auto nowNs = monotonicNowNs();
+    if (!m_stateMachine.running() || m_stateMachine.paused() || m_stateMachine.resting() ||
+        !m_sensorCalibrationReady || !freshLiveForce(m_lastForceSampleNs, nowNs)) {
+        invalidateLiveForce();
+        return;
+    }
+    const auto remaining = MaximumLiveForceAgeNs - (nowNs - m_lastForceSampleNs);
+    m_forceExpiryTimer->start(static_cast<int>((remaining + 999999ULL) / 1000000ULL));
+}
+
 void TrainingTab::refreshLiveUi()
 {
+    expireLiveForceIfStale();
     if (m_pendingUiSamples == 0 || !m_stateMachine.running())
         return;
 
@@ -1526,8 +1604,9 @@ void TrainingTab::refreshLiveUi()
     m_progressWidget->setCurrentForce(force);
     m_lblCurrentForce->setText(QString("%1 N").arg(force, 0, 'f', 2));
     const int barValue = targetForce > 0.0
-        ? static_cast<int>((force / targetForce) * 100.0) : 0;
-    m_forceBar->setValue(qBound(0, barValue, 100));
+        ? static_cast<int>(qBound(0.0, (force / targetForce) * 100.0, 100.0)) : 0;
+    m_forceBar->setFormat(QStringLiteral("%v%"));
+    m_forceBar->setValue(barValue);
 
     if (m_currentGame && m_currentGame->isRunning() && !m_currentGame->isPaused()) {
         const double gameInput = targetForce > 0.0
@@ -1579,8 +1658,10 @@ void TrainingTab::onMeasurementSample(
 
     // Training consumes only the calibrated SI force stream published by
     // MeasurementTab. Raw ADC counts are never treated as force values.
-    if (m_stateMachine.paused() || m_stateMachine.resting() || !sample.isValid() || sample.unit != "N" ||
+    if (m_stateMachine.paused() || m_stateMachine.resting() || !m_sensorCalibrationReady ||
+        !sample.isValid() || sample.unit != "N" || !freshLiveForce(sample.ingestMonotonicNs, monotonicNowNs()) ||
         m_currentExerciseIndex < 0 || m_currentExerciseIndex >= m_exercisePlan.size()) {
+        invalidateLiveForce();
         biofeedback::training::RepetitionRecord discarded;
         m_repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);
         return;
@@ -1588,6 +1669,7 @@ void TrainingTab::onMeasurementSample(
 
     const double force = std::abs(sample.value); // Tensile magnitude in newtons; calibration may encode bridge polarity.
     if (!std::isfinite(force)) {
+        invalidateLiveForce();
         biofeedback::training::RepetitionRecord discarded;
         m_repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);
         return;
@@ -1595,8 +1677,10 @@ void TrainingTab::onMeasurementSample(
     // Preserve every sample for analysis; coalesce only presentation and
     // game-control work onto a 60 Hz newest-value refresh.
     m_currentForce = force;
+    m_lastForceSampleNs = sample.ingestMonotonicNs;
     if (m_pendingUiSamples < std::numeric_limits<quint64>::max())
         ++m_pendingUiSamples;
+    expireLiveForceIfStale();
     scheduleLiveUiRefresh();
 
     biofeedback::training::RepetitionRecord repetition;
