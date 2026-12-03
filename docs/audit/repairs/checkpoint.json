@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "b4dc348cdda3350b029e2ddedb6fe21adb8c3f59",
-  "checkpointRevision": 27,
+  "checkpointRevision": 28,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -443,6 +443,36 @@
       "operationKey": "bartoszruta26-droid/biofeedback:BF-049:repair",
       "priority": 90,
       "commitSha": "d1fd4a9e52c278c3bc2cb0fe53c8557def993685"
+    },
+    {
+      "id": "BF-083-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Ignore direct/queued sensor input outside active game; discard queued samples at pause/resume boundary",
+        "Observe expected RED; implement and verify GREEN"
+      ],
+      "evidence": [
+        "PR #312 test-first e87de90451f9974a07922310549aec39648e7c02 exact-SHA readback verified; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-083:repair",
+      "priority": 90,
+      "commitSha": "e87de90451f9974a07922310549aec39648e7c02"
+    },
+    {
+      "id": "BF-090-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Require confirmed neutral baseline after construction, reset and target change",
+        "Observe expected RED; implement and verify GREEN"
+      ],
+      "evidence": [
+        "PR #313 test-first d35442f6eb38f7fd98365fb59c8a010b4169b33e exact-SHA readback verified; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-090:repair",
+      "priority": 90,
+      "commitSha": "d35442f6eb38f7fd98365fb59c8a010b4169b33e"
     }
   ],
   "timeBudget": {
