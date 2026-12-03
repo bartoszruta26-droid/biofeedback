@@ -122,8 +122,7 @@ void FlappyBirdGame::setDifficultyLevel(int level) {
     const double scaleY = height() > 0 ? height() / 480.0 : 1.0;
     m_minGapHeight = static_cast<float>(m_minGapHeight * scaleY);
     m_maxGapHeight = static_cast<float>(m_maxGapHeight * scaleY);
-    m_obstaclesPassed = 0;
-    setScore(0);
+    // A difficulty adjustment tunes the game; only a new session resets progress.
 }
 
 int FlappyBirdGame::getDifficultyLevel() const {
