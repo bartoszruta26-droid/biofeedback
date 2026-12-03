@@ -728,12 +728,14 @@ double Formulas::calculateCEI(const std::vector<SensorSample>& samples, double p
         const auto& next = samples[i + 1];
         if (!current.isValid || !next.isValid ||
             !std::isfinite(current.force) || !std::isfinite(next.force) ||
-            current.force < 0.0 || next.force < 0.0 ||
-            current.timestamp < peakTime || next.timestamp > endTime)
+            current.force < 0.0 || next.force < 0.0)
             continue;
 
-        const std::uint32_t deltaMs = next.timestamp - current.timestamp;
-        if (deltaMs == 0 || deltaMs >= 0x80000000u) continue;
+        // Compare offsets in the same bounded modular clock domain.
+        const std::uint32_t fromPeak = current.timestamp - peakTime;
+        const std::uint32_t toPeak = next.timestamp - peakTime;
+        if (fromPeak >= toPeak || toPeak > eccentricDurationMs) continue;
+        const std::uint32_t deltaMs = toPeak - fromPeak;
 
         const double dt = static_cast<double>(deltaMs) / 1000.0;
         const double meanNormalizedForce =
@@ -1079,13 +1081,16 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
         const double cei = calculateCEI(rep.samples, rep.peakForce, rep.peakTime, rep.endTime);
         const bool positivePeak = std::isfinite(rep.peakForce) && rep.peakForce > 0.0;
         bool hasEccentricInterval = false;
+        const std::uint32_t eccentricMs = rep.endTime - rep.peakTime;
         for (std::size_t i = 0; i + 1 < rep.samples.size(); ++i) {
             const auto& a = rep.samples[i];
             const auto& b = rep.samples[i + 1];
-            const auto delta = b.timestamp - a.timestamp;
-            if (a.isValid && b.isValid && std::isfinite(a.force) && std::isfinite(b.force) &&
-                a.force >= 0.0 && b.force >= 0.0 && a.timestamp >= rep.peakTime &&
-                b.timestamp <= rep.endTime && delta > 0 && delta < 0x80000000u) {
+            const std::uint32_t fromPeak = a.timestamp - rep.peakTime;
+            const std::uint32_t toPeak = b.timestamp - rep.peakTime;
+            if (eccentricMs > 0 && eccentricMs < 0x80000000u &&
+                a.isValid && b.isValid && std::isfinite(a.force) && std::isfinite(b.force) &&
+                a.force >= 0.0 && b.force >= 0.0 &&
+                fromPeak < toPeak && toPeak <= eccentricMs) {
                 hasEccentricInterval = true;
                 break;
             }
