@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "b52f68cef86639eeda12049459fb044bcfb6b530",
-  "checkpointRevision": 17,
+  "checkpointRevision": 18,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -394,11 +394,27 @@
       "operationKey": "bartoszruta26-droid/biofeedback:BF-093:repair",
       "priority": 90,
       "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+    },
+    {
+      "id": "BF-049-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Compute eccentric integral and CEI availability across uint32 wrap",
+        "Exclude intervals outside eccentric phase; preserve existing invalid-pair behavior",
+        "Observe RED, implement and verify GREEN"
+      ],
+      "evidence": [
+        "PR #310 test-first head 8e5df0a2463f3e9700a73d13c1232d3f1442a670 verified exact-SHA; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-049:repair",
+      "priority": 90,
+      "commitSha": "8e5df0a2463f3e9700a73d13c1232d3f1442a670"
     }
   ],
   "timeBudget": {
     "startedAt": "2026-12-03T11:47:42.855Z",
     "deadlineAt": "2026-12-03T12:02:42.855Z",
-    "lastObservedAt": "2026-12-03T11:52:58.679Z"
+    "lastObservedAt": "2026-12-03T11:54:24.102Z"
   }
 }
