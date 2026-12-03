@@ -693,6 +693,27 @@ int main(int argc, char **argv)
     REQUIRE(std::abs(configuredFlappy.getGameSpeed() - 1.5f) < 1e-6f);
     configuredFlappy.stop();
 
+    games::FlappyBirdGame heldFlappy;
+    games::FlappyBirdGame releasedFlappy;
+    for (auto* game : {&heldFlappy, &releasedFlappy}) {
+        game->resize(640, 480);
+        game->start();
+        game->handleSensorInput(100.0);
+    }
+    // A lower sample arriving before physics must not change the stored pulse.
+    releasedFlappy.handleSensorInput(0.0);
+    constexpr double flapStep = 1.0 / 240.0;
+    heldFlappy.update(flapStep);
+    releasedFlappy.update(flapStep);
+    REQUIRE(heldFlappy.birdVerticalVelocity() < -200.0);
+    REQUIRE(std::abs(heldFlappy.birdVerticalVelocity() -
+                     releasedFlappy.birdVerticalVelocity()) < 1e-6);
+    const double velocityAfterFlap = releasedFlappy.birdVerticalVelocity();
+    releasedFlappy.update(flapStep);
+    REQUIRE(releasedFlappy.birdVerticalVelocity() > velocityAfterFlap);
+    heldFlappy.stop();
+    releasedFlappy.stop();
+
     std::unique_ptr<games::GameEngine> pong(games::createGame(QStringLiteral("pong")));
     auto* pongGame = dynamic_cast<games::PongGame*>(pong.get());
     REQUIRE(pongGame != nullptr);
