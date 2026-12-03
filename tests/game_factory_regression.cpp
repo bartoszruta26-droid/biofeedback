@@ -563,7 +563,9 @@ int main(int argc, char **argv)
     tanGame->setDifficultyLevel(0);
     REQUIRE(tanGame->getDifficultyLevel() == 1);
     tanGame->resize(640, 480);
+    tanGame->setDifficultyLevel(4);
     tanGame->start();
+    REQUIRE(tanGame->getDifficultyLevel() == 4); // BF-101: start preserves the configured level.
     tanGame->handleSensorInput(35.0);
     tanGame->resize(1920, 1080);
     REQUIRE(tanGame->isRunning());
@@ -582,7 +584,9 @@ int main(int argc, char **argv)
     auto* sinusGame = dynamic_cast<games::SinGame*>(sinus.get());
     REQUIRE(sinusGame != nullptr);
     sinusGame->resize(640, 480);
+    sinusGame->setDifficultyLevel(3);
     sinusGame->start();
+    REQUIRE(sinusGame->getDifficultyLevel() == 3); // TrainingTab selects this before start.
     sinusGame->handleSensorInput(35.0);
     sinusGame->setWaveformMode(0);
     REQUIRE(sinusGame->waveformMode() == 0);
@@ -1503,6 +1507,9 @@ int main(int argc, char **argv)
     for (int step = 0; step < 2; ++step)
         games::TanGameTestAccess::perfectStep(adaptiveTan);
     REQUIRE(adaptiveTan.getDifficultyLevel() == 2);
+    adaptiveTan.stop();
+    adaptiveTan.start();
+    REQUIRE(adaptiveTan.getDifficultyLevel() == 1); // A new game starts at the configured baseline.
     adaptiveTan.stop();
 
     REQUIRE(games::createGame(QStringLiteral("unknown-game")) == nullptr);
