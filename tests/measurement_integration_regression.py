@@ -25,16 +25,22 @@ if "bool hasTimestamp;" not in serial_header or "hasTimestamp(false)" not in ser
     raise SystemExit("SensorData must distinguish a missing timestamp from timestamp value zero")
 if "sample.hasTimestamp = true;" not in serial_source or "fallback.hasTimestamp = true;" not in serial_source:
     raise SystemExit("Both binary batch frames and text fallback frames must mark an explicitly parsed timestamp")
-# BF-029: device time and host ingress time are distinct. Both serial
-# paths must use the same conversion; behavior is exercised in serial_pty_regression.
-if "input.hasTimestamp = data.hasTimestamp;" not in adapter or \
-        "input.deviceTimestampMs = data.hasTimestamp ? data.timestamp : 0;" not in adapter:
-    raise SystemExit("MeasurementSerialAdapter must preserve device timestamp presence and value")
-if "engineLocked->ingest(makeInput(data, sourceCopy, unitCopy))" not in adapter or \
-        "m_engine->ingest(makeInput(data, m_source, m_unit))" not in adapter:
-    raise SystemExit("Both serial ingest paths must share timestamp-preserving conversion")
-if "input.hasTimestamp = true;" in adapter or "steady_clock::now()" in adapter:
-    raise SystemExit("MeasurementSerialAdapter must not fabricate device timestamps")
+# BF-029/035: device time and unit semantics share one HX711 conversion.
+helper = Path("include/sensor/Hx711MeasurementInput.hpp").read_text(encoding="utf-8")
+server_adapter = Path("src/sensor/AcquisitionSerialDeviceAdapter.cpp").read_text(encoding="utf-8")
+if "input.hasTimestamp = data.hasTimestamp;" not in helper or \
+        "input.deviceTimestampMs = data.hasTimestamp ? data.timestamp : 0;" not in helper:
+    raise SystemExit("HX711 input must preserve device timestamp presence and value")
+if "engineLocked->ingest(detail::makeHx711Input(data, sourceCopy, unitCopy))" not in adapter or \
+        "m_engine->ingest(detail::makeHx711Input(data, m_source, m_unit))" not in adapter or \
+        "detail::makeHx711Input(data, m_source, m_unit), output)" not in server_adapter:
+    raise SystemExit("All HX711 ingest paths must share timestamp and unit conversion")
+for source in (helper, adapter, server_adapter):
+    if "input.hasTimestamp = true;" in source or "steady_clock::now()" in source:
+        raise SystemExit("HX711 adapters must not fabricate device timestamps")
+if "detail::canonicalizeHx711Unit(m_unit)" not in adapter or \
+        "detail::canonicalizeHx711Unit(m_unit)" not in server_adapter:
+    raise SystemExit("HX711 adapters must reject incompatible physical dimensions")
 if "sample.ingestMonotonicNs" not in engine_source or "steady_clock::now()" not in engine_source:
     raise SystemExit("MeasurementEngine must retain independent host ingress time")
 if "bool hasTimestamp{false};" not in engine_header:

@@ -1,4 +1,5 @@
 #include "sensor/AcquisitionSerialDeviceAdapter.hpp"
+#include "sensor/Hx711MeasurementInput.hpp"
 
 #include <utility>
 
@@ -15,7 +16,8 @@ AcquisitionSerialDeviceAdapter::AcquisitionSerialDeviceAdapter(
       m_source(std::move(source)),
       m_unit(std::move(unit)),
       m_config(std::move(config)) {
-    if (!m_acquisition || m_deviceId.empty() || m_source.empty() || m_unit.empty()) return;
+    if (!m_acquisition || m_deviceId.empty() || m_source.empty() ||
+        !detail::canonicalizeHx711Unit(m_unit)) return;
     m_active = std::make_shared<std::atomic<bool>>(true);
     m_dataToken = m_serial.addDataCallback([this, active = m_active](const SensorData& data) {
         if (!active->load(std::memory_order_acquire)) return;
@@ -61,15 +63,8 @@ bool AcquisitionSerialDeviceAdapter::processSample(
     if (!m_acquisition || !m_active || !m_active->load(std::memory_order_acquire) ||
         !data.hasFrame) return false;
 
-    biofeedback::measurement::MeasurementInput input;
-    input.deviceTimestampMs = data.timestamp;
-    input.hasTimestamp = data.hasTimestamp;
-    input.rawValue = data.value;
-    input.value = m_unit == "count" ? static_cast<double>(data.value) : data.calibratedValue;
-    input.sensorValid = data.isValid && (m_unit == "count" || data.hasCalibratedValue);
-    input.unit = m_unit;
-    input.source = m_source;
-    return m_acquisition->ingest(m_deviceId, input, output);
+    return m_acquisition->ingest(m_deviceId,
+        detail::makeHx711Input(data, m_source, m_unit), output);
 }
 
 } // namespace sensor

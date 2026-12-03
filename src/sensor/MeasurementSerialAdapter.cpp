@@ -1,26 +1,9 @@
 #include "sensor/MeasurementSerialAdapter.hpp"
+#include "sensor/Hx711MeasurementInput.hpp"
 
 #include <utility>
 
 namespace sensor {
-namespace {
-
-biofeedback::measurement::MeasurementInput makeInput(const SensorData& data,
-    const std::string& source, const std::string& unit) {
-    biofeedback::measurement::MeasurementInput input;
-    // Host ingress time is recorded separately by MeasurementEngine.
-    // Zero is a valid device timestamp only when the frame includes TS.
-    input.deviceTimestampMs = data.hasTimestamp ? data.timestamp : 0;
-    input.hasTimestamp = data.hasTimestamp;
-    input.rawValue = data.value;
-    input.value = unit == "count" ? static_cast<double>(data.value) : data.calibratedValue;
-    input.sensorValid = data.isValid && (unit == "count" || data.hasCalibratedValue);
-    input.unit = unit;
-    input.source = source;
-    return input;
-}
-
-} // namespace
 
 MeasurementSerialAdapter::MeasurementSerialAdapter(
     SerialCommunication& serial,
@@ -31,7 +14,7 @@ MeasurementSerialAdapter::MeasurementSerialAdapter(
       m_engine(std::move(engine)),
       m_source(std::move(source)),
       m_unit(std::move(unit)) {
-    if (!m_engine || m_source.empty() || m_unit.empty()) return;
+    if (!m_engine || m_source.empty() || !detail::canonicalizeHx711Unit(m_unit)) return;
 
     m_active = std::make_shared<std::atomic<bool>>(true);
 
@@ -45,7 +28,7 @@ MeasurementSerialAdapter::MeasurementSerialAdapter(
             const auto engineLocked = weakEngine.lock();
             if (!engineLocked) return;
 
-            engineLocked->ingest(makeInput(data, sourceCopy, unitCopy));
+            engineLocked->ingest(detail::makeHx711Input(data, sourceCopy, unitCopy));
         });
 }
 
@@ -55,8 +38,8 @@ MeasurementSerialAdapter::~MeasurementSerialAdapter() {
 }
 
 biofeedback::measurement::MeasurementSample MeasurementSerialAdapter::processSample(const SensorData& data) {
-    if (!m_engine) return {};
-    return m_engine->ingest(makeInput(data, m_source, m_unit));
+    if (!m_engine || !m_active || !m_active->load()) return {};
+    return m_engine->ingest(detail::makeHx711Input(data, m_source, m_unit));
 }
 
 bool MeasurementSerialAdapter::isAttached() const noexcept {
