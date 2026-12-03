@@ -28,7 +28,7 @@ protected:
     void initialize() override { m_lastDelta = 0.0; ++m_initializeCount; }
     void update(double deltaTime) override { m_lastDelta = deltaTime; }
     void render(QPainter&) override {}
-    bool handleInput(double) override { ++m_inputCount; return true; }
+    bool handleInput(double value) override { ++m_inputCount; return value != -123.0; }
 private:
     double m_lastDelta = 0.0;
     int m_inputCount = 0;
@@ -150,6 +150,18 @@ int main(int argc, char **argv)
     REQUIRE(game.inputCount() == inputsBeforeInvalid);
     REQUIRE(game.getGameStats().contains(QStringLiteral("invalid_inputs=2")));
 
+    // BF-086: a finite sample declined by the derived game is distinct
+    // from a nonfinite value rejected at the base-class boundary.
+    game.handleSensorInput(-123.0);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=1")));
+    REQUIRE(game.getGameStats().contains(QStringLiteral("invalid_inputs=2")));
+    std::thread rejectedWorker([&game]() { game.handleSensorInput(-123.0); });
+    rejectedWorker.join();
+    waitForEvents(10);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
+    game.handleSensorInput(5.0);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
+
     game.award(std::numeric_limits<int>::max());
     game.award(1);
     REQUIRE(game.getScore() == std::numeric_limits<int>::max());
@@ -169,6 +181,7 @@ int main(int argc, char **argv)
     REQUIRE(stats.contains(QStringLiteral("elapsed_ms=0")));
     REQUIRE(stats.contains(QStringLiteral("frames=0")));
     REQUIRE(stats.contains(QStringLiteral("invalid_inputs=0")));
+    REQUIRE(stats.contains(QStringLiteral("rejected_inputs=0")));
     REQUIRE(game.getScore() == 0);
     return 0;
 }
