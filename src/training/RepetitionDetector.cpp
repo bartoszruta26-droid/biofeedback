@@ -42,7 +42,7 @@ double RepetitionDetector::releaseThresholdN() const noexcept {
 
 void RepetitionDetector::reset() noexcept {
     m_active = false;
-    m_waitingForRelease = false;
+    m_waitingForRelease = true;
     m_startTimestampMs = 0;
     m_lastTimestampMs = 0;
     m_peakTimestampMs = 0;
@@ -118,6 +118,7 @@ bool RepetitionDetector::process(std::uint32_t timestampMs, double forceN, bool 
 
     if (durationMs < m_config.minimumDurationMs) {
         reset();
+        m_waitingForRelease = false; // current valid release sample is the baseline
         return false;
     }
 
@@ -130,6 +131,7 @@ bool RepetitionDetector::process(std::uint32_t timestampMs, double forceN, bool 
     completed.sampleCount = m_sampleCount;
     completed.samples = m_samples;
     reset();
+    m_waitingForRelease = false; // completed contraction ended at a valid release
     return true;
 }
 

@@ -76,6 +76,7 @@ int main() {
 
     // Simulate a process restart in the middle of a contraction.
     detector.reset();
+    assert(!detector.process(1900, 0.0, true, rep));
     assert(!detector.process(2000, 15.0, true, rep));
     assert(!detector.process(2100, 28.0, true, rep));
     const auto snapshot = detector.snapshot();
@@ -141,6 +142,7 @@ int main() {
 
     // A short spike is discarded, not counted as a repetition.
     detector.reset();
+    assert(!detector.process(650, 0.0, true, rep));
     assert(!detector.process(700, 15.0, true, rep));
     assert(!detector.process(800, 0.0, true, rep));
     assert(!detector.isActive());
@@ -152,12 +154,14 @@ int main() {
     assert(!detector.isActive());
 
     // Missing sample intervals reset the active repetition.
+    assert(!detector.process(1050, 0.0, true, rep));
     assert(!detector.process(1100, 20.0, true, rep));
     assert(!detector.process(1800, 25.0, true, rep));
     assert(!detector.isActive());
 
     // Device timestamp wrap is handled by unsigned elapsed-time arithmetic.
     detector.reset();
+    assert(!detector.process(0xffffff80u, 0.0, true, rep));
     assert(!detector.process(0xfffffff0u, 15.0, true, rep));
     assert(!detector.process(0x00000090u, 25.0, true, rep));
     assert(detector.process(0x00000130u, 4.0, true, rep));

@@ -428,6 +428,8 @@ public:
     /**
      * @brief 39. Entropia Sygnału Siły (Force Signal Entropy)
      * H = -sum(p_k * log2(p_k))
+     * @throws std::invalid_argument for nonfinite samples or bin counts outside [1, 65536].
+     * Empty and constant finite samples return zero for a valid bin count.
      */
     static double calculateEntropy(const std::vector<double>& forces, int numBins = 10);
     
