@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "aa32318f15ba38401f1db9975d2089b8ef3023c9",
-  "checkpointRevision": 35,
+  "checkpointRevision": 36,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -509,7 +509,8 @@
         "53bd1cc3ae678d86ddf8d51ec4caeb52e05a4924 replaced obsolete static contract with device/host provenance assertions; ccad18bc9512a41b85fdc489887cd76a884a3bba extended PTY text and async binary coverage; 637b1f3c7d57b1c51a2844ef2a53752632b2e9a2 corrected fixture escapes. All commit diffs re-read.",
         "Final head 637b1f3c7d57b1c51a2844ef2a53752632b2e9a2 CI runs 47164411848, 47164411956, 47164411870, 47164411914 in progress at observation. Legacy frames without TS are diagnostic-only; physical firmware validation pending.",
         "Desktop run 47164411914 job 144460409837 CTest 35/35; privacy 47164411956 and runtime safety 47164411848 succeeded, security 47164411870 pending at observation.",
-        "Prior head 637b1f3c7d57b1c51a2844ef2a53752632b2e9a2 GREEN 4/4 incl desktop 35/35. Updated to main, exact ref and compare behind=0 verified, four repair paths. Current head privacy 47167596048 and safety 47167594156 passed; desktop/security pending at observation. Reconcile PTY coverage with BF-064/065 and BF-067."
+        "Prior head 637b1f3c7d57b1c51a2844ef2a53752632b2e9a2 GREEN 4/4 incl desktop 35/35. Updated to main, exact ref and compare behind=0 verified, four repair paths. Current head privacy 47167596048 and safety 47167594156 passed; desktop/security pending at observation. Reconcile PTY coverage with BF-064/065 and BF-067.",
+        "Updated-main head ac82aca4a16ca1d4f7c2584ef9dd3d5971e4b6da GREEN 4/4 (47167596048, 47167594156, 47167594340, 47167594205); desktop job 144471847885 confirms 35/35 CTest. Draft; combined serial PTY conflict reconciliation with BF-064/065 and BF-067 remains before merge."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-029:repair",
       "commitSha": "ac82aca4a16ca1d4f7c2584ef9dd3d5971e4b6da",
