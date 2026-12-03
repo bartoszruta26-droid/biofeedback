@@ -11,6 +11,17 @@
 
 using namespace biofeedback::training;
 
+// Keep the test runnable on the pre-fix API.
+template <typename Summary>
+auto excludedCount(const Summary& summary, int)
+    -> decltype(summary.excludedRepetitionCount) {
+    return summary.excludedRepetitionCount;
+}
+template <typename Summary>
+std::size_t excludedCount(const Summary&, long) {
+    return std::numeric_limits<std::size_t>::max();
+}
+
 int main() {
     RepetitionDetector detector({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
     RepetitionRecord rep;
@@ -180,6 +191,48 @@ int main() {
     assert(std::abs(summary.averageDurationMs - 400.0) < 1e-9);
     assert(std::abs(summary.targetAchievementPercent - (200.0 / 3.0)) < 1e-9);
     assert(summary.peakForceCoefficientOfVariationPercent > 0.0);
+
+    // BF-096: invalid metadata cannot contaminate the valid subset.
+    // Summary-only historical records with no trace remain supported.
+    const RepetitionRecord valid{0xfffffff0u, 84u, 100u, 50u, 40.0, 20.0, 5, {}};
+    auto nanPeak = valid;
+    nanPeak.peakForceN = std::numeric_limits<double>::quiet_NaN();
+    auto invalidMean = valid;
+    invalidMean.meanForceN = 41.0;
+    auto wrongDuration = valid;
+    wrongDuration.durationMs = 101;
+    auto wrongPeakTime = valid;
+    wrongPeakTime.timeToPeakMs = 101;
+    auto noSamples = valid;
+    noSamples.sampleCount = 0;
+    auto inconsistentTrace = valid;
+    inconsistentTrace.samples = {{valid.startTimestampMs, 20.0}, {84u, 0.0}};
+    const auto mixed = summarizeSeries({valid, nanPeak, invalidMean, wrongDuration,
+        wrongPeakTime, noSamples, inconsistentTrace}, 30.0);
+    if (mixed.repetitionCount != 1 || excludedCount(mixed, 0) != 6 ||
+        mixed.averagePeakForceN != 40.0 || mixed.maximumPeakForceN != 40.0 ||
+        mixed.averageDurationMs != 100.0 || mixed.averageTimeToPeakMs != 50.0 ||
+        mixed.targetAchievementPercent != 100.0 ||
+        mixed.peakForceCoefficientOfVariationPercent != 0.0) {
+        std::cerr << "BF-096: invalid records contaminated the series summary\n";
+        return 1;
+    }
+    const auto allInvalid = summarizeSeries({nanPeak, wrongDuration}, 30.0);
+    if (allInvalid.repetitionCount != 0 || excludedCount(allInvalid, 0) != 2 ||
+        !std::isfinite(allInvalid.averagePeakForceN) ||
+        allInvalid.targetAchievementPercent != 0.0) return 1;
+
+    // Avoid overflow in means and variance even for representable extreme inputs.
+    auto huge = valid;
+    huge.peakForceN = std::numeric_limits<double>::max();
+    huge.meanForceN = huge.peakForceN;
+    const auto extreme = summarizeSeries({huge, huge, valid}, 30.0);
+    if (extreme.repetitionCount != 3 || excludedCount(extreme, 0) != 0 ||
+        !std::isfinite(extreme.averagePeakForceN) ||
+        !std::isfinite(extreme.peakForceCoefficientOfVariationPercent)) {
+        std::cerr << "BF-096: finite input overflowed aggregate statistics\n";
+        return 1;
+    }
 
     return 0;
 }
