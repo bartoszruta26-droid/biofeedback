@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "e0416440242232ad816ae63b73b651670bf33384",
-  "checkpointRevision": 29,
+  "checkpointRevision": 30,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -470,11 +470,12 @@
         "Observe expected RED; implement and verify GREEN"
       ],
       "evidence": [
-        "PR #313 test-first d35442f6eb38f7fd98365fb59c8a010b4169b33e exact-SHA readback verified; RED pending."
+        "PR #313 test-first d35442f6eb38f7fd98365fb59c8a010b4169b33e exact-SHA readback verified; RED pending.",
+        "PR #313 RED d35442f6eb38f7fd98365fb59c8a010b4169b33e, Desktop 47106916568 job 144255061934 expected neutral baseline failure. Implementation 1e80439f2b288c2496c3f34b53c244106ddb8e92 exact content and branch verified; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-090:repair",
       "priority": 90,
-      "commitSha": "d35442f6eb38f7fd98365fb59c8a010b4169b33e"
+      "commitSha": "1e80439f2b288c2496c3f34b53c244106ddb8e92"
     }
   ],
   "timeBudget": {
