@@ -11,6 +11,7 @@
 #include <iostream>
 #include <poll.h>
 #include <pty.h>
+#include <termios.h>
 #include <string>
 #include <thread>
 #include <unistd.h>
@@ -98,10 +99,54 @@ int main() {
         return 1;
     }
 
+    // BF-037/BF-038: test real kernel configuration, not the cached baud rate.
+    // Collect both failures before returning so each missing guard is visible.
+    bool configurationOk = true;
+    {
+        sensor::SerialCommunication unsupported;
+        if (unsupported.connect(slaveName, 12345) || unsupported.isConnected()) {
+            std::cerr << "BF-037: unsupported baud silently accepted\n";
+            configurationOk = false;
+        }
+        unsupported.disconnect();
+    }
+    const int inspect = ::open(slaveName, O_RDWR | O_NOCTTY);
+    termios inherited{};
+    if (inspect < 0 || tcgetattr(inspect, &inherited) != 0) {
+        if (inspect >= 0) ::close(inspect);
+        ::close(master);
+        return 1;
+    }
+    inherited.c_iflag |= ICRNL | INLCR | ISTRIP | IGNCR | IXON | IXOFF;
+    inherited.c_lflag |= ICANON | ECHO | ISIG | IEXTEN;
+    inherited.c_oflag |= OPOST;
+    if (tcsetattr(inspect, TCSANOW, &inherited) != 0) {
+        ::close(inspect);
+        ::close(master);
+        return 1;
+    }
     sensor::SerialCommunication serial;
     if (!serial.connect(slaveName, 115200)) {
+        ::close(inspect);
         std::cerr << "Production SerialCommunication failed to open PTY: "
                   << serial.getLastError() << '\n';
+        ::close(master);
+        return 1;
+    }
+    termios actual{};
+    if (tcgetattr(inspect, &actual) != 0 ||
+        (actual.c_iflag & (ICRNL | INLCR | ISTRIP | IGNCR | IXON | IXOFF)) != 0 ||
+        (actual.c_lflag & (ICANON | ECHO | ISIG | IEXTEN)) != 0 ||
+        (actual.c_oflag & OPOST) != 0 ||
+        (actual.c_cflag & CSIZE) != CS8 ||
+        cfgetispeed(&actual) != B115200 || cfgetospeed(&actual) != B115200 ||
+        serial.getBaudRate() != 115200) {
+        std::cerr << "BF-038: inherited terminal flags or actual line speed mismatch\n";
+        configurationOk = false;
+    }
+    ::close(inspect);
+    if (!configurationOk) {
+        serial.disconnect();
         ::close(master);
         return 1;
     }
