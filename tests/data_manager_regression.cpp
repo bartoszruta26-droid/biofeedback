@@ -93,6 +93,26 @@ int main() {
 
         expect(dm.saveExercises(exercises, kExercisesFile, false), "saveExercises powinno się udać");
 
+        // BF-233: a caller's legacy flag must not bypass required encryption.
+        expect(readBytes(kExercisesFile).rfind("BFENC:v1:", 0) == 0,
+               "exercise catalog must follow the configured encryption policy");
+        expect(readBytes(kExercisesFile).find("token-with-}-inside") == std::string::npos,
+               "exercise notes must not be stored in plaintext");
+        expect(dm.loadExercises(kExercisesFile, true).size() == 2,
+               "legacy true flag remains compatible");
+        dm.setEncryptionEnabled(false);
+        expect(dm.loadExercises(kExercisesFile, false).size() == 2,
+               "encrypted catalog remains readable after explicit policy disable");
+        expect(dm.saveExercises(exercises, kExercisesFile, false),
+               "explicit plaintext development mode catalog write");
+        expect(readBytes(kExercisesFile).rfind("BFENC:v1:", 0) != 0,
+               "plaintext catalog allowed in explicit development mode");
+        expect(dm.setEncryptionEnabled(true), "restore required encryption");
+        expect(dm.loadExercises(kExercisesFile, false).empty(),
+               "reject plaintext catalog under required encryption");
+        expect(dm.saveExercises(exercises, kExercisesFile, false),
+               "required encryption catalog rewrite");
+
         const auto loadedExercises = dm.loadExercises(kExercisesFile, false);
         expect(loadedExercises.size() == 2, "loadExercises powinno zwrócić 2 elementy");
         expect(loadedExercises[0].id == "ex-1", "exercise[0].id");
