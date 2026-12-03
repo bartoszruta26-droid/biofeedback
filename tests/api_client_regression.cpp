@@ -1,4 +1,5 @@
 #include "api/HttpApiClient.hpp"
+#include "api/ApiContract.hpp"
 #include "api/HttpApiServer.hpp"
 #include "core/Authentication.hpp"
 #include "data/JsonResourceRepository.hpp"
@@ -27,6 +28,16 @@ public:
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
+    // BF-176: validate the shared ASCII-only token alphabet independently of locale.
+    for (unsigned int code = 0; code <= 0xffff; ++code) {
+        const bool expected = (code >= '0' && code <= '9') ||
+                              (code >= 'a' && code <= 'f') ||
+                              (code >= 'A' && code <= 'F');
+        if (biofeedback::api::isAsciiHex(code) != expected) {
+            std::cerr << "API token alphabet mismatch\n";
+            return 1;
+        }
+    }
     QTemporaryDir directory;
     assert(directory.isValid());
 

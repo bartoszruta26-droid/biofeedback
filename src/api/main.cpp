@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "api/ApiContract.hpp"
 #include "core/RuntimePaths.hpp"
 #include "data/JsonResourceRepository.hpp"
 #include "application/AcquisitionService.hpp"
@@ -21,7 +22,7 @@ int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName("Biofeedback");
     QCoreApplication::setApplicationName("Biofeedback");
-    QCoreApplication::setApplicationVersion("0.2.0");
+    QCoreApplication::setApplicationVersion(QString::fromLatin1(biofeedback::api::kApiVersion));
 
     QCommandLineParser parser;
     parser.setApplicationDescription("Biofeedback shared data API (loopback by default)");

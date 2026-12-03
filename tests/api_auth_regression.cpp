@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "api/ApiContract.hpp"
 #include "application/AcquisitionService.hpp"
 #include "application/DeviceService.hpp"
 #include "application/MeasurementService.hpp"
@@ -276,6 +277,11 @@ int main(int argc, char** argv) {
     const QByteArray statusResponse = transact(
         port, "GET /api/v1/status HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     assert(statusCode(statusResponse) == 200);
+    if (QJsonDocument::fromJson(responseBody(statusResponse)).object()
+            .value("version").toString() != QString::fromLatin1(biofeedback::api::kApiVersion)) {
+        std::cerr << "API status version differs from the shared API version\n";
+        return 1;
+    }
 
     server.close();
     std::cout << "api_auth_regression: PASS\n";

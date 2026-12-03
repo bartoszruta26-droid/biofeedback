@@ -1,4 +1,5 @@
 #include "api/HttpApiClient.hpp"
+#include "api/ApiContract.hpp"
 
 #include <QEventLoop>
 #include <QJsonDocument>
@@ -142,13 +143,12 @@ bool HttpApiClient::login(const QString& username, const QString& password, QStr
     if (!request("POST", QStringLiteral("/api/v1/auth/login"), &credentials, false, response, error))
         return false;
     const QString token = response.value(QStringLiteral("access_token")).toString();
-    if (token.size() != 64) {
+    if (token.size() != kAccessTokenLength) {
         setError(error, QStringLiteral("INVALID_ACCESS_TOKEN"));
         return false;
     }
     for (const QChar ch : token) {
-        if (!ch.isDigit() && !(ch >= QLatin1Char('a') && ch <= QLatin1Char('f')) &&
-            !(ch >= QLatin1Char('A') && ch <= QLatin1Char('F'))) {
+        if (!isAsciiHex(ch.unicode())) {
             setError(error, QStringLiteral("INVALID_ACCESS_TOKEN"));
             return false;
         }

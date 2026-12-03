@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "api/ApiContract.hpp"
 #include "core/Authentication.hpp"
 #include "core/RuntimePaths.hpp"
 
@@ -113,12 +114,9 @@ QString HttpApiServer::bearerToken(const QByteArray& authorization) const {
     if (authorization.size() < prefix.size() ||
         authorization.left(prefix.size()).compare(prefix, Qt::CaseInsensitive) != 0) return {};
     const QByteArray value = authorization.mid(prefix.size()).trimmed();
-    if (value.size() != 64) return {};
+    if (value.size() != kAccessTokenLength) return {};
     for (char c : value) {
-        const bool hex = (c >= '0' && c <= '9') ||
-                         (c >= 'a' && c <= 'f') ||
-                         (c >= 'A' && c <= 'F');
-        if (!hex) return {};
+        if (!isAsciiHex(static_cast<unsigned char>(c))) return {};
     }
     return QString::fromLatin1(value);
 }
@@ -302,7 +300,7 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
             else limitations.append(QStringLiteral("shared_resource_store_unavailable"));
             const QJsonObject status{
                 {"status", QStringLiteral("ready")},
-                {"version", QStringLiteral("0.3.0")},
+                {"version", QString::fromLatin1(kApiVersion)},
                 {"mode", QStringLiteral("shared-data-api")},
                 {"timestamp", QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
                 {"shared_data_ready", sharedDataReady},
