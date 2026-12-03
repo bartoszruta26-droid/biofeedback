@@ -1,6 +1,9 @@
 #include "formulas.hpp"
 
 #include <cassert>
+#include <cstdlib>
+#include <limits>
+#include <stdexcept>
 #include <cmath>
 #include <iostream>
 #include <set>
@@ -17,6 +20,32 @@ bool near(double actual, double expected, double tolerance = 1e-9)
 int main()
 {
     Formulas formulas(100.0, 70.0, 100.0);
+
+    // BF-047: reject malformed entropy inputs before allocation/indexing.
+    // Constant data intentionally exercises the old early-return path safely.
+    const auto rejectsEntropy = [](const std::vector<double>& values, int bins) {
+        try {
+            (void)Formulas::calculateEntropy(values, bins);
+        } catch (const std::invalid_argument&) {
+            return true;
+        }
+        return false;
+    };
+    if (!rejectsEntropy({1.0, 1.0}, 0) ||
+        !rejectsEntropy({1.0, 1.0}, -1) ||
+        !rejectsEntropy({1.0, 1.0}, 65537) ||
+        !rejectsEntropy({std::numeric_limits<double>::quiet_NaN(), 1.0}, 10) ||
+        !rejectsEntropy({1.0, std::numeric_limits<double>::infinity()}, 10))
+        std::abort();
+    if (!near(Formulas::calculateEntropy({0.0, 1.0}, 2), 1.0) ||
+        !near(Formulas::calculateEntropy({1.0, 1.0}, 2), 0.0) ||
+        !near(Formulas::calculateEntropy({}, 2), 0.0) ||
+        !near(Formulas::calculateEntropy({0.0, 1.0}, 1), 0.0) ||
+        !near(Formulas::calculateEntropy({-std::numeric_limits<double>::max(),
+                                          std::numeric_limits<double>::max()}, 2), 1.0) ||
+        !near(Formulas::calculateEntropy({0.0, std::numeric_limits<double>::denorm_min()}, 2), 1.0))
+        std::abort();
+
 
     // Non-uniform intervals: trapezoidal integral is 1.5 + 4.0 = 5.5 N*s.
     const std::vector<SensorSample> irregular{
@@ -145,6 +174,30 @@ int main()
     // segment contributes to the eccentric integral.
     assert(near(formulas.calculateCEI(eccentricWithGap, 20.0, 100, 250),
                 (0.25 * 0.05) / 0.15));
+    // BF-049: the eccentric phase can span uint32 clock rollover.
+    const std::vector<SensorSample> wrappedEccentric{
+        SensorSample(0xffffff80u, 0.0),
+        SensorSample(0xfffffff0u, 20.0),
+        SensorSample(0u, 10.0),
+        SensorSample(0x10u, 0.0)
+    };
+    RepetitionData wrappedRep = first;
+    wrappedRep.startTime = 0xffffff80u;
+    wrappedRep.peakTime = 0xfffffff0u;
+    wrappedRep.endTime = 0x10u;
+    wrappedRep.samples = wrappedEccentric;
+    SeriesData wrappedSet = series;
+    wrappedSet.startTime = wrappedRep.startTime;
+    wrappedSet.endTime = wrappedRep.endTime;
+    wrappedSet.reps = {wrappedRep};
+    const auto wrappedResult = formulas.calculateAllParams(wrappedSet);
+    if (!near(formulas.calculateCEI(wrappedEccentric, 20.0, wrappedRep.peakTime, wrappedRep.endTime), 0.5) ||
+        wrappedResult.availabilityAt(63) != ParameterAvailability::Available ||
+        !near(wrappedResult.CEI, 0.5)) {
+        std::cerr << "BF-049: eccentric rollover integral or availability incorrect\n";
+        std::abort();
+    }
+
     assert(repetitionResult.availabilityAt(0) == ParameterAvailability::Available);
     assert(repetitionResult.availabilityAt(20) == ParameterAvailability::Available);
     assert(repetitionResult.availabilityAt(64) == ParameterAvailability::InsufficientData);
