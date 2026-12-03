@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <vector>
 
@@ -24,12 +25,16 @@ public:
 
     std::size_t crcErrorCount() const noexcept { return m_crcErrors; }
     std::size_t discardedByteCount() const noexcept { return m_discardedBytes; }
+    // Complete CRC-valid frames dropped when the consumer stops draining.
+    std::size_t droppedFrameCount() const noexcept { return m_droppedFrames; }
+    static constexpr std::size_t MaximumQueuedFrames = 1024;
 
     static uint8_t calculateCrc8(const uint8_t* data, std::size_t length) noexcept;
 
 private:
     std::vector<uint8_t> m_buffer;
-    std::vector<ProtocolFrame> m_frames;
+    std::deque<ProtocolFrame> m_frames;
+    std::size_t m_droppedFrames{0};
     std::size_t m_crcErrors{0};
     std::size_t m_discardedBytes{0};
 };

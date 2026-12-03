@@ -919,7 +919,34 @@ void TrainingTab::pauseTraining()
 
 void TrainingTab::resumeTraining()
 {
-    if (!m_stateMachine.running() || !m_stateMachine.resume()) return;
+    if (!m_stateMachine.running() || !m_stateMachine.paused()) return;
+    if (!m_serialPort || !m_serialPort->isConnected() || !m_sensorCalibrationReady ||
+        !m_measurementEngine) {
+        QMessageBox::warning(this, tr("Brak gotowości czujnika"),
+                             tr("Przed wznowieniem przywróć połączenie i kalibrację czujnika."));
+        return;
+    }
+
+    // Use the latest committed sample, not the last displayed GUI value.
+    // 250 ms is a conservative host-side freshness policy, not a validated
+    // metrological or clinical safety threshold.
+    constexpr std::uint64_t MaximumResumeSampleAgeNs = 250000000ULL;
+    const auto history = m_measurementEngine->history();
+    const auto nowNs = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+    if (history.empty()) {
+        QMessageBox::warning(this, tr("Brak pomiaru"), tr("Poczekaj na aktualny pomiar siły."));
+        return;
+    }
+    const auto& latest = history.back();
+    if (!latest.isValid() || latest.unit != "N" || !std::isfinite(latest.value) ||
+        latest.ingestMonotonicNs == 0 || latest.ingestMonotonicNs > nowNs ||
+        nowNs - latest.ingestMonotonicNs > MaximumResumeSampleAgeNs) {
+        QMessageBox::warning(this, tr("Nieaktualny pomiar"), tr("Poczekaj na aktualny, prawidłowy pomiar siły."));
+        return;
+    }
+    if (!m_stateMachine.resume()) return;
 
     if (m_stateMachine.resting()) {
         // m_restDurationMs already contains the exact frozen remainder.
@@ -979,6 +1006,10 @@ void TrainingTab::setMeasurementEngine(
 void TrainingTab::setSensorCalibrationReady(bool ready)
 {
     m_sensorCalibrationReady = ready;
+    if (!ready && m_stateMachine.running()) {
+        addDebugMessage(tr("Przerwano trening: utrata ważnego profilu kalibracji."), "WARNING");
+        stopTraining(false);
+    }
 }
 
 void TrainingTab::setCurrentPatientContext(const QString& patientPesel,
