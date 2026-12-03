@@ -7,7 +7,8 @@
 
 | Metoda | Ścieżka | Dostęp | Działanie |
 |---|---|---|---|
-| GET | `/healthz` | Publiczny | Test dostępności |
+| GET | `/healthz` | Publiczny | Żywotność procesu HTTP (nie gotowość magazynu) |
+| GET | `/readyz` | Publiczny | Gotowość magazynu współdzielonego: 200 albo 503 |
 | GET | `/api/v1/status` | Publiczny | Wersja, tryb, kolekcje, możliwości i ograniczenia |
 | POST | `/api/v1/auth/login` | Publiczny | Logowanie i wydanie tokenu Bearer |
 | GET | `/api/v1/auth/me` | Zalogowany | Tożsamość, rola i termin wygaśnięcia |
@@ -91,14 +92,14 @@ Metody `connectDevice`, `disconnectDevice`, `subscribeMeasurements` i `subscribe
 - Wszystkie operacje na kolekcjach, rejestrze urządzeń i sesji akwizycji wymagają obecnie roli `administrator`.
 - Serwer API domyślnie nasłuchuje na `127.0.0.1:8765`; sam serwer nie zapewnia TLS.
 - Android wymaga adresu HTTPS. Połączenie zdalne wymaga terminacji TLS przez reverse proxy/bramę.
-- Publiczne `/healthz` i `/api/v1/status` nie zwracają danych pacjentów.
+- Publiczne `/healthz`, `/readyz` i `/api/v1/status` nie zwracają danych pacjentów.
 - Nie wystawiaj surowego HTTP poza loopback.
 
 ## 6. Status odpowiedzi API
 
 Endpoint `/api/v1/status` aktualnie zwraca wersję `0.3.0`, tryb `shared-data-api`, kolekcje, możliwości i ograniczenia. Wskazuje m.in. ograniczenia `device_control`, `measurement_stream`, `role_scoped_authorization`, `websocket_events` i `mariadb_adapter`.
 
-Uwaga: `QCoreApplication::applicationVersion()` w `src/api/main.cpp` jest ustawione na `0.2.0`, podczas gdy odpowiedź statusu ma `0.3.0`. To rozbieżność wersjonowania do usunięcia w kodzie.
+Wersja komponentu API pochodzi z `include/api/ApiVersion.hpp`, wspólnego dla CLI i statusu. Status HTTP 200 pozostaje odpowiedzią diagnostyczną: `status` ma wartość `ready` lub `degraded` zależnie od `shared_data_ready`. `/readyz` zwraca 503 bez gotowego magazynu; `/healthz` sprawdza jedynie żywotność procesu. Gotowość magazynu nie oznacza gotowości sprzętu ani walidacji klinicznej.
 
 ## 7. Wymagane dalsze prace
 

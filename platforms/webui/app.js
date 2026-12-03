@@ -72,7 +72,12 @@
     ? window.BiofeedbackApi.createApiClient()
     : null;
 
+  let sessionGeneration = 0;
+  let authenticated = false;
+  const sessionIsCurrent = (generation) => authenticated && generation === sessionGeneration;
+
   function showAuthenticated(user) {
+    authenticated = true;
     authGate.hidden = true;
     appShell.hidden = false;
     currentUser.textContent = user.username + " · " + user.role;
@@ -86,6 +91,8 @@
       loginMessage.textContent = "Klient API jest niedostępny.";
       return;
     }
+    if (loginButton.disabled || authenticated) return;
+    const generation = ++sessionGeneration;
     loginButton.disabled = true;
     loginMessage.textContent = "Trwa uwierzytelnianie…";
     try {
@@ -94,6 +101,7 @@
         document.getElementById("loginPassword").value
       );
       const user = await api.getCurrentUser();
+      if (generation !== sessionGeneration) return;
       showAuthenticated(user);
       document.getElementById("loginPassword").value = "";
     } catch (error) {
@@ -105,11 +113,10 @@
   });
 
   document.getElementById("logoutButton").addEventListener("click", async () => {
-    try {
-      if (api) await api.logout();
-    } catch (_) {
-      // Local token is cleared by the client even if the server is unreachable.
-    }
+    if (!authenticated) return;
+    authenticated = false;
+    ++sessionGeneration;
+    loginButton.disabled = true;
     appShell.hidden = true;
     authGate.hidden = false;
     currentUser.textContent = "";
@@ -118,7 +125,15 @@
     setMessage("measurementMessage", "");
     setMessage("trainingMessage", "");
     document.getElementById("loginPassword").value = "";
-    loginMessage.textContent = "Sesja została zakończona. Zaloguj się ponownie.";
+    loginMessage.textContent = "Kończenie sesji…";
+    try {
+      if (api) await api.logout();
+      loginMessage.textContent = "Sesja została zakończona. Zaloguj się ponownie.";
+    } catch (_) {
+      loginMessage.textContent = "Zakończono sesję lokalnie; serwer nie potwierdził wylogowania.";
+    } finally {
+      loginButton.disabled = false;
+    }
   });
 
   function setMessage(id, message) {
@@ -131,6 +146,13 @@
      "gameSessions", "gameResults"].forEach((id) => {
       const element = document.getElementById(id);
       if (element) element.replaceChildren();
+    });
+    ["trainingPatient", "gamePatient"].forEach((id) => {
+      const selector = document.getElementById(id);
+      if (selector) selector.replaceChildren(new Option("Wybierz pacjenta", ""));
+    });
+    ["patientForm", "trainingEntryForm", "gameEntryForm"].forEach((id) => {
+      document.getElementById(id)?.reset();
     });
   }
 
@@ -160,8 +182,11 @@
   }
 
   async function refreshPatients() {
+    const generation = sessionGeneration;
+    if (!sessionIsCurrent(generation)) return;
     try {
       const response = await api.getPatients();
+      if (!sessionIsCurrent(generation)) return;
       const container = document.getElementById("patientRecords");
       if (!container) return;
       container.replaceChildren();
@@ -188,6 +213,7 @@
         edit.type = "button";
         edit.textContent = "Edytuj";
         edit.addEventListener("click", async () => {
+          if (!sessionIsCurrent(generation)) return;
           const firstName = window.prompt("Imię", patient.firstName || "");
           if (firstName === null) return;
           const lastName = window.prompt("Nazwisko", patient.lastName || "");
@@ -199,10 +225,11 @@
               firstName, lastName, pesel: patient.pesel || "", medicalHistory,
               birthDate: patient.birthDate || "", gender: patient.gender || ""
             });
+            if (!sessionIsCurrent(generation)) return;
             await refreshPatients();
-            setMessage("patientMessage", "Karta została zaktualizowana.");
+            if (sessionIsCurrent(generation)) setMessage("patientMessage", "Karta została zaktualizowana.");
           } catch (error) {
-            setMessage("patientMessage", error.message || "Nie udało się zaktualizować karty.");
+            if (sessionIsCurrent(generation)) setMessage("patientMessage", error.message || "Nie udało się zaktualizować karty.");
           }
         });
         const remove = document.createElement("button");
@@ -210,13 +237,14 @@
         remove.className = "danger";
         remove.textContent = "Usuń";
         remove.addEventListener("click", async () => {
-          if (!window.confirm("Usunąć tę kartę pacjenta?")) return;
+          if (!sessionIsCurrent(generation) || !window.confirm("Usunąć tę kartę pacjenta?")) return;
           try {
             await api.deletePatient(patient.id, patient.version);
+            if (!sessionIsCurrent(generation)) return;
             await refreshPatients();
-            setMessage("patientMessage", "Karta została usunięta.");
+            if (sessionIsCurrent(generation)) setMessage("patientMessage", "Karta została usunięta.");
           } catch (error) {
-            setMessage("patientMessage", error.message || "Nie udało się usunąć karty.");
+            if (sessionIsCurrent(generation)) setMessage("patientMessage", error.message || "Nie udało się usunąć karty.");
           }
         });
         actions.append(edit, remove);
@@ -226,13 +254,16 @@
       setMessage("patientMessage", "Pobrano kart: " + items.length);
       populatePatientSelectors();
     } catch (error) {
-      setMessage("patientMessage", error.message || "Nie można pobrać kart pacjentów.");
+      if (sessionIsCurrent(generation)) setMessage("patientMessage", error.message || "Nie można pobrać kart pacjentów.");
     }
   }
 
   async function refreshMeasurements() {
+    const generation = sessionGeneration;
+    if (!sessionIsCurrent(generation)) return;
     try {
       const response = await api.listResources("measurements");
+      if (!sessionIsCurrent(generation)) return;
       const items = Array.isArray(response.items) ? response.items : [];
       renderSimpleCollection("measurementRecords", items,
         (item) => item.started_at || item.session_id || item.id,
@@ -246,42 +277,58 @@
         });
       setMessage("measurementMessage", "Pobrano sesji: " + items.length);
     } catch (error) {
-      setMessage("measurementMessage", error.message || "Nie można pobrać pomiarów.");
+      if (sessionIsCurrent(generation)) setMessage("measurementMessage", error.message || "Nie można pobrać pomiarów.");
     }
   }
 
   async function refreshTraining() {
-    try {
-      const [sessions, results, gameSessions, gameResults] = await Promise.all([
-        api.getTrainingSessions(), api.getTrainingResults(),
-        api.getGameSessions(), api.getGameResults()
-      ]);
-      const list = (response) => Array.isArray(response.items) ? response.items : [];
-      renderSimpleCollection("trainingSessions", list(sessions),
+    const generation = sessionGeneration;
+    if (!sessionIsCurrent(generation)) return;
+    const collections = [
+      ["trainingSessions", "sesje treningowe", () => api.getTrainingSessions(),
         (item) => item.started_at || item.session_id || item.id,
         (item) => "Status: " + (item.status || "—") + " · Ćwiczenia: " +
-          (Array.isArray(item.exercise_results) ? item.exercise_results.length : "—"));
-      renderSimpleCollection("trainingResults", list(results),
+          (Array.isArray(item.exercise_results) ? item.exercise_results.length : "—")],
+      ["trainingResults", "wyniki treningowe", () => api.getTrainingResults(),
         (item) => item.exercise_name || item.id,
         (item) => "Powtórzenia: " + (item.completed_repetitions ?? "—") +
-          " · Maks. siła: " + (item.maximum_peak_force_n ?? "—") + " N");
-      renderSimpleCollection("gameSessions", list(gameSessions),
+          " · Maks. siła: " + (item.maximum_peak_force_n ?? "—") + " N"],
+      ["gameSessions", "sesje gier", () => api.getGameSessions(),
         (item) => item.game_id || item.id,
-        (item) => "Wynik: " + (item.score ?? "—") + " · Status: " + (item.status || "—"));
-      renderSimpleCollection("gameResults", list(gameResults),
+        (item) => "Wynik: " + (item.score ?? "—") + " · Status: " + (item.status || "—")],
+      ["gameResults", "wyniki gier", () => api.getGameResults(),
         (item) => item.game_id || item.id,
         (item) => "Wynik: " + (item.score ?? "—") + " · Sesja treningowa: " +
-          (item.training_session_id || "—"));
-      setMessage("trainingMessage", "Historia została odświeżona.");
-    } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie można pobrać historii treningu i gier.");
-    }
+          (item.training_session_id || "—")]
+    ];
+    const outcomes = await Promise.all(collections.map(async ([id, label, load, title, detail]) => {
+      try {
+        const response = await load();
+        if (!sessionIsCurrent(generation)) return null;
+        renderSimpleCollection(id, Array.isArray(response.items) ? response.items : [], title, detail);
+        return null;
+      } catch (_) {
+        if (!sessionIsCurrent(generation)) return null;
+        const container = document.getElementById(id);
+        if (container) {
+          const unavailable = document.createElement("p");
+          unavailable.className = "muted";
+          unavailable.textContent = "Nie można odświeżyć: " + label + ".";
+          container.replaceChildren(unavailable);
+        }
+        return label;
+      }
+    }));
+    if (!sessionIsCurrent(generation)) return;
+    const failed = outcomes.filter(Boolean);
+    setMessage("trainingMessage", failed.length
+      ? "Nie pobrano: " + failed.join(", ") + "."
+      : "Historia została odświeżona.");
   }
 
   function refreshSharedData() {
-    if (!api) return;
+    if (!api || !authenticated) return;
     refreshPatients();
-    populatePatientSelectors();
     refreshMeasurements();
     refreshTraining();
   }
@@ -290,6 +337,8 @@
   if (patientForm) {
     patientForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      const generation = sessionGeneration;
+      if (!sessionIsCurrent(generation)) return;
       const button = document.getElementById("savePatientButton");
       button.disabled = true;
       try {
@@ -299,11 +348,12 @@
           pesel: document.getElementById("patientPesel").value.trim(),
           medicalHistory: document.getElementById("patientMedicalHistory").value
         });
+        if (!sessionIsCurrent(generation)) return;
         patientForm.reset();
         await refreshPatients();
-        setMessage("patientMessage", "Karta została utworzona.");
+        if (sessionIsCurrent(generation)) setMessage("patientMessage", "Karta została utworzona.");
       } catch (error) {
-        setMessage("patientMessage", error.message || "Nie udało się utworzyć karty.");
+        if (sessionIsCurrent(generation)) setMessage("patientMessage", error.message || "Nie udało się utworzyć karty.");
       } finally {
         button.disabled = false;
       }
@@ -311,11 +361,14 @@
   }
 
   async function populatePatientSelectors() {
+    const generation = sessionGeneration;
+    if (!sessionIsCurrent(generation)) return;
     const selectors = ["trainingPatient", "gamePatient"]
       .map((id) => document.getElementById(id)).filter(Boolean);
     if (!selectors.length || !api) return;
     try {
       const response = await api.getPatients();
+      if (!sessionIsCurrent(generation)) return;
       const patients = Array.isArray(response.items) ? response.items : [];
       selectors.forEach((select) => {
         const selected = select.value;
@@ -327,13 +380,15 @@
         if (patients.some((patient) => patient.id === selected)) select.value = selected;
       });
     } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie można pobrać listy pacjentów.");
+      if (sessionIsCurrent(generation)) setMessage("trainingMessage", error.message || "Nie można pobrać listy pacjentów.");
     }
   }
 
   const trainingEntryForm = document.getElementById("trainingEntryForm");
   trainingEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const generation = sessionGeneration;
+    if (!sessionIsCurrent(generation)) return;
     const button = document.getElementById("saveTrainingEntry");
     button.disabled = true;
     try {
@@ -354,17 +409,19 @@
         exercise_results: [{ exercise_name: exercise, completed_series: series,
           completed_repetitions: repetitions, target_force_n: targetForce }]
       });
+      if (!sessionIsCurrent(generation)) return;
       await api.createTrainingResult({
         training_session_id: session.id, patient_id: patientId,
         exercise_name: exercise, completed_series: series,
         completed_repetitions: repetitions, target_force_n: targetForce,
         source_client: "webui", source_mode: "manual_entry"
       });
+      if (!sessionIsCurrent(generation)) return;
       trainingEntryForm.reset();
       await refreshTraining();
-      setMessage("trainingMessage", "Sesja i wynik treningu zostały zapisane na serwerze.");
+      if (sessionIsCurrent(generation)) setMessage("trainingMessage", "Sesja i wynik treningu zostały zapisane na serwerze.");
     } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie udało się zapisać treningu.");
+      if (sessionIsCurrent(generation)) setMessage("trainingMessage", error.message || "Nie udało się zapisać treningu.");
     } finally {
       button.disabled = false;
     }
@@ -373,6 +430,8 @@
   const gameEntryForm = document.getElementById("gameEntryForm");
   gameEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const generation = sessionGeneration;
+    if (!sessionIsCurrent(generation)) return;
     const button = document.getElementById("saveGameEntry");
     button.disabled = true;
     try {
@@ -388,17 +447,19 @@
         status: "completed", started_at: new Date().toISOString(),
         source_client: "webui", source_mode: "manual_entry"
       });
+      if (!sessionIsCurrent(generation)) return;
       await api.createGameResult({
         game_id: gameId, patient_id: patientId,
         game_session_id: session.id, score,
         exercise_name: exerciseName || gameId,
         source_client: "webui", source_mode: "manual_entry"
       });
+      if (!sessionIsCurrent(generation)) return;
       gameEntryForm.reset();
       await refreshTraining();
-      setMessage("trainingMessage", "Sesja i wynik gry zostały zapisane na serwerze.");
+      if (sessionIsCurrent(generation)) setMessage("trainingMessage", "Sesja i wynik gry zostały zapisane na serwerze.");
     } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie udało się zapisać wyniku gry.");
+      if (sessionIsCurrent(generation)) setMessage("trainingMessage", error.message || "Nie udało się zapisać wyniku gry.");
     } finally {
       button.disabled = false;
     }
