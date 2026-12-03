@@ -42,6 +42,22 @@
 
 namespace {
 
+// Match the existing TrainingTab host-side freshness policy. This is an
+// engineering watchdog budget, not a clinically validated timing limit.
+constexpr std::uint64_t MaximumSerialFrameAgeNs = 250000000ULL;
+
+std::uint64_t monotonicNowNs()
+{
+    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+bool freshSerialFrame(std::uint64_t arrivalNs, std::uint64_t nowNs)
+{
+    return arrivalNs != 0 && arrivalNs <= nowNs &&
+           nowNs - arrivalNs < MaximumSerialFrameAgeNs;
+}
+
 class ProportionalWorkspaceSplitter final : public QSplitter {
 public:
     explicit ProportionalWorkspaceSplitter(QWidget* parent = nullptr)
@@ -2327,6 +2343,12 @@ void MeasurementTab::onReadSingleSample()
         return;
     }
 
+    if (!freshSerialFrame(m_lastSensorArrivalNs, monotonicNowNs())) {
+        m_lblStatus->setText(tr("Status: OCZEKIWANIE NA AKTUALNĄ PRÓBKĘ"));
+        m_lblStatus->setStyleSheet("color: orange; font-weight: bold;");
+        return;
+    }
+
     double value = static_cast<double>(m_lastSensorData.value) * m_rawDisplayPolarity;
     double calibratedMassKg = 0.0;
     bool hasCalibratedMass = false;
@@ -3110,21 +3132,27 @@ MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QString& jso
 
 void MeasurementTab::setSerialConnection(std::shared_ptr<sensor::SerialCommunication> serial)
 {
+    ++m_serialBindingGeneration;
     if (m_serialPort && m_dataCallbackToken) {
         m_serialPort->removeDataCallback(m_dataCallbackToken);
         m_dataCallbackToken = 0;
     }
     m_measurementAdapter.reset();
     m_lastSensorData = sensor::SensorData();
+    m_lastSensorArrivalNs = 0;
+    m_hasPreviewTimestampOrigin = false;
     m_serialPort = serial;
     if (m_serialPort && m_measurementEngine) {
         m_measurementAdapter = std::make_unique<sensor::MeasurementSerialAdapter>(
             *m_serialPort, m_measurementEngine, "desktop-hx711", "count");
     }
     if (m_serialPort) {
-        m_dataCallbackToken = m_serialPort->addDataCallback([this](const sensor::SensorData& data) {
-            QMetaObject::invokeMethod(this, [this, data]() {
-                onSensorDataReceived(data);
+        const auto bindingGeneration = m_serialBindingGeneration;
+        m_dataCallbackToken = m_serialPort->addDataCallback([this, bindingGeneration](const sensor::SensorData& data) {
+            const auto arrivalNs = monotonicNowNs();
+            QMetaObject::invokeMethod(this, [this, data, arrivalNs, bindingGeneration]() {
+                if (bindingGeneration != m_serialBindingGeneration) return;
+                onSensorDataReceived(data, arrivalNs);
             }, Qt::QueuedConnection);
         });
     }
@@ -3135,15 +3163,16 @@ bool MeasurementTab::isArduinoConnected() const
     return m_serialPort && m_serialPort->isConnected();
 }
 
-void MeasurementTab::onSensorDataReceived(const sensor::SensorData& data)
+void MeasurementTab::onSensorDataReceived(const sensor::SensorData& data, std::uint64_t arrivalNs)
 {
+    const bool fresh = freshSerialFrame(arrivalNs, monotonicNowNs());
     // Publish a second, calibrated SI stream for training and games. The
     // ordinary measurement engine deliberately retains raw ADC counts for
     // lossless acquisition and display; consumers must never interpret ADC
     // counts as physical force.
     if (m_trainingMeasurementEngine) {
         double forceNewtons = 0.0;
-        const bool calibrated = data.isValid && rawToNewtons(data.value, forceNewtons);
+        const bool calibrated = data.isValid && fresh && rawToNewtons(data.value, forceNewtons);
         biofeedback::measurement::MeasurementInput input;
         input.deviceTimestampMs = data.timestamp;
         input.hasTimestamp = data.hasTimestamp;
@@ -3158,6 +3187,11 @@ void MeasurementTab::onSensorDataReceived(const sensor::SensorData& data)
     // Always replace the last frame, including rejected frames, so manual
     // capture can never reuse a stale calibrated sample.
     m_lastSensorData = data;
+    m_lastSensorArrivalNs = arrivalNs;
+    if (!fresh) {
+        m_lastSensorData.isValid = false;
+        return;
+    }
     if (!data.isValid || !data.hasTimestamp) {
         addDebugMessage(tr("Otrzymano nieprawidłową ramkę lub ramkę bez czasu urządzenia"), "WARNING");
         return;

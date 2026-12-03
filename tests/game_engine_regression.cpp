@@ -196,6 +196,50 @@ int main(int argc, char **argv)
     REQUIRE(stats.contains(QStringLiteral("invalid_inputs=0")));
     REQUIRE(stats.contains(QStringLiteral("rejected_inputs=0")));
     REQUIRE(game.getScore() == 0);
+    // BF-087: the score observer must see a reset, once, only after reset state.
+    TestGame scoreGame;
+    scoreGame.start();
+    scoreGame.award(17);
+    int resetSignals = 0;
+    bool resetStateObserved = false;
+    QObject::connect(&scoreGame, &games::GameEngine::scoreChanged, &scoreGame, [&](int score) {
+        if (score == 0) {
+            ++resetSignals;
+            resetStateObserved = !scoreGame.isRunning() && !scoreGame.isPaused() &&
+                scoreGame.getScore() == 0 && scoreGame.initializeCount() == 2;
+        }
+    });
+    scoreGame.reset();
+    REQUIRE(resetSignals == 1 && resetStateObserved);
+    scoreGame.reset();
+    REQUIRE(resetSignals == 1);
+
+    // BF-085: wall time is not simulation time when a GUI stall is capped.
+    TestGame clockGame;
+    clockGame.start();
+    std::this_thread::sleep_for(std::chrono::milliseconds(350));
+    clockGame.gameLoop();
+    clockGame.pause();
+    const auto clockStats = clockGame.getGameStats();
+    const auto readStat = [](const QString& stats, const QString& name) -> qint64 {
+        for (const auto& field : stats.split(QStringLiteral("; "))) {
+            if (field.startsWith(name + QStringLiteral("="))) {
+                bool ok = false;
+                const auto value = field.mid(name.size() + 1).toLongLong(&ok);
+                return ok ? value : -1;
+            }
+        }
+        return -1;
+    };
+    REQUIRE(readStat(clockStats, QStringLiteral("elapsed_ms")) >= 300);
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) >= 90);
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) <= 100);
+    REQUIRE(readStat(clockStats, QStringLiteral("clamped_ms")) >= 200);
+    clockGame.resetGameStats();
+    REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("simulation_ms")) == 0);
+    REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("clamped_ms")) == 0);
+    clockGame.stop();
+
     // BF-084: stress producer admission across GUI transitions. The producer
     // remains alive during the transition but is joined before opening the
     // new epoch. Calls begun by an external producer AFTER a new admission

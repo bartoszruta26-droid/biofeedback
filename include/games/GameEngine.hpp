@@ -218,6 +218,8 @@ protected:
     double m_renderInterpolationAlpha;
     
     quint64 m_frameCount;
+    // Sum of wall time deliberately excluded by the fixed-step stall cap.
+    double m_clampedSeconds{0.0};
     quint64 m_invalidInputCount;
     quint64 m_rejectedInputCount{0};
     std::atomic<quint64> m_pendingInvalidInputCount{0};

@@ -175,11 +175,13 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
-        .arg(static_cast<qulonglong>(m_rejectedInputCount));
+        .arg(static_cast<qulonglong>(m_rejectedInputCount))
+        .arg(static_cast<qint64>(m_frameCount * kFixedSimulationStepSeconds * 1000.0))
+        .arg(static_cast<qint64>(m_clampedSeconds * 1000.0));
 }
 
 void GameEngine::resetGameStats()
@@ -187,6 +189,7 @@ void GameEngine::resetGameStats()
     setScore(0);
     m_accumulatedSessionMs = 0;
     m_frameCount = 0;
+    m_clampedSeconds = 0.0;
     m_invalidInputCount = 0;
     m_rejectedInputCount = 0;
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
@@ -210,6 +213,7 @@ void GameEngine::reset()
     // Reset stanu
     m_isRunning = false;
     m_isPaused = false;
+    const int previousScore = m_score;
     m_score = 0;
     m_sensorValue = 0.0;
     m_accumulatedSessionMs = 0;
@@ -218,6 +222,7 @@ void GameEngine::reset()
     m_simulationAccumulator = 0.0;
     m_renderInterpolationAlpha = 0.0;
     m_frameCount = 0;
+    m_clampedSeconds = 0.0;
     m_invalidInputCount = 0;
     m_rejectedInputCount = 0;
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
@@ -225,6 +230,8 @@ void GameEngine::reset()
     // Rebuild the derived game's state as part of the public reset contract.
     // start() delegates here too, so each new session is initialized exactly once.
     initialize();
+    // Emit only after base and derived state agree; no event for an unchanged score.
+    if (previousScore != 0 && m_score == 0) emit scoreChanged(0);
 
     // Wymuszenie odświeżenia widoku
     QWidget::update();
@@ -245,6 +252,7 @@ void GameEngine::gameLoop()
     // Ignore negative/non-finite intervals and cap stalls to avoid tunnelling.
     if (!std::isfinite(deltaTime) || deltaTime < 0.0)
         deltaTime = 0.0;
+    if (deltaTime > 0.1) m_clampedSeconds += deltaTime - 0.1;
     deltaTime = qMin(deltaTime, 0.1);
     
     // Fixed-step simulation keeps collision and movement behaviour independent
