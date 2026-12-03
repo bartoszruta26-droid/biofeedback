@@ -244,6 +244,27 @@ int main() {
         return 1;
     }
 
+    // BF-067: identifyArduino must propagate the caller's response budget.
+    // No bytes are returned; this isolates the response timeout, not UART setup.
+    const auto idStart = std::chrono::steady_clock::now();
+    const auto unansweredId = serial.identifyArduino(120);
+    const auto idElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - idStart).count();
+    const bool idCommandReceived = readLine(master, command, 500) && command == "ID\n";
+    if (unansweredId.isConnected || !idCommandReceived || idElapsed < 80 || idElapsed > 700) {
+        std::cerr << "BF-067: identification response timeout ignored: " << idElapsed << " ms\n";
+        serial.disconnect();
+        ::close(master);
+        return 1;
+    }
+    const auto rejectedId = serial.identifyArduino(-1);
+    if (rejectedId.isConnected || waitForFd(master, POLLIN, 50)) {
+        std::cerr << "BF-067: negative identification timeout sent a command\n";
+        serial.disconnect();
+        ::close(master);
+        return 1;
+    }
+
     const auto timeoutStart = std::chrono::steady_clock::now();
     const sensor::SensorData empty = serial.readData(120);
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
