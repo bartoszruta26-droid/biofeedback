@@ -74,6 +74,39 @@ bool readBytes(int fd, std::vector<uint8_t>& bytes, std::size_t expected, int ti
 } // namespace
 
 int main() {
+    // BF-035: HX711 calibratedValue is grams, regardless of requested unit.
+    {
+        sensor::SerialCommunication transport;
+        sensor::SensorData data;
+        data.hasFrame = data.hasTimestamp = data.hasCalibratedValue = data.isValid = true;
+        data.timestamp = 123;
+        data.value = -456;
+        data.calibratedValue = 1000.0;
+        const auto verifyUnit = [&](const std::string& requested, const std::string& canonical,
+                                    double expected, bool calibrated) {
+            auto engine = std::make_shared<biofeedback::measurement::MeasurementEngine>();
+            sensor::MeasurementSerialAdapter adapter(transport, engine, "unit-regression", requested);
+            data.hasCalibratedValue = calibrated;
+            const auto sample = adapter.processSample(data);
+            return adapter.isAttached() && sample.isValid() && sample.unit == canonical &&
+                sample.rawValue == -456 && std::abs(sample.value - expected) < 1e-9;
+        };
+        bool unitsOk = verifyUnit("g", "kg", 1.0, true) &&
+            verifyUnit("kg", "kg", 1.0, true) &&
+            verifyUnit("N", "N", 9.80665, true) &&
+            verifyUnit("raw", "count", -456.0, false);
+        auto invalidEngine = std::make_shared<biofeedback::measurement::MeasurementEngine>();
+        sensor::MeasurementSerialAdapter incompatible(transport, invalidEngine, "unit-regression", "V");
+        data.hasCalibratedValue = true;
+        const auto rejected = incompatible.processSample(data);
+        unitsOk = unitsOk && !incompatible.isAttached() && !rejected.isValid() &&
+            invalidEngine->history().empty();
+        if (!unitsOk) {
+            std::cerr << "BF-035: HX711 desktop unit relabelled without conversion or rejected incompatible dimension too late\n";
+            return 1;
+        }
+    }
+
     // BF-029: adapter must not pass host time off as a device timestamp.
     {
         sensor::SerialCommunication transport;
