@@ -175,10 +175,11 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
-        .arg(static_cast<qulonglong>(m_invalidInputCount));
+        .arg(static_cast<qulonglong>(m_invalidInputCount))
+        .arg(static_cast<qulonglong>(m_rejectedInputCount));
 }
 
 void GameEngine::resetGameStats()
@@ -187,6 +188,7 @@ void GameEngine::resetGameStats()
     m_accumulatedSessionMs = 0;
     m_frameCount = 0;
     m_invalidInputCount = 0;
+    m_rejectedInputCount = 0;
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
     if (m_isRunning && !m_isPaused) {
         m_monotonicClock.restart();
@@ -217,6 +219,7 @@ void GameEngine::reset()
     m_renderInterpolationAlpha = 0.0;
     m_frameCount = 0;
     m_invalidInputCount = 0;
+    m_rejectedInputCount = 0;
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
     
     // Rebuild the derived game's state as part of the public reset contract.
@@ -285,7 +288,10 @@ void GameEngine::handleSensorInput(double value)
             return;
         }
         m_sensorValue = value;
-        handleInput(value);
+        // Count only values delivered to the derived game, not coalesced or
+        // inactive-session samples. Nonfinite input remains a separate metric.
+        if (!handleInput(value) && m_rejectedInputCount < std::numeric_limits<quint64>::max())
+            ++m_rejectedInputCount;
         QWidget::update();
         return;
     }
