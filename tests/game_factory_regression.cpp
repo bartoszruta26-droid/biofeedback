@@ -714,6 +714,7 @@ int main(int argc, char **argv)
     for (auto* game : {&heldFlappy, &releasedFlappy}) {
         game->resize(640, 480);
         game->start();
+        game->handleSensorInput(0.0);
         game->handleSensorInput(100.0);
     }
     // A lower sample arriving before physics must not change the stored pulse.
@@ -729,6 +730,20 @@ int main(int argc, char **argv)
     REQUIRE(releasedFlappy.birdVerticalVelocity() > velocityAfterFlap);
     heldFlappy.stop();
     releasedFlappy.stop();
+
+    games::FlappyBirdGame armedFlappy;
+    armedFlappy.resize(640, 480);
+    armedFlappy.start();
+    // Hysteresis-band samples do not rearm the initial held input.
+    armedFlappy.handleSensorInput(9.0);
+    armedFlappy.handleSensorInput(100.0);
+    armedFlappy.update(flapStep);
+    REQUIRE(armedFlappy.birdVerticalVelocity() >= 0.0);
+    armedFlappy.handleSensorInput(0.0);
+    armedFlappy.handleSensorInput(100.0);
+    armedFlappy.update(flapStep);
+    REQUIRE(armedFlappy.birdVerticalVelocity() < -200.0);
+    armedFlappy.stop();
 
     games::FlappyBirdGame progressFlappy;
     progressFlappy.resize(640, 480);
