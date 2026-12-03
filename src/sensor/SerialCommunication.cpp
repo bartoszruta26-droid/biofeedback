@@ -795,7 +795,7 @@ int SerialCommunication::getBaudRate() const {
 ArduinoInfo SerialCommunication::identifyArduino(int timeout) {
     ArduinoInfo info;
     if (!m_impl->isConnected) return info;
-    std::string resp = sendCommand("ID", true);
+    std::string resp = sendCommandWithTimeout("ID", true, timeout);
     if (resp.find("DEVICE:") != std::string::npos) {
         std::istringstream iss(resp); std::string line;
         while (std::getline(iss, line)) {
@@ -1260,6 +1260,15 @@ int32_t SerialCommunication::getTimestampOffset() const {
 }
 
 std::string SerialCommunication::sendCommand(const std::string& cmd, bool waitForResponse) {
+    return sendCommandWithTimeout(cmd, waitForResponse, 2000);
+}
+
+std::string SerialCommunication::sendCommandWithTimeout(
+    const std::string& cmd, bool waitForResponse, int timeoutMs) {
+    if (timeoutMs < 0) {
+        m_impl->setLastError("Serial command rejected: negative response timeout");
+        return "";
+    }
     // The wire protocol is line-oriented. Never allow a caller to append
     // another command or inject control bytes into the serial stream.
     constexpr std::size_t MaxCommandLength = 128;
@@ -1312,7 +1321,8 @@ std::string SerialCommunication::sendCommand(const std::string& cmd, bool waitFo
         std::string response;
         response.reserve(512);
         uint8_t buffer[256];
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(timeoutMs);
         while (response.size() < MaxResponseBytes &&
                std::chrono::steady_clock::now() < deadline) {
             const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
