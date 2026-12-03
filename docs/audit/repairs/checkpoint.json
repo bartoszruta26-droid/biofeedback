@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "e0416440242232ad816ae63b73b651670bf33384",
-  "checkpointRevision": 30,
+  "checkpointRevision": 31,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -455,11 +455,12 @@
         "Observe expected RED; implement and verify GREEN"
       ],
       "evidence": [
-        "PR #312 test-first e87de90451f9974a07922310549aec39648e7c02 exact-SHA readback verified; RED pending."
+        "PR #312 test-first e87de90451f9974a07922310549aec39648e7c02 exact-SHA readback verified; RED pending.",
+        "PR #312 RED e87de90451f9974a07922310549aec39648e7c02, Desktop 47106844342 job 144254809769 failed pausedInputs assertion. Implementation 2ff2ddf7432f30716387d4ebf184da39fb4449e5 verified by readback and branch; GREEN pending. BF-084 simultaneous transition stress remains open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-083:repair",
       "priority": 90,
-      "commitSha": "e87de90451f9974a07922310549aec39648e7c02"
+      "commitSha": "2ff2ddf7432f30716387d4ebf184da39fb4449e5"
     },
     {
       "id": "BF-090-repair",
