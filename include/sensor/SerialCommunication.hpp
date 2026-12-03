@@ -354,6 +354,7 @@ private:
     std::unique_ptr<Impl> m_impl;
     
     // Metody pomocnicze
+    std::string sendCommandWithTimeout(const std::string& command, bool waitForResponse, int timeoutMs);
     bool openPort(const std::string& portName, int baudRate);
     void closePort();
     int readFromPort(uint8_t* buffer, size_t maxLength, int timeout);
