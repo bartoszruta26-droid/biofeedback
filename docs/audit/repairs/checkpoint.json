@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "3ff565e16c5e5717448a558cefba7e45e97465d4",
-  "checkpointRevision": 13,
+  "checkpointRevision": 14,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -301,5 +301,10 @@
       "priority": 90,
       "commitSha": "0d343643e5c49f0a34b01cb9ff36a82098f598fc"
     }
-  ]
+  ],
+  "timeBudget": {
+    "startedAt": "2026-12-03T11:47:42.855Z",
+    "deadlineAt": "2026-12-03T12:02:42.855Z",
+    "lastObservedAt": "2026-12-03T11:48:23.223Z"
+  }
 }
