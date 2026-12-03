@@ -17,11 +17,11 @@ for path in games:
 main = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
 training = Path("src/tab/TrainingTab.cpp").read_text(encoding="utf-8")
 measurement = Path("src/tab/MeasurementTab.cpp").read_text(encoding="utf-8")
-if "gameMeasurementEngine->subscribe" not in main or "enqueueGameSensorInput(normalized)" not in main:
+if "gameMeasurementEngine->subscribe" not in main or "enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid)" not in main:
     raise SystemExit("MainWindow must subscribe to calibrated force and enqueue global game input")
 if ("m_pendingGameSensorInput = value" not in main or
         "m_gameSensorInputAvailable = true" not in main or
-        "forwardSensorToGame(latestValue)" not in main):
+        "forwardSensorToGame(latestValue, latestArrivalNs, latestValid)" not in main):
     raise SystemExit("MainWindow must coalesce game control to the newest valid sensor value")
 # BF-082 part 2: preserve committed sample provenance through the standalone
 # game mailbox. Invalid or expired input must stop the simulation, not silently

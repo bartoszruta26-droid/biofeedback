@@ -166,7 +166,7 @@ for required in (
     "m_gameSensorInputAvailable = true",
     "const bool queued = QMetaObject::invokeMethod",
     "m_gameInputDrainScheduled = false",
-    "forwardSensorToGame(latestValue)",
+    "forwardSensorToGame(latestValue, latestArrivalNs, latestValid)",
 ):
     if required not in game_source:
         raise SystemExit(f"Missing low-latency game input invariant: {required}")
