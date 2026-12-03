@@ -23,6 +23,26 @@ if ("m_pendingGameSensorInput = value" not in main or
         "m_gameSensorInputAvailable = true" not in main or
         "forwardSensorToGame(latestValue)" not in main):
     raise SystemExit("MainWindow must coalesce game control to the newest valid sensor value")
+# BF-082 part 2: preserve committed sample provenance through the standalone
+# game mailbox. Invalid or expired input must stop the simulation, not silently
+# retain the preceding force. A newly started game must not consume old input.
+for required in (
+    "enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid)",
+    "m_pendingGameSensorArrivalNs = arrivalNs",
+    "m_pendingGameSensorValid = valid",
+    "m_gameSignalWatchdog.begin(monotonicNowNs())",
+    "m_gameSignalWatchdog.accept(arrivalNs, monotonicNowNs(), valid)",
+    "m_gameSignalWatchdog.expired(monotonicNowNs())",
+    "pauseGameForSignalLoss()",
+    "m_gameSignalTimer.setSingleShot(true)",
+    "m_gameSignalTimer.setTimerType(Qt::PreciseTimer)",
+    "m_gameSignalWatchdog.clear()",
+):
+    if required not in main:
+        raise SystemExit("BF-082: missing standalone game freshness guard: " + required)
+header = Path("include/gui/MainWindow.hpp").read_text(encoding="utf-8")
+if "void forwardSensorToGame(double value);" in header or "onSensorDataForGame(double value)" in main:
+    raise SystemExit("BF-082: timestamp-free standalone game route remains")
 if ("m_trainingMeasurementEngine->ingest(input)" not in measurement or
         "rawToNewtons(data.value, forceNewtons)" not in measurement or 'input.unit = "N"' not in measurement):
     raise SystemExit("MeasurementTab must publish locally calibrated force in SI newtons")
