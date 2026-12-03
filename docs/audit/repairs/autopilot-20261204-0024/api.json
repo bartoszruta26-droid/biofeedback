@@ -3,11 +3,11 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "sync/autopilot-bf173-api-contract",
   "head": "151cc2ac0e93fc35ea03575f4ab35b67ee2304ad",
-  "checkpointRevision": 1,
+  "checkpointRevision": 2,
   "timeBudget": {
     "startedAt": "2026-12-03T23:24:00Z",
     "deadlineAt": "2026-12-03T23:54:00Z",
-    "lastObservedAt": "2026-12-03T23:43:43Z"
+    "lastObservedAt": "2026-12-03T23:46:18Z"
   },
   "tasks": [
     {
@@ -21,7 +21,9 @@
       "evidence": [
         "Exact-head 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad; Shared API implementation version and ASCII hex token alphabet, regression coverage.",
         "Linux desktop GUI build run 47229637198 on 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad: in_progress",
-        "security-regression run 47229636737 on 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad: in_progress"
+        "security-regression run 47229636737 on 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad: in_progress",
+        "Desktop run 47229637198: 35/35 CTest; api_client_regression and api_auth_regression passed in job 144693000279.",
+        "Linux desktop GUI build run 47229637198 final conclusion: success"
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf173-api-contract:BF-173:repair",
       "commitSha": "151cc2ac0e93fc35ea03575f4ab35b67ee2304ad"
@@ -37,7 +39,9 @@
       "evidence": [
         "Exact-head 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad; Shared API implementation version and ASCII hex token alphabet, regression coverage.",
         "Linux desktop GUI build run 47229637198 on 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad: in_progress",
-        "security-regression run 47229636737 on 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad: in_progress"
+        "security-regression run 47229636737 on 151cc2ac0e93fc35ea03575f4ab35b67ee2304ad: in_progress",
+        "Desktop run 47229637198: 35/35 CTest; api_client_regression and api_auth_regression passed in job 144693000279.",
+        "Linux desktop GUI build run 47229637198 final conclusion: success"
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:sync/autopilot-bf173-api-contract:BF-176:repair",
       "commitSha": "151cc2ac0e93fc35ea03575f4ab35b67ee2304ad"

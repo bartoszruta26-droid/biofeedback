@@ -14,3 +14,9 @@ Scope: BF-001–BF-250. Baseline main `aa32318f15ba38401f1db9975d2089b8ef3023c9`
 ## Recovery
 
 Re-read main, branch heads and open PRs, especially draft #339, before any mutation. Check pending runs against the exact head. BF-127 must remain a single audit position, with both game-specific regressions. BF-203/204 have verified static path filters, but an actual pull_request event was not exercised. Do not open or merge PRs without appropriate authorization. No prior shared checkpoint or main overwritten. Work branch checkpoints describe their own source heads, not the documentation commit that stores these snapshots. Earlier successful commits: `993f280b53b36ee52cf9f42b8a7338cc498782dd` (BF-122/123/124/126), `f851d9f90076cc7925c777580a7ddbd10c3c66c7` (BF-125), and `79219205c16ce23654723feea0a1c7932ade41ff` (initial BF-113). Six desktop logs were inspected and confirmed CTest 35/35; seventh desktop log for CI path changes also confirmed 35/35. Later status must be refreshed, not inferred. No hardware/clinical validation claimed.
+
+## Follow-up observation — 23:46:18Z
+
+- API desktop run [47229637198](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/47229637198): 35/35 CTest; both API regression tests passed.
+- Final Arkanoid desktop run [47229307806](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/47229307806): 35/35 CTest.
+- Gameplay and API security check status at this observation: 47228766294 in_progress, 47228766295 success; 47229636737 in_progress, 47229637198 success. Re-check at next observation; no CI result is inferred.
