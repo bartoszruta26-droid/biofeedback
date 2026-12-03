@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4",
-  "checkpointRevision": 7,
+  "checkpointRevision": 8,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -185,11 +185,12 @@
         "Verify exact-head CI before merge"
       ],
       "evidence": [
-        "PR #304 test-first: invalid and expired force must clear display, then recover with fresh sample; exact-SHA re-read confirmed; RED pending."
+        "PR #304 test-first: invalid and expired force must clear display, then recover with fresh sample; exact-SHA re-read confirmed; RED pending.",
+        "RED: #304 test head 7d8bf3c7d238ada03ff68db0cc0fa319f5e59ef4, Desktop 47049719916 job 144058287941, failed expected invalid-force display assertion. Implementation 41ff28f4dbd364a9c58228f315602b1b78a493ce exact source/header/test/doc re-read and branch SHA verified; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-076:repair",
       "priority": 90,
-      "commitSha": "7d8bf3c7d238ada03ff68db0cc0fa319f5e59ef4"
+      "commitSha": "41ff28f4dbd364a9c58228f315602b1b78a493ce"
     },
     {
       "id": "BF-248-repair",
@@ -234,11 +235,12 @@
         "Verify exact-head CI before merge"
       ],
       "evidence": [
-        "PR #305 test-first bounded FIFO newest window 1024 of 3072 frames; exact-SHA re-read confirmed; RED pending."
+        "PR #305 test-first bounded FIFO newest window 1024 of 3072 frames; exact-SHA re-read confirmed; RED pending.",
+        "RED: #305 test head 77190ee354e14843b2b0361a5b6fe03b454364fb, Desktop 47049852576 job 144058747923, bounded FIFO newest window violated. Implementation 2241ef3b2f90a24278863d23d4139cc42d069398 verified; cap 1024, overflow counter, reset/recovery; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-025:repair",
       "priority": 60,
-      "commitSha": "77190ee354e14843b2b0361a5b6fe03b454364fb"
+      "commitSha": "2241ef3b2f90a24278863d23d4139cc42d069398"
     },
     {
       "id": "BF-026-repair",
@@ -249,11 +251,12 @@
         "Verify exact-head CI before merge"
       ],
       "evidence": [
-        "Combined PR #305 with BF-025; constant-time queue removal implementation pending RED. Test-first backlog/order regression saved."
+        "Combined PR #305 with BF-025; constant-time queue removal implementation pending RED. Test-first backlog/order regression saved.",
+        "Combined #305 deque implementation and constant-time pop_front, exact source/header/test/doc re-read and branch SHA verified. GREEN and sustained load validation pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-026:repair",
       "priority": 60,
-      "commitSha": "77190ee354e14843b2b0361a5b6fe03b454364fb"
+      "commitSha": "2241ef3b2f90a24278863d23d4139cc42d069398"
     }
   ]
 }
