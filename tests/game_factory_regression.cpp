@@ -680,6 +680,19 @@ int main(int argc, char **argv)
     flappyGame->setGameSpeed(std::numeric_limits<float>::quiet_NaN());
     REQUIRE(std::abs(flappyGame->getGameSpeed() - defaultSpeed) < 1e-6f);
 
+    games::FlappyBirdGame configuredFlappy;
+    configuredFlappy.resize(640, 480);
+    configuredFlappy.setDifficultyLevel(4);
+    configuredFlappy.setGameSpeed(1.5f);
+    configuredFlappy.start();
+    REQUIRE(configuredFlappy.getDifficultyLevel() == 4);
+    REQUIRE(std::abs(configuredFlappy.getGameSpeed() - 1.5f) < 1e-6f);
+    configuredFlappy.stop();
+    configuredFlappy.start();
+    REQUIRE(configuredFlappy.getDifficultyLevel() == 4);
+    REQUIRE(std::abs(configuredFlappy.getGameSpeed() - 1.5f) < 1e-6f);
+    configuredFlappy.stop();
+
     std::unique_ptr<games::GameEngine> pong(games::createGame(QStringLiteral("pong")));
     auto* pongGame = dynamic_cast<games::PongGame*>(pong.get());
     REQUIRE(pongGame != nullptr);
