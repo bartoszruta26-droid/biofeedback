@@ -7,6 +7,11 @@
 #include <cmath>
 #include <limits>
 #include <thread>
+#include <atomic>
+#include <future>
+#include <chrono>
+#include <QCoreApplication>
+#include <QEvent>
 
 #define REQUIRE(condition) do { \
     if (!(condition)) { \
@@ -170,5 +175,50 @@ int main(int argc, char **argv)
     REQUIRE(stats.contains(QStringLiteral("frames=0")));
     REQUIRE(stats.contains(QStringLiteral("invalid_inputs=0")));
     REQUIRE(game.getScore() == 0);
+    // BF-084: stress producer admission across GUI transitions. The producer
+    // remains alive during the transition but is joined before opening the
+    // new epoch. Calls begun by an external producer AFTER a new admission
+    // epoch opens cannot be identified as stale without an external token.
+    TestGame stressGame;
+    stressGame.resize(320, 240);
+    stressGame.start();
+    for (int cycle = 0; cycle < 48; ++cycle) {
+        const double oldValue = -10000.0 - cycle;
+        const double newValue = 10000.0 + cycle;
+        std::promise<void> initialBurst;
+        auto initialBurstReady = initialBurst.get_future();
+        std::atomic<bool> stopProducer{false};
+        std::thread producer([&]() {
+            stressGame.handleSensorInput(oldValue);
+            initialBurst.set_value();
+            while (!stopProducer.load(std::memory_order_acquire)) {
+                stressGame.handleSensorInput(oldValue);
+                stressGame.handleSensorInput(std::numeric_limits<double>::quiet_NaN());
+                std::this_thread::yield();
+            }
+        });
+        if (initialBurstReady.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+            std::abort();
+        const int before = stressGame.inputCount();
+        if (cycle % 3 == 0) stressGame.pause();
+        else if (cycle % 3 == 1) stressGame.stop();
+        else stressGame.reset();
+
+        stopProducer.store(true, std::memory_order_release);
+        producer.join(); // caller owns producer lifetime; no access after destruction
+        if (cycle % 3 == 0) stressGame.resume();
+        else stressGame.start();
+        QCoreApplication::sendPostedEvents(&stressGame, QEvent::MetaCall);
+        REQUIRE(stressGame.inputCount() == before);
+        REQUIRE(stressGame.lastInput() != oldValue);
+
+        std::thread freshProducer([&]() { stressGame.handleSensorInput(newValue); });
+        freshProducer.join();
+        QCoreApplication::sendPostedEvents(&stressGame, QEvent::MetaCall);
+        REQUIRE(stressGame.inputCount() == before + 1);
+        REQUIRE(stressGame.lastInput() == newValue);
+        REQUIRE(stressGame.getGameStats().contains(QStringLiteral("invalid_inputs=0")));
+    }
+    stressGame.stop();
     return 0;
 }
