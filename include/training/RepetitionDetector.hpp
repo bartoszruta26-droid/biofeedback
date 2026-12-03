@@ -61,6 +61,8 @@ struct RepetitionDetectorSnapshot {
 
 class RepetitionDetector final {
 public:
+    // Throws std::invalid_argument for nonpositive/nonfinite minimum activation
+    // or an activation ratio outside (0, 1].
     explicit RepetitionDetector(RepDetectorConfig config = {});
     void setTargetForce(double targetForceN);
     void reset() noexcept;

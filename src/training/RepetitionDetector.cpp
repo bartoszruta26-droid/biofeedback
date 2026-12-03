@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 namespace biofeedback::training {
 
@@ -10,8 +11,10 @@ RepetitionDetector::RepetitionDetector(RepDetectorConfig config)
     : m_config(config) {
     if (!std::isfinite(m_config.targetForceN) || m_config.targetForceN < 0.0)
         m_config.targetForceN = 0.0;
-    if (!std::isfinite(m_config.activationRatio) || m_config.activationRatio <= 0.0)
-        m_config.activationRatio = 0.20;
+    if (!std::isfinite(m_config.minimumActivationN) || m_config.minimumActivationN <= 0.0 ||
+        !std::isfinite(m_config.activationRatio) || m_config.activationRatio <= 0.0 ||
+        m_config.activationRatio > 1.0)
+        throw std::invalid_argument("Invalid repetition detector activation configuration");
     if (!std::isfinite(m_config.releaseRatio) || m_config.releaseRatio < 0.0 ||
         m_config.releaseRatio >= m_config.activationRatio)
         m_config.releaseRatio = m_config.activationRatio * 0.5;
@@ -164,20 +167,33 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
     }
     std::uint32_t previousOffset = 0;
     double maximumSampleForce = 0.0;
+    std::uint32_t maximumSampleTimestamp = value.startTimestampMs;
+    double recomputedArea = 0.0;
     for (std::size_t index = 0; index < value.samples.size(); ++index) {
         const auto& sample = value.samples[index];
         if (!std::isfinite(sample.forceN) || sample.forceN < 0.0) return false;
         const std::uint32_t offset = sample.timestampMs - value.startTimestampMs;
         if (offset > value.lastTimestampMs - value.startTimestampMs ||
             (index > 0 && offset <= previousOffset)) return false;
+        if (index > 0) {
+            const auto delta = offset - previousOffset;
+            if (delta > m_config.maximumSampleGapMs) return false;
+            recomputedArea += (value.samples[index - 1].forceN + sample.forceN) * 0.5 * delta;
+            if (!std::isfinite(recomputedArea)) return false;
+        }
         previousOffset = offset;
-        maximumSampleForce = std::max(maximumSampleForce, sample.forceN);
+        // Match begin()/process(): ties retain the first maximum.
+        if (index == 0 || sample.forceN > maximumSampleForce) {
+            maximumSampleForce = sample.forceN;
+            maximumSampleTimestamp = sample.timestampMs;
+        }
     }
     if (value.active &&
         (std::abs(maximumSampleForce - value.peakForceN) > 1e-9 ||
          std::abs(value.samples.back().forceN - value.previousForceN) > 1e-9 ||
-         value.peakTimestampMs - value.startTimestampMs >
-             value.lastTimestampMs - value.startTimestampMs))
+         value.peakTimestampMs != maximumSampleTimestamp ||
+         std::abs(recomputedArea - value.areaForceMs) >
+             1e-9 * std::max(1.0, recomputedArea)))
         return false;
     m_active = value.active;
     m_waitingForRelease = value.waitingForRelease;
@@ -185,7 +201,7 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
     m_lastTimestampMs = value.lastTimestampMs;
     m_peakTimestampMs = value.peakTimestampMs;
     m_peakForceN = value.peakForceN;
-    m_areaForceMs = value.areaForceMs;
+    m_areaForceMs = recomputedArea;
     m_previousForceN = value.previousForceN;
     m_sampleCount = value.sampleCount;
     m_samples = value.samples;
