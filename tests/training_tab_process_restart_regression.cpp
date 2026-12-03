@@ -36,6 +36,7 @@ public:
         const QString root = QString::fromLocal8Bit(argv[2]);
         if (!QDir().mkpath(root)) return 91;
 
+        if (mode == "--validate-csv-metric") return validateCsvMetric(root);
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
         if (mode == "--validate-force-freshness") return validateForceFreshness(root);
         if (mode == "--validate-sensor-resume") return validateSensorResume(root);
@@ -103,6 +104,47 @@ private:
             timer->deleteLater();
         });
         timer->start(10);
+    }
+
+    static int validateCsvMetric(const QString& root)
+    {
+        tab::TrainingTab training;
+        training.addExercise(plan()[0]);
+        training.m_exerciseStats = emptyStats();
+        auto& stats = training.m_exerciseStats[0];
+        using biofeedback::training::RepetitionRecord;
+        const RepetitionRecord valid{0, 100, 100, 50, 60.0, 30.0, 3, {}};
+        auto invalid = valid;
+        invalid.meanForceN = 70.0;
+        TrainingRepetitionRecord first, second;
+        first.seriesIndex = second.seriesIndex = 1;
+        first.repetitionIndex = 1;
+        second.repetitionIndex = 2;
+        first.measurement = valid;
+        second.measurement = invalid;
+        stats.repetitions.append(first);
+        stats.repetitions.append(second);
+        stats.series.append(biofeedback::training::summarizeSeries({valid, invalid}, 50.0));
+
+        const auto csvPath = QDir(root).filePath(QStringLiteral("metric-interpretation.csv"));
+        assert(training.exportResultsToCSV(csvPath));
+        QFile csv(csvPath);
+        assert(csv.open(QIODevice::ReadOnly | QIODevice::Text));
+        QTextStream in(&csv);
+        const auto header = in.readLine().split(',');
+        const auto row1 = in.readLine().split(',');
+        const auto row2 = in.readLine().split(',');
+        assert(header.size() == 17 && row1.size() == 17 && row2.size() == 17);
+        assert(header[14] == QStringLiteral("Interpretacja_celu"));
+        assert(header[15] == QStringLiteral("Wykluczone_serii"));
+        assert(header[16] == QStringLiteral("Rekord_prawidłowy"));
+        assert(row1[8] == QStringLiteral("tak"));
+        assert(row2[8] == QStringLiteral("n/d"));
+        assert(row1[14] == QStringLiteral("peak_at_or_above_target"));
+        assert(row2[14] == row1[14]);
+        assert(row1[15] == QStringLiteral("1") && row2[15] == row1[15]);
+        assert(row1[16] == QStringLiteral("tak") && row2[16] == QStringLiteral("nie"));
+        return 0;
     }
 
     static int validatePlanLimits(const QString& root)
@@ -434,6 +476,7 @@ int main(int argc, char** argv)
     const QString executable = QCoreApplication::applicationFilePath();
 
     const QStringList stages = {
+        QStringLiteral("--validate-csv-metric"),
         QStringLiteral("--validate-plan-limits"),
         QStringLiteral("--validate-force-freshness"),
         QStringLiteral("--validate-sensor-resume"),
