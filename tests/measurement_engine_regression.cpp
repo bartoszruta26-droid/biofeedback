@@ -15,7 +15,50 @@
 
 using namespace biofeedback::measurement;
 
+// The fallback keeps the RED test runnable before the diagnostic API exists.
+template <typename Engine>
+auto callbackFailures(const Engine& engine, int)
+    -> decltype(engine.subscriberFailureCount()) {
+    return engine.subscriberFailureCount();
+}
+template <typename Engine>
+std::uint64_t callbackFailures(const Engine&, long) {
+    return std::numeric_limits<std::uint64_t>::max();
+}
+
 int main() {
+    // BF-034: exceptions are isolated but must not be silently invisible.
+    MeasurementEngine diagnosticEngine;
+    MeasurementInput diagnosticInput;
+    diagnosticInput.hasTimestamp = true;
+    diagnosticInput.sensorValid = true;
+    diagnosticInput.unit = "N";
+    diagnosticInput.source = "diagnostic-test";
+    diagnosticInput.value = 12.0;
+    int delivered = 0;
+    const auto failingToken = diagnosticEngine.subscribe([](const MeasurementSample&) {
+        throw std::runtime_error("synthetic callback exception");
+    });
+    diagnosticEngine.subscribe([&](const MeasurementSample&) { ++delivered; });
+    if (callbackFailures(diagnosticEngine, 0) != 0) {
+        std::cerr << "BF-034: subscriber failure diagnostic unavailable or nonzero at start\n";
+        return 1;
+    }
+    diagnosticEngine.ingest(diagnosticInput);
+    diagnosticInput.deviceTimestampMs = 12;
+    diagnosticEngine.ingest(diagnosticInput);
+    if (delivered != 2 || diagnosticEngine.history().size() != 2 ||
+        callbackFailures(diagnosticEngine, 0) != 2) {
+        std::cerr << "BF-034: throwing subscriber was not isolated and counted\n";
+        return 1;
+    }
+    diagnosticEngine.unsubscribe(failingToken);
+    diagnosticInput.deviceTimestampMs = 24;
+    diagnosticEngine.ingest(diagnosticInput);
+    if (delivered != 3 || callbackFailures(diagnosticEngine, 0) != 2) return 1;
+    diagnosticEngine.clearHistory();
+    if (callbackFailures(diagnosticEngine, 0) != 2) return 1;
+
     // BF-031: a malformed safety range must not silently become permissive.
     const auto rejectInvalidRange = [](double low, double high) {
         MeasurementEngineConfig config;
