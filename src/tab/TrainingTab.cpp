@@ -1496,7 +1496,8 @@ void TrainingTab::enqueueMeasurementSample(
         std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
         constexpr std::size_t MaximumQueuedSamples = 64;
         if (m_measurementQueue.size() >= MaximumQueuedSamples) {
-            m_droppedMeasurementSamples += m_measurementQueue.size() + 1;
+            // The incoming sample is retained below; count only discarded entries.
+            m_droppedMeasurementSamples += m_measurementQueue.size();
             m_measurementQueue.clear();
         }
         m_measurementQueue.push_back(sample);
