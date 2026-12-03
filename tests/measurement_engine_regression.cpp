@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <future>
+#include <iostream>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -244,6 +245,56 @@ int main() {
     if (firstBefore != 2 || secondBefore != 1 ||
         firstCalls.load() != firstBefore || secondCalls.load() != secondBefore)
         std::abort();
+
+    // BF-033: a slow subscriber must not observe sequence 2 before
+    // sequence 1 completes. Producers still commit independently of callbacks.
+    MeasurementEngine orderedEngine;
+    std::promise<void> orderedEntered, orderedRelease, orderedSecond;
+    auto enteredFuture = orderedEntered.get_future();
+    auto releaseFuture = orderedRelease.get_future();
+    auto secondFuture = orderedSecond.get_future();
+    std::mutex observedMutex;
+    std::vector<std::uint64_t> observed;
+    const auto orderedToken = orderedEngine.subscribe([&](const MeasurementSample& sample) {
+        if (sample.sequence == 1) {
+            orderedEntered.set_value();
+            if (releaseFuture.wait_for(std::chrono::seconds(3)) != std::future_status::ready)
+                std::abort();
+        }
+        {
+            std::lock_guard<std::mutex> lock(observedMutex);
+            observed.push_back(sample.sequence);
+        }
+        if (sample.sequence == 2) orderedSecond.set_value();
+    });
+    auto orderedFirstProducer = std::async(std::launch::async, [&] {
+        return orderedEngine.ingest(concurrentInput);
+    });
+    if (enteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    auto orderedSecondProducer = std::async(std::launch::async, [&] {
+        return orderedEngine.ingest(concurrentInput);
+    });
+    const auto commitDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    while (orderedEngine.history().size() != 2 &&
+           std::chrono::steady_clock::now() < commitDeadline)
+        std::this_thread::yield();
+    const bool secondCommitted = orderedEngine.history().size() == 2;
+    const bool overtook = secondFuture.wait_for(std::chrono::milliseconds(100))
+        == std::future_status::ready;
+    orderedRelease.set_value();
+    if (orderedFirstProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready ||
+        orderedSecondProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready ||
+        secondFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+        std::abort();
+    const auto firstSample = orderedFirstProducer.get();
+    const auto secondSample = orderedSecondProducer.get();
+    orderedEngine.unsubscribe(orderedToken);
+    if (!secondCommitted || overtook || firstSample.sequence != 1 ||
+        secondSample.sequence != 2 || observed != std::vector<std::uint64_t>{1, 2}) {
+        std::cerr << "BF-033: callback publication overtook committed sample order\n";
+        return 1;
+    }
 
     // A recovered journal resumes sequence assignment without reusing old IDs.
     MeasurementEngineConfig recoveredConfig;
