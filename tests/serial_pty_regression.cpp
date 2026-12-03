@@ -1,4 +1,6 @@
 #include "sensor/SerialCommunication.hpp"
+#include "sensor/MeasurementSerialAdapter.hpp"
+#include <memory>
 
 #include <algorithm>
 #include <atomic>
@@ -72,6 +74,30 @@ bool readBytes(int fd, std::vector<uint8_t>& bytes, std::size_t expected, int ti
 } // namespace
 
 int main() {
+    // BF-029: adapter must not pass host time off as a device timestamp.
+    {
+        sensor::SerialCommunication transport;
+        auto engine = std::make_shared<biofeedback::measurement::MeasurementEngine>();
+        sensor::MeasurementSerialAdapter adapter(transport, engine, "timestamp-regression", "count");
+        sensor::SensorData data;
+        data.hasFrame = true;
+        data.isValid = true;
+        data.value = 123;
+        const auto missing = adapter.processSample(data);
+        using biofeedback::measurement::Quality;
+        if (missing.quality != Quality::MissingTimestamp || missing.rawValue != 123 ||
+            missing.source != "timestamp-regression") {
+            std::cerr << "BF-029: missing device timestamp fabricated or raw diagnostic lost\n";
+            return 1;
+        }
+        data.hasTimestamp = true;
+        data.timestamp = 0;
+        const auto zero = adapter.processSample(data);
+        if (!zero.isValid() || zero.deviceTimestampMs != 0 || zero.rawValue != 123) {
+            std::cerr << "BF-029: explicit zero timestamp rejected\n";
+            return 1;
+        }
+    }
     // Discovery must be safe in headless CI and return stable, unique device paths.
     const auto discoveredPorts = sensor::SerialCommunication::scanAvailablePorts();
     if (!std::is_sorted(discoveredPorts.begin(), discoveredPorts.end()) ||
