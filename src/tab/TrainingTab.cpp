@@ -276,14 +276,19 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
     // Tekst na pasku
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 7, QFont::Bold));
-    painter.drawText(margin, barY, barWidth, barHeight, Qt::AlignCenter,
-                    m_forceAvailable ? QString("%1 N").arg(m_currentForce, 0, 'f', 1) : QStringLiteral("—"));
+    QString forceText = m_forceAvailable ? QString("%1 N").arg(m_currentForce, 0, 'f', 1)
+                                        : QStringLiteral("—");
+    if (m_forceAvailable && m_targetForce > 0.0 && m_currentForce > m_targetForce)
+        forceText += tr(" — powyżej celu");
+    painter.drawText(margin, barY, barWidth, barHeight, Qt::AlignCenter, forceText);
 }
 
 QColor TrainingProgressWidget::getForceColorStatic(double current, double target)
 {
-    if (target <= 0) return Qt::gray;
-    
+    if (!std::isfinite(current) || !std::isfinite(target) || target <= 0.0) return Qt::gray;
+    // Above-target is a distinct training status, not a validated safety limit.
+    if (current > target) return QColor(255, 170, 45);
+
     double ratio = current / target;
     if (ratio < 0.5) return QColor(255, 100, 100);  // Czerwony
     if (ratio < 0.8) return QColor(255, 200, 100);  // Pomarańczowy
@@ -1605,7 +1610,9 @@ void TrainingTab::refreshLiveUi()
     m_lblCurrentForce->setText(QString("%1 N").arg(force, 0, 'f', 2));
     const int barValue = targetForce > 0.0
         ? static_cast<int>(qBound(0.0, (force / targetForce) * 100.0, 100.0)) : 0;
-    m_forceBar->setFormat(QStringLiteral("%v%"));
+    // The fill is capped at 100%, but the label must not hide an overshoot.
+    m_forceBar->setFormat(targetForce <= 0.0 ? tr("Brak celu")
+        : (force > targetForce ? tr("Powyżej celu") : QStringLiteral("%v%")));
     m_forceBar->setValue(barValue);
 
     if (m_currentGame && m_currentGame->isRunning() && !m_currentGame->isPaused()) {
@@ -2317,8 +2324,10 @@ QString TrainingTab::getExerciseDisplayName(int index) const
 
 QColor TrainingTab::getForceColor(double current, double target) const
 {
-    if (target <= 0) return Qt::gray;
-    
+    if (!std::isfinite(current) || !std::isfinite(target) || target <= 0.0) return Qt::gray;
+    // Above-target is a distinct training status, not a validated safety limit.
+    if (current > target) return QColor(255, 170, 45);
+
     double ratio = current / target;
     if (ratio < 0.5) return QColor(255, 100, 100);
     if (ratio < 0.8) return QColor(255, 200, 100);
