@@ -50,7 +50,9 @@ void FlappyBirdGame::initialize() {
     // the settings selected before starting or restarting this session.
     setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
-    m_wasFlapping = false;
+    // Start disarmed: a resting sample must clear the held state before
+    // a rising edge can produce the first flap.
+    m_wasFlapping = true;
     m_pendingFlapForce.reset();
     m_obstaclesPassed = 0;
     
