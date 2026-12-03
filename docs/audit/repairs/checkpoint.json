@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "7ecb14a9085d5a01ff39020c9853c21a0294a2c8",
-  "checkpointRevision": 4,
+  "head": "ff6be618368bba152571eceb57960c1c221875ed",
+  "checkpointRevision": 5,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -188,7 +188,7 @@
     },
     {
       "id": "BF-248-repair",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Implement audit-scoped correction and regression",
@@ -196,11 +196,12 @@
       ],
       "evidence": [
         "PR #301 test head 12827c311b2af555bd3a2ed0a9a58a8be8b7891c: RED 34/35; json_resource_repository_regression aborted",
-        "Fix 872cf9ee6a2161162be670db4fb3f568af7561d3; integrated BF-246 at b448c380156ff1392bdb3f5791c08094fb09e465; exact-head CI pending"
+        "Fix 872cf9ee6a2161162be670db4fb3f568af7561d3; integrated BF-246 at b448c380156ff1392bdb3f5791c08094fb09e465; exact-head CI pending",
+        "PR #301 exact head b448c380156ff1392bdb3f5791c08094fb09e465: CI 3/3; merged ff6be618368bba152571eceb57960c1c221875ed; source re-read verified. Legacy mismatches and parent-context changes remain open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-248:repair",
       "priority": 90,
-      "commitSha": "b448c380156ff1392bdb3f5791c08094fb09e465"
+      "commitSha": "ff6be618368bba152571eceb57960c1c221875ed"
     },
     {
       "id": "BF-233-repair",
@@ -211,11 +212,12 @@
         "Verify exact-head CI before merge"
       ],
       "evidence": [
-        "PR #302 test-first 506da706ba471ceb8d6cfd0950314580146e5fcf; RED CI pending; no production implementation yet"
+        "PR #302 test-first 506da706ba471ceb8d6cfd0950314580146e5fcf; RED CI pending; no production implementation yet",
+        "RED confirmed on 506da706ba471ceb8d6cfd0950314580146e5fcf, core CI 47044340982, data_manager_regression failed: exercise catalog must follow configured encryption policy. Fix 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd re-read verified; exact-head GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-233:repair",
       "priority": 90,
-      "commitSha": "506da706ba471ceb8d6cfd0950314580146e5fcf"
+      "commitSha": "42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd"
     },
     {
       "id": "BF-025-repair",
