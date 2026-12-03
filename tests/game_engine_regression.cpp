@@ -161,6 +161,14 @@ int main(int argc, char **argv)
     REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
     game.handleSensorInput(5.0);
     REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
+    // Rejected inputs are counted only when actually delivered to an active game.
+    game.pause();
+    game.handleSensorInput(-123.0);
+    std::thread pausedRejection([&game]() { game.handleSensorInput(-123.0); });
+    pausedRejection.join();
+    waitForEvents(10);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
+    game.resume();
 
     game.award(std::numeric_limits<int>::max());
     game.award(1);
