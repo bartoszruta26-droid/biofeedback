@@ -1,6 +1,6 @@
 # Rejestr napraw — punkt wznowienia 2026-12-03
 
-Źródło: [audyt BF-001–BF-250](../../AUDIT_BIOFEEDBACK.md). Stan odnosi się do main `36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4` oraz wskazanych HEAD PR. Nie jest raportem walidacji klinicznej ani sprzętowej. Status scalony oznacza wyłącznie zakres faktycznie wdrożonej poprawki, nie pełne rozwiązanie wszystkich ograniczeń.
+Źródło: [audyt BF-001–BF-250](../../AUDIT_BIOFEEDBACK.md). Stan odnosi się do main `3ff565e16c5e5717448a558cefba7e45e97465d4` oraz wskazanych HEAD PR. Nie jest raportem walidacji klinicznej ani sprzętowej. Status scalony oznacza wyłącznie zakres faktycznie wdrożonej poprawki, nie pełne rozwiązanie wszystkich ograniczeń.
 
 ## Scalone weryfikowane poprawki
 
@@ -14,17 +14,18 @@
 | BF-075 | #298 | `1ef3e2c8ce8a272b809dc81efa754184fa4da960` | `91130874921de55e77d3f226f3765ef04a91c287` | RED confirmed; GREEN 3/3, CTest 35/35 |
 | BF-232 | #299 | `8ee4c3810a59447bd36d99d3790a9668ee610cc8` | `9b839ee6a5f3ec1b1b9809db3af8429405463ace` | RED confirmed; GREEN 3/3, CTest 35/35 |
 | BF-246 | #296 | `b40130f461f58b28c4f6eb45499cd6e325ff7ada` | `7ecb14a9085d5a01ff39020c9853c21a0294a2c8` | 3/3 CI; CTest 35/35 |
-
 | BF-248 | #301 | `b448c380156ff1392bdb3f5791c08094fb09e465` | `ff6be618368bba152571eceb57960c1c221875ed` | RED confirmed; GREEN 3/3 CI; source re-read |
-
 | BF-072/073 | #297 | `52d7b8e68594f96aae26c9876af1ac79925d33a8` | `36e52349c66f84d48f9f4e83bbbfad0bb6abc1a4` | 3/3 CI; CTest 35/35; offscreen synthetic PTY regression passed |
+
+| BF-076 | #304 | `41ff28f4dbd364a9c58228f315602b1b78a493ce` | `2abcb4f844c70d44ed99388bafb09f781cf35d0a` | RED confirmed; GREEN 3/3, CTest 35/35 |
+| BF-233 | #302 | `5f60931036a812a96173769fa74712ec26534c29` | `3ff565e16c5e5717448a558cefba7e45e97465d4` | RED confirmed; GREEN 3/3, CTest 35/35 |
 
 ## Otwarte naprawy
 
 | ID | PR | HEAD | Stan |
 |---|---:|---|---|
-| BF-233 | #302 | `42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd` | RED confirmed; Desktop GREEN 35/35, privacy passed; security pending |
-| BF-076 | #304 | `41ff28f4dbd364a9c58228f315602b1b78a493ce` | RED confirmed; implementation saved and re-read; GREEN pending |
-| BF-025/026 | #305 | `2241ef3b2f90a24278863d23d4139cc42d069398` | RED confirmed; bounded deque implementation saved and re-read; GREEN pending |
+| BF-025/026 | #305 | `4c6d8305494b7ab9ba7c2e90643b0ba0b7e7b759` | Prior GREEN 4/4; integrated previous main, new CI 3/4, Desktop pending |
+| BF-074 | #306 | `5121c8972fab7940c82c35607542f8364168b2c4` | Test-first; RED pending |
+| BF-047 | #307 | `e0f628a12ce633a61a2f0327597e64c892e0d735` | Test-first; RED pending |
 
 Wpisy szczegółowe są przechowywane oddzielnie (np. [BF-022](BF-022.md), [BF-057](BF-057.md), [BF-247](BF-247.md)), aby uniknąć konfliktów dopisywania do wspólnego audytu. [Checkpoint JSON](checkpoint.json) zawiera kolejkę wznowienia i dowody. Przed kolejną mutacją należy odświeżyć HEAD, PR i CI. Ograniczenia kliniczne, sprzętowe i platformowe nadal obowiązują.
