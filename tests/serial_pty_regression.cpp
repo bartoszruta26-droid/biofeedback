@@ -281,7 +281,7 @@ int main() {
         packet[8] = crc;
         packet[9] = 0xAA;
         packet[10] = 0x55;
-        const std::string text = "FORCE:123.45g,RAW:4567,TS:5678ms,CAL:1\r\n[DATA_SENT]\r\n";
+        const std::string text = "FORCE:123.45g,RAW:4567,TS:1234ms,CAL:1\r\n[DATA_SENT]\r\n";
         std::vector<uint8_t> response(std::begin(packet), std::end(packet));
         response.insert(response.end(), text.begin(), text.end());
         (void)::write(master, response.data(), response.size());
@@ -326,6 +326,77 @@ int main() {
     uncalibratedDevice.join();
     if (!uncalibrated.isValid || uncalibrated.hasCalibratedValue) {
         std::cerr << "Uncalibrated HX711 frame was incorrectly accepted as force\n";
+        serial.disconnect();
+        ::close(master);
+        return 1;
+    }
+
+    // BF-064: a FORCE record belongs only to its matching raw/time frame.
+    const auto binaryFrame = [](uint32_t timestamp, int32_t value) {
+        std::vector<uint8_t> frame(11, 0);
+        std::memcpy(frame.data(), &timestamp, sizeof(timestamp));
+        std::memcpy(frame.data() + 4, &value, sizeof(value));
+        uint8_t crc = 0xFF;
+        for (int i = 0; i < 8; ++i) {
+            crc ^= frame[i];
+            for (int bit = 0; bit < 8; ++bit)
+                crc = (crc & 0x80) ? static_cast<uint8_t>((crc << 1) ^ 0x07)
+                                   : static_cast<uint8_t>(crc << 1);
+        }
+        frame[8] = crc;
+        frame[9] = 0xAA;
+        frame[10] = 0x55;
+        return frame;
+    };
+    const auto readResponse = [&](const std::vector<uint8_t>& bytes) {
+        std::thread device([&]() {
+            std::string command;
+            if (readLine(master, command, 500) && command == "DATA\n")
+                (void)::write(master, bytes.data(), bytes.size());
+        });
+        auto batch = serial.readDataBatch(500);
+        device.join();
+        return batch;
+    };
+    const auto readMixed = [&](const std::string& text) {
+        auto bytes = binaryFrame(1000, 100);
+        const auto second = binaryFrame(1012, 200);
+        bytes.insert(bytes.end(), second.begin(), second.end());
+        bytes.insert(bytes.end(), text.begin(), text.end());
+        return readResponse(bytes);
+    };
+    const auto correlated = readMixed("FORCE:25.00g,RAW:200,TS:1012ms,CAL:1\r\n[DATA_SENT]\r\n");
+    const auto unrelated = readMixed("FORCE:99.00g,RAW:200,TS:9999ms,CAL:1\r\n[DATA_SENT]\r\n");
+    bool frameIntegrityOk = true;
+    if (correlated.size() != 2 || correlated[0].hasCalibratedValue ||
+        !correlated[1].hasCalibratedValue || correlated[1].value != 200 ||
+        std::abs(correlated[1].calibratedValue - 25.0) > 1e-9 ||
+        unrelated.size() != 2 || unrelated[0].hasCalibratedValue ||
+        unrelated[1].hasCalibratedValue) {
+        std::cerr << "BF-064: FORCE metadata was attached to an unrelated binary sample\n";
+        frameIntegrityOk = false;
+    }
+
+    // BF-065: field conversions must consume the entire token and fit its type.
+    const auto readText = [&](const std::string& text) {
+        auto batch = readResponse(std::vector<uint8_t>(text.begin(), text.end()));
+        return batch.empty() ? sensor::SensorData{} : batch.front();
+    };
+    const auto malformedRaw = readText("FORCE:25.00g,RAW:bad,TS:12ms,CAL:1\r\n");
+    const auto partialRaw = readText("FORCE:25.00g,RAW:12junk,TS:12ms,CAL:1\r\n");
+    const auto negativeTs = readText("FORCE:25.00g,RAW:12,TS:-1ms,CAL:1\r\n");
+    const auto overflowTs = readText("FORCE:25.00g,RAW:12,TS:4294967296ms,CAL:1\r\n");
+    const auto partialTs = readText("FORCE:25.00g,RAW:12,TS:12junkms,CAL:1\r\n");
+    const auto partialCal = readText("FORCE:25.00g,RAW:12,TS:12ms,CAL:1junk\r\n");
+    const auto partialForce = readText("FORCE:25junkg,RAW:12,TS:12ms,CAL:1\r\n");
+    if (malformedRaw.isValid || malformedRaw.hasCalibratedValue ||
+        partialRaw.isValid || partialRaw.hasCalibratedValue ||
+        negativeTs.hasTimestamp || overflowTs.hasTimestamp || partialTs.hasTimestamp ||
+        partialCal.hasCalibratedValue || partialForce.hasCalibratedValue) {
+        std::cerr << "BF-065: malformed FORCE fields accepted as trusted data\n";
+        frameIntegrityOk = false;
+    }
+    if (!frameIntegrityOk) {
         serial.disconnect();
         ::close(master);
         return 1;
