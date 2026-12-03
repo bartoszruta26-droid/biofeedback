@@ -1278,10 +1278,11 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
 
     QTextStream out(&file);
-    out << "Ćwiczenie,Seria,Powtórzenie,Czas_trwania_ms,Czas_do_szczytu_ms,"
+    out.setCodec("UTF-8");
+    out << QStringLiteral("Ćwiczenie,Seria,Powtórzenie,Czas_trwania_ms,Czas_do_szczytu_ms,"
            "Siła_średnia_N,Siła_szczytowa_N,Próbki,Cel_osiągnięty,"
            "Średni_szczyt_serii_N,Maks_szczyt_serii_N,Cel_serii_pct,CV_serii_pct,Punkty_gry,"
-           "Interpretacja_celu,Wykluczone_serii,Rekord_prawidłowy\n";
+           "Interpretacja_celu,Wykluczone_serii,Rekord_prawidłowy\n");
 
     for (int exerciseIndex = 0; exerciseIndex < m_exerciseStats.size(); ++exerciseIndex) {
         const auto& stats = m_exerciseStats[exerciseIndex];

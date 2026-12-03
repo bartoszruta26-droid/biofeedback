@@ -131,6 +131,7 @@ private:
         QFile csv(csvPath);
         assert(csv.open(QIODevice::ReadOnly | QIODevice::Text));
         QTextStream in(&csv);
+        in.setCodec("UTF-8");
         const auto header = in.readLine().split(',');
         const auto row1 = in.readLine().split(',');
         const auto row2 = in.readLine().split(',');
