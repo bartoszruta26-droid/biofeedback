@@ -87,6 +87,13 @@ void ProtocolParser::feed(const uint8_t* data, std::size_t length) {
             frame.rawValue = static_cast<int32_t>(static_cast<int64_t>(rawBits) - 0x100000000LL);
         }
         frame.crc = packet[kPayloadSize - 1];
+        // A single bounded input feed cannot exceed this queue capacity;
+        // the normal serial consumers drain after each feed. If a consumer
+        // falls behind, retain the newest window and expose the discontinuity.
+        if (m_frames.size() == MaximumQueuedFrames) {
+            m_frames.pop_front();
+            if (m_droppedFrames < std::numeric_limits<std::size_t>::max()) ++m_droppedFrames;
+        }
         m_frames.push_back(frame);
         m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(markerIndex + 2));
     }
@@ -95,7 +102,7 @@ void ProtocolParser::feed(const uint8_t* data, std::size_t length) {
 std::optional<ProtocolFrame> ProtocolParser::takeFrame() {
     if (m_frames.empty()) return std::nullopt;
     ProtocolFrame frame = m_frames.front();
-    m_frames.erase(m_frames.begin());
+    m_frames.pop_front();
     return frame;
 }
 
@@ -104,6 +111,7 @@ void ProtocolParser::reset() noexcept {
     m_frames.clear();
     m_crcErrors = 0;
     m_discardedBytes = 0;
+    m_droppedFrames = 0;
 }
 
 } // namespace sensor
