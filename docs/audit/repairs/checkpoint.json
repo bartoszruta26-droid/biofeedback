@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "b1fecccc54e9b853d8dcc0a4ab19f2ae618e4439",
-  "checkpointRevision": 19,
+  "checkpointRevision": 20,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -315,11 +315,12 @@
         "Observe expected RED, implement minimal fix and verify GREEN"
       ],
       "evidence": [
-        "PR #308 test-first f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07 verified exact-SHA; synthetic PTY; RED pending."
+        "PR #308 test-first f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07 verified exact-SHA; synthetic PTY; RED pending.",
+        "PR #308 RED: test head f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07, Desktop 47099918877 job 144230661397, both expected diagnostic lines observed. Implementation and branch verified; actual POSIX baud and raw flags checked, GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-037:repair",
       "priority": 90,
-      "commitSha": "f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07"
+      "commitSha": "bedf25b53f483a503e1e5ffc5acfd9c9e4bb5ff4"
     },
     {
       "id": "BF-038-repair",
@@ -330,11 +331,12 @@
         "Observe expected RED, implement minimal fix and verify GREEN"
       ],
       "evidence": [
-        "PR #308 test-first f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07 verified exact-SHA; synthetic PTY; RED pending."
+        "PR #308 test-first f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07 verified exact-SHA; synthetic PTY; RED pending.",
+        "PR #308 RED: test head f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07, Desktop 47099918877 job 144230661397, both expected diagnostic lines observed. Implementation and branch verified; actual POSIX baud and raw flags checked, GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-038:repair",
       "priority": 90,
-      "commitSha": "f6cf9c9ccadce8b82123fffce8ae574a2d9cbd07"
+      "commitSha": "bedf25b53f483a503e1e5ffc5acfd9c9e4bb5ff4"
     },
     {
       "id": "BF-089-repair",
@@ -345,11 +347,12 @@
         "Observe expected RED and verify GREEN; preserve state on rejected restore"
       ],
       "evidence": [
-        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
+        "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-089:repair",
       "priority": 90,
-      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
     },
     {
       "id": "BF-091-repair",
@@ -360,11 +363,12 @@
         "Observe expected RED and verify GREEN; preserve state on rejected restore"
       ],
       "evidence": [
-        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
+        "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-091:repair",
       "priority": 90,
-      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
     },
     {
       "id": "BF-092-repair",
@@ -375,11 +379,12 @@
         "Observe expected RED and verify GREEN; preserve state on rejected restore"
       ],
       "evidence": [
-        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
+        "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-092:repair",
       "priority": 90,
-      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
     },
     {
       "id": "BF-093-repair",
@@ -390,11 +395,12 @@
         "Observe expected RED and verify GREEN; preserve state on rejected restore"
       ],
       "evidence": [
-        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending."
+        "PR #309 test-first 82d9b06b5ca44eb75c67ca347df1de01a485343a verified exact-SHA; RED pending.",
+        "PR #309 RED: test head 82d9b06b5ca44eb75c67ca347df1de01a485343a, Desktop 47100133522 job 144231402656, all four expected diagnostic lines observed. Implementation, exact file content and branch verified; GREEN pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-093:repair",
       "priority": 90,
-      "commitSha": "82d9b06b5ca44eb75c67ca347df1de01a485343a"
+      "commitSha": "c0ff4032e1ed49f278387c10b1478b8ac8780f85"
     },
     {
       "id": "BF-049-repair",
@@ -416,6 +422,6 @@
   "timeBudget": {
     "startedAt": "2026-12-03T11:47:42.855Z",
     "deadlineAt": "2026-12-03T12:02:42.855Z",
-    "lastObservedAt": "2026-12-03T11:55:38.232Z"
+    "lastObservedAt": "2026-12-03T11:58:52.783Z"
   }
 }
