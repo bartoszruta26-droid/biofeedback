@@ -203,48 +203,44 @@ int main() {
     mixedEngine.ingest(concurrentInput);
     if (returnedEarly || mixedCalls.load() != 1) std::abort();
 
-    // BF-032: concurrent callbacks must not form a cyclic wait when each
-    // deactivates the other subscription. External removal remains a barrier.
-    MeasurementEngine crossEngine;
+    // BF-032: callbacks on distinct engines may still execute concurrently.
+    // They must not deadlock if each deactivates the other subscription.
+    MeasurementEngine firstEngine, secondEngine;
     MeasurementEngine::CallbackToken firstToken = 0, secondToken = 0;
     std::promise<void> firstEntered, secondEntered;
     auto firstEnteredFuture = firstEntered.get_future();
     auto secondEnteredFuture = secondEntered.get_future();
     std::atomic<int> firstCalls{0}, secondCalls{0};
-    firstToken = crossEngine.subscribe([&](const MeasurementSample& sample) {
+    firstToken = firstEngine.subscribe([&](const MeasurementSample&) {
         ++firstCalls;
-        if (sample.sequence != 1) return;
         firstEntered.set_value();
         if (secondEnteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
             std::abort();
-        crossEngine.unsubscribe(secondToken);
+        secondEngine.unsubscribe(secondToken);
     });
-    secondToken = crossEngine.subscribe([&](const MeasurementSample& sample) {
+    secondToken = secondEngine.subscribe([&](const MeasurementSample&) {
         ++secondCalls;
-        if (sample.sequence != 2) return;
         secondEntered.set_value();
-        crossEngine.unsubscribe(firstToken);
+        if (firstEnteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+            std::abort();
+        firstEngine.unsubscribe(firstToken);
     });
     auto firstProducer = std::async(std::launch::async, [&] {
-        crossEngine.ingest(concurrentInput);
+        firstEngine.ingest(concurrentInput);
     });
-    if (firstEnteredFuture.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
-        std::abort();
     auto secondProducer = std::async(std::launch::async, [&] {
-        crossEngine.ingest(concurrentInput);
+        secondEngine.ingest(concurrentInput);
     });
     if (firstProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready ||
         secondProducer.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
         std::abort();
     firstProducer.get();
     secondProducer.get();
-    crossEngine.unsubscribe(firstToken);
-    crossEngine.unsubscribe(secondToken);
-    const int firstBefore = firstCalls.load(), secondBefore = secondCalls.load();
-    crossEngine.ingest(concurrentInput);
-    if (firstBefore != 2 || secondBefore != 1 ||
-        firstCalls.load() != firstBefore || secondCalls.load() != secondBefore)
-        std::abort();
+    firstEngine.unsubscribe(firstToken);
+    secondEngine.unsubscribe(secondToken);
+    firstEngine.ingest(concurrentInput);
+    secondEngine.ingest(concurrentInput);
+    if (firstCalls.load() != 1 || secondCalls.load() != 1) std::abort();
 
     // BF-033: a slow subscriber must not observe sequence 2 before
     // sequence 1 completes. Producers still commit independently of callbacks.
@@ -295,6 +291,41 @@ int main() {
         std::cerr << "BF-033: callback publication overtook committed sample order\n";
         return 1;
     }
+
+    // BF-033: reentrant ingest queues behind the current publication.
+    MeasurementEngine recursiveEngine;
+    std::vector<std::uint64_t> recursiveOrder;
+    recursiveEngine.subscribe([&](const MeasurementSample& sample) {
+        if (sample.sequence == 1) {
+            if (recursiveEngine.ingest(concurrentInput).sequence != 2) std::abort();
+        }
+        recursiveOrder.push_back(sample.sequence);
+    });
+    recursiveEngine.ingest(concurrentInput);
+    if (recursiveOrder != std::vector<std::uint64_t>{1, 2}) std::abort();
+
+    // A full publication queue fails before the persistence hook and does
+    // not consume a sequence. The dispatch owner can drain it without waiting
+    // for a producer that might itself be executing inside a callback.
+    MeasurementEngineConfig boundedConfig;
+    boundedConfig.publicationCapacity = 1;
+    MeasurementEngine boundedEngine(boundedConfig);
+    std::vector<std::uint64_t> boundedOrder;
+    int boundedCommits = 0;
+    boundedEngine.setCommitHook([&](const MeasurementSample&) { ++boundedCommits; return true; });
+    boundedEngine.subscribe([&](const MeasurementSample& sample) {
+        if (sample.sequence == 1) {
+            if (boundedEngine.ingest(concurrentInput).sequence != 2) std::abort();
+            MeasurementSample rejected;
+            if (boundedEngine.ingest(concurrentInput, rejected) || rejected.sequence != 0 ||
+                boundedCommits != 2) std::abort();
+        }
+        boundedOrder.push_back(sample.sequence);
+    });
+    boundedEngine.ingest(concurrentInput);
+    if (boundedEngine.ingest(concurrentInput).sequence != 3 ||
+        boundedOrder != std::vector<std::uint64_t>{1, 2, 3} || boundedCommits != 3)
+        std::abort();
 
     // A recovered journal resumes sequence assignment without reusing old IDs.
     MeasurementEngineConfig recoveredConfig;

@@ -57,6 +57,8 @@ struct MeasurementEngineConfig {
     std::size_t historyCapacity{512};
     // First sequence to assign; initialize from the recovered journal on server restart.
     std::uint64_t initialSequence{1};
+    // Maximum committed samples waiting for ordered subscriber delivery.
+    std::size_t publicationCapacity{1024};
 };
 
 class MeasurementEngine final {
@@ -70,6 +72,10 @@ public:
     using CommitHook = std::function<bool(const MeasurementSample&)>;
 
     explicit MeasurementEngine(MeasurementEngineConfig config = {});
+    // Commit order is also subscriber delivery order. The producer owning
+    // dispatch drains callbacks; concurrent/reentrant producers may return
+    // after commit, before delivery. A full publication queue rejects ingress
+    // before persistence (false / sequence zero), rather than losing a commit.
     MeasurementSample ingest(const MeasurementInput& input);
     bool ingest(const MeasurementInput& input, MeasurementSample& output);
     void setCommitHook(CommitHook hook);
@@ -101,6 +107,15 @@ private:
         bool active{true};
         std::size_t inFlight{0};
     };
+    struct Publication {
+        MeasurementSample sample;
+        std::vector<std::shared_ptr<CallbackEntry>> callbacks;
+    };
+    // Protected by m_ingestMutex; callbacks never run while holding it.
+    std::deque<Publication> m_publications;
+    bool m_dispatching{false};
+    void drainPublications();
+    void publish(const Publication& publication);
     std::map<CallbackToken, std::shared_ptr<CallbackEntry>> m_callbacks;
     CommitHook m_commitHook;
     std::uint64_t m_nextSequence{1};

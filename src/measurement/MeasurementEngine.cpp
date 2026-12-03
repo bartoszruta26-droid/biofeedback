@@ -47,6 +47,8 @@ MeasurementEngine::MeasurementEngine(MeasurementEngineConfig config)
         throw std::invalid_argument("MeasurementEngine initial sequence is outside the supported range");
     }
     if (m_config.historyCapacity == 0) m_config.historyCapacity = 1;
+    if (m_config.publicationCapacity == 0)
+        throw std::invalid_argument("MeasurementEngine publication capacity must be positive");
     if (!std::isfinite(m_config.minimumValue) ||
         !std::isfinite(m_config.maximumValue) ||
         m_config.minimumValue > m_config.maximumValue) {
@@ -126,6 +128,10 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
     // hook may wait for bounded journal admission, so it must not block readers
     // of history or subscription management.
     std::unique_lock<std::mutex> ingestLock(m_ingestMutex);
+    if (m_publications.size() >= m_config.publicationCapacity) {
+        output = MeasurementSample{};
+        return false;
+    }
     CommitHook commitHook;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
@@ -165,19 +171,41 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
         callbacks.reserve(m_callbacks.size());
         for (const auto& entry : m_callbacks) callbacks.push_back(entry.second);
     }
+    if (!callbacks.empty()) m_publications.push_back({sample, std::move(callbacks)});
+    const bool ownDispatch = !m_dispatching && !m_publications.empty();
+    if (ownDispatch) m_dispatching = true;
+    output = sample;
     ingestLock.unlock();
+    if (ownDispatch) drainPublications();
+    return true;
+}
 
-    for (const auto& entry : callbacks) {
-        SampleCallback callback;
+void MeasurementEngine::drainPublications() {
+    for (;;) {
+        Publication publication;
+        {
+            std::lock_guard<std::mutex> lock(m_ingestMutex);
+            if (m_publications.empty()) {
+                m_dispatching = false;
+                return;
+            }
+            publication = std::move(m_publications.front());
+            m_publications.pop_front();
+        }
+        publish(publication);
+    }
+}
+
+void MeasurementEngine::publish(const Publication& publication) {
+    for (const auto& entry : publication.callbacks) {
         {
             std::lock_guard<std::mutex> lock(entry->mutex);
             if (!entry->active) continue;
-            callback = entry->callback;
             ++entry->inFlight;
         }
         CallbackFrame frame{entry.get(), activeCallback};
         activeCallback = &frame;
-        try { callback(sample); } catch (...) { /* Subscriber errors do not stop acquisition. */ }
+        try { entry->callback(publication.sample); } catch (...) { /* Subscriber errors do not stop acquisition. */ }
         activeCallback = frame.previous;
         bool retire = false;
         {
@@ -204,8 +232,6 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
             }
         }
     }
-    output = sample;
-    return true;
 }
 
 MeasurementEngine::CallbackToken MeasurementEngine::subscribe(SampleCallback callback) {
