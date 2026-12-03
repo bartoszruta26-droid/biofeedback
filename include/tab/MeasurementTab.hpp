@@ -333,6 +333,7 @@ public:
     void addDebugMessage(const QString& message, const QString& type = "INFO");
 
 signals:
+    void calibrationReadinessChanged(bool ready);
     void measurementStarted();
     void measurementStopped();
     void newForceSample(double force, double timestamp, bool isRaw = false);

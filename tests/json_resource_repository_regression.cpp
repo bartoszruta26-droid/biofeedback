@@ -61,6 +61,35 @@ int main(int argc, char** argv) {
     assert(storedResult.value(QStringLiteral("training_session_id")).toString() == trainingSessionId);
 
 
+    // BF-248: linked results must carry the same patient context as the
+    // session; two explicitly anonymous records remain supported.
+    QJsonObject missingPatient = validResult;
+    missingPatient.remove(QStringLiteral("patient_id"));
+    QJsonObject rejectedResult;
+    if (repository.create(QStringLiteral("training-results"), missingPatient,
+                          rejectedResult, &error) ||
+        error != QStringLiteral("PATIENT_TRAINING_SESSION_MISMATCH")) std::abort();
+    const QString storedResultId = storedResult.value(QStringLiteral("id")).toString();
+    if (repository.update(QStringLiteral("training-results"), storedResultId, 1,
+                          missingPatient, rejectedResult, &error) ||
+        error != QStringLiteral("PATIENT_TRAINING_SESSION_MISMATCH")) std::abort();
+    QJsonObject anonymousSession, anonymousResult;
+    if (!repository.create(QStringLiteral("training-sessions"),
+                          QJsonObject{{QStringLiteral("exercise_name"), QStringLiteral("Anonymous")}},
+                          anonymousSession, &error)) std::abort();
+    const QString anonymousId = anonymousSession.value(QStringLiteral("id")).toString();
+    QJsonObject anonymousPayload{{QStringLiteral("training_session_id"), anonymousId}};
+    QJsonObject wrongContext = anonymousPayload;
+    wrongContext.insert(QStringLiteral("patient_id"), id);
+    if (repository.create(QStringLiteral("training-results"), wrongContext,
+                          rejectedResult, &error) ||
+        error != QStringLiteral("PATIENT_TRAINING_SESSION_MISMATCH")) std::abort();
+    if (!repository.create(QStringLiteral("training-results"), anonymousPayload,
+                          anonymousResult, &error)) std::abort();
+    if (!repository.remove(QStringLiteral("training-results"),
+                          anonymousResult.value(QStringLiteral("id")).toString(), 1, &error) ||
+        !repository.remove(QStringLiteral("training-sessions"), anonymousId, 1, &error)) std::abort();
+
     QJsonObject orphanMeasurement{{QStringLiteral("patient_id"),
         QStringLiteral("00000000-0000-4000-8000-000000000001")}};
     QJsonObject rejectedMeasurement;
