@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "2abcb4f844c70d44ed99388bafb09f781cf35d0a",
-  "checkpointRevision": 11,
+  "head": "3ff565e16c5e5717448a558cefba7e45e97465d4",
+  "checkpointRevision": 12,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -212,7 +212,7 @@
     },
     {
       "id": "BF-233-repair",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Implement audit-scoped correction and regression",
@@ -222,11 +222,12 @@
         "PR #302 test-first 506da706ba471ceb8d6cfd0950314580146e5fcf; RED CI pending; no production implementation yet",
         "RED confirmed on 506da706ba471ceb8d6cfd0950314580146e5fcf, core CI 47044340982, data_manager_regression failed: exercise catalog must follow configured encryption policy. Fix 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd re-read verified; exact-head GREEN pending.",
         "GREEN Desktop run 47049333268 job 144056971353: data_manager_regression passed, 35/35 CTest on head 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd; privacy passed, security pending at observation.",
-        "PR #302 prior head 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd GREEN 3/3; merged current main into branch without source/test blob changes, verified 5f60931036a812a96173769fa74712ec26534c29; repeat CI pending."
+        "PR #302 prior head 42c1d0a46c41d3bb8d3d26df8074a9fddb8119bd GREEN 3/3; merged current main into branch without source/test blob changes, verified 5f60931036a812a96173769fa74712ec26534c29; repeat CI pending.",
+        "PR #302 current-main head 5f60931036a812a96173769fa74712ec26534c29 CI 3/3, Desktop 47067264716 job 144117350002 CTest 35/35; merged 3ff565e16c5e5717448a558cefba7e45e97465d4 and source re-read verified. Legacy plaintext migration remains open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-233:repair",
       "priority": 90,
-      "commitSha": "5f60931036a812a96173769fa74712ec26534c29"
+      "commitSha": "3ff565e16c5e5717448a558cefba7e45e97465d4"
     },
     {
       "id": "BF-025-repair",
