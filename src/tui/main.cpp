@@ -489,7 +489,7 @@ void drawDashboard(const sensor::SerialCommunication& serial, const LiveData& li
     drawPanel(3, left + panelWidth + 2, 7, panelWidth, "PODGLAD POMIARU");
     drawText(5, left + panelWidth + 4, std::string("Sila: ") + sampleValue(live, serial.isConnected()));
     drawText(6, left + panelWidth + 4, "Probkowanie: wg konfiguracji urzadzenia");
-    drawText(7, left + panelWidth + 4, "Ostatnia probka: strumien szeregowy");
+    drawText(7, left + panelWidth + 4, "Zrodlo: strumien szeregowy");
     drawText(8, left + panelWidth + 4, connected ? "Dane: polaczenie aktywne" : "Dane: brak polaczenia");
 
     drawPanel(11, left, 6, contentWidth, "SZYBKI DOSTEP");
@@ -528,11 +528,14 @@ void drawModule(tui::Screen screen,
             dropped = live.measurementDroppedCount;
             if (live.hasSample) {
                 sequence = live.latest.sequence;
-                quality = biofeedback::measurement::qualityName(live.latest.quality);
+                quality = live.lastSampleQuality.toStdString();
             }
         }
-        drawText(8, x + 2, serial.isConnected() ? "Czujnik polaczony - odczyt na zywo." : "Brak polaczenia z czujnikiem.");
-        drawText(10, x + 2, std::string("Sila: ") + sampleValue(live, serial.isConnected()));
+        const bool connected = serial.isConnected();
+        const auto value = sampleValue(live, connected);
+        drawText(8, x + 2, !connected ? "Brak polaczenia z czujnikiem."
+                     : value == "-- N" ? "Brak aktualnej poprawnej probki." : "Czujnik polaczony - odczyt na zywo.");
+        drawText(10, x + 2, std::string("Sila: ") + value);
         drawText(11, x + 2, "Sekwencja: " + std::to_string(sequence) + " | Jakosc probki: " + quality);
         drawText(12, x + 2, dropped > 0
             ? "NIEKOMPLETNY POMIAR: utracone probki " + std::to_string(dropped)
@@ -878,6 +881,8 @@ int main(int argc, char** argv)
     bool exitPending = false, discardArmed = false, forcedExit = false;
     std::string exitWarning;
     while (running) {
+        // Also stop on a transport disconnect not initiated by the operator.
+        if (!serial.isConnected()) stopTrainingForArchive(live);
         draw(selected, active, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady, exitWarning);
         const int key = getch();
         if (key != ERR && key != 'x' && key != 'X' && key != 'q' && key != 'Q' && key != 27) {
@@ -966,6 +971,11 @@ int main(int argc, char** argv)
                             live.measurementStartedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
                             live.measurementPatientId = live.selectedPatientId;
                             live.measurementMessage.clear();
+                            // A newly connected acquisition must not display another session's samples.
+                            live.hasSample = false;
+                            live.latest = {};
+                            live.recentForceN.clear();
+                            live.lastSampleQuality = QStringLiteral("brak probki");
                         }
                     }
                     serial.startAsyncReading();
