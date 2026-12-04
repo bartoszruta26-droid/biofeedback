@@ -1,0 +1,105 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+function element() {
+  const handlers = {};
+  return {
+    children: [], textContent: "", dataset: {},
+    classList: { toggle() {}, remove() {}, add() {} },
+    addEventListener(name, fn) { handlers[name] = fn; },
+    invoke(name) { return handlers[name](); },
+    replaceChildren(...nodes) { this.children = nodes; },
+    append(...nodes) { this.children.push(...nodes); }
+  };
+}
+
+function page(api) {
+  const elements = new Map();
+  const document = {
+    documentElement: element(),
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, element());
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    createElement() { return element(); }
+  };
+  const window = {
+    location: { hash: "" }, addEventListener() {},
+    BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
+  const refresh = () => document.getElementById("refreshTraining").invoke("click");
+  const text = (id) => {
+    const walk = (n) => [n.textContent, ...n.children.flatMap(walk)].filter(Boolean);
+    return walk(document.getElementById(id)).join(" ");
+  };
+  return { refresh, text };
+}
+
+const failure = () => Promise.reject(new Error("synthetic transport error"));
+const empty = async () => ({ items: [] });
+const withId = (id) => async () => ({ items: [{ id }] });
+
+test("one failed history list does not suppress the other three", async () => {
+  const view = page({
+    getTrainingSessions: withId("example-session"),
+    getTrainingResults: failure,
+    getGameSessions: withId("example-game"),
+    getGameResults: empty
+  });
+  await view.refresh();
+  assert.match(view.text("trainingSessions"), /example-session/);
+  assert.match(view.text("gameSessions"), /example-game/);
+  assert.match(view.text("gameResults"), /Brak zapisanych rekordów/);
+  assert.match(view.text("trainingResults"), /Nie udało się odświeżyć tej listy/);
+  assert.doesNotMatch(view.text("trainingResults"), /synthetic transport error/);
+  assert.match(view.text("trainingMessage"), /część historii/);
+});
+
+test("malformed collection replaces the old label with an unavailable status", async () => {
+  let response = { items: [{ id: "previous-example" }] };
+  const view = page({
+    getTrainingSessions: async () => response, getTrainingResults: empty,
+    getGameSessions: empty, getGameResults: empty
+  });
+  await view.refresh();
+  assert.match(view.text("trainingSessions"), /previous-example/);
+  response = {};
+  await view.refresh();
+  assert.doesNotMatch(view.text("trainingSessions"), /previous-example/);
+  assert.match(view.text("trainingSessions"), /Nie udało się odświeżyć tej listy/);
+});
+
+test("older overlapping refresh cannot replace newer history", async () => {
+  let calls = 0, releaseOld;
+  const old = new Promise((resolve) => { releaseOld = resolve; });
+  const view = page({
+    getTrainingSessions: () => (++calls === 1 ? old : withId("latest-example")()),
+    getTrainingResults: empty, getGameSessions: empty, getGameResults: empty
+  });
+  const first = view.refresh();
+  await view.refresh();
+  releaseOld({ items: [{ id: "outdated-example" }] });
+  await first;
+  assert.match(view.text("trainingSessions"), /latest-example/);
+  assert.doesNotMatch(view.text("trainingSessions"), /outdated-example/);
+});
+
+test("all failures keep a failure summary and mark every list", async () => {
+  const view = page({
+    getTrainingSessions: failure, getTrainingResults: failure,
+    getGameSessions: failure, getGameResults: failure
+  });
+  await view.refresh();
+  assert.match(view.text("trainingMessage"), /Nie można pobrać historii/);
+  for (const id of ["trainingSessions", "trainingResults", "gameSessions", "gameResults"]) {
+    assert.match(view.text(id), /Nie udało się odświeżyć tej listy/);
+  }
+});

@@ -127,6 +127,7 @@
   }
 
   function clearResourceViews() {
+    trainingRefreshId += 1;
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
      "gameSessions", "gameResults"].forEach((id) => {
       const element = document.getElementById(id);
@@ -250,32 +251,52 @@
     }
   }
 
+  let trainingRefreshId = 0;
+
   async function refreshTraining() {
-    try {
-      const [sessions, results, gameSessions, gameResults] = await Promise.all([
-        api.getTrainingSessions(), api.getTrainingResults(),
-        api.getGameSessions(), api.getGameResults()
-      ]);
-      const list = (response) => Array.isArray(response.items) ? response.items : [];
-      renderSimpleCollection("trainingSessions", list(sessions),
+    if (!api) return;
+    const refreshId = ++trainingRefreshId;
+    const collections = [
+      ["trainingSessions", () => api.getTrainingSessions(),
         (item) => item.started_at || item.session_id || item.id,
         (item) => "Status: " + (item.status || "—") + " · Ćwiczenia: " +
-          (Array.isArray(item.exercise_results) ? item.exercise_results.length : "—"));
-      renderSimpleCollection("trainingResults", list(results),
+          (Array.isArray(item.exercise_results) ? item.exercise_results.length : "—")],
+      ["trainingResults", () => api.getTrainingResults(),
         (item) => item.exercise_name || item.id,
         (item) => "Powtórzenia: " + (item.completed_repetitions ?? "—") +
-          " · Maks. siła: " + (item.maximum_peak_force_n ?? "—") + " N");
-      renderSimpleCollection("gameSessions", list(gameSessions),
+          " · Maks. siła: " + (item.maximum_peak_force_n ?? "—") + " N"],
+      ["gameSessions", () => api.getGameSessions(),
         (item) => item.game_id || item.id,
-        (item) => "Wynik: " + (item.score ?? "—") + " · Status: " + (item.status || "—"));
-      renderSimpleCollection("gameResults", list(gameResults),
+        (item) => "Wynik: " + (item.score ?? "—") + " · Status: " + (item.status || "—")],
+      ["gameResults", () => api.getGameResults(),
         (item) => item.game_id || item.id,
         (item) => "Wynik: " + (item.score ?? "—") + " · Sesja treningowa: " +
-          (item.training_session_id || "—"));
-      setMessage("trainingMessage", "Historia została odświeżona.");
-    } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie można pobrać historii treningu i gier.");
-    }
+          (item.training_session_id || "—")]
+    ];
+    const responses = await Promise.allSettled(
+      collections.map(([, load]) => Promise.resolve().then(load)));
+    if (refreshId !== trainingRefreshId) return;
+
+    let unavailable = 0;
+    responses.forEach((result, index) => {
+      const [id, , titleFor, detailFor] = collections[index];
+      const items = result.status === "fulfilled" ? result.value?.items : null;
+      if (Array.isArray(items)) {
+        renderSimpleCollection(id, items, titleFor, detailFor);
+      } else {
+        unavailable += 1;
+        const container = document.getElementById(id);
+        if (!container) return;
+        const message = document.createElement("p");
+        message.className = "muted";
+        message.textContent = "Nie udało się odświeżyć tej listy.";
+        container.replaceChildren(message);
+      }
+    });
+    const message = unavailable === 0 ? "Historia została odświeżona."
+      : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
+      : "Odświeżono część historii. Niepobrane listy są oznaczone.";
+    setMessage("trainingMessage", message);
   }
 
   function refreshSharedData() {

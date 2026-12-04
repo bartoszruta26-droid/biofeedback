@@ -34,5 +34,5 @@ jobs:
         run: |
           node --check platforms/webui/api-client.js
           node --check platforms/webui/app.js
-      - name: API client tests
-        run: node --test platforms/webui/api-client.test.js
+      - name: API client and history tests
+        run: node --test platforms/webui/api-client.test.js platforms/webui/app-history.test.js
