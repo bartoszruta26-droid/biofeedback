@@ -18,6 +18,9 @@ namespace games {
 BalanceTowerGame::BalanceTowerGame(QWidget *parent) : GameEngine(parent)
 {
     setMinimumSize(360, 280);
+    connect(this,&GameEngine::gamePaused,this,[this]() {
+        m_inputClock.invalidate(); m_awaitingNeutral=true; m_gestureActive=false; m_gestureDuration=0.0;
+    });
 }
 
 QString BalanceTowerGame::gameName() const
@@ -28,7 +31,7 @@ QString BalanceTowerGame::gameName() const
 bool BalanceTowerGame::hasFreshSignal() const
 {
     return m_hasSensorSample && !m_awaitingNeutral &&
-           std::isfinite(m_inputAge) && m_inputAge <= kSignalTimeoutSeconds;
+           m_inputClock.isValid() && m_inputClock.nsecsElapsed()/1.0e9 <= kSignalTimeoutSeconds;
 }
 
 void BalanceTowerGame::initialize()
@@ -49,6 +52,7 @@ void BalanceTowerGame::initialize()
     m_targetPositionGoal = 0.0;
     m_targetDepthGoal = 0.0;
     m_inputAge = kSignalTimeoutSeconds + 1.0;
+    m_inputClock.invalidate();
     m_gestureDuration = 0.0;
     m_visualTime = 0.0;
     m_stability = 1.0;
@@ -73,11 +77,17 @@ void BalanceTowerGame::initialize()
 
 bool BalanceTowerGame::handleInput(double value)
 {
-    if (!std::isfinite(value) || m_gameOver || m_roundCompleted)
+    if (!isRunning() || isPaused() || !std::isfinite(value) || m_gameOver || m_roundCompleted)
         return false;
     const double force = qBound(0.0, value, 100.0);
     m_currentForce = force;
+    if (!hasFreshSignal()) {
+        m_awaitingNeutral = true;
+        m_gestureActive = false;
+        m_gestureDuration = 0.0;
+    }
     m_hasSensorSample = true;
+    m_inputClock.start();
     m_inputAge = 0.0;
 
     if (m_awaitingNeutral) {
@@ -274,7 +284,7 @@ void BalanceTowerGame::saveRecords()
 
 void BalanceTowerGame::update(double deltaTime)
 {
-    if (!std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
     // Capture the previous simulation state before changing any visual state.
@@ -286,8 +296,7 @@ void BalanceTowerGame::update(double deltaTime)
     m_previousVisualTime = m_visualTime;
 
     m_visualTime += qMin(deltaTime, 0.1);
-    if (m_inputAge <= kSignalTimeoutSeconds)
-        m_inputAge += deltaTime;
+    m_inputAge = m_inputClock.isValid() ? m_inputClock.nsecsElapsed()/1.0e9 : kSignalTimeoutSeconds + 1.0;
     if (m_gestureActive)
         m_gestureDuration += deltaTime;
     if (m_hasSensorSample && m_inputAge > kSignalTimeoutSeconds) {

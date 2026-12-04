@@ -44,6 +44,7 @@ ForceMazeGame::ForceMazeGame(QWidget *parent)
     , m_status(QStringLiteral("Zwolnij tensometr do strefy neutralnej"))
 {
     setMinimumSize(320, 240);
+    connect(this,&GameEngine::gamePaused,this,[this]() {m_inputClock.invalidate();m_awaitingNeutral=true;});
 }
 
 QString ForceMazeGame::gameName() const
@@ -54,7 +55,7 @@ QString ForceMazeGame::gameName() const
 bool ForceMazeGame::hasFreshSignal() const
 {
     return m_hasSensorSample && !m_awaitingNeutral &&
-           std::isfinite(m_inputAge) && m_inputAge <= kSignalTimeoutSeconds;
+           m_inputClock.isValid() && m_inputClock.nsecsElapsed()/1.0e9 <= kSignalTimeoutSeconds;
 }
 
 int ForceMazeGame::corridorCenter(int row) const
@@ -101,6 +102,7 @@ void ForceMazeGame::initialize()
     m_playerColumn = 4.0;
     m_targetColumn = 4.0;
     m_inputAge = kSignalTimeoutSeconds + 1.0;
+    m_inputClock.invalidate();
     m_visualTime = 0.0;
     m_forwardSpeed = 0.95;
     m_hitFlash = 0.0;
@@ -128,12 +130,16 @@ void ForceMazeGame::initialize()
 
 bool ForceMazeGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
     const double force = qBound(0.0, value, 100.0);
     m_currentForce = force;
+    if (!hasFreshSignal()) {
+        m_awaitingNeutral = true;
+    }
     m_hasSensorSample = true;
+    m_inputClock.start();
     m_inputAge = 0.0;
 
     const bool inNeutralBand = force >= kNeutralMin && force <= kNeutralMax;
@@ -323,7 +329,7 @@ void ForceMazeGame::finishCampaign()
 
 void ForceMazeGame::update(double deltaTime)
 {
-    if (!std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
     m_previousProgressRows = m_progressRows;
@@ -337,8 +343,7 @@ void ForceMazeGame::update(double deltaTime)
     m_crystalPulse = qMax(0.0, m_crystalPulse - deltaTime);
     m_cameraShake = qMax(0.0, m_cameraShake - deltaTime);
     m_playerTrailPhase += deltaTime * 8.0;
-    if (m_inputAge <= kSignalTimeoutSeconds)
-        m_inputAge += deltaTime;
+    m_inputAge = m_inputClock.isValid() ? m_inputClock.nsecsElapsed()/1.0e9 : kSignalTimeoutSeconds + 1.0;
 
     if (m_hasSensorSample && m_inputAge > kSignalTimeoutSeconds) {
         m_awaitingNeutral = true;

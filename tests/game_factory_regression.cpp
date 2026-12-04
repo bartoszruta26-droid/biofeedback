@@ -828,7 +828,8 @@ int main(int argc, char **argv)
     balance->handleSensorInput(20.0);
     REQUIRE(balance->depthAxisActive());
     // A missing sample freezes game progression and requires neutral re-arming.
-    games::BalanceTowerGameTestAccess::advance(*balance, 0.40);
+    QThread::msleep(400);
+    games::BalanceTowerGameTestAccess::advance(*balance, 0.01);
     REQUIRE(!balance->hasFreshSignal());
     REQUIRE(balance->awaitingNeutral());
     balance->handleSensorInput(20.0);
@@ -906,7 +907,8 @@ int main(int argc, char **argv)
     REQUIRE(forceMaze->hasFreshSignal());
     REQUIRE(forceMaze->playerColumn() < 4.0);
     REQUIRE(forceMaze->progressRows() > 0.0);
-    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.40);
+    QThread::msleep(400);
+    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.01);
     REQUIRE(!forceMaze->hasFreshSignal());
     const double forceMazeFrozenProgress = forceMaze->progressRows();
     games::ForceMazeGameTestAccess::advance(*forceMaze, 0.50);

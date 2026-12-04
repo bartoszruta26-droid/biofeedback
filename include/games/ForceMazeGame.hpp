@@ -82,6 +82,7 @@ private:
     double m_playerColumn;
     double m_targetColumn;
     double m_inputAge;
+    QElapsedTimer m_inputClock;
     double m_visualTime;
     double m_forwardSpeed;
     double m_hitFlash;
