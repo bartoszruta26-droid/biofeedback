@@ -39,6 +39,8 @@ struct SeriesSummary {
     double averageDurationMs{0.0};
     double averageTimeToPeakMs{0.0};
     double peakForceCoefficientOfVariationPercent{0.0};
+    // Legacy name: fraction of valid records with peak >= positive target.
+    // Not a clinical success/safety metric: no upper limit or hold duration.
     double targetAchievementPercent{0.0};
     // Invalid records are excluded from aggregates, never silently counted as zero.
     std::size_t excludedRepetitionCount{0};

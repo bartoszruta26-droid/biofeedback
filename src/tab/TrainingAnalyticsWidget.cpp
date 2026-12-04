@@ -41,12 +41,17 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
 
     m_tabs = new QTabWidget(this);
     m_seriesTable = new QTableWidget(m_tabs);
-    m_seriesTable->setColumnCount(8);
+    m_seriesTable->setColumnCount(9);
     m_seriesTable->setHorizontalHeaderLabels({
         tr("Ćwiczenie"), tr("Seria"), tr("Powtórzenia"),
         tr("Śr. szczyt [N]"), tr("Maks. szczyt [N]"),
-        tr("Śr. czas [ms]"), tr("Cel [%]"), tr("CV [%]")
+        tr("Śr. czas [ms]"), tr("Szczyt ≥ próg [%]"), tr("CV [%]"), tr("Wykluczone")
     });
+    m_seriesTable->horizontalHeaderItem(6)->setToolTip(
+        tr("Odsetek prawidłowych rekordów, których szczyt siły osiągnął dolny próg. "
+           "Nie uwzględnia górnej granicy ani czasu utrzymania; nie jest oceną bezpieczeństwa klinicznego."));
+    m_seriesTable->horizontalHeaderItem(8)->setToolTip(
+        tr("Liczba rekordów wykluczonych z agregacji z powodu niespójnych danych."));
     m_repetitionTable = new QTableWidget(m_tabs);
     m_repetitionTable->setColumnCount(8);
     m_repetitionTable->setHorizontalHeaderLabels({
@@ -423,6 +428,7 @@ bool TrainingAnalyticsWidget::persistCurrentSession(bool showFeedback, bool fina
             seriesEntry.insert("average_duration_ms", series.averageDurationMs);
             seriesEntry.insert("average_time_to_peak_ms", series.averageTimeToPeakMs);
             seriesEntry.insert("target_achievement_percent", series.targetAchievementPercent);
+            seriesEntry.insert("target_metric", QStringLiteral("peak_at_or_above_target"));
             seriesEntry.insert("peak_force_cv_percent", series.peakForceCoefficientOfVariationPercent);
             seriesEntries.append(seriesEntry);
         }
@@ -551,7 +557,8 @@ void TrainingAnalyticsWidget::rebuildSeriesTable(const QVector<ExerciseStats>& s
                 QString::number(series.maximumPeakForceN, 'f', 2),
                 QString::number(series.averageDurationMs, 'f', 0),
                 QString::number(series.targetAchievementPercent, 'f', 1),
-                QString::number(series.peakForceCoefficientOfVariationPercent, 'f', 1)
+                QString::number(series.peakForceCoefficientOfVariationPercent, 'f', 1),
+                QString::number(static_cast<qulonglong>(series.excludedRepetitionCount))
             };
             for (int column = 0; column < values.size(); ++column)
                 m_seriesTable->setItem(row, column, new QTableWidgetItem(values[column]));

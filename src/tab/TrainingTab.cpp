@@ -1214,7 +1214,8 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
                 {QStringLiteral("average_duration_ms"), summary.averageDurationMs},
                 {QStringLiteral("average_time_to_peak_ms"), summary.averageTimeToPeakMs},
                 {QStringLiteral("peak_force_cv_percent"), summary.peakForceCoefficientOfVariationPercent},
-                {QStringLiteral("target_achievement_percent"), summary.targetAchievementPercent}
+                {QStringLiteral("target_achievement_percent"), summary.targetAchievementPercent},
+                {QStringLiteral("target_metric"), QStringLiteral("peak_at_or_above_target")}
             });
         }
 
@@ -1277,9 +1278,11 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
 
     QTextStream out(&file);
-    out << "Ćwiczenie,Seria,Powtórzenie,Czas_trwania_ms,Czas_do_szczytu_ms,"
+    out.setCodec("UTF-8");
+    out << QStringLiteral("Ćwiczenie,Seria,Powtórzenie,Czas_trwania_ms,Czas_do_szczytu_ms,"
            "Siła_średnia_N,Siła_szczytowa_N,Próbki,Cel_osiągnięty,"
-           "Średni_szczyt_serii_N,Maks_szczyt_serii_N,Cel_serii_pct,CV_serii_pct,Punkty_gry\n";
+           "Średni_szczyt_serii_N,Maks_szczyt_serii_N,Cel_serii_pct,CV_serii_pct,Punkty_gry,"
+           "Interpretacja_celu,Wykluczone_serii,Rekord_prawidłowy\n");
 
     for (int exerciseIndex = 0; exerciseIndex < m_exerciseStats.size(); ++exerciseIndex) {
         const auto& stats = m_exerciseStats[exerciseIndex];
@@ -1289,7 +1292,10 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
         escapedName.replace("\"", "\"\"");
         for (const auto& item : stats.repetitions) {
             const auto& rep = item.measurement;
-            const bool targetReached = targetForce > 0.0 && rep.peakForceN >= targetForce;
+            const bool recordValid = biofeedback::training::isValidRepetitionRecord(rep);
+            const bool targetDefined = std::isfinite(targetForce) && targetForce > 0.0;
+            const char* targetResult = (!recordValid || !targetDefined) ? "n/d"
+                : (rep.peakForceN >= targetForce ? "tak" : "nie");
             const int seriesOffset = item.seriesIndex - 1;
             const bool hasSeriesSummary = seriesOffset >= 0 && seriesOffset < stats.series.size();
             const auto seriesSummary = hasSeriesSummary
@@ -1299,12 +1305,14 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
                 << rep.durationMs << "," << rep.timeToPeakMs << ","
                 << QString::number(rep.meanForceN, 'f', 4) << ","
                 << QString::number(rep.peakForceN, 'f', 4) << ","
-                << rep.sampleCount << "," << (targetReached ? "tak" : "nie") << ","
+                << rep.sampleCount << "," << targetResult << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.averagePeakForceN, 'f', 4) : QString()) << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.maximumPeakForceN, 'f', 4) : QString()) << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.targetAchievementPercent, 'f', 2) : QString()) << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.peakForceCoefficientOfVariationPercent, 'f', 2) : QString()) << ","
-                << stats.gameScore << "\n";
+                << stats.gameScore << ",peak_at_or_above_target,"
+                << (hasSeriesSummary ? QString::number(static_cast<qulonglong>(seriesSummary.excludedRepetitionCount)) : QString()) << ","
+                << (recordValid ? "tak" : "nie") << "\n";
         }
     }
 
@@ -1927,7 +1935,7 @@ void TrainingTab::finishCurrentSeries()
         QString("Powtórzenia: %1 | Serie ukończone: %2/%3\n"
                 "Ostatnia seria: średni szczyt %4 N, maksymalny %5 N\n"
                 "Czas powtórzenia: %6 ms | czas do szczytu: %7 ms\n"
-                "Trafienia w cel: %8% | zmienność szczytu (CV): %9%")
+                "Szczyt ≥ próg: %8% | zmienność szczytu (CV): %9% | wykluczone: %10")
             .arg(stats.completedReps).arg(stats.completedSeries)
             .arg(exercise.seriesCount)
             .arg(summary.averagePeakForceN, 0, 'f', 2)
@@ -1935,7 +1943,8 @@ void TrainingTab::finishCurrentSeries()
             .arg(summary.averageDurationMs, 0, 'f', 0)
             .arg(summary.averageTimeToPeakMs, 0, 'f', 0)
             .arg(summary.targetAchievementPercent, 0, 'f', 0)
-            .arg(summary.peakForceCoefficientOfVariationPercent, 0, 'f', 1));
+            .arg(summary.peakForceCoefficientOfVariationPercent, 0, 'f', 1)
+            .arg(static_cast<qulonglong>(summary.excludedRepetitionCount)));
     emit seriesCompleted(m_currentExerciseIndex, completedSeriesIndex);
 
     if (m_currentGame && m_currentGame->isRunning()) m_currentGame->stop();
