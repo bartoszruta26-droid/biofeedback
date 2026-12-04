@@ -587,17 +587,23 @@ void drawModule(tui::Screen screen,
         if (patientSummaries.empty()) {
             drawText(10, x + 2, "Brak kart pacjentow lub brak uprawnien do ich odczytu.");
         } else {
-            const int visible = std::min<int>(static_cast<int>(patientSummaries.size()), LINES - 14);
-            for (int i = 0; i < visible; ++i) {
-                const std::string& summary = patientSummaries[static_cast<std::size_t>(i)];
-                const bool selected = i < patientIds.size() && !selectedPatientId.isEmpty() &&
-                    patientIds.at(i) == selectedPatientId;
-                drawText(10 + i, x + 2,
+            const auto capacity = static_cast<std::size_t>(std::max(0, LINES - 17));
+            const int selection = patientIds.indexOf(selectedPatientId);
+            const auto first = tui::TuiModel::visibleWindowStart(patientSummaries.size(), capacity,
+                                      selection < 0 ? 0 : static_cast<std::size_t>(selection));
+            const auto visible = std::min(capacity, patientSummaries.size() - first);
+            for (std::size_t row = 0; row < visible; ++row) {
+                const auto i = first + row;
+                const std::string& summary = patientSummaries[i];
+                const bool selected = i < static_cast<std::size_t>(patientIds.size()) && !selectedPatientId.isEmpty() &&
+                    patientIds.at(static_cast<int>(i)) == selectedPatientId;
+                drawText(10 + static_cast<int>(row), x + 2,
                          std::string(selected ? "[WYBRANY] " : "          ") + summary, width - 4);
             }
-            if (static_cast<int>(patientSummaries.size()) > visible)
-                drawText(11 + visible, x + 2, "... pozostale rekordy: " +
-                         std::to_string(patientSummaries.size() - static_cast<std::size_t>(visible)));
+            if (visible && patientSummaries.size() > visible)
+                drawText(10 + static_cast<int>(visible), x + 2, "Pozycje " +
+                         std::to_string(first + 1) + "-" + std::to_string(first + visible) + "/" +
+                         std::to_string(patientSummaries.size()), width - 4);
         }
         drawText(LINES - 6, x + 2, selectionLocked
             ? "Zmiana pacjenta zablokowana do zakonczenia i zapisu sesji."
@@ -655,8 +661,10 @@ void drawModule(tui::Screen screen,
         if (ports.empty()) {
             drawText(10, x + 2, "Nie znaleziono dostepnych portow.");
         } else {
-            for (std::size_t i = 0; i < ports.size() && i < static_cast<std::size_t>(availableRows); ++i) {
-                const int y = 10 + static_cast<int>(i);
+            const auto first = tui::TuiModel::visibleWindowStart(ports.size(),
+                                        static_cast<std::size_t>(availableRows), selectedPort);
+            for (std::size_t i = first; i < ports.size() && i - first < static_cast<std::size_t>(availableRows); ++i) {
+                const int y = 10 + static_cast<int>(i - first);
                 if (i == selectedPort) attron(A_REVERSE | A_BOLD);
                 drawText(y, x + 2, ports[i]);
                 if (i == selectedPort) attroff(A_REVERSE | A_BOLD);

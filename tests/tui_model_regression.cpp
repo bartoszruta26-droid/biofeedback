@@ -22,6 +22,12 @@ int main() {
         expect(TuiModel::previous(Screen::Dashboard) == Screen::Settings, "previous should wrap");
         expect(std::string(TuiModel::info(Screen::Devices).title) == "Urządzenia",
                "device screen title should be localized");
+        expect(TuiModel::visibleWindowStart(0, 4, 0) == 0, "empty list");
+        expect(TuiModel::visibleWindowStart(2, 4, 1) == 0, "short list");
+        expect(TuiModel::visibleWindowStart(12, 4, 0) == 0, "first list page");
+        expect(TuiModel::visibleWindowStart(12, 4, 7) == 4, "selected row remains visible");
+        expect(TuiModel::visibleWindowStart(12, 4, 99) == 8, "clamp invalid selection");
+        expect(TuiModel::visibleWindowStart(12, 0, 7) == 0, "zero capacity");
         using namespace std::chrono_literals;
         tui::RestCountdown rest;
         const auto origin = tui::RestCountdown::TimePoint{};

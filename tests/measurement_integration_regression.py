@@ -95,7 +95,7 @@ if "stagedIds.contains(id)" not in refresh or "summaries.swap(stagedSummaries)" 
     raise SystemExit("TUI patient refresh must validate and replace atomically")
 if "patientIds.indexOf(live.selectedPatientId)" not in tui or "if (selectedPatientIndex < 0) live.selectedPatientId.clear();" not in tui:
     raise SystemExit("TUI must clear a selection removed from the refreshed repository")
-if "patientIds.at(i) == selectedPatientId" not in tui or "summary.find(selectedPatientId" in tui:
+if "patientIds.at(static_cast<int>(i)) == selectedPatientId" not in tui or "summary.find(selectedPatientId" in tui:
     raise SystemExit("TUI must select patient rows by exact identifier")
 if "!patientListReady && !live.selectedPatientId.isEmpty()" not in tui:
     raise SystemExit("A stale patient selection must not begin a new acquisition")

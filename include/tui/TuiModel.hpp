@@ -15,6 +15,8 @@ public:
     static const ScreenInfo& info(Screen screen);
     static Screen next(Screen current);
     static Screen previous(Screen current);
+    // First visible item in a bounded window containing the selection.
+    static std::size_t visibleWindowStart(std::size_t count, std::size_t capacity, std::size_t selected);
 };
 }
 #endif
