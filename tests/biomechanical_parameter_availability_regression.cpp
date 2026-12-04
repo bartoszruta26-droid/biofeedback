@@ -260,6 +260,22 @@ int main()
     assert(repetitionResult.availabilityAt(35) == available);
     assert(near(repetitionResult.PSI, 0.0));
 
+    // BF-061: inconsistent redundant metadata must not advertise phase metrics.
+    for (int field = 0; field < 4; ++field) {
+        auto malformed = first;
+        if (field == 0) malformed.startForce = 99.0;
+        if (field == 1) malformed.peakForce = 99.0;
+        if (field == 2) malformed.peakTime = 50;
+        if (field == 3) malformed.endForce = std::numeric_limits<double>::quiet_NaN();
+        const auto invalidRep = formulas.calculateRepParams(malformed);
+        assert(invalidRep.availabilityAt(25) == ParameterAvailability::InvalidInput);
+        auto malformedSet = series;
+        malformedSet.reps = {malformed, second};
+        const auto invalidSet = formulas.calculateAllParams(malformedSet);
+        for (std::size_t index : {25u, 54u, 61u, 63u})
+            assert(invalidSet.availabilityAt(index) == ParameterAvailability::InvalidInput);
+    }
+
     RepetitionData noEcc = first;
     noEcc.peakTime = noEcc.endTime;
     noEcc.endForce = 20.0;
