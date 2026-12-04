@@ -74,6 +74,16 @@ bool readBytes(int fd, std::vector<uint8_t>& bytes, std::size_t expected, int ti
 } // namespace
 
 int main() {
+    // BF-070: invalid budgets must return without enumerating physical ports.
+    {
+        sensor::SerialCommunication transport;
+        const auto started = std::chrono::steady_clock::now();
+        if (transport.autoConnect(0) || transport.autoConnect(-1) ||
+            std::chrono::steady_clock::now() - started > std::chrono::milliseconds(500)) {
+            std::cerr << "BF-070: invalid auto-connect budget not rejected promptly\n";
+            return 1;
+        }
+    }
     // BF-035: HX711 calibratedValue is grams, regardless of requested unit.
     {
         sensor::SerialCommunication transport;

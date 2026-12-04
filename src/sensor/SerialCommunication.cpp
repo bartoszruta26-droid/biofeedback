@@ -810,8 +810,12 @@ ArduinoInfo SerialCommunication::identifyArduino(int timeout) {
 }
 
 bool SerialCommunication::autoConnect(int maxAttempts) {
+    if (maxAttempts <= 0) {
+        m_impl->setLastError("Automatic connection requires a positive attempt count");
+        return false;
+    }
     int attempt = 0;
-    while (maxAttempts <= 0 || attempt < maxAttempts) {
+    while (attempt < maxAttempts) {
         for (const auto& p : scanAvailablePorts()) {
             std::cout << "[SerialComm] Trying " << p << std::endl;
             if (connect(p, protocol::DefaultBaudRate)) {
@@ -824,8 +828,10 @@ bool SerialCommunication::autoConnect(int maxAttempts) {
             }
         }
         attempt++;
-        std::cout << "[SerialComm] Arduino not found. Retry " << attempt << std::endl;
-        std::this_thread::sleep_for(std::chrono::seconds(2));
+        if (attempt < maxAttempts) {
+            std::cout << "[SerialComm] Arduino not found. Retry " << attempt << std::endl;
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+        }
     }
     std::cerr << "[SerialComm] ERROR: Arduino not found after " << maxAttempts << " attempts." << std::endl;
     return false;

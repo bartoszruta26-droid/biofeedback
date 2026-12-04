@@ -145,6 +145,7 @@ public:
      * @param maxAttempts Maksymalna liczba prób na portach
      * @return true jeśli znaleziono i połączono z Arduino
      */
+    // Finite scan budget; nonpositive values are rejected without touching ports.
     bool autoConnect(int maxAttempts = 10);
     
     /**
