@@ -61,8 +61,17 @@ checks = {
         "m_stateMachine.resting()" in process_restart_test
     ),
     "full TrainingTab process restart test is registered in CTest": (
-        "training_tab_process_restart_regression" in cmake and
-        "training_tab_process_restart_regression" in Path(".github/workflows/security-regression.yml").read_text(encoding="utf-8")
+        "add_executable(training_tab_process_restart_regression" in cmake and
+        "add_test(NAME training_tab_process_restart_regression" in cmake and
+        (
+            "training_tab_process_restart_regression" in Path(".github/workflows/security-regression.yml").read_text(encoding="utf-8")
+            or (
+                "biofeedback_regression_targets" in Path(".github/workflows/security-regression.yml").read_text(encoding="utf-8")
+                and 'if(target MATCHES "regression$")' in cmake
+                and 'add_dependencies(biofeedback_regression_targets "${target}")' in cmake
+                and 'biofeedback_enable_regression_assertions("${CMAKE_CURRENT_SOURCE_DIR}")' in cmake
+            )
+        )
     ),
     "restart-level test recreates the analytics widget": (
         "TrainingAnalyticsWidget firstProcess;" in restart_test and
