@@ -22,11 +22,14 @@ public:
     AcquisitionJournal(QString directoryPath, QString encryptionKey);
     bool isReady() const noexcept;
     QString initializationError() const;
+    // Last accepted (possibly still buffered) vs last successfully published sequence.
     quint64 lastSequence() const noexcept;
+    quint64 persistedSequence() const noexcept;
     qsizetype pendingCount() const noexcept;
 
-    // Accepts a sample into the bounded batch buffer. Threshold-triggered
-    // flushes are synchronous; callers must also schedule flush() periodically.
+    // Accepts a sample into the bounded batch buffer; success alone is not a
+    // durable acknowledgement. Threshold-triggered flushes are synchronous.
+    // Callers requiring publication must check flush() and persistedSequence().
     bool append(quint64 sequence, const QJsonObject& payload, QString* error = nullptr);
     bool flush(QString* error = nullptr);
     // Legacy complete read: fails explicitly if the bounded result would be incomplete.

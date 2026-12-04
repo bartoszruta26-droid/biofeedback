@@ -103,6 +103,11 @@ quint64 AcquisitionJournal::lastSequence() const noexcept {
     return m_lastSequence;
 }
 
+quint64 AcquisitionJournal::persistedSequence() const noexcept {
+    QMutexLocker lock(&m_mutex);
+    return m_persistedSequence;
+}
+
 qsizetype AcquisitionJournal::pendingCount() const noexcept {
     QMutexLocker lock(&m_mutex);
     return m_pending.size();

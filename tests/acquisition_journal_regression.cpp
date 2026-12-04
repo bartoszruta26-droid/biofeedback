@@ -34,9 +34,11 @@ int main(int argc, char** argv) {
         }
         assert(journal.lastSequence() == 300);
         assert(journal.pendingCount() == 44);
+        assert(journal.persistedSequence()==256);
         assert(!journal.append(302, QJsonObject{{"sequence", 302}}, &error));
         assert(journal.flush(&error));
         assert(journal.pendingCount() == 0);
+        assert(journal.persistedSequence()==300);
         assert(QDir(path).entryList({QStringLiteral("*.bfj")}, QDir::Files).size() == 2);
     }
     {
