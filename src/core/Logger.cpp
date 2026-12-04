@@ -271,16 +271,21 @@ Logger::~Logger() {
 
 Logger::Logger(Logger&& other) noexcept
     : m_config(other.m_config)
-    , m_minLevel(other.m_minLevel)
-    , m_logPath(std::move(other.m_logPath))
-    , m_maxSizeBytes(other.m_maxSizeBytes)
-    , m_rotateCount(other.m_rotateCount)
-    , m_consoleOutput(other.m_consoleOutput)
-    , m_callbacks(std::move(other.m_callbacks))
-    , m_statistics(std::move(other.m_statistics))
-    , m_initialized(other.m_initialized)
+    , m_minLevel(LogLevel::INFO)
+    , m_maxSizeBytes(0)
+    , m_rotateCount(0)
+    , m_consoleOutput(false)
+    , m_initialized(false)
 {
-    std::lock_guard<std::mutex> lock(other.m_mutex);
+    std::scoped_lock lock(other.m_mutex,other.m_callbackMutex);
+    m_minLevel = other.m_minLevel;
+    m_logPath = std::move(other.m_logPath);
+    m_maxSizeBytes = other.m_maxSizeBytes;
+    m_rotateCount = other.m_rotateCount;
+    m_consoleOutput = other.m_consoleOutput;
+    m_callbacks = std::move(other.m_callbacks);
+    m_statistics = std::move(other.m_statistics);
+    m_initialized = other.m_initialized;
     m_logFile = std::move(other.m_logFile);
     other.m_initialized = false;
 }

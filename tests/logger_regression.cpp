@@ -26,5 +26,10 @@ int main() {
     assert(calls==1);
     logger.flush();
     assert(logger.isInitialized());
+    biofeedback::Logger moved(std::move(logger));
+    assert(!logger.isInitialized() && moved.isInitialized());
+    moved.info("synthetic moved diagnostic");
+    assert(moved.getStatistics().totalMessages.load()==3);
+    moved.flush();
     return 0;
 }

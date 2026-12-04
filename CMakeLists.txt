@@ -247,6 +247,11 @@ target_link_libraries(config_manager_regression PRIVATE Qt5::Core nlohmann_json:
 add_test(NAME config_manager_regression COMMAND config_manager_regression)
 set_tests_properties(config_manager_regression PROPERTIES TIMEOUT 10)
 
+add_executable(logger_regression tests/logger_regression.cpp src/core/ConfigManager.cpp)
+target_link_libraries(logger_regression PRIVATE biofeedback_core Qt5::Core nlohmann_json::nlohmann_json)
+add_test(NAME logger_regression COMMAND logger_regression)
+set_tests_properties(logger_regression PROPERTIES TIMEOUT 10)
+
 # Shared terminal-interface model is independent of ncurses and is always testable.
 add_library(biofeedback_tui_model STATIC src/tui/TuiModel.cpp)
 target_include_directories(biofeedback_tui_model PUBLIC ${CMAKE_SOURCE_DIR}/include)
