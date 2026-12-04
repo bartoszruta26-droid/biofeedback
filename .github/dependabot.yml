@@ -1,0 +1,8 @@
+# BF-206: review pinned action updates through ordinary pull requests.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
