@@ -50,6 +50,14 @@ int main(int argc, char** argv) {
         assert(records.front().sequence == 300);
         assert(records.front().payload.value("value").toDouble() == 12.5);
         assert(recovered.readAfter(300, &error).isEmpty());
+        bool more=false;
+        const auto page1=recovered.readAfterPage(0,128,more,&error);
+        assert(error.isEmpty() && more && page1.size()==128 && page1.back().sequence==128);
+        const auto page2=recovered.readAfterPage(128,128,more,&error);
+        assert(error.isEmpty() && more && page2.front().sequence==129 && page2.back().sequence==256);
+        const auto page3=recovered.readAfterPage(256,128,more,&error);
+        assert(error.isEmpty() && !more && page3.size()==44 && page3.back().sequence==300);
+        assert(recovered.readAfterPage(0,0,more,&error).isEmpty() && !error.isEmpty());
     }
     {
         const QString collisionPath=temporary.filePath(QStringLiteral("collision"));

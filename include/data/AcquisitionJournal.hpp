@@ -29,7 +29,12 @@ public:
     // flushes are synchronous; callers must also schedule flush() periodically.
     bool append(quint64 sequence, const QJsonObject& payload, QString* error = nullptr);
     bool flush(QString* error = nullptr);
+    // Legacy complete read: fails explicitly if the bounded result would be incomplete.
     QVector<Entry> readAfter(quint64 sequence, QString* error = nullptr) const;
+    // Cursor page; pass the last returned sequence to obtain the next page.
+    // Each call verifies the whole on-disk sequence, including skipped batches.
+    QVector<Entry> readAfterPage(quint64 sequence, int maxEntries, bool& hasMore,
+                                QString* error = nullptr) const;
 
 private:
     bool recover(QString* error);

@@ -17,6 +17,8 @@ namespace {
 constexpr qsizetype MaxBatchSamples = 256;
 constexpr qsizetype MaxBatchPlainBytes = 256 * 1024;
 constexpr qint64 MaxEncryptedBatchBytes = 2 * 1024 * 1024;
+constexpr int MaxReadEntries = 4096;
+constexpr qint64 MaxReadBytes = 32 * 1024 * 1024;
 // Qt5 stores JSON numbers as doubles. Never admit imprecise sequence values.
 constexpr quint64 MaxExactSequence = 9007199254740991ULL;
 bool exactSequence(const QJsonValue& value, quint64 expected) {
@@ -258,9 +260,36 @@ bool AcquisitionJournal::flushLocked(QString* error) {
 
 QVector<AcquisitionJournal::Entry> AcquisitionJournal::readAfter(
     quint64 sequence, QString* error) const {
+    bool hasMore = false;
+    auto result = readAfterPage(sequence, MaxReadEntries, hasMore, error);
+    if (hasMore) {
+        setError(error, QStringLiteral("JOURNAL_READ_LIMIT_EXCEEDED"));
+        return {};
+    }
+    return result;
+}
+
+QVector<AcquisitionJournal::Entry> AcquisitionJournal::readAfterPage(
+    quint64 sequence, int maxEntries, bool& hasMore, QString* error) const {
     QMutexLocker lock(&m_mutex);
     QVector<Entry> result;
+    hasMore = false;
     if (error) error->clear();
+    if (maxEntries < 1 || maxEntries > MaxReadEntries) {
+        setError(error, QStringLiteral("JOURNAL_INVALID_PAGE_SIZE")); return {};
+    }
+    qint64 resultBytes = 0;
+    bool pageFull = false;
+    const auto collect = [&](const Entry& entry) {
+        if (entry.sequence <= sequence || pageFull) return;
+        const qint64 bytes = QJsonDocument(entry.payload).toJson(QJsonDocument::Compact).size();
+        if (result.size() >= maxEntries || bytes > MaxReadBytes - resultBytes) {
+            pageFull = true;
+            return;
+        }
+        resultBytes += bytes;
+        result.append(entry);
+    };
     if (!isReady()) { setError(error, m_initializationError); return result; }
     const QFileInfoList files = QDir(m_directoryPath).entryInfoList(
         QStringList{QStringLiteral("*.bfj")}, QDir::Files | QDir::Hidden, QDir::Name);
@@ -288,16 +317,15 @@ QVector<AcquisitionJournal::Entry> AcquisitionJournal::readAfter(
             setError(error, QStringLiteral("JOURNAL_AUTHENTICATION_OR_FORMAT_FAILED"));
             return {};
         }
-        for (const Entry& entry : decoded)
-            if (entry.sequence > sequence) result.append(entry);
+        for (const Entry& entry : decoded) collect(entry);
         previousLast = last;
     }
     if (previousLast != m_persistedSequence) {
         setError(error, QStringLiteral("JOURNAL_SEQUENCE_INVALID"));
         return {};
     }
-    for (const Entry& entry : m_pending)
-        if (entry.sequence > sequence) result.append(entry);
+    for (const Entry& entry : m_pending) collect(entry);
+    hasMore = pageFull;
     return result;
 }
 
