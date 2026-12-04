@@ -378,6 +378,7 @@ struct ReactionForceGameTestAccess
     {
         game.m_hasSensorSample = true;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_awaitingNeutral = false;
         game.m_phase = ReactionForceGame::Go;
         game.m_phaseTime = reactionSeconds;
@@ -394,9 +395,9 @@ struct ReactionForceGameTestAccess
 
     static void expireSignal(ReactionForceGame& game)
     {
-        // Set a deterministic stale-sample age instead of relying on wall-clock
-        // time or the QTimer event loop in this regression test.
-        game.m_inputAge = ReactionForceGame::kSignalTimeout + 0.01;
+        // Stall the actual clock without pumping any simulated frames.
+        game.m_inputClock.start();
+        QThread::msleep(400);
         game.m_awaitingNeutral = false;
         game.m_phase = ReactionForceGame::Go;
         game.update(0.01);
@@ -772,6 +773,14 @@ int main(int argc, char **argv)
     REQUIRE(!reaction->awaitingNeutral());
     reaction->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
     REQUIRE(reaction->hasFreshSignal());
+
+    // A real stall before the next sample must not arm a synthetic high pulse.
+    games::ReactionForceGameTestAccess::prepareGo(*reaction,0.2);
+    QThread::msleep(400);
+    reaction->handleSensorInput(90.0);
+    REQUIRE(reaction->awaitingNeutral() && !reaction->pulseActive());
+    reaction->handleSensorInput(0.0);
+    REQUIRE(reaction->phase()==games::ReactionForceGame::Delay);
 
     // Correct timing with force outside the target band must still be a miss.
     games::ReactionForceGameTestAccess::prepareGo(*reaction, 0.20);

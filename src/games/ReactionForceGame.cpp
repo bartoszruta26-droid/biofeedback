@@ -44,6 +44,7 @@ ReactionForceGame::ReactionForceGame(QWidget* parent)
     , m_status(QStringLiteral("Zwolnij tensometr do strefy neutralnej"))
 {
     setMinimumSize(320, 240);
+    connect(this,&GameEngine::gamePaused,this,&ReactionForceGame::invalidateInput);
 }
 
 QString ReactionForceGame::gameName() const
@@ -95,8 +96,8 @@ double ReactionForceGame::targetUpperPercent() const
 
 bool ReactionForceGame::hasFreshSignal() const
 {
-    return m_hasSensorSample && std::isfinite(m_inputAge) &&
-           m_inputAge <= kSignalTimeout && !m_awaitingNeutral;
+    return m_hasSensorSample && m_inputClock.isValid() &&
+           inputAgeSeconds() <= kSignalTimeout && !m_awaitingNeutral;
 }
 
 void ReactionForceGame::initialize()
@@ -109,6 +110,7 @@ void ReactionForceGame::initialize()
     m_bestCombo = 0;
     m_perfectHits = 0;
     m_inputAge = kSignalTimeout + 1.0;
+    m_inputClock.invalidate();
     m_phaseTime = 0.0;
     m_pulseElapsed = 0.0;
     m_reactionAtOnset = 0.0;
@@ -135,13 +137,28 @@ void ReactionForceGame::initialize()
     setScore(0);
 }
 
+void ReactionForceGame::invalidateInput()
+{
+    m_inputClock.invalidate();
+    m_inputAge = kSignalTimeout + 1.0;
+    m_pulseActive = false;
+    m_pulseElapsed = 0.0;
+    m_awaitingNeutral = true;
+    if (!m_roundCompleted) m_phase = AwaitNeutral;
+    m_phaseTime = 0.0;
+    m_lastForce = 0.0;
+    m_status = QStringLiteral("Brak świeżego sygnału — runda wstrzymana");
+}
+
 bool ReactionForceGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
     const double force = qBound(0.0, value, 100.0);
     const bool wasFresh = hasFreshSignal();
+    if (m_inputClock.isValid() && inputAgeSeconds() > kSignalTimeout) invalidateInput();
+    m_inputClock.start();
     m_hasSensorSample = true;
     m_inputAge = 0.0;
 
@@ -180,6 +197,7 @@ bool ReactionForceGame::handleInput(double value)
             return true;
         }
         m_pulseActive = true;
+        // Game simulation timing, not a sensor/display synchronized measurement.
         m_reactionAtOnset = m_phaseTime;
         m_pulseElapsed = 0.0;
         m_pulsePeakForce = force;
@@ -242,7 +260,7 @@ void ReactionForceGame::finishPulse()
     }
 
     m_feedbackTime = 0.55;
-    m_status = QStringLiteral("%1  •  %2 ms  •  szczyt %3%")
+    m_status = QStringLiteral("%1  •  %2 ms (czas gry)  •  szczyt %3%")
         .arg(m_lastGrade == Perfect ? QStringLiteral("PERFEKT")
              : (m_lastGrade == Good ? QStringLiteral("DOBRZE") : QStringLiteral("TRAFIENIE")))
         .arg(qRound(reactionMs))
@@ -353,7 +371,7 @@ void ReactionForceGame::unlockAchievement(const QString& id, const QString& titl
 
 void ReactionForceGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     m_previousVisualTime = m_visualTime;
 
@@ -361,20 +379,10 @@ void ReactionForceGame::update(double deltaTime)
     m_visualTime += dt;
     m_feedbackTime = qMax(0.0, m_feedbackTime - dt);
     m_toastTime = qMax(0.0, m_toastTime - dt);
-    // Freshness is measured against real elapsed time, not the capped
-    // simulation/render step; a delayed UI tick must fail closed immediately.
-    m_inputAge += deltaTime;
-
+    // Actual monotonic elapsed time since the last admitted sample.
+    m_inputAge = inputAgeSeconds();
     if (!m_hasSensorSample || m_inputAge > kSignalTimeout) {
-        if (m_pulseActive) {
-            m_pulseActive = false;
-            m_pulseElapsed = 0.0;
-        }
-        m_awaitingNeutral = true;
-        m_phase = AwaitNeutral;
-        m_phaseTime = 0.0;
-        m_lastForce = 0.0;
-        m_status = QStringLiteral("Brak świeżego sygnału — runda wstrzymana");
+        invalidateInput();
         return;
     }
 
@@ -605,7 +613,7 @@ void ReactionForceGame::render(QPainter& painter)
         const QString summary = QStringLiteral(
             "Wynik: %1 pkt    Celność: %2%    Trafienia: %3/%4\n"
             "Najlepsza seria: %5    Perfekcyjne: %6    Falstarty: %7\n"
-            "Rekord wyniku: %8    Rekord serii: %9    Najlepsza reakcja: %10 ms")
+            "Rekord wyniku: %8    Rekord serii: %9    Najlepszy czas gry: %10 ms")
             .arg(getScore()).arg(accuracy).arg(m_hits).arg(kTotalTrials)
             .arg(m_bestCombo).arg(m_perfectHits).arg(m_falseStarts)
             .arg(m_personalBestScore).arg(m_personalBestCombo)
