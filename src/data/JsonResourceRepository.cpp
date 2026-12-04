@@ -38,6 +38,21 @@ QJsonObject normalizedReferences(QJsonObject payload) {
     }
     return payload;
 }
+// Optional create replay keys are intentionally limited to the acquisition
+// and training records written by the TUI. Patient identity is server-owned.
+bool supportsCreateReplay(const QString& collection) {
+    return collection == QStringLiteral("measurements") ||
+           collection == QStringLiteral("training-sessions") ||
+           collection == QStringLiteral("training-results");
+}
+
+QJsonObject withoutServerMetadata(QJsonObject record) {
+    for (const QString& field : {QStringLiteral("id"), QStringLiteral("version"),
+                                 QStringLiteral("created_at"), QStringLiteral("updated_at")})
+        record.remove(field);
+    return record;
+}
+
 const QStringList Collections = {
     QStringLiteral("patients"),
     QStringLiteral("measurements"),
@@ -209,13 +224,40 @@ bool JsonResourceRepository::create(const QString& collection, const QJsonObject
     QLockFile transaction(QDir(m_rootPath).filePath(QStringLiteral(".resource-write.lock")));
     transaction.setStaleLockTime(0); // Do not steal a live, slow transaction.
     if (!transaction.tryLock(0)) { setError(error, QStringLiteral("STORAGE_BUSY")); return false; }
-    QJsonObject record = normalizedReferences(payload);
+    QJsonObject record = withoutServerMetadata(normalizedReferences(payload));
+    QString resourceId;
+    if (supportsCreateReplay(collection) && record.contains(QStringLiteral("client_request_id"))) {
+        const auto key = record.value(QStringLiteral("client_request_id"));
+        resourceId = key.toString();
+        const QUuid uuid = QUuid::fromString(resourceId);
+        if (!key.isString() || uuid.isNull() || uuid.version() != QUuid::Random ||
+            resourceId != uuid.toString(QUuid::WithoutBraces)) {
+            setError(error, QStringLiteral("INVALID_CLIENT_REQUEST_ID"));
+            return false;
+        }
+        // The same key in the same collection resolves to one record while
+        // it exists. Never overwrite another request or a subsequently edited
+        // record. The cross-process write lock covers lookup and creation.
+        QJsonObject existing;
+        QString readError;
+        if (readRecord(collection, resourceId, existing, &readError)) {
+            if (existing.value(QStringLiteral("version")).toInt() != 1 ||
+                withoutServerMetadata(existing) != record) {
+                setError(error, QStringLiteral("IDEMPOTENCY_CONFLICT"));
+                return false;
+            }
+            created = existing;
+            return true;
+        }
+        if (readError != QStringLiteral("RESOURCE_NOT_FOUND")) {
+            setError(error, readError);
+            return false;
+        }
+    } else {
+        resourceId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    }
     if (!validatePayload(collection, QString(), record, error)) return false;
-    record.remove(QStringLiteral("id"));
-    record.remove(QStringLiteral("version"));
-    record.remove(QStringLiteral("created_at"));
-    record.remove(QStringLiteral("updated_at"));
-    record.insert(QStringLiteral("id"), QUuid::createUuid().toString(QUuid::WithoutBraces));
+    record.insert(QStringLiteral("id"), resourceId);
     record.insert(QStringLiteral("version"), 1);
     const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     record.insert(QStringLiteral("created_at"), now);

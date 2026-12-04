@@ -44,6 +44,34 @@ int main(int argc, char** argv) {
     assert(repository.create(QStringLiteral("measurements"), validMeasurement, measurement, &error));
     assert(measurement.value(QStringLiteral("patient_id")).toString() == id);
 
+    // BF-186: a replay key is stable across repository instances and never
+    // overwrites a different payload. Use an isolated encrypted store.
+    {
+        const QString replayRoot = directory.filePath(QStringLiteral("create-replay"));
+        biofeedback::data::JsonResourceRepository first(replayRoot, key, true);
+        const QString requestId = QStringLiteral("11111111-2222-4333-8444-555555555555");
+        QJsonObject request{{QStringLiteral("client_request_id"), requestId},
+                            {QStringLiteral("sample_count"), 1}};
+        QJsonObject original, replayed;
+        assert(first.create(QStringLiteral("measurements"), request, original, &error));
+        assert(original.value(QStringLiteral("id")).toString() == requestId);
+        biofeedback::data::JsonResourceRepository afterRestart(replayRoot, key, true);
+        assert(afterRestart.create(QStringLiteral("measurements"), request, replayed, &error));
+        assert(original == replayed);
+        auto different = request;
+        different.insert(QStringLiteral("sample_count"), 2);
+        assert(!afterRestart.create(QStringLiteral("measurements"), different, replayed, &error));
+        assert(error == QStringLiteral("IDEMPOTENCY_CONFLICT"));
+        auto invalid = request;
+        invalid.insert(QStringLiteral("client_request_id"), QStringLiteral("not-a-uuid"));
+        assert(!afterRestart.create(QStringLiteral("measurements"), invalid, replayed, &error));
+        assert(error == QStringLiteral("INVALID_CLIENT_REQUEST_ID"));
+        assert(afterRestart.list(QStringLiteral("measurements"), &error).size() == 1);
+        assert(afterRestart.update(QStringLiteral("measurements"), requestId, 1, different, replayed, &error));
+        assert(!afterRestart.create(QStringLiteral("measurements"), request, replayed, &error));
+        assert(error == QStringLiteral("IDEMPOTENCY_CONFLICT"));
+    }
+
     QJsonObject trainingSessionPayload{
         {QStringLiteral("patient_id"), id},
         {QStringLiteral("exercise_name"), QStringLiteral("Contract test")}
