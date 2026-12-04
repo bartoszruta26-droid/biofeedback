@@ -50,7 +50,7 @@ void BiomechanicalParams::reset() {
 const char* BiomechanicalParams::parameterUnit(std::size_t index) noexcept
 {
     static constexpr const char* units[ParameterCount] = {
-        "N", "N", "N", "N", "N", "N", "J", "J", "N·s", "N·s", "s", "s", "s", "—", "s", "s", "s", "s", "m/s", "Hz", "W", "W", "W", "J", "W/kg", "N/s", "N/s", "N/s", "J", "%", "N", "%", "%", "%", "—", "—", "s²", "N/s²", "bit", "—", "N", "N·s", "N²", "%", "powt./s", "m/s", "%", "%", "s", "s", "—", "—", "—", "—", "—", "—", "—", "—", "%", "—", "—", "—", "—", "—", "%"
+        "N", "N", "N", "N", "N", "N", "J", "J", "N·s", "N·s", "s", "s", "s", "—", "s", "s", "s", "s", "m/s", "Hz", "W", "W", "W", "J", "W/kg", "N/s", "N/s", "N/s", "J", "%", "N", "%", "%", "%", "—", "—", "s²", "N/s²", "bit", "—", "N", "N·s", "N²", "%", "powt./s", "m/s", "%", "%", "s", "s", "—", "N²", "—", "—", "1/s", "—", "m/(N·s)", "—", "%", "—", "—", "N/s", "—", "—", "%"
     };
     return index < ParameterCount ? units[index] : "";
 }
@@ -702,26 +702,23 @@ double Formulas::calculateFRI(double peakForce, double maxSensorForce) {
 double Formulas::calculateCTS(double grandMeanForce, double refForce, double cvForce,
                               double mci, double interSetFatigue,
                               double w1, double w2, double w3, double w4) {
-    if (refForce <= 0) return 0.0;
-    
-    // Normalizacja składników do [0, 1]
-    double forceComponent = grandMeanForce / refForce;
-    if (forceComponent > 1.0) forceComponent = 1.0;
-    
-    double consistencyComponent = 1.0 - (cvForce / 100.0);
-    if (consistencyComponent < 0) consistencyComponent = 0;
-    if (consistencyComponent > 1.0) consistencyComponent = 1.0;
-    
-    double mciComponent = mci;
-    if (mciComponent < 0) mciComponent = 0;
-    if (mciComponent > 1.0) mciComponent = 1.0;
-    
-    double fatigueComponent = 1.0 - (interSetFatigue / 100.0);
-    if (fatigueComponent < 0) fatigueComponent = 0;
-    if (fatigueComponent > 1.0) fatigueComponent = 1.0;
-    
-    return w1 * forceComponent + w2 * consistencyComponent + 
-           w3 * mciComponent + w4 * fatigueComponent;
+    // All four weights must be finite, nonnegative and normalized.
+    // The legacy scalar API returns zero for invalid input; callers requiring
+    // clinical availability must validate their context independently.
+    if (!std::isfinite(grandMeanForce) || !std::isfinite(refForce) || refForce <= 0.0 ||
+        !std::isfinite(cvForce) || !std::isfinite(mci) || !std::isfinite(interSetFatigue))
+        return 0.0;
+    for (double weight : {w1, w2, w3, w4})
+        if (!std::isfinite(weight) || weight < 0.0 || weight > 1.0) return 0.0;
+    const double weightSum = w1 + w2 + w3 + w4;
+    if (std::abs(weightSum - 1.0) > 1e-12) return 0.0;
+
+    const double forceComponent = std::clamp(grandMeanForce / refForce, 0.0, 1.0);
+    const double consistencyComponent = std::clamp(1.0 - cvForce / 100.0, 0.0, 1.0);
+    const double mciComponent = std::clamp(mci, 0.0, 1.0);
+    const double fatigueComponent = std::clamp(1.0 - interSetFatigue / 100.0, 0.0, 1.0);
+    return std::clamp(w1 * forceComponent + w2 * consistencyComponent +
+                      w3 * mciComponent + w4 * fatigueComponent, 0.0, 1.0);
 }
 
 // ==================== Kategoria 7: Parametry Dodatkowe (61-65) ====================
@@ -893,7 +890,18 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
         params.availability.fill(ParameterAvailability::InvalidInput);
         return params;
     }
+    // Validate every repetition in the same bounded modular time domain.
+    // The vector order is the acquisition order; touching boundaries are valid.
+    std::uint32_t previousRepEndOffset = 0;
     for (const auto& rep : series.reps) {
+        const std::uint32_t startOffset = rep.startTime - series.startTime;
+        const std::uint32_t endOffset = rep.endTime - series.startTime;
+        if (startOffset < previousRepEndOffset || startOffset >= endOffset ||
+            endOffset > setDurationMs) {
+            params.availability.fill(ParameterAvailability::InvalidInput);
+            return params;
+        }
+        previousRepEndOffset = endOffset;
         const std::uint32_t durationMs = rep.endTime - rep.startTime;
         const std::uint32_t concentricMs = rep.peakTime - rep.startTime;
         const std::uint32_t eccentricMs = rep.endTime - rep.peakTime;
@@ -1250,6 +1258,17 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
 
     for (std::size_t setIndex = 0; setIndex < ordered.size(); ++setIndex) {
         const SeriesData& set = *ordered[setIndex];
+        const std::uint32_t startOffset = set.startTime - firstStart;
+        const std::uint32_t endOffset = set.endTime - firstStart;
+        // A session must occupy one unambiguous half-range of the device
+        // clock. Distinct series IDs and non-overlap are prerequisites for density.
+        if (startOffset >= endOffset || endOffset >= 0x80000000u ||
+            (setIndex > 0 &&
+             (set.seriesNumber == ordered[setIndex - 1]->seriesNumber ||
+              startOffset < previousEnd - firstStart))) {
+            result.availability.fill(ParameterAvailability::InvalidInput);
+            return result;
+        }
         const BiomechanicalParams setParams = calculateAllParams(set);
         for (std::size_t metric = 0; metric < BiomechanicalParams::ParameterCount; ++metric) {
             if (setParams.availabilityAt(metric) == ParameterAvailability::InvalidInput) {
