@@ -415,14 +415,9 @@ std::string Logger::getLogPath() const {
 }
 
 void Logger::log(LogLevel level, const std::string& message) {
-    // Quick check without lock for performance
-    if (level < m_minLevel) {
-        return;
-    }
+    // The configuration is mutable; read it only while holding its mutex.
+    std::unique_lock<std::mutex> lock(m_mutex);
     
-    std::lock_guard<std::mutex> lock(m_mutex);
-    
-    // Double-check after acquiring lock
     if (level < m_minLevel) {
         return;
     }
@@ -478,7 +473,8 @@ void Logger::log(LogLevel level, const std::string& message) {
             os << logLine << std::flush;
         }
         
-        // Invoke callbacks (with separate lock to avoid deadlock)
+        // A callback may query or reconfigure this Logger.
+        lock.unlock();
         invokeCallbacks(level, message, timestamp);
         
     } catch (const std::exception& e) {
@@ -653,13 +649,13 @@ void Logger::rotate() {
 }
 
 void Logger::invokeCallbacks(LogLevel level, const std::string& message, const std::string& timestamp) {
-    std::lock_guard<std::mutex> lock(m_callbackMutex);
-    
-    if (m_callbacks.empty()) {
-        return;
+    // Snapshot registration state under the mutex; invoke user code outside it.
+    std::map<std::string,LogCallback> callbacks;
+    {
+        std::lock_guard<std::mutex> lock(m_callbackMutex);
+        callbacks = m_callbacks;
     }
-    
-    for (const auto& [id, callback] : m_callbacks) {
+    for (const auto& [id, callback] : callbacks) {
         try {
             callback(level, message, timestamp);
         } catch (const std::exception& e) {
