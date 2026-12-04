@@ -178,6 +178,7 @@ EncryptionTypes::EncryptionStatistics Encryption::getStatistics() {
 
 
 void Encryption::resetStatistics() {
+    {
     std::lock_guard<std::mutex> lock(m_logMutex);
     m_statistics.encryptOperations.store(0, std::memory_order_relaxed);
     m_statistics.decryptOperations.store(0, std::memory_order_relaxed);
@@ -189,6 +190,7 @@ void Encryption::resetStatistics() {
     m_statistics.memoryErrors.store(0, std::memory_order_relaxed);
     m_statistics.otherErrors.store(0, std::memory_order_relaxed);
     m_statistics.totalBytesProcessed.store(0, std::memory_order_relaxed);
+    }
 #if DEBUG_ENCRYPTION
     logMessage(EncryptionTypes::EncryptionLogLevel::DEBUG, __FUNCTION__, "Statystyki zresetowane");
 #endif
@@ -235,13 +237,16 @@ void Encryption::logMessage(EncryptionTypes::EncryptionLogLevel level,
                            const std::string& message) {
     std::function<void(const std::string&)> errorCallback;
     std::function<void(const std::string&)> criticalCallback;
+    bool writeConsole = false;
     {
         std::lock_guard<std::mutex> lock(m_logMutex);
-        if (level < m_minimumLogLevel || !m_consoleOutputEnabled) return;
+        if (level < m_minimumLogLevel) return;
+        writeConsole = m_consoleOutputEnabled;
         errorCallback = m_errorCallback;
         criticalCallback = m_criticalErrorCallback;
     }
 
+    if (writeConsole) {
     auto now = std::chrono::system_clock::now();
     const auto time = std::chrono::system_clock::to_time_t(now);
     std::tm localTime{};
@@ -256,6 +261,7 @@ void Encryption::logMessage(EncryptionTypes::EncryptionLogLevel level,
        << function << ": " << message << std::endl;
     if (level >= EncryptionTypes::EncryptionLogLevel::ERROR) std::cerr << ss.str();
     else std::cout << ss.str();
+    }
 
     // User callbacks are deliberately invoked outside the logging mutex.
     try {
@@ -318,7 +324,7 @@ void EncryptionTypes::EncryptionStatistics::reset() {
     otherErrors.store(0);
     totalBytesProcessed.store(0);
 }
-std::string Encryption::encrypt(const std::string& data, const std::string& key) {
+std::string Encryption::encrypt(const std::string& data, const std::string& key) try {
     if (key.size() < 32) throw std::invalid_argument("Klucz AES musi zawierać co najmniej 32 bajty losowego materiału");
     if (data.size() > MAX_DATA_SIZE || data.size() > static_cast<std::size_t>(INT_MAX))
         throw std::invalid_argument("Dane przekraczają dopuszczalny rozmiar");
@@ -364,8 +370,11 @@ std::string Encryption::encrypt(const std::string& data, const std::string& key)
     m_statistics.encryptOperations.fetch_add(1);
     m_statistics.totalBytesProcessed.fetch_add(data.size());
     return "BFENC:v1:"+encoded;
+} catch (...) {
+    try { logMessage(EncryptionTypes::EncryptionLogLevel::ERROR,"encrypt","Encryption failed"); } catch (...) {}
+    throw;
 }
-std::string Encryption::decrypt(const std::string& encryptedData, const std::string& key) {
+std::string Encryption::decrypt(const std::string& encryptedData, const std::string& key) try {
     static const std::string prefix="BFENC:v1:";
     if(key.size()<32)throw std::invalid_argument("Klucz AES musi zawierać co najmniej 32 bajty losowego materiału");
     if(encryptedData.compare(0,prefix.size(),prefix)!=0)
@@ -409,6 +418,9 @@ std::string Encryption::decrypt(const std::string& encryptedData, const std::str
     m_statistics.decryptOperations.fetch_add(1);
     m_statistics.totalBytesProcessed.fetch_add(plaintext.size());
     return plaintext;
+} catch (...) {
+    try { logMessage(EncryptionTypes::EncryptionLogLevel::ERROR,"decrypt","Decryption failed"); } catch (...) {}
+    throw;
 }
 
 std::string Encryption::generateKey(size_t length) {
