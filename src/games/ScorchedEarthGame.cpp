@@ -21,6 +21,7 @@ ScorchedEarthGame::ScorchedEarthGame(QWidget *parent)
     , m_playerTurn(true)
 {
     setFocusPolicy(Qt::NoFocus);
+    connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; });
 }
 
 QString ScorchedEarthGame::gameName() const
@@ -133,7 +134,7 @@ void ScorchedEarthGame::updateTankPositions()
 
 bool ScorchedEarthGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
     const double normalized = qBound(0.0, value / 100.0, 1.0);
     m_sensorClock.restart();
@@ -209,7 +210,7 @@ void ScorchedEarthGame::resolveImpact(const QPointF& point, bool playerOwned)
 
 void ScorchedEarthGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     deltaTime = qMin(deltaTime, 0.1);
 
@@ -220,14 +221,11 @@ void ScorchedEarthGame::update(double deltaTime)
 
     const bool sensorFresh = m_hasSensorSample && m_sensorClock.isValid() &&
                              m_sensorClock.elapsed() <= 350;
+    if (!sensorFresh) return;
     if (m_projectiles.isEmpty() && m_playerTurn) {
-        if (sensorFresh) {
-            m_playerShotDelay -= deltaTime;
-            if (m_playerShotDelay <= 0.0) {
-                fireProjectile(true);
-                m_playerShotDelay = m_playerShotInterval;
-            }
-        } else {
+        m_playerShotDelay -= deltaTime;
+        if (m_playerShotDelay <= 0.0) {
+            fireProjectile(true);
             m_playerShotDelay = m_playerShotInterval;
         }
     } else if (m_projectiles.isEmpty()) {
@@ -247,18 +245,18 @@ void ScorchedEarthGame::update(double deltaTime)
         // segment so fast shells cannot tunnel through tanks or terrain.
         const QPointF oldPosition = projectile.position;
         const QPointF oldVelocity = projectile.velocity;
-        projectile.velocity.ry() += m_gravity * deltaTime;
-        projectile.velocity.rx() += m_wind * 0.08 * scaleX * deltaTime;
-        const QPointF displacement = projectile.velocity * deltaTime;
+        const QPointF acceleration(m_wind * 0.08 * scaleX, m_gravity);
+        projectile.velocity = oldVelocity + acceleration * deltaTime;
+        const QPointF displacement = oldVelocity * deltaTime + acceleration * (0.5 * deltaTime * deltaTime);
         const int samples = qBound(1, static_cast<int>(std::ceil(
             std::hypot(displacement.x(), displacement.y()) / maxSegmentLength)), 256);
         bool impacted = false;
 
         for (int sample = 1; sample <= samples; ++sample) {
             const double fraction = static_cast<double>(sample) / samples;
-            const QPointF current = oldPosition + oldVelocity * (deltaTime * fraction) +
-                QPointF(0.5 * m_wind * 0.08 * scaleX * deltaTime * deltaTime * fraction * fraction,
-                        0.5 * m_gravity * deltaTime * deltaTime * fraction * fraction);
+            const double elapsed = deltaTime * fraction;
+            const QPointF current = oldPosition + oldVelocity * elapsed +
+                acceleration * (0.5 * elapsed * elapsed);
             const bool outside = current.x() < 0.0 || current.x() > width() ||
                 current.y() > height() || current.y() < -height();
             const bool hitTerrain = !outside &&

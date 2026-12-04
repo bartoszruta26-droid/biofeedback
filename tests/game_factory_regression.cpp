@@ -174,6 +174,37 @@ struct GalagaGameTestAccess
     static double elapsed(const GalagaGame& game) { return game.m_elapsed; }
     static void step(GalagaGame& game) { game.update(0.1); }
 };
+struct ArcherGameTestAccess
+{
+    static QRectF target(const ArcherGame& game) { return game.m_target; }
+    static void step(ArcherGame& game) { game.update(0.1); }
+    static bool contactScore(ArcherGame& game) {
+        game.m_target = QRectF(290,190,20,20);
+        game.m_targetSpeed = 0.0;
+        game.m_gravity = 0.0;
+        game.m_arrows.clear();
+        game.m_arrows.push_back(ArcherGame::Arrow{QPointF(298,200), QPointF(300,0), true});
+        const int before=game.getScore();
+        game.update(0.1);
+        return game.getScore() > before+10 && game.m_arrows.isEmpty();
+    }
+};
+struct ScorchedEarthGameTestAccess
+{
+    static void step(ScorchedEarthGame& game) { game.update(0.1); }
+    static double delay(const ScorchedEarthGame& game) { return game.m_playerShotDelay; }
+    static bool ballisticStep(ScorchedEarthGame& game) {
+        game.m_projectiles.clear();
+        game.m_wind=0.0;
+        game.m_gravity=200.0;
+        game.m_projectiles.push_back(ScorchedEarthGame::Projectile{QPointF(300,100),QPointF(50,0),true,true});
+        game.update(0.1);
+        return game.m_projectiles.size()==1 &&
+            std::abs(game.m_projectiles.first().position.x()-305.0)<1e-8 &&
+            std::abs(game.m_projectiles.first().position.y()-101.0)<1e-8 &&
+            std::abs(game.m_projectiles.first().velocity.y()-20.0)<1e-8;
+    }
+};
 struct PongGameTestAccess
 {
     static bool preservesMatchOnDifficultyChange(PongGame& game)
@@ -471,6 +502,24 @@ int main(int argc, char **argv)
     staleGalaga.handleSensorInput(20.0);
     REQUIRE(staleGalaga.specialCharges()==2);
     staleMario.stop(); staleGalaga.stop();
+
+    // BF-132/133/138/139: score the detected contact and freeze all motion during signal loss.
+    games::ArcherGame staleArcher;
+    games::ScorchedEarthGame staleArtillery;
+    staleArcher.resize(640,480); staleArtillery.resize(640,480);
+    staleArcher.start(); staleArtillery.start();
+    staleArcher.handleSensorInput(50.0); staleArtillery.handleSensorInput(40.0);
+    const auto archerTarget=games::ArcherGameTestAccess::target(staleArcher);
+    const auto artilleryDelay=games::ScorchedEarthGameTestAccess::delay(staleArtillery);
+    QThread::msleep(400);
+    games::ArcherGameTestAccess::step(staleArcher);
+    games::ScorchedEarthGameTestAccess::step(staleArtillery);
+    REQUIRE(games::ArcherGameTestAccess::target(staleArcher)==archerTarget);
+    REQUIRE(games::ScorchedEarthGameTestAccess::delay(staleArtillery)==artilleryDelay);
+    staleArcher.handleSensorInput(50.0); staleArtillery.handleSensorInput(40.0);
+    REQUIRE(games::ArcherGameTestAccess::contactScore(staleArcher));
+    REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
+    staleArcher.stop(); staleArtillery.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
     games::ArkanoidGame geometryArkanoid;
