@@ -32,6 +32,8 @@ TUI jest osobnym klientem C++17 opartym na ncurses. Loguje się do wspólnego AP
 
 ## 4. Sterowanie
 
+Minimalny rozmiar terminala: 72 kolumny × 25 wierszy. Po zmniejszeniu okna do rozmiaru poniżej tego minimum aplikacja pokazuje komunikat zamiast paneli; nadal można podjąć bezpieczną próbę zapisu i wyjścia. Nie przyjmuje ukrytych poleceń zmieniających sesję ani odrzucających dane.
+
 - Strzałki góra/dół — wybór modułu.
 - Enter — otwarcie wybranego modułu.
 - W module Pacjenci: strzałki lewo/prawo — wybór pacjenta; R — odświeżenie listy. Nieudany odczyt oznacza listę jako nieaktualną.

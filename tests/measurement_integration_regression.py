@@ -153,3 +153,9 @@ if tui.count("if (nextId != live.selectedPatientId) clearPatientPresentation(liv
     raise SystemExit("TUI must reset presentation in both selection directions")
 if "if (selectedPatientIndex < 0 && !live.selectedPatientId.isEmpty()) clearPatientPresentation(live);" not in tui:
     raise SystemExit("TUI must reset presentation after patient removal")
+
+# Small-terminal layout must not accept hidden destructive or session controls.
+draw_path = tui[tui.index("void draw(std::size_t selected,"):tui.index("int main(")]
+assert draw_path.index("if (LINES < kMinimumRows || COLS < kMinimumColumns)") < draw_path.index("drawModule(")
+assert "if (key != 'q' && key != 'Q' && key != 27) key = ERR;" in tui
+assert "constexpr int kMinimumRows = 25;" in tui

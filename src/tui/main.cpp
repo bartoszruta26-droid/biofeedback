@@ -44,7 +44,7 @@
 
 namespace {
 constexpr int kMinimumColumns = 72;
-constexpr int kMinimumRows = 20;
+constexpr int kMinimumRows = 25; // training status must fit above the footer
 
 std::unique_ptr<biofeedback::api::HttpApiClient> authenticateTuiUser() {
     const QString usersPath = biofeedback::runtime::ensureUserConfigFile(QStringLiteral("users.json"));
@@ -729,6 +729,13 @@ void draw(std::size_t selected,
           const std::string& exitWarning)
 {
     erase();
+    if (LINES < kMinimumRows || COLS < kMinimumColumns) {
+        drawText(0, 0, "Powieksz terminal do co najmniej 72 x 25.");
+        drawText(1, 0, "Q/Esc - bezpieczna proba zapisu i wyjscia.");
+        if (!exitWarning.empty()) drawText(2, 0, "Dane oczekuja. Powieksz terminal.");
+        refresh();
+        return;
+    }
     attron(A_BOLD | COLOR_PAIR(1));
     mvhline(0, 0, ' ', COLS);
     drawText(0, 2, "BIOFEEDBACK  /  TERMINAL WORKSPACE");
@@ -911,7 +918,12 @@ int main(int argc, char** argv)
         // Also stop on a transport disconnect not initiated by the operator.
         if (!serial.isConnected()) stopTrainingForArchive(live);
         draw(selected, active, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady, exitWarning);
-        const int key = getch();
+        int key = getch();
+        if (LINES < kMinimumRows || COLS < kMinimumColumns) {
+            // Do not accept hidden controls, including destructive discard.
+            if (key != 'q' && key != 'Q' && key != 27) key = ERR;
+            discardArmed = false;
+        }
         if (key != ERR && key != 'x' && key != 'X' && key != 'q' && key != 'Q' && key != 27) {
             exitPending = false;
             discardArmed = false;
