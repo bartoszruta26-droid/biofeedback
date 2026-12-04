@@ -357,6 +357,38 @@ int main()
     assert(sessionResult.availabilityAt(57) == ParameterAvailability::Available);
     assert(sessionResult.availabilityAt(60) == ParameterAvailability::Available);
 
+    // BF-059: no density/rest metric from ambiguous or overlapping intervals.
+    auto invalidSet = set1;
+    invalidSet.reps[0].startTime = invalidSet.startTime - 1u;
+    assert(formulas.calculateAllParams(invalidSet).availabilityAt(0) == ParameterAvailability::InvalidInput);
+    invalidSet = set1;
+    invalidSet.reps[1].endTime = invalidSet.endTime + 1u;
+    assert(formulas.calculateAllParams(invalidSet).availabilityAt(0) == ParameterAvailability::InvalidInput);
+    invalidSet = set1;
+    invalidSet.reps[1].startTime = invalidSet.reps[0].endTime - 1u;
+    assert(formulas.calculateAllParams(invalidSet).availabilityAt(0) == ParameterAvailability::InvalidInput);
+    invalidSet = set2;
+    shiftAndScale(invalidSet, static_cast<std::uint32_t>(-800), 1.0);
+    assert(formulas.calculateSessionParams({set1, invalidSet}).availabilityAt(44) ==
+           ParameterAvailability::InvalidInput);
+    invalidSet = set2;
+    invalidSet.seriesNumber = set1.seriesNumber;
+    assert(formulas.calculateSessionParams({set1, invalidSet}).availabilityAt(44) ==
+           ParameterAvailability::InvalidInput);
+    // Exact boundary contact and rollover remain legitimate.
+    auto touchingSet = set2;
+    shiftAndScale(touchingSet, set1.endTime - touchingSet.startTime, 1.0);
+    auto touchingResult = formulas.calculateSessionParams({set1, touchingSet});
+    assert(touchingResult.availabilityAt(44) == ParameterAvailability::Available);
+    assert(touchingResult.availabilityAt(16) == ParameterAvailability::Available);
+    assert(near(touchingResult.T_rest_set, 0.0));
+    auto wrapSet1 = set1;
+    auto wrapSet2 = set2;
+    shiftAndScale(wrapSet1, 0xffffff00u, 1.0);
+    shiftAndScale(wrapSet2, 0xffffff00u, 1.0);
+    assert(formulas.calculateSessionParams({wrapSet2, wrapSet1}).availabilityAt(44) ==
+           ParameterAvailability::Available);
+
     const BiomechanicalParams oneSetSession = formulas.calculateSessionParams({set1});
     assert(oneSetSession.availabilityAt(33) == ParameterAvailability::InsufficientData);
     assert(oneSetSession.availabilityAt(46) == ParameterAvailability::InsufficientData);
