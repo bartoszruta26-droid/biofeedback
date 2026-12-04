@@ -3,6 +3,12 @@
   const navItems = Array.from(document.querySelectorAll("[data-page]"));
   const breadcrumb = document.getElementById("breadcrumb");
   const sidebar = document.getElementById("sidebar");
+  const mobileMenu = document.getElementById("mobileMenu");
+
+  function setMobileMenuOpen(open) {
+    sidebar.classList.toggle("open", open);
+    mobileMenu.setAttribute("aria-expanded", String(open));
+  }
   const apiStatus = document.getElementById("apiStatus");
   const pageNames = {
     dashboard: "Pulpit", measurements: "Pomiary", patients: "Pacjenci",
@@ -20,8 +26,10 @@
       else item.removeAttribute("aria-current");
     });
     breadcrumb.textContent = pageNames[name];
-    sidebar.classList.remove("open");
+    const menuWasOpen = sidebar.classList.contains("open");
+    setMobileMenuOpen(false);
     window.location.hash = name;
+    if (menuWasOpen) breadcrumb.focus();
   }
 
   navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
@@ -57,9 +65,12 @@
 
   document.getElementById("themeToggle").addEventListener("click", toggleTheme);
   document.getElementById("themeToggleSettings").addEventListener("click", toggleTheme);
-  document.getElementById("mobileMenu").addEventListener("click", () => sidebar.classList.toggle("open"));
+  mobileMenu.addEventListener("click", () => setMobileMenuOpen(!sidebar.classList.contains("open")));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") sidebar.classList.remove("open");
+    if (event.key === "Escape" && sidebar.classList.contains("open")) {
+      setMobileMenuOpen(false);
+      mobileMenu.focus();
+    }
   });
 
   const authGate = document.getElementById("authGate");
