@@ -841,7 +841,7 @@ std::string DataManager::readFile(const std::string& filename) const {
     try {
 #if DEBUG_FILE_IO
         logMessage(DataManagerLogLevel::DEBUG, 
-                   "Reading file: " + filename, 
+                   "Reading file", 
                    "DataManager::readFile");
 #endif
         
@@ -851,7 +851,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         if (!info.exists() || !info.isFile() || info.size() < 0 ||
             static_cast<quint64>(info.size()) > MAX_FILE_SIZE_BYTES) {
             logMessage(DataManagerLogLevel::WARNING,
-                       "File is missing, not regular, or too large: " + filename,
+                       "File is missing, not regular, or too large",
                        "DataManager::readFile");
             return "";
         }
@@ -859,7 +859,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {
             logMessage(DataManagerLogLevel::WARNING,
-                       "Cannot open file for reading: " + filename,
+                       "Cannot open file for reading",
                        "DataManager::readFile");
             return "";
         }
@@ -868,7 +868,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         if (file.error() != QFileDevice::NoError ||
             static_cast<size_t>(bytes.size()) > MAX_FILE_SIZE_BYTES) {
             logMessage(DataManagerLogLevel::ERROR,
-                       "Error or size limit exceeded while reading file: " + filename,
+                       "Error or size limit exceeded while reading file",
                        "DataManager::readFile");
             return "";
         }
@@ -876,8 +876,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         
 #if DEBUG_FILE_IO
         logMessage(DataManagerLogLevel::VERBOSE, 
-                   "File read successfully: " + filename + 
-                   " (" + std::to_string(content.str().length()) + " bytes)", 
+                   "File read successfully (" + std::to_string(content.size()) + " bytes)", 
                    "DataManager::readFile");
 #endif
         
@@ -885,12 +884,12 @@ std::string DataManager::readFile(const std::string& filename) const {
         
     } catch (const std::exception& e) {
         logMessage(DataManagerLogLevel::ERROR, 
-                   "Exception reading file " + filename + ": " + e.what(), 
+                   "Exception reading file", 
                    "DataManager::readFile");
         return "";
     } catch (...) {
         logMessage(DataManagerLogLevel::CRITICAL, 
-                   "Unknown exception reading file: " + filename, 
+                   "Unknown exception reading file", 
                    "DataManager::readFile");
         return "";
     }
