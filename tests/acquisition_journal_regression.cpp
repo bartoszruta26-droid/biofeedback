@@ -52,6 +52,10 @@ int main(int argc, char** argv) {
         assert(large.append(2,QJsonObject{{"sequence",2},{"blob",blob}},&error));
         assert(large.flush(&error));
         assert(large.readAfter(0,&error).size()==2);
+        const auto files=QDir(largePath).entryList({QStringLiteral("*.bfj")},QDir::Files,QDir::Name);
+        assert(files.size()==2);
+        assert(QFile::remove(QDir(largePath).filePath(files.front())));
+        assert(large.readAfter(0,&error).isEmpty() && !error.isEmpty());
     }
     {
         biofeedback::data::AcquisitionJournal wrongKey(path, QString(64, QLatin1Char('Z')));
