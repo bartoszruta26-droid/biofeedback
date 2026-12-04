@@ -5,6 +5,7 @@
 #include <QVector>
 #include <QPointF>
 #include <QStringList>
+#include <chrono>
 
 namespace games {
 
@@ -43,6 +44,8 @@ private:
 
     void placeBlock();
     void toggleAxis();
+    double inputAgeSeconds() const;
+    void expireInputIfStale();
     void finishRound(bool stable);
     void unlockAchievement(const QString &id);
     void saveRecords();
@@ -66,7 +69,7 @@ private:
     double m_previousTilt{0.0};
     double m_previousStability{1.0};
     double m_previousVisualTime{0.0};
-    double m_inputAge{1.0};
+    std::chrono::steady_clock::time_point m_lastInputTime{};
     double m_gestureDuration{0.0};
     double m_visualTime{0.0};
     double m_stability{1.0};

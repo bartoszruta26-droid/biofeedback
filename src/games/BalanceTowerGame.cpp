@@ -28,7 +28,24 @@ QString BalanceTowerGame::gameName() const
 bool BalanceTowerGame::hasFreshSignal() const
 {
     return m_hasSensorSample && !m_awaitingNeutral &&
-           std::isfinite(m_inputAge) && m_inputAge <= kSignalTimeoutSeconds;
+           inputAgeSeconds() <= kSignalTimeoutSeconds;
+}
+
+double BalanceTowerGame::inputAgeSeconds() const
+{
+    return std::chrono::duration<double>(
+        std::chrono::steady_clock::now() - m_lastInputTime).count();
+}
+
+void BalanceTowerGame::expireInputIfStale()
+{
+    if (!m_hasSensorSample || inputAgeSeconds() <= kSignalTimeoutSeconds)
+        return;
+
+    m_awaitingNeutral = true;
+    m_gestureActive = false;
+    m_gestureDuration = 0.0;
+    m_status = QStringLiteral("Brak świeżego sygnału — wieża i gesty zatrzymane");
 }
 
 void BalanceTowerGame::initialize()
@@ -48,7 +65,6 @@ void BalanceTowerGame::initialize()
     m_targetDepth = 0.0;
     m_targetPositionGoal = 0.0;
     m_targetDepthGoal = 0.0;
-    m_inputAge = kSignalTimeoutSeconds + 1.0;
     m_gestureDuration = 0.0;
     m_visualTime = 0.0;
     m_stability = 1.0;
@@ -76,9 +92,11 @@ bool BalanceTowerGame::handleInput(double value)
     if (!std::isfinite(value) || m_gameOver || m_roundCompleted)
         return false;
     const double force = qBound(0.0, value, 100.0);
+    // A queued sample can reach the game before the timer resumes.
+    expireInputIfStale();
     m_currentForce = force;
     m_hasSensorSample = true;
-    m_inputAge = 0.0;
+    m_lastInputTime = std::chrono::steady_clock::now();
 
     if (m_awaitingNeutral) {
         if (force >= kNeutralMin && force <= kNeutralMax) {
@@ -286,16 +304,9 @@ void BalanceTowerGame::update(double deltaTime)
     m_previousVisualTime = m_visualTime;
 
     m_visualTime += qMin(deltaTime, 0.1);
-    if (m_inputAge <= kSignalTimeoutSeconds)
-        m_inputAge += deltaTime;
+    expireInputIfStale();
     if (m_gestureActive)
         m_gestureDuration += deltaTime;
-    if (m_hasSensorSample && m_inputAge > kSignalTimeoutSeconds) {
-        m_awaitingNeutral = true;
-        m_gestureActive = false;
-        m_gestureDuration = 0.0;
-        m_status = QStringLiteral("Brak świeżego sygnału — wieża i gesty zatrzymane");
-    }
     if (!hasFreshSignal() || m_gameOver || m_roundCompleted)
         return;
 
