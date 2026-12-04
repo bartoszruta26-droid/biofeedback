@@ -42,7 +42,7 @@ public:
     double carriagePosition() const { return m_carriageX; }
     double hookPosition() const { return m_hookY; }
     double normalizedForce() const { return m_force; }
-    bool hasFreshSignal() const { return m_inputClock.isValid() && m_inputClock.nsecsElapsed() / 1.0e9 <= kSignalTimeoutSeconds; }
+    bool hasFreshSignal() const { return !m_requiresNeutral && m_inputClock.isValid() && m_inputClock.nsecsElapsed() / 1.0e9 <= kSignalTimeoutSeconds; }
     bool gestureActive() const { return m_gestureActive; }
     double gestureDuration() const { return m_gestureSeconds; }
 
@@ -84,6 +84,7 @@ private:
     double m_force;
     double m_inputAge;
     QElapsedTimer m_inputClock;
+    bool m_requiresNeutral{false};
     void invalidateSignal();
     double m_carriageX;
     double m_hookY;

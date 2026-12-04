@@ -135,6 +135,7 @@ void PrecisionCraneGame::initialize()
     m_force = 0.0;
     m_inputAge = 1.0;
     m_inputClock.invalidate();
+    m_requiresNeutral = false;
     m_animationTime = 0.0;
     m_obstacleClock = 0.0;
     m_sway = 0.0;
@@ -163,6 +164,9 @@ void PrecisionCraneGame::initialize()
 
 void PrecisionCraneGame::invalidateSignal()
 {
+    // Initial startup retains the configured input behavior; a lost live
+    // signal or pause after a sample requires an actual neutral release.
+    m_requiresNeutral = m_requiresNeutral || m_inputClock.isValid();
     m_inputClock.invalidate();
     m_inputAge = 1.0;
     m_gestureActive = false;
@@ -179,11 +183,22 @@ bool PrecisionCraneGame::handleInput(double value)
 
     // The central sensor pipeline supplies normalized exercise force (0–100 percent), not newtons.
     // Invalid values are ignored; freshness is updated only by a valid sample.
-    const bool signalWasStale = !hasFreshSignal();
+    const bool signalWasStale = !m_inputClock.isValid() || m_inputClock.nsecsElapsed()/1.0e9 > kSignalTimeoutSeconds;
     if (signalWasStale) invalidateSignal();
     m_inputClock.start();
-    m_force = qBound(0.0, value / 100.0, 1.0);
+    const double normalized = qBound(0.0,value/100.0,1.0);
     m_inputAge = 0.0;
+    if (m_requiresNeutral) {
+        m_force = 0.0;
+        if (normalized > kReleaseForce) {
+            m_status = QStringLiteral("Zwolnij nacisk do strefy neutralnej, aby wznowić sterowanie");
+            return true;
+        }
+        m_requiresNeutral = false;
+        m_status = QStringLiteral("Sygnał uzbrojony — sterowanie przywrócone");
+        return true;
+    }
+    m_force = normalized;
     if (signalWasStale)
         m_status = QStringLiteral("Sygnał przywrócony — steruj położeniem haka i wózka");
     return true;
@@ -303,6 +318,7 @@ void PrecisionCraneGame::update(double deltaTime)
         invalidateSignal();
         return; // Freeze load, obstacles, collision processing and sway.
     }
+    if (m_requiresNeutral) return;
     m_animationTime += dt;
     m_obstacleClock += dt;
     if (m_gestureActive && m_inputAge <= kSignalTimeoutSeconds)

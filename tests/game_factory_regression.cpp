@@ -1545,7 +1545,13 @@ int main(int argc, char **argv)
     REQUIRE(std::abs(craneSafety->carriagePosition() - positionAtTimeout) < 0.001);
     craneSafety->handleSensorInput(65.0);
     waitForEvents(80);
+    REQUIRE(!craneSafety->hasFreshSignal());
+    REQUIRE(std::abs(craneSafety->carriagePosition()-positionAtTimeout)<0.001);
+    REQUIRE(!craneSafety->gestureActive());
+    craneSafety->handleSensorInput(0.0);
     REQUIRE(craneSafety->hasFreshSignal());
+    craneSafety->handleSensorInput(65.0);
+    waitForEvents(80);
     REQUIRE(craneSafety->carriagePosition() > positionAtTimeout);
     craneSafety->stop();
 
