@@ -1476,16 +1476,17 @@ void TrainingTab::onTimerTick()
                         .arg(activeMinutes, 2, 10, QChar('0'))
                         .arg(activeRemainder, 2, 10, QChar('0')));
     updateProgressWidgets();
-    // Atomically keep a recent snapshot of current progress, including rest
-    // milliseconds and the in-flight repetition detector.
-    if (m_stateMachine.running() && !m_stateMachine.paused() &&
-        !saveExecutionCheckpoint()) {
-        addDebugMessage("Nie udało się zapisać bieżącego punktu kontrolnego.", "ERROR");
-    }
-    if (m_sessionTime > 0 && m_sessionTime % 5 == 0 && m_sessionTime != m_lastCheckpointSeconds) {
-        m_lastCheckpointSeconds = m_sessionTime;
-        if (!saveExecutionCheckpoint())
-            addDebugMessage("Nie udało się zapisać okresowego punktu kontrolnego.", "ERROR");
+    // At most one durable write per tick. Active sessions retain the 1 Hz
+    // checkpoint; paused sessions retain the existing five-second cadence.
+    const bool checkpointDue = m_stateMachine.running() &&
+        (!m_stateMachine.paused() ||
+         (m_sessionTime > 0 && m_sessionTime % 5 == 0 &&
+          m_sessionTime != m_lastCheckpointSeconds));
+    if (checkpointDue) {
+        if (saveExecutionCheckpoint())
+            m_lastCheckpointSeconds = m_sessionTime;
+        else
+            addDebugMessage("Nie udało się zapisać bieżącego punktu kontrolnego.", "ERROR");
     }
 }
 
