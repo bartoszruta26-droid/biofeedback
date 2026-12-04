@@ -445,7 +445,11 @@ int main(int argc, char **argv)
 
     // BF-117/118/119/120: preserve configuration, require neutral, and
     // capture the force at the actual press edge rather than a later sample.
-    games::FlappyBirdGame flap;
+    class FlappyScoreTestGame final : public games::FlappyBirdGame {
+    public:
+        using games::FlappyBirdGame::setScore;
+    };
+    FlappyScoreTestGame flap;
     flap.resize(640, 480);
     flap.setDifficultyLevel(3);
     flap.setGameSpeed(1.4f);
