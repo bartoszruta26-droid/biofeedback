@@ -3,6 +3,8 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
+#include <algorithm>
 #include <QFile>
 #include <QFileDevice>
 #include <QFileInfo>
@@ -112,11 +114,18 @@ QJsonArray JsonResourceRepository::list(const QString& collection, QString* erro
     if (!QFileInfo(directory.absolutePath()).isReadable()) {
         setError(error, QStringLiteral("RESOURCE_READ_FAILED")); return {};
     }
-    const QFileInfoList files = directory.entryInfoList(QStringList{QStringLiteral("*.json")},
-                                                         QDir::Files | QDir::Hidden, QDir::Name);
-    if (files.size() > MaxListRecords) {
-        setError(error, QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED")); return {};
+    QFileInfoList files;
+    QDirIterator scan(directory.absolutePath(),QStringList{QStringLiteral("*.json")},QDir::Files | QDir::Hidden);
+    while (scan.hasNext()) {
+        scan.next();
+        if (files.size() >= MaxListRecords) {
+            setError(error, QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED")); return {};
+        }
+        files.append(scan.fileInfo());
     }
+    std::sort(files.begin(),files.end(),[](const QFileInfo& a,const QFileInfo& b){
+        return a.fileName().compare(b.fileName(),Qt::CaseInsensitive)<0;
+    });
     qint64 responseBytes = 2;
     for (const QFileInfo& fileInfo : files) {
         const QString id = fileInfo.completeBaseName();
