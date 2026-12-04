@@ -58,6 +58,7 @@ private slots:
     void onConnectionStatusChanged(bool connected, const std::string& message);
 
 private:
+    friend struct SinGameTestAccess;
     double m_currentForce;       // Normalized exercise force, 0.0..1.0
     double m_targetY;
     double m_phase;

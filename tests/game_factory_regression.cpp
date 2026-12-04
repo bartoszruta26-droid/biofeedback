@@ -35,6 +35,11 @@
 #include <functional>
 
 namespace games {
+struct SinGameTestAccess
+{
+    static bool staleAfterStall(SinGame& game) { return game.m_inputAge > 0.35; }
+};
+
 struct TanGameTestAccess
 {
     static bool rendersShortArcAcrossWrap(TanGame& game)
@@ -655,7 +660,7 @@ int main(int argc, char **argv)
 
     // BF-098: a stalled GUI cannot extend a force sample's freshness.
     // Block event delivery, then execute only a small simulation step.
-    for (const auto& gameId : {QStringLiteral("sin_game"), QStringLiteral("tan_game")}) {
+    for (const auto& gameId : {QStringLiteral("sin_game"), QStringLiteral("tan")}) {
         auto staleGame = games::createGame(gameId);
         REQUIRE(staleGame != nullptr);
         staleGame->resize(640, 480);
@@ -673,6 +678,8 @@ int main(int argc, char **argv)
         // observable in the public game status through the test accessor.
         if (auto* tan = dynamic_cast<games::TanGame*>(staleGame.get()))
             REQUIRE(games::TanGameTestAccess::staleAfterStall(*tan));
+        if (auto* sin = dynamic_cast<games::SinGame*>(staleGame.get()))
+            REQUIRE(games::SinGameTestAccess::staleAfterStall(*sin));
         REQUIRE(staleGame->getScore() == beforeStall);
         staleGame->stop();
     }
