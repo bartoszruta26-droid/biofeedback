@@ -869,7 +869,11 @@ int main(int argc, char **argv)
     // rather than snapping the player back to the corridor centre.
     forceMaze->handleSensorInput(10.0);
     REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
+    const double positionBeforeNeutral = forceMaze->playerColumn();
     forceMaze->handleSensorInput(20.0);
+    REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
+    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.01);
+    REQUIRE(forceMaze->playerColumn() < positionBeforeNeutral);
     REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
     forceMaze->handleSensorInput(30.0);
     REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
@@ -1863,6 +1867,10 @@ int main(int argc, char **argv)
     std::unique_ptr<games::RhythmForceGame> rhythmSafety(new games::RhythmForceGame);
     rhythmSafety->resize(640, 480);
     rhythmSafety->start();
+    rhythmSafety->handleSensorInput(90.0);
+    games::RhythmForceGameTestAccess::advance(*rhythmSafety, 0.10);
+    REQUIRE(!rhythmSafety->hasFreshSignal());
+    REQUIRE(std::abs(rhythmSafety->songTimeSeconds()) < 0.001);
     rhythmSafety->handleSensorInput(0.0);
     rhythmSafety->handleSensorInput(68.0);
     REQUIRE(rhythmSafety->pulseActive());
@@ -1877,7 +1885,18 @@ int main(int argc, char **argv)
     REQUIRE(rhythmSafety->visualTimeSeconds() > visualTimeAtTimeout);
     rhythmSafety->handleSensorInput(90.0);
     REQUIRE(!rhythmSafety->pulseActive());
+    const int missesAtDisconnect = rhythmSafety->missCount();
+    for (int step = 0; step < 20; ++step) {
+        rhythmSafety->handleSensorInput(90.0);
+        games::RhythmForceGameTestAccess::advance(*rhythmSafety, 0.10);
+    }
+    REQUIRE(!rhythmSafety->hasFreshSignal());
+    REQUIRE(std::abs(rhythmSafety->songTimeSeconds() - frozenRhythmTime) < 0.001);
+    REQUIRE(rhythmSafety->missCount() == missesAtDisconnect);
     rhythmSafety->handleSensorInput(0.0);
+    REQUIRE(rhythmSafety->hasFreshSignal());
+    games::RhythmForceGameTestAccess::advance(*rhythmSafety, 0.10);
+    REQUIRE(rhythmSafety->songTimeSeconds() > frozenRhythmTime);
     rhythmSafety->handleSensorInput(70.0);
     REQUIRE(rhythmSafety->pulseActive());
     rhythmSafety->stop();
