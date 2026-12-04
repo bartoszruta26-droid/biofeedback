@@ -516,6 +516,12 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
         }
         newPortHandle = fd;
 #endif
+        // Opening an Arduino Nano USB-UART port commonly toggles DTR and
+        // resets the MCU. Its bootloader can consume the first command sent
+        // too early; 500 ms was insufficient on some Nano/USB-serial setups.
+        // Wait for bootloader + firmware setup before startAsyncReading sends CONT.
+        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+        // Keep the new handle private until the boot grace period has elapsed.
         // Publish the native handle and connected state atomically with respect
         // to disconnect/read/write. A disconnect between handle creation and
         // publication must not leave an unowned open descriptor behind.
@@ -532,11 +538,19 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
         m_impl->markActivity();
         connectionLock.unlock();
         notifyConnectionCallbacks(true, std::string("Connected to ") + portName);
-        // Opening an Arduino Nano USB-UART port commonly toggles DTR and
-        // resets the MCU. Its bootloader can consume the first command sent
-        // too early; 500 ms was insufficient on some Nano/USB-serial setups.
-        // Wait for bootloader + firmware setup before startAsyncReading sends CONT.
-        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+        // A synchronous callback may close or replace this endpoint. Do not
+        // report success for a connection that is no longer available.
+        connectionLock.lock();
+        {
+            std::lock_guard<std::mutex> stateLock(m_impl->stateMutex);
+            if (!m_impl->isConnected.load(std::memory_order_acquire) ||
+                m_impl->portName != portName || m_impl->baudRate != baudRate) {
+                m_impl->setLastError("Connection closed or changed during readiness notification");
+                return false;
+            }
+        }
+        connectionLock.unlock();
+
         
 #if DEBUG_CONNECTION
         core::DebugManager::instance().sendDebugMessage(
