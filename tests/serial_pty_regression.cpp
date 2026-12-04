@@ -185,10 +185,27 @@ int main() {
         return 1;
     }
     sensor::SerialCommunication serial;
+    const auto openingStarted = std::chrono::steady_clock::now();
+    bool readyCallbackObserved = false;
+    bool readyCallbackDelayed = false;
+    const auto readyToken = serial.addConnectionCallback([&](bool connected, const std::string&) {
+        if (!connected) return;
+        readyCallbackObserved = serial.isConnected();
+        readyCallbackDelayed = std::chrono::steady_clock::now() - openingStarted >=
+            std::chrono::milliseconds(1300);
+    });
     if (!serial.connect(slaveName, 115200)) {
         ::close(inspect);
         std::cerr << "Production SerialCommunication failed to open PTY: "
                   << serial.getLastError() << '\n';
+        ::close(master);
+        return 1;
+    }
+    serial.removeConnectionCallback(readyToken);
+    if (!readyCallbackObserved || !readyCallbackDelayed) {
+        std::cerr << "BF-068: connected callback published before boot readiness\n";
+        serial.disconnect();
+        ::close(inspect);
         ::close(master);
         return 1;
     }
@@ -261,6 +278,20 @@ int main() {
     timestampReader.join();
     if (!metadataOk.load()) {
         std::cerr << "Concurrent serial metadata regression failed\n";
+        serial.disconnect();
+        ::close(master);
+        return 1;
+    }
+
+    // BF-068: a callback can cancel an open; success must reflect the
+    // currently ready endpoint, not merely a handle that used to exist.
+    const auto cancelToken = serial.addConnectionCallback([&](bool connected, const std::string&) {
+        if (connected) serial.disconnect();
+    });
+    const bool cancelledOpen = serial.connect(slaveName, 115200);
+    serial.removeConnectionCallback(cancelToken);
+    if (cancelledOpen || serial.isConnected()) {
+        std::cerr << "BF-068: open reported success after callback disconnected\n";
         serial.disconnect();
         ::close(master);
         return 1;
