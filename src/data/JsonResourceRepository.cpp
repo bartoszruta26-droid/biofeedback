@@ -6,6 +6,7 @@
 #include <QDirIterator>
 #include <algorithm>
 #include <set>
+#include <iterator>
 #include <QFile>
 #include <QFileDevice>
 #include <QFileInfo>

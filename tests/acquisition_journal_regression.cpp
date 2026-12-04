@@ -1,6 +1,7 @@
 #include "data/AcquisitionJournal.hpp"
 #include "data/Encryption.hpp"
 #include <QJsonDocument>
+#include <QJsonArray>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -105,6 +106,20 @@ int main(int argc, char** argv) {
         file.close();
         biofeedback::data::AcquisitionJournal invalidVersion(versionPath,key);
         assert(!invalidVersion.isReady());
+    }
+    {
+        const QString budgetPath=temporary.filePath(QStringLiteral("decode-budget"));
+        QDir().mkpath(budgetPath);
+        const QJsonObject sample{{"sequence",1},{"blob",QString(300*1024,QLatin1Char('x'))}};
+        const QJsonObject root{{"format_version",1},{"first_sequence",1},{"last_sequence",1},
+                               {"samples",QJsonArray{sample}}};
+        const auto cipher=Encryption::encrypt(QJsonDocument(root).toJson(QJsonDocument::Compact).toStdString(),key.toStdString());
+        QFile file(QDir(budgetPath).filePath(QStringLiteral("00000000000000000001-00000000000000000001.bfj")));
+        assert(file.open(QIODevice::WriteOnly));
+        assert(file.write(cipher.data(),static_cast<qint64>(cipher.size()))==static_cast<qint64>(cipher.size()));
+        file.close();
+        biofeedback::data::AcquisitionJournal invalidBudget(budgetPath,key);
+        assert(!invalidBudget.isReady());
     }
     {
         biofeedback::data::AcquisitionJournal wrongKey(path, QString(64, QLatin1Char('Z')));

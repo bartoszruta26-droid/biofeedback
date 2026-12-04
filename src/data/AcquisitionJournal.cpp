@@ -37,6 +37,7 @@ bool decodeBatch(const QByteArray& encrypted, const QString& key,
                  QVector<AcquisitionJournal::Entry>* entries) {
     try {
         const std::string plain = Encryption::decrypt(encrypted.toStdString(), key.toStdString());
+        if (plain.size() > static_cast<std::size_t>(MaxBatchPlainBytes + 4096)) return false;
         QJsonParseError parseError;
         const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(plain), &parseError);
         if (parseError.error != QJsonParseError::NoError || !doc.isObject()) return false;
@@ -50,9 +51,13 @@ bool decodeBatch(const QByteArray& encrypted, const QString& key,
         if (samples.isEmpty() || samples.size() > MaxBatchSamples ||
             expectedLast < expectedFirst ||
             static_cast<quint64>(samples.size()) != expectedLast - expectedFirst + 1) return false;
+        qsizetype aggregateBytes = 0;
         for (qsizetype i = 0; i < samples.size(); ++i) {
             if (!samples.at(i).isObject()) return false;
             const QJsonObject payload = samples.at(i).toObject();
+            const qsizetype bytes = QJsonDocument(payload).toJson(QJsonDocument::Compact).size();
+            if (bytes > MaxBatchPlainBytes - aggregateBytes) return false;
+            aggregateBytes += bytes;
             const quint64 sequence = expectedFirst + static_cast<quint64>(i);
             if (!exactSequence(payload.value(QStringLiteral("sequence")), sequence)) return false;
             entries->append({sequence, payload});
