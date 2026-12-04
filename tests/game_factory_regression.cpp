@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QThread>
 #include <QKeyEvent>
 #include <QStringList>
 #include <cstdio>
@@ -61,6 +62,11 @@ struct TanGameTestAccess
         }
         game.m_phase = pi - 0.1;
         return interpolated == reference;
+    }
+
+    static bool staleAfterStall(TanGame& game)
+    {
+        return game.m_inputAge > 0.35;
     }
 
     static void perfectStep(TanGame& game)
@@ -646,6 +652,30 @@ int main(int argc, char **argv)
     sinusGame->handleSensorInput(std::numeric_limits<double>::infinity());
     REQUIRE(sinusGame->isRunning());
     sinusGame->stop();
+
+    // BF-098: a stalled GUI cannot extend a force sample's freshness.
+    // Block event delivery, then execute only a small simulation step.
+    for (const auto& gameId : {QStringLiteral("sin_game"), QStringLiteral("tan_game")}) {
+        auto staleGame = games::createGame(gameId);
+        REQUIRE(staleGame != nullptr);
+        staleGame->resize(640, 480);
+        staleGame->start();
+        staleGame->handleSensorInput(50.0);
+        const int beforeStall = staleGame->getScore();
+        QThread::msleep(450);
+        for (int step = 0; step < 3; ++step) {
+            if (auto* sin = dynamic_cast<games::SinGame*>(staleGame.get()))
+                sin->update(0.1);
+            else if (auto* tan = dynamic_cast<games::TanGame*>(staleGame.get()))
+                tan->update(0.1);
+        }
+        // The expired input must not accrue a score. The diagnostic is
+        // observable in the public game status through the test accessor.
+        if (auto* tan = dynamic_cast<games::TanGame*>(staleGame.get()))
+            REQUIRE(games::TanGameTestAccess::staleAfterStall(*tan));
+        REQUIRE(staleGame->getScore() == beforeStall);
+        staleGame->stop();
+    }
 
     // Mario Run: sensor-only double jump, enemies, lives and animated world.
     std::unique_ptr<games::GameEngine> marioBase(games::createGame(QStringLiteral("mario")));
