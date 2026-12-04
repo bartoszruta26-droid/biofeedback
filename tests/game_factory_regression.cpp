@@ -470,7 +470,11 @@ int main(int argc, char **argv)
     // rather than snapping the player back to the corridor centre.
     forceMaze->handleSensorInput(10.0);
     REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
+    const double positionBeforeNeutral = forceMaze->playerColumn();
     forceMaze->handleSensorInput(20.0);
+    REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
+    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.01);
+    REQUIRE(forceMaze->playerColumn() < positionBeforeNeutral);
     REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
     forceMaze->handleSensorInput(30.0);
     REQUIRE(std::abs(forceMaze->targetColumn() - 1.0) < 0.001);
