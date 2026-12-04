@@ -259,6 +259,11 @@ add_executable(tui_model_regression tests/tui_model_regression.cpp)
 target_link_libraries(tui_model_regression PRIVATE biofeedback_tui_model)
 add_test(NAME tui_model_regression COMMAND tui_model_regression)
 
+add_executable(tui_measurement_archive_regression tests/tui_measurement_archive_regression.cpp)
+target_include_directories(tui_measurement_archive_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(tui_measurement_archive_regression PRIVATE Qt5::Core)
+add_test(NAME tui_measurement_archive_regression COMMAND tui_measurement_archive_regression)
+
 # POSIX pseudo-terminal integration test for the production serial implementation.
 # This compiles the real SerialCommunication and DebugManager sources and exercises
 # command writes, response reads, bounded read timeouts, and raw binary writes.

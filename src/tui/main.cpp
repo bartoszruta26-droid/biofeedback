@@ -1,4 +1,5 @@
 #include "tui/TuiModel.hpp"
+#include "tui/MeasurementArchiveBuffer.hpp"
 #include "sensor/SerialCommunication.hpp"
 #include "sensor/MeasurementSerialAdapter.hpp"
 #include "measurement/MeasurementEngine.hpp"
@@ -169,6 +170,7 @@ struct LiveData {
     QString measurementPatientId;
     QString selectedPatientId;
     QJsonArray measurementSamples;
+    bool measurementSaveInProgress = false;
     std::uint64_t validSampleCount = 0;
     std::uint64_t invalidSampleCount = 0;
     QString lastSampleQuality = "brak probki";
@@ -193,12 +195,12 @@ void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& api
     QString patientId;
     {
         std::lock_guard<std::mutex> lock(live.mutex);
-        if (live.measurementSamples.isEmpty()) return;
+        if (live.measurementSamples.isEmpty() || live.measurementSaveInProgress) return;
         samples = live.measurementSamples;
         startedAt = live.measurementStartedAt;
         patientId = live.measurementPatientId;
-        live.measurementSamples = QJsonArray();
-        live.measurementStartedAt.clear();
+        // Keep the entire buffer and its context until the server confirms.
+        live.measurementSaveInProgress = true;
     }
     const QJsonObject payload{
         {QStringLiteral("started_at"), startedAt.isEmpty()
@@ -212,10 +214,25 @@ void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& api
     };
     QJsonObject stored;
     QString error;
-    if (!apiClient.createResource(QStringLiteral("measurements"), payload, stored, &error)) {
-        std::lock_guard<std::mutex> lock(live.mutex);
-        live.measurementSamples = samples;
-        live.trainingMessage = "Blad archiwizacji pomiaru: " + error.toStdString();
+    const bool saved = apiClient.createResource(QStringLiteral("measurements"), payload, stored, &error);
+    std::lock_guard<std::mutex> lock(live.mutex);
+    live.measurementSaveInProgress = false;
+    if (!saved) {
+        live.trainingMessage = "Blad archiwizacji pomiaru; dane pozostaja w pamieci: " + error.toStdString();
+        return;
+    }
+    if (!tui::acknowledgeMeasurementPrefix(live.measurementSamples, samples.size())) {
+        live.trainingMessage = "Niespojnosc bufora pomiarowego; nie usunieto danych.";
+        return;
+    }
+    if (live.measurementSamples.isEmpty()) {
+        live.measurementStartedAt.clear();
+        live.measurementPatientId.clear();
+    } else {
+        const auto first = live.measurementSamples.first().toObject();
+        live.measurementStartedAt = QDateTime::fromMSecsSinceEpoch(
+            static_cast<qint64>(first.value(QStringLiteral("timestamp_unix_ms")).toDouble()), Qt::UTC)
+            .toString(Qt::ISODateWithMs);
     }
 }
 
@@ -674,6 +691,7 @@ int main(int argc, char** argv)
         if (live.measurementSamples.size() < 100000) {
             live.measurementSamples.append(QJsonObject{
                 {QStringLiteral("timestamp_ms"), static_cast<qint64>(sample.deviceTimestampMs)},
+                {QStringLiteral("timestamp_unix_ms"), static_cast<qint64>(sample.timestampUnixMs)},
                 {QStringLiteral("force_n"), forceN},
                 {QStringLiteral("quality"), QString::fromLatin1(biofeedback::measurement::qualityName(sample.quality))}
             });

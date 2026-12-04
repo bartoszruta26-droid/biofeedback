@@ -67,4 +67,13 @@ if "patientId = live.selectedPatientId;" in tui:
 if tui.count("if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty()) break;") != 2:
     raise SystemExit("Both TUI selection directions must reject a change while data is pending")
 
+# BF-179/180: failure must not clear, replace or redate unacknowledged samples.
+save = tui[tui.index("void saveMeasurementSession("):tui.index("void saveTrainingSession(")]
+request = save.index("apiClient.createResource")
+ack = save.index("tui::acknowledgeMeasurementPrefix")
+if "measurementStartedAt.clear()" in save[:request] or "measurementSamples = " in save:
+    raise SystemExit("TUI must retain the pending measurement context before acknowledgement")
+if not request < save.index("if (!saved)") < ack < save.index("measurementStartedAt.clear()"):
+    raise SystemExit("TUI must acknowledge only a confirmed measurement prefix")
+
 print("Patient routing and device timestamp integration regression passed")
