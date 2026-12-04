@@ -680,18 +680,36 @@ bool DataManager::savePatientData(const PatientData& patient, const std::string&
 
 PatientData DataManager::loadPatientData(const std::string& filename, bool decrypt) {
     (void)decrypt;
-    if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return PatientData(); }
+    PatientData patient;
+    (void)readPatientData(filename,patient);
+    return patient;
+}
+
+DataManager::PatientReadStatus DataManager::readPatientData(const std::string& filename, PatientData& patient) {
+    using Status=PatientReadStatus;
+    const auto fail=[this](Status status) { ++statistics.errors; return status; };
+    if (encryptionEnabled && encryptionKey.empty()) return fail(Status::EncryptionRequired);
     try {
-        const std::string stored = readFile(filename);
-        if (stored.empty()) return PatientData();
-        const bool encryptedFile = stored.rfind("BFENC:v1:", 0) == 0;
-        if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return PatientData(); }
-        const std::string plaintext = encryptedFile ? Encryption::decrypt(stored, encryptionKey) : stored;
-        PatientData patient = PatientData::fromJson(plaintext);
-        if (patient.id.empty()) { ++statistics.errors; return PatientData(); }
-        ++statistics.filesRead; if (stored.rfind("BFENC:v1:", 0) == 0) ++statistics.decryptionOps; ++statistics.jsonParseOps;
-        return patient;
-    } catch (...) { ++statistics.errors; return PatientData(); }
+        const QFileInfo info(QString::fromStdString(filename));
+        if (!info.exists()) return Status::NotFound;
+        if (!info.isFile() || info.size()<0 ||
+            static_cast<quint64>(info.size())>MAX_FILE_SIZE_BYTES) return fail(Status::ReadFailed);
+        if (info.size()==0) return fail(Status::InvalidRecord);
+        const std::string stored=readFile(filename);
+        if (stored.empty()) return fail(Status::ReadFailed);
+        const bool encryptedFile=stored.rfind("BFENC:v1:",0)==0;
+        if (encryptionEnabled && !encryptedFile) return fail(Status::EncryptionRequired);
+        std::string plaintext;
+        try { plaintext=encryptedFile ? Encryption::decrypt(stored,encryptionKey) : stored; }
+        catch (...) { return fail(Status::DecryptionFailed); }
+        auto candidate=PatientData::fromJson(plaintext);
+        if (candidate.id.empty()) return fail(Status::InvalidRecord);
+        patient=std::move(candidate);
+        ++statistics.filesRead;
+        if (encryptedFile) ++statistics.decryptionOps;
+        ++statistics.jsonParseOps;
+        return Status::Ok;
+    } catch (...) { return fail(Status::ReadFailed); }
 }
 
 bool DataManager::saveExercises(const std::vector<Exercise>& exercises, const std::string& filename, bool encrypt) {

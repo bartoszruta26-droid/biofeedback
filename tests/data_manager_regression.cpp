@@ -47,6 +47,20 @@ int main() {
         expect(unicode.firstName=="Ł" && unicode.medicalHistory==std::string("a\x01" "b",3),"Unicode and control escape round-trip");
         expect(!noKey.savePatientData(PatientData{},kPatientFile,false),"empty patient id must reject write");
         expect(readBytes(kPatientFile)==before,"rejected patient write preserves existing record");
+        {
+            using Status=DataManager::PatientReadStatus;
+            PatientData checked; checked.id="sentinel";
+            expect(noKey.readPatientData(kPatientFile,checked)==Status::Ok && checked.id=="development","checked patient read");
+            const std::string badPath=std::string(kPatientFile)+".invalid";
+            std::remove(badPath.c_str());
+            expect(noKey.readPatientData(badPath,checked)==Status::NotFound,"missing checked record");
+            { std::ofstream out(badPath); out << "{invalid"; }
+            expect(noKey.readPatientData(badPath,checked)==Status::InvalidRecord,"malformed checked record");
+            { std::ofstream out(badPath); out << "BFENC:v1:invalid"; }
+            expect(noKey.readPatientData(badPath,checked)==Status::DecryptionFailed,"invalid encrypted checked record");
+            expect(checked.id=="development","failed checked read preserves output");
+            std::remove(badPath.c_str());
+        }
         expect(!noKey.setEncryptionEnabled(true), "enable must report a missing encryption key");
         expect(noKey.isEncryptionEnabled(), "requested encryption policy must remain active");
         expect(!noKey.savePatientData(developmentPatient, kPatientFile, false),

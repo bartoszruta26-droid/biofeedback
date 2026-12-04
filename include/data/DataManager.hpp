@@ -252,6 +252,11 @@ public:
      * @return Dane pacjenta (puste jeśli błąd)
      */
     PatientData loadPatientData(const std::string& filename, bool decrypt = false);
+    enum class PatientReadStatus { Ok, NotFound, ReadFailed, EncryptionRequired,
+                                  DecryptionFailed, InvalidRecord };
+    // Checked read: output is modified only on success. Legacy callers may
+    // retain the default-empty wrapper, but migrations should use this result.
+    PatientReadStatus readPatientData(const std::string& filename, PatientData& patient);
     
     // ==================== Zapis i odczyt listy ćwiczeń ====================
     /**
