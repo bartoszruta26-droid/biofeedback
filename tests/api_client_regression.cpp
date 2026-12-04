@@ -54,6 +54,22 @@ int main(int argc, char** argv) {
     assert(client.login(QStringLiteral("api-client-test"),
                         QStringLiteral("client-password-123"), &error));
     assert(client.isAuthenticated());
+    assert(client.supportsCreateReplay(&error));
+    // The full HTTP boundary must preserve create replay and distinguish a conflict.
+    {
+        const QString requestId = QStringLiteral("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+        QJsonObject request{{QStringLiteral("client_request_id"), requestId},
+                            {QStringLiteral("sample_count"), 1}};
+        QJsonObject first, duplicate;
+        assert(client.createResource(QStringLiteral("measurements"), request, first, &error));
+        assert(first.value(QStringLiteral("id")).toString() == requestId);
+        assert(client.createResource(QStringLiteral("measurements"), request, duplicate, &error));
+        assert(first == duplicate);
+        request.insert(QStringLiteral("sample_count"), 2);
+        assert(!client.createResource(QStringLiteral("measurements"), request, duplicate, &error));
+        assert(error.startsWith(QStringLiteral("IDEMPOTENCY_CONFLICT:")));
+        assert(client.deleteResource(QStringLiteral("measurements"), requestId, 1, &error));
+    }
 
     // Device discovery and acquisition control are exposed through the same
     // authenticated client used for shared resources.

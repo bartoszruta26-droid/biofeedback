@@ -319,8 +319,10 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
             };
             for (const QString& collection : resourceCollections) collections.append(collection);
             const bool sharedDataReady = m_resources && m_resources->isReady();
-            if (sharedDataReady) capabilities.append(QStringLiteral("shared_resource_crud"));
-            else limitations.append(QStringLiteral("shared_resource_store_unavailable"));
+            if (sharedDataReady) {
+                capabilities.append(QStringLiteral("shared_resource_crud"));
+                capabilities.append(QStringLiteral("resource_create_replay_v1"));
+            } else limitations.append(QStringLiteral("shared_resource_store_unavailable"));
             const QJsonObject status{
                 {"status", QStringLiteral("ready")},
                 {"version", QStringLiteral("0.3.0")},
@@ -742,8 +744,12 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
                         repositoryError == "TRAINING_SESSION_NOT_FOUND" ||
                         repositoryError == "PATIENT_TRAINING_SESSION_MISMATCH" ||
                         repositoryError == "UNSUPPORTED_COLLECTION";
-                    sendJson(socket, invalid ? 400 : 503,
-                        errorBody(invalid ? "INVALID_RESOURCE" : "RESOURCE_CREATE_FAILED",
+                    const bool invalidKey = repositoryError == "INVALID_CLIENT_REQUEST_ID";
+                    const bool replayConflict = repositoryError == "IDEMPOTENCY_CONFLICT";
+                    sendJson(socket, replayConflict ? 409 : ((invalid || invalidKey) ? 400 : 503),
+                        errorBody(replayConflict ? "IDEMPOTENCY_CONFLICT" :
+                                  (invalidKey ? "INVALID_CLIENT_REQUEST_ID" :
+                                  (invalid ? "INVALID_RESOURCE" : "RESOURCE_CREATE_FAILED")),
                                   "Nie można utworzyć rekordu."));
                     return;
                 }

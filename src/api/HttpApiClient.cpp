@@ -189,6 +189,18 @@ bool HttpApiClient::getResource(const QString& collection, const QString& id,
                    QString::fromLatin1(QUrl::toPercentEncoding(id)), nullptr, true, record, error);
 }
 
+bool HttpApiClient::supportsCreateReplay(QString* error) {
+    QJsonObject response;
+    if (!request("GET", QStringLiteral("/api/v1/status"), nullptr, false, response, error))
+        return false;
+    if (!response.value(QStringLiteral("capabilities")).toArray()
+            .contains(QJsonValue(QStringLiteral("resource_create_replay_v1")))) {
+        setError(error, QStringLiteral("CREATE_REPLAY_NOT_SUPPORTED"));
+        return false;
+    }
+    return true;
+}
+
 bool HttpApiClient::createResource(const QString& collection, const QJsonObject& payload,
                                    QJsonObject& created, QString* error) {
     if (error) error->clear();
