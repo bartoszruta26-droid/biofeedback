@@ -12,6 +12,7 @@
 #include <QProgressBar>
 #include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QTextStream>
 
 #ifdef NDEBUG
@@ -36,6 +37,7 @@ public:
         const QString root = QString::fromLocal8Bit(argv[2]);
         if (!QDir().mkpath(root)) return 91;
 
+        if (mode == "--validate-queue-quality") return validateQueueQuality(root);
         if (mode == "--validate-queue-loss") return validateQueueLoss();
         if (mode == "--validate-csv-metric") return validateCsvMetric(root);
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
@@ -115,6 +117,70 @@ private:
                 return 1;
             training.stopTraining(false);
         }
+        return 0;
+    }
+
+    static int validateQueueQuality(const QString& root)
+    {
+        tab::TrainingTab training;
+        for (const auto& exercise : plan()) training.addExercise(exercise);
+        const auto historyPath = QDir(root).filePath(QStringLiteral("queue-quality.json"));
+        training.m_analyticsWidget->setHistoryFilePath(historyPath);
+        assert(training.m_analyticsWidget->beginSession());
+        training.m_analyticsWidget->setStats(emptyStats(), 12, 9);
+        assert(training.m_stateMachine.restore(biofeedback::training::SessionState::Paused,
+            biofeedback::training::SessionState::Active));
+        training.m_sessionClock.start();
+        training.m_currentExerciseIndex = 0;
+        training.m_currentSeriesIndex = 0;
+        training.m_currentRepIndex = 0;
+
+        biofeedback::measurement::MeasurementSample sample;
+        for (std::uint64_t seq = 1; seq <= 65; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        training.drainMeasurementSamples();
+        auto checkpoint = training.buildExecutionCheckpoint();
+        if (checkpoint.value("training_queue_dropped_samples").toString() != QStringLiteral("64")) {
+            qCritical() << "BF-078: queue loss not retained in session checkpoint";
+            return 1;
+        }
+        assert(training.saveExecutionCheckpoint());
+        assert(training.restoreExecutionCheckpoint(checkpoint));
+        assert(training.buildExecutionCheckpoint().value("training_queue_dropped_samples").toString()
+               == QStringLiteral("64"));
+
+        // Legacy histories did not record queue loss. Do not invent a
+        // measured zero or allow malformed new counters to overwrite state.
+        auto legacyCheckpoint = checkpoint;
+        legacyCheckpoint.remove("training_queue_dropped_samples");
+        legacyCheckpoint.remove("training_queue_loss_known");
+        assert(training.restoreExecutionCheckpoint(legacyCheckpoint));
+        assert(!training.buildExecutionCheckpoint().value("training_queue_loss_known").toBool());
+        assert(training.restoreExecutionCheckpoint(checkpoint));
+        for (const auto& malformedCount : {QStringLiteral("-1"),
+                QStringLiteral("18446744073709551616"), QStringLiteral("12.5")}) {
+            auto malformed = checkpoint;
+            malformed.insert("training_queue_dropped_samples", malformedCount);
+            assert(!training.restoreExecutionCheckpoint(malformed));
+            assert(training.buildExecutionCheckpoint().value("training_queue_dropped_samples").toString()
+                   == QStringLiteral("64"));
+        }
+
+        // Loss pending in the mailbox at stop must not disappear.
+        for (std::uint64_t seq = 66; seq <= 130; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        training.stopTraining(false);
+        QFile file(historyPath);
+        assert(file.open(QIODevice::ReadOnly));
+        const auto entry = QJsonDocument::fromJson(file.readAll()).array().last().toObject();
+        assert(entry.value("execution_state").toObject()
+                   .value("training_queue_dropped_samples").toString() == QStringLiteral("128"));
+        assert(entry.value("execution_state").toObject()
+                   .value("training_queue_loss_known").toBool());
         return 0;
     }
 
@@ -584,6 +650,7 @@ int main(int argc, char** argv)
     const QString executable = QCoreApplication::applicationFilePath();
 
     const QStringList stages = {
+        QStringLiteral("--validate-queue-quality"),
         QStringLiteral("--validate-queue-loss"),
         QStringLiteral("--validate-csv-metric"),
         QStringLiteral("--validate-plan-limits"),

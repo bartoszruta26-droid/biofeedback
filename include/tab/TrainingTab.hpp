@@ -381,10 +381,15 @@ private:
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;
     std::shared_ptr<biofeedback::measurement::MeasurementEngine> m_measurementEngine;
     biofeedback::measurement::MeasurementEngine::CallbackToken m_measurementCallbackToken = 0;
-    std::mutex m_measurementQueueMutex;
+    mutable std::mutex m_measurementQueueMutex;
     std::deque<biofeedback::measurement::MeasurementSample> m_measurementQueue;
     bool m_measurementDrainScheduled{false};
     std::size_t m_droppedMeasurementSamples{0};
+    // GUI-owned session aggregate. The worker mailbox counter is drained separately.
+    std::uint64_t m_sessionDroppedMeasurementSamples{0};
+    bool m_sessionQueueLossKnown{true};
+    void recordTrainingQueueLoss(std::size_t count) noexcept;
+    std::uint64_t trainingQueueLossCount() const;
     QTimer* m_liveUiTimer{nullptr};
     QTimer* m_forceExpiryTimer{nullptr};
     std::uint64_t m_lastForceSampleNs{0};

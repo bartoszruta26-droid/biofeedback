@@ -240,6 +240,33 @@ int main(int argc, char **argv)
     REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("clamped_ms")) == 0);
     clockGame.stop();
 
+    // BF-088: explicit stop is the result-delivery boundary. A base destructor
+    // must not invoke application callbacks after derived state is destroyed.
+    int endedCount = 0;
+    int endedScore = -1;
+    auto* explicitStop = new TestGame;
+    QObject::connect(explicitStop, &games::GameEngine::gameEnded, &app, [&](int score) {
+        ++endedCount;
+        endedScore = score;
+    });
+    explicitStop->start();
+    explicitStop->award(7);
+    explicitStop->stop();
+    delete explicitStop;
+    REQUIRE(endedCount == 1 && endedScore == 7);
+
+    auto* implicitDestroy = new TestGame;
+    QObject::connect(implicitDestroy, &games::GameEngine::gameEnded, &app, [&](int) {
+        ++endedCount;
+    });
+    implicitDestroy->start();
+    // Caller owns the producer lifetime; no producer accesses a freed widget.
+    std::thread finalProducer([&]() { implicitDestroy->handleSensorInput(11.0); });
+    finalProducer.join();
+    delete implicitDestroy;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+    REQUIRE(endedCount == 1);
+
     // BF-084: stress producer admission across GUI transitions. The producer
     // remains alive during the transition but is joined before opening the
     // new epoch. Calls begun by an external producer AFTER a new admission
