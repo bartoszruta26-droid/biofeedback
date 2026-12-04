@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QThread>
 #include <QKeyEvent>
 #include <QStringList>
 #include <cstdio>
@@ -503,7 +504,9 @@ int main(int argc, char **argv)
     REQUIRE(forceMaze->hasFreshSignal());
     REQUIRE(forceMaze->playerColumn() < 4.0);
     REQUIRE(forceMaze->progressRows() > 0.0);
-    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.40);
+    // The GUI thread can be delayed while each simulation step stays capped.
+    QThread::msleep(420);
+    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.01);
     REQUIRE(!forceMaze->hasFreshSignal());
     const double forceMazeFrozenProgress = forceMaze->progressRows();
     games::ForceMazeGameTestAccess::advance(*forceMaze, 0.50);
@@ -513,6 +516,12 @@ int main(int argc, char **argv)
     forceMaze->handleSensorInput(20.0); // Fresh neutral sample re-arms after timeout.
     REQUIRE(!forceMaze->awaitingNeutral());
     forceMaze->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
+    REQUIRE(forceMaze->hasFreshSignal());
+    QThread::msleep(420);
+    forceMaze->handleSensorInput(90.0); // Late queued value before the next update.
+    REQUIRE(forceMaze->awaitingNeutral());
+    REQUIRE(!forceMaze->hasFreshSignal());
+    forceMaze->handleSensorInput(20.0);
     REQUIRE(forceMaze->hasFreshSignal());
     forceMaze->stop();
 
