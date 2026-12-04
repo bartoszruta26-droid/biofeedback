@@ -44,6 +44,16 @@ int main(int argc, char** argv) {
         assert(recovered.readAfter(300, &error).isEmpty());
     }
     {
+        const QString largePath=temporary.filePath(QStringLiteral("large"));
+        biofeedback::data::AcquisitionJournal large(largePath,key);
+        const QString blob(180*1024, QLatin1Char('x'));
+        QString error;
+        assert(large.append(1,QJsonObject{{"sequence",1},{"blob",blob}},&error));
+        assert(large.append(2,QJsonObject{{"sequence",2},{"blob",blob}},&error));
+        assert(large.flush(&error));
+        assert(large.readAfter(0,&error).size()==2);
+    }
+    {
         biofeedback::data::AcquisitionJournal wrongKey(path, QString(64, QLatin1Char('Z')));
         assert(!wrongKey.isReady());
     }

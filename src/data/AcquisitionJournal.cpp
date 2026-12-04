@@ -156,6 +156,10 @@ bool AcquisitionJournal::append(quint64 sequence, const QJsonObject& payload, QS
         setError(error, QStringLiteral("JOURNAL_SAMPLE_TOO_LARGE"));
         return false;
     }
+    // Flush the old batch before accepting an entry that would exceed its budget.
+    if (!m_pending.isEmpty() && payloadBytes > MaxBatchPlainBytes - m_pendingBytes) {
+        if (!flushLocked(error)) return false;
+    }
     m_pending.append({sequence, payload});
     m_pendingBytes += payloadBytes;
     m_lastSequence = sequence;
