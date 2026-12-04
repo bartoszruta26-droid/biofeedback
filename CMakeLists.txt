@@ -720,12 +720,16 @@ include(CPack)
 # Keep assertions enabled in regression executables even in Release builds.
 # Several tests intentionally perform the operation being checked inside assert();
 # compiling them with NDEBUG removes those operations and can cause hangs or crashes.
+# Collect the executable regression targets from the same directory traversal.
+# CI can build the aggregate without duplicating a manually maintained test list.
+add_custom_target(biofeedback_regression_targets)
 function(biofeedback_enable_regression_assertions directory)
     get_property(local_targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
     foreach(target IN LISTS local_targets)
         if(target MATCHES "regression$")
             get_target_property(kind "${target}" TYPE)
             if(kind STREQUAL "EXECUTABLE")
+                add_dependencies(biofeedback_regression_targets "${target}")
                 if(MSVC)
                     target_compile_options("${target}" PRIVATE /UNDEBUG)
                 elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
