@@ -140,6 +140,15 @@ int main() {
         expect(loadedExercises[0].id == "ex-1", "exercise[0].id");
         expect(loadedExercises[0].name == "Bracing \"A\"", "exercise[0].name z escapowaniem");
         expect(loadedExercises[1].name == "Glute bridge", "exercise[1].name");
+        expect(Exercise::fromJson(R"({"id":"synthetic","sets":1.5})").id.empty(),"fractional exercise count rejected");
+        const auto exerciseBytes=readBytes(kExercisesFile);
+        auto invalidExercises=exercises;
+        invalidExercises.back().id.clear();invalidExercises.back().name.clear();
+        expect(!dm.saveExercises(invalidExercises,kExercisesFile,false),"invalid catalog write rejected");
+        expect(readBytes(kExercisesFile)==exerciseBytes,"invalid catalog preserves previous bytes");
+        expect(dm.exportToJson("["+exercises.front().toJson()+",17]",kExercisesFile),"synthetic malformed catalog");
+        expect(dm.loadExercises(kExercisesFile,false).empty(),"malformed catalog must not return subset");
+        expect(dm.saveExercises(exercises,kExercisesFile,false),"restore synthetic catalog");
 
         std::vector<ExerciseResult> results;
         ExerciseResult r1;

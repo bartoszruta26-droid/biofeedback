@@ -433,20 +433,43 @@ std::string Exercise::toJson() const {
     return json.str();
 }
 
+namespace {
+bool parseExercise(const QJsonObject& object, Exercise& result) {
+    Exercise candidate{};
+    const auto textField=[&](const char* key,std::string& value) {
+        const auto field=object.value(QString::fromLatin1(key));
+        if (field.isUndefined()) return true;
+        if (!field.isString()) return false;
+        value=field.toString().toStdString();
+        return true;
+    };
+    const auto intField=[&](const char* key,int& value) {
+        const auto field=object.value(QString::fromLatin1(key));
+        if (field.isUndefined()) return true;
+        const double number=field.toDouble(-1);
+        if (!field.isDouble() || !std::isfinite(number) || number<0 ||
+            number>std::numeric_limits<int>::max() || std::floor(number)!=number) return false;
+        value=static_cast<int>(number); return true;
+    };
+    const auto weight=object.value(QStringLiteral("weight"));
+    if (!textField("id",candidate.id) || !textField("name",candidate.name) ||
+        (candidate.id.empty() && candidate.name.empty()) ||
+        !textField("description",candidate.description) || !textField("category",candidate.category) ||
+        !textField("notes",candidate.notes) || !intField("sets",candidate.sets) ||
+        !intField("reps",candidate.reps) ||
+        (!weight.isUndefined() && (!weight.isDouble() || !std::isfinite(weight.toDouble())))) return false;
+    candidate.weight=weight.toDouble();
+    result=std::move(candidate); return true;
+}
+}
+
 Exercise Exercise::fromJson(const std::string& json) {
-    Exercise exercise;
-    DataManager dm;
-    
-    exercise.id = dm.extractStringValue(json, "id");
-    exercise.name = dm.extractStringValue(json, "name");
-    exercise.description = dm.extractStringValue(json, "description");
-    exercise.category = dm.extractStringValue(json, "category");
-    exercise.sets = dm.extractIntValue(json, "sets");
-    exercise.reps = dm.extractIntValue(json, "reps");
-    exercise.weight = dm.extractDoubleValue(json, "weight");
-    exercise.notes = dm.extractStringValue(json, "notes");
-    
-    return exercise;
+    QJsonParseError error;
+    const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+    Exercise result{};
+    if (error.error==QJsonParseError::NoError && document.isObject())
+        (void)parseExercise(document.object(),result);
+    return result;
 }
 
 // ==================== Implementacja ExerciseResult ====================
@@ -746,7 +769,10 @@ bool DataManager::saveExercises(const std::vector<Exercise>& exercises, const st
         std::ostringstream json;
         json << "[\n";
         for (std::size_t i = 0; i < exercises.size(); ++i) {
-            json << "  " << exercises[i].toJson();
+            const auto serialized=exercises[i].toJson();
+            const auto checked=Exercise::fromJson(serialized);
+            if (checked.id.empty() && checked.name.empty()) { ++statistics.errors; return false; }
+            json << "  " << serialized;
             if (i + 1 < exercises.size()) json << ",";
             json << "\n";
         }
@@ -766,9 +792,15 @@ std::vector<Exercise> DataManager::loadExercises(const std::string& filename, bo
         const bool encryptedFile = stored.rfind("BFENC:v1:", 0) == 0;
         if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return exercises; }
         const std::string content = encryptedFile ? Encryption::decrypt(stored, encryptionKey) : stored;
-        for (const auto& objectJson : splitJsonObjectsFromArray(content)) {
-            Exercise exercise = Exercise::fromJson(objectJson);
-            if (!exercise.id.empty() || !exercise.name.empty()) exercises.push_back(exercise);
+        QJsonParseError error;
+        const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(content),&error);
+        if (error.error!=QJsonParseError::NoError || !document.isArray()) { ++statistics.errors; return {}; }
+        for (const auto& entry : document.array()) {
+            Exercise exercise{};
+            if (!entry.isObject() || !parseExercise(entry.toObject(),exercise)) {
+                ++statistics.errors; return {};
+            }
+            exercises.push_back(std::move(exercise));
         }
     } catch (...) { ++statistics.errors; exercises.clear(); }
     return exercises;

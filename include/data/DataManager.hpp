@@ -110,9 +110,9 @@ struct Exercise {
     std::string name;
     std::string description;
     std::string category;
-    int sets;
-    int reps;
-    double weight;
+    int sets{0};
+    int reps{0};
+    double weight{0.0};
     std::string notes;
     
     // Konwersja do JSON
