@@ -190,6 +190,20 @@ struct LiveData {
     std::uint32_t lastTimeToPeakMs = 0;
 };
 
+// The operator stops training before disconnecting the only sample source.
+void stopTrainingForArchive(LiveData& live) {
+    std::lock_guard<std::mutex> lock(live.mutex);
+    if (!live.trainingActive) return;
+    live.trainingActive = false;
+    live.trainingPaused = false;
+    live.trainingResting = false;
+    live.restRemaining = 0;
+    live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    live.sessionNeedsSave = !live.sessionRepetitions.empty();
+    live.repetitionDetector.reset();
+    live.trainingMessage = "Trening zatrzymany; archiwizacja dostepnych wynikow.";
+}
+
 std::vector<std::string> scanSerialPortCandidates()
 {
     auto ports = sensor::SerialCommunication::scanAvailablePorts();
@@ -676,7 +690,8 @@ void draw(std::size_t selected,
           std::size_t selectedPort,
           const LiveData& live,
           const std::vector<std::string>& patientSummaries,
-          const QStringList& patientIds, bool patientListReady)
+          const QStringList& patientIds, bool patientListReady,
+          const std::string& exitWarning)
 {
     erase();
     attron(A_BOLD | COLOR_PAIR(1));
@@ -710,6 +725,11 @@ void draw(std::size_t selected,
         drawText(LINES - 3, 2, "GORA/DOL: wybor   ENTER: otworz   HOME/END: skrajne   Q: wyjscie");
     }
     attroff(COLOR_PAIR(1));
+    if (!exitWarning.empty()) {
+        attron(A_BOLD);
+        drawText(LINES - 2, 2, exitWarning);
+        attroff(A_BOLD);
+    }
     refresh();
 }
 }
@@ -850,9 +870,16 @@ int main(int argc, char** argv)
     std::size_t selected = 0;
     std::size_t active = 0;
     bool running = true;
+    bool exitPending = false, discardArmed = false, forcedExit = false;
+    std::string exitWarning;
     while (running) {
-        draw(selected, active, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady);
+        draw(selected, active, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady, exitWarning);
         const int key = getch();
+        if (key != ERR && key != 'x' && key != 'X' && key != 'q' && key != 'Q' && key != 27) {
+            exitPending = false;
+            discardArmed = false;
+            exitWarning.clear();
+        }
         switch (key) {
         case KEY_UP:
             selected = tui::TuiModel::clampSelection(static_cast<int>(selected) - 1);
@@ -943,6 +970,7 @@ int main(int argc, char** argv)
         case 'd':
         case 'D':
             if (active == static_cast<std::size_t>(tui::Screen::Devices)) {
+                stopTrainingForArchive(live);
                 if (serial.isConnected()) serial.disconnect();
                 saveMeasurementSession(live, *apiClient);
             }
@@ -1076,8 +1104,42 @@ int main(int argc, char** argv)
             break;
         case 'q':
         case 'Q':
-        case 27:
-            running = false;
+        case 27: {
+            discardArmed = false;
+            stopTrainingForArchive(live);
+            // disconnect joins the serial reader; no acquisition is started
+            // while the pending archive is being confirmed.
+            serial.disconnect();
+            saveMeasurementSession(live, *apiClient);
+            {
+                std::lock_guard<std::mutex> lock(live.mutex);
+                if (live.sessionNeedsSave && !live.sessionReplayUnsafe)
+                    live.sessionSaveAttempted = false;
+            }
+            saveTrainingSession(live, *apiClient);
+            {
+                std::lock_guard<std::mutex> lock(live.mutex);
+                exitPending = !live.measurementSamples.isEmpty() ||
+                    live.measurementDroppedCount != 0 || live.sessionNeedsSave;
+            }
+            if (exitPending) {
+                exitWarning = "DANE NIEZAPISANE. Q - ponow, X dwukrotnie - wyjdz z utrata danych.";
+            } else {
+                running = false;
+            }
+            break;
+        }
+        case 'x':
+        case 'X':
+            if (exitPending) {
+                if (discardArmed) {
+                    forcedExit = true;
+                    running = false;
+                } else {
+                    discardArmed = true;
+                    exitWarning = "UWAGA: ponow X tylko aby porzucic niezapisane dane.";
+                }
+            }
             break;
         default:
             break;
@@ -1097,23 +1159,13 @@ int main(int argc, char** argv)
                 }
             }
         }
-        saveTrainingSession(live, *apiClient);
+        if (running) saveTrainingSession(live, *apiClient);
     }
 
-    {
-        std::lock_guard<std::mutex> lock(live.mutex);
-        if (live.trainingActive) {
-            live.trainingActive = false;
-            live.trainingPaused = false;
-            live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-            live.sessionNeedsSave = !live.sessionRepetitions.empty();
-        }
-    }
     serial.disconnect();
-    saveMeasurementSession(live, *apiClient);
-    saveTrainingSession(live, *apiClient);
     endwin();
     measurementEngine->unsubscribe(measurementToken);
     apiClient->logout();
-    return EXIT_SUCCESS;
+    if (forcedExit) std::cerr << "Uzytkownik potwierdzil wyjscie z niezapisanymi danymi.\n";
+    return forcedExit ? EXIT_FAILURE : EXIT_SUCCESS;
 }

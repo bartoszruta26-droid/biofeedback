@@ -120,4 +120,14 @@ if "if (serverSessionId.isEmpty())" not in training_save or '"client_request_id"
 if "if (!live.trainingActive && !live.sessionNeedsSave)" not in tui:
     raise SystemExit("Pending training parameters must not be overwritten by a new plan")
 
+# Ordinary quit may not silently discard a pending archive. Disconnect must
+# terminate the active training before the sample source is removed.
+quit_path = tui[tui.index("case 'q':"):tui.index("case 'x':")]
+if not quit_path.index("stopTrainingForArchive(live);") < quit_path.index("serial.disconnect();") < quit_path.index("saveMeasurementSession(live, *apiClient);"):
+    raise SystemExit("TUI quit must stop training and drain acquisition before saving")
+if "exitPending = !live.measurementSamples.isEmpty()" not in quit_path or "live.sessionNeedsSave;" not in quit_path:
+    raise SystemExit("TUI must check all pending archives before ordinary quit")
+if "if (discardArmed)" not in tui or "return forcedExit ? EXIT_FAILURE : EXIT_SUCCESS;" not in tui:
+    raise SystemExit("Explicit discard must be deliberate and return a non-success status")
+
 print("Patient routing and device timestamp integration regression passed")
