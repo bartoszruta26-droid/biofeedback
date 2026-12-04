@@ -79,8 +79,18 @@ AcquisitionJournal::AcquisitionJournal(QString directoryPath, QString encryption
         m_initializationError = QStringLiteral("JOURNAL_DIRECTORY_UNAVAILABLE");
         return;
     }
+    m_writerLock = std::make_unique<QLockFile>(QDir(m_directoryPath).filePath(QStringLiteral(".journal-writer.lock")));
+    m_writerLock->setStaleLockTime(0);
+    if (!m_writerLock->tryLock(0)) {
+        m_initializationError = QStringLiteral("JOURNAL_BUSY");
+        m_writerLock.reset();
+        return;
+    }
     QString error;
-    if (!recover(&error)) m_initializationError = error;
+    if (!recover(&error)) {
+        m_initializationError = error;
+        m_writerLock.reset();
+    }
 }
 
 bool AcquisitionJournal::isReady() const noexcept { return m_initializationError.isEmpty(); }

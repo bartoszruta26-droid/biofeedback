@@ -2,6 +2,8 @@
 
 #include <QJsonObject>
 #include <QMutex>
+#include <QLockFile>
+#include <memory>
 #include <QString>
 #include <QVector>
 #include <QtGlobal>
@@ -42,6 +44,7 @@ private:
     quint64 m_persistedSequence{0};
     qsizetype m_pendingBytes{0};
     QVector<Entry> m_pending;
+    std::unique_ptr<QLockFile> m_writerLock;
     mutable QMutex m_mutex;
 };
 

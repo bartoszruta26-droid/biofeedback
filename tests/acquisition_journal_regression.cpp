@@ -21,6 +21,10 @@ int main(int argc, char** argv) {
         biofeedback::data::AcquisitionJournal journal(path, key);
         assert(journal.isReady());
         assert(journal.lastSequence() == 0);
+        biofeedback::data::AcquisitionJournal competing(path,key);
+        assert(!competing.isReady());
+        assert(competing.initializationError()==QStringLiteral("JOURNAL_BUSY"));
+        assert(!competing.append(1,QJsonObject{{"sequence",1}}));
         assert(!journal.append(1,QJsonObject{{"sequence",1.4}}));
         assert(!journal.append(1,QJsonObject{{"sequence",QStringLiteral("1")}}));
         QString error;
