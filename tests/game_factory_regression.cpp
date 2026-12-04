@@ -27,6 +27,7 @@
 #include <QTimer>
 #include <QThread>
 #include <QKeyEvent>
+#include <QResizeEvent>
 #include <QStringList>
 #include <cstdio>
 #include <cstdlib>
@@ -124,6 +125,47 @@ struct MarioGameTestAccess
         game.update(0.01);
         return !game.isRunning() && game.m_enemies.size() == 1 &&
             game.m_enemies.first().rect == enemy.rect && game.m_enemies.first().phase == 0.0;
+    }
+};
+
+struct ArkanoidGameTestAccess
+{
+    static void resizeGeometry(ArkanoidGame& game, int width, int height)
+    {
+        const QSize old = game.size();
+        game.resize(width, height);
+        QResizeEvent event(game.size(), old);
+        game.resizeEvent(&event);
+    }
+    static bool paddleFits(const ArkanoidGame& game)
+    {
+        return game.m_paddle.left() >= 0.0 && game.m_paddle.right() <= game.width() &&
+            game.m_paddle.top() >= 0.0 && game.m_paddle.bottom() <= game.height();
+    }
+    static double speed(const ArkanoidGame& game) { return game.m_ballSpeed; }
+    static void levelUp(ArkanoidGame& game) { game.advanceLevel(); }
+    static void step(ArkanoidGame& game, double dt) { game.update(dt); }
+    static bool freezesInCompactViewport(ArkanoidGame& game)
+    {
+        const auto position = game.m_ballPosition;
+        const int score = game.getScore(), lives = game.m_lives, level = game.m_level;
+        game.update(0.1);
+        return game.m_ballPosition == position && game.getScore() == score &&
+            game.m_lives == lives && game.m_level == level;
+    }
+    static bool noPhantomBrickAfterPaddleBounce(ArkanoidGame& game)
+    {
+        game.m_currentForce = 0.5;
+        game.fitPaddle(game.width()/2.0, game.size());
+        game.m_ballPosition = QPointF(game.m_paddle.center().x(), game.m_paddle.top()-game.m_ballRadius-0.5);
+        game.m_ballVelocity = QPointF(0.0,200.0);
+        game.m_bricks.clear();
+        ArkanoidGame::Brick brick;
+        brick.rect = QRectF(game.m_paddle.center().x()-2.0,game.m_paddle.top()+0.1,4.0,4.0);
+        game.m_bricks.push_back(brick);
+        const int score = game.getScore();
+        game.updatePhysicsStep(0.01);
+        return game.m_ballVelocity.y() < 0 && game.getScore() == score && game.m_bricks.front().active;
     }
 };
 
@@ -407,6 +449,28 @@ int main(int argc, char **argv)
         game->stop();
         REQUIRE(!game->isRunning());
     }
+
+    // BF-112–115: compact geometry, campaign speed, and corrected collisions.
+    games::ArkanoidGame geometryArkanoid;
+    geometryArkanoid.resize(640, 480);
+    geometryArkanoid.start();
+    games::ArkanoidGameTestAccess::levelUp(geometryArkanoid);
+    const double levelSpeed = games::ArkanoidGameTestAccess::speed(geometryArkanoid);
+    games::ArkanoidGameTestAccess::resizeGeometry(geometryArkanoid, 20, 100);
+    REQUIRE(games::ArkanoidGameTestAccess::paddleFits(geometryArkanoid));
+    REQUIRE(games::ArkanoidGameTestAccess::freezesInCompactViewport(geometryArkanoid));
+    games::ArkanoidGameTestAccess::resizeGeometry(geometryArkanoid, 640, 480);
+    REQUIRE(games::ArkanoidGameTestAccess::paddleFits(geometryArkanoid));
+    REQUIRE(games::ArkanoidGameTestAccess::speed(geometryArkanoid) == levelSpeed);
+    REQUIRE(games::ArkanoidGameTestAccess::noPhantomBrickAfterPaddleBounce(geometryArkanoid));
+    geometryArkanoid.stop();
+    games::ArkanoidGame compactStart;
+    compactStart.resize(100, 100);
+    compactStart.start();
+    REQUIRE(games::ArkanoidGameTestAccess::freezesInCompactViewport(compactStart));
+    games::ArkanoidGameTestAccess::resizeGeometry(compactStart, 640, 480);
+    REQUIRE(games::ArkanoidGameTestAccess::paddleFits(compactStart));
+    compactStart.stop();
 
     // BF-101/103: configured difficulty survives start; missing signal is
     // coverage loss, not an unsuccessful movement observation.

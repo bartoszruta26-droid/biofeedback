@@ -31,6 +31,9 @@ protected:
  void resizeEvent(QResizeEvent *event) override;
  void renderInterpolated(QPainter& painter, double alpha) override;
 private:
+ friend struct ArkanoidGameTestAccess;
+ bool hasPlayableGeometry() const;
+ void fitPaddle(double centerX, const QSize& viewport);
  struct Brick{QRectF rect;int hits{1};bool active{true};int row{0};};
  void updatePhysicsStep(double deltaTime);
  void buildLevel();
