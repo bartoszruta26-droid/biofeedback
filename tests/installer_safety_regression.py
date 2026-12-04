@@ -59,3 +59,7 @@ for workflow in ("desktop-gui-build.yml", "raspberry-pi-trixie-arm64.yml"):
     assert "ctest --test-dir build --output-on-failure" in text
     assert "ctest --test-dir build-debug --output-on-failure" in text
     assert "cpack --config build/CPackConfig.cmake" in text
+
+    assert "run: cmake --build build-debug --parallel 2\n" in text
+arm = (root / ".github/workflows/raspberry-pi-trixie-arm64.yml").read_text(encoding="utf-8")
+assert arm.count("      - 'data/**'") == 2
