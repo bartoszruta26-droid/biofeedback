@@ -1,4 +1,5 @@
 #include "tui/TuiModel.hpp"
+#include "tui/RestCountdown.hpp"
 #include "core/Version.hpp"
 #include "tui/MeasurementArchiveBuffer.hpp"
 #include "sensor/SerialCommunication.hpp"
@@ -160,9 +161,8 @@ struct LiveData {
     biofeedback::training::SeriesSummary lastSeries;
     biofeedback::training::RepetitionDetector repetitionDetector;
     int restSeconds = 60;
-    int restRemaining = 0;
+    tui::RestCountdown restCountdown;
     bool trainingResting = false;
-    qint64 lastRestTickMs = 0;
     bool sessionNeedsSave = false;
     bool sessionSaved = false;
     bool sessionSaveAttempted = false;
@@ -198,7 +198,7 @@ void stopTrainingForArchive(LiveData& live) {
     live.trainingActive = false;
     live.trainingPaused = false;
     live.trainingResting = false;
-    live.restRemaining = 0;
+    live.restCountdown.reset();
     live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     live.sessionNeedsSave = !live.sessionRepetitions.empty();
     live.repetitionDetector.reset();
@@ -598,7 +598,7 @@ void drawModule(tui::Screen screen,
             totalReps = live.targetRepsPerSeries;
             repsInSeries = static_cast<int>(live.currentSeries.size());
             restSeconds = live.restSeconds;
-            restRemaining = live.restRemaining;
+            restRemaining = live.restCountdown.remainingSeconds();
             resting = live.trainingResting;
             exerciseName = live.exerciseName;
             message = live.trainingMessage;
@@ -838,8 +838,7 @@ int main(int argc, char** argv)
                 live.sessionNeedsSave = true;
             } else if (live.restSeconds > 0) {
                 live.trainingResting = true;
-                live.restRemaining = live.restSeconds;
-                live.lastRestTickMs = QDateTime::currentMSecsSinceEpoch();
+                live.restCountdown.start(live.restSeconds, tui::RestCountdown::Clock::now());
                 live.trainingMessage = "Seria zakonczona - trwa odpoczynek.";
             }
         }
@@ -1001,7 +1000,7 @@ int main(int argc, char** argv)
                         live.sessionPatientId = live.selectedPatientId;
                         live.lastSeries = {};
                         live.trainingResting = false;
-                        live.restRemaining = 0;
+                        live.restCountdown.reset();
                         live.sessionNeedsSave = false;
                         live.sessionSaved = false;
                         live.sessionSaveAttempted = false;
@@ -1012,7 +1011,7 @@ int main(int argc, char** argv)
                     live.trainingActive = false;
                     live.trainingPaused = false;
                     live.trainingResting = false;
-                    live.restRemaining = 0;
+                    live.restCountdown.reset();
                     live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
                     live.sessionNeedsSave = !live.sessionRepetitions.empty();
                     live.trainingMessage = "Sesja zatrzymana przez operatora.";
@@ -1027,8 +1026,11 @@ int main(int argc, char** argv)
                 if (live.trainingActive) {
                     live.trainingPaused = !live.trainingPaused;
                     live.trainingMessage = live.trainingPaused ? "Trening wstrzymany." : "Trening wznowiony.";
-                    if (!live.trainingPaused && live.trainingResting)
-                        live.lastRestTickMs = QDateTime::currentMSecsSinceEpoch();
+                    if (live.trainingResting) {
+                        const auto now = tui::RestCountdown::Clock::now();
+                        if (live.trainingPaused) live.restCountdown.pause(now);
+                        else live.restCountdown.resume(now);
+                    }
                     live.repetitionDetector.reset();
                 }
             }
@@ -1148,15 +1150,10 @@ int main(int argc, char** argv)
         {
             std::lock_guard<std::mutex> lock(live.mutex);
             if (live.trainingResting && !live.trainingPaused) {
-                const qint64 now = QDateTime::currentMSecsSinceEpoch();
-                const qint64 elapsedSeconds = (now - live.lastRestTickMs) / 1000;
-                if (elapsedSeconds > 0) {
-                    live.restRemaining = std::max(0, live.restRemaining - static_cast<int>(elapsedSeconds));
-                    live.lastRestTickMs += elapsedSeconds * 1000;
-                    if (live.restRemaining == 0) {
-                        live.trainingResting = false;
-                        live.trainingMessage = "Odpoczynek zakonczony - rozpoczyna sie kolejna seria.";
-                    }
+                live.restCountdown.update(tui::RestCountdown::Clock::now());
+                if (live.restCountdown.remainingSeconds() == 0) {
+                    live.trainingResting = false;
+                    live.trainingMessage = "Odpoczynek zakonczony - rozpoczyna sie kolejna seria.";
                 }
             }
         }
