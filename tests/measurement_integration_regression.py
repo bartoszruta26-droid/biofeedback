@@ -172,3 +172,8 @@ anonymous = tui[tui.index("case 'a':"):tui.index("case 'r':")]
 assert anonymous.index("live.sessionNeedsSave") < anonymous.index("live.selectedPatientId.clear();")
 assert "clearPatientPresentation(live);" in anonymous
 assert "selectedPatientIndex = -1;" in anonymous
+
+# Re-enumeration cannot silently switch the selected sensor to another path.
+assert "const auto previousPort = selectedPort < ports.size() ? ports[selectedPort]" in tui
+assert "selectedPort = found == ports.end() ? ports.size()" in tui
+assert "!serial.isConnected() && selectedPort < ports.size()" in tui

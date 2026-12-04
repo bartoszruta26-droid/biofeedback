@@ -672,7 +672,8 @@ void drawModule(tui::Screen screen,
             drawText(10, x + 2, "Nie znaleziono dostepnych portow.");
         } else {
             const auto first = tui::TuiModel::visibleWindowStart(ports.size(),
-                                        static_cast<std::size_t>(availableRows), selectedPort);
+                                        static_cast<std::size_t>(availableRows),
+                                        selectedPort < ports.size() ? selectedPort : 0);
             for (std::size_t i = first; i < ports.size() && i - first < static_cast<std::size_t>(availableRows); ++i) {
                 const int y = 10 + static_cast<int>(i - first);
                 if (i == selectedPort) attron(A_REVERSE | A_BOLD);
@@ -682,7 +683,8 @@ void drawModule(tui::Screen screen,
         }
         const std::string state = serial.isConnected()
             ? std::string("Polaczono: ") + serial.getPortName()
-            : "Stan: rozlaczono";
+            : selectedPort >= ports.size() ? "Stan: rozlaczono; wybierz port."
+                                          : "Stan: rozlaczono";
         drawText(LINES - 6, x + 2, state);
         {
             std::lock_guard<std::mutex> lock(live.mutex);
@@ -984,8 +986,9 @@ int main(int argc, char** argv)
                 const auto nextId = patientIds.at(selectedPatientIndex);
                 if (nextId != live.selectedPatientId) clearPatientPresentation(live);
                 live.selectedPatientId = nextId;
-            } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && selectedPort + 1 < ports.size()) {
-                ++selectedPort;
+            } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && !ports.empty()) {
+                if (selectedPort >= ports.size()) selectedPort = 0;
+                else if (selectedPort + 1 < ports.size()) ++selectedPort;
             }
             break;
         case 'a':
@@ -1003,8 +1006,12 @@ int main(int argc, char** argv)
         case 'r':
         case 'R':
             if (active == static_cast<std::size_t>(tui::Screen::Devices)) {
+                const auto previousPort = selectedPort < ports.size() ? ports[selectedPort] : std::string{};
                 ports = scanSerialPortCandidates();
-                selectedPort = std::min(selectedPort, ports.empty() ? std::size_t(0) : ports.size() - 1);
+                const auto found = std::find(ports.begin(), ports.end(), previousPort);
+                // Do not silently select a different sensor when device enumeration changes.
+                selectedPort = found == ports.end() ? ports.size()
+                    : static_cast<std::size_t>(found - ports.begin());
             } else if (active == static_cast<std::size_t>(tui::Screen::Patients)) {
                 const bool connected = serial.isConnected();
                 {
