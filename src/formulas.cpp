@@ -70,6 +70,8 @@ const char* BiomechanicalParams::parameterDefinition(std::size_t index) noexcept
         case 1: return "Średnia ważona czasem dla poprawnych sąsiednich próbek; przy braku odcinka średnia próbek.";
         case 4: return "Średnia arytmetyczna średnich poszczególnych powtórzeń.";
         case 40: return "Średnia średnich serii ważona liczbą powtórzeń, a nie czasem trwania.";
+        case 52: return "Ocena stabilności postawy wymaga dodatkowego czujnika; przebieg siły nie jest pomiarem postawy.";
+        case 54: return "Niewalidowany klinicznie wskaźnik heurystyczny siły i czasu; nie jest prawdopodobieństwem urazu.";
         default: return "";
     }
 }

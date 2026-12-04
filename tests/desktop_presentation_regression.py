@@ -292,4 +292,10 @@ for definition in (
 ):
     assert definition in measurement
 assert 'Wprowadź zmierzoną sztywność układu sprężystego' in measurement
+# BF-062/063: force-only heuristic is not a validated injury probability,
+# and unsupported postural stability must not be presented as a measurement.
+assert 'root["injuryRiskIndicatorInterpretation"] = QStringLiteral("unvalidated_force_time_heuristic")' in measurement
+assert 'root["posturalStabilityInterpretation"] = QStringLiteral("requires_additional_sensor")' in measurement
+assert 'if (result && status == ParameterAvailability::Available)' in measurement
+assert 'case ParameterAvailability::RequiresAdditionalSensor:' in measurement
 print("desktop_presentation_regression: PASS")

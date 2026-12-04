@@ -69,6 +69,11 @@ int main()
         SensorSample(0, 0), SensorSample(100, 10), SensorSample(200, 20)};
     assert(near(formulas.calculatePSE(oneDerivative), 0.0));
 
+    // BF-062/063: definitions explicitly distinguish the nonclinical proxy
+    // and the requirement for an independent posture sensor.
+    assert(std::string(BiomechanicalParams::parameterDefinition(54)).find("heurystyczny") != std::string::npos);
+    assert(std::string(BiomechanicalParams::parameterDefinition(52)).find("dodatkowego czujnika") != std::string::npos);
+
     // BF-047: reject malformed entropy inputs before allocation/indexing.
     // Constant data intentionally exercises the old early-return path safely.
     const auto rejectsEntropy = [](const std::vector<double>& values, int bins) {
