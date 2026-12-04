@@ -26,6 +26,8 @@ struct SessionEvidence {
 };
 
 struct ProgressionPolicy {
+    // Configured review limit, not a universal clinical threshold.
+    // Above-limit baseline evidence blocks a progression suggestion.
     int maximumPermittedPain{3};
     double minimumCompletedDoseRatio{0.8};
     int minimumQualifyingSessions{2};
@@ -43,14 +45,15 @@ public:
     static ProgressionAssessment evaluate(const SessionEvidence& latest,
                                           int consecutiveQualifyingSessions,
                                           const ProgressionPolicy& policy) {
-        if (!validPolicy(policy) || consecutiveQualifyingSessions < 0)
-            return {ProgressionDecision::NotEvaluable, "INVALID_POLICY_OR_HISTORY", true};
-
+        // Explicit safety flags take precedence over malformed policy/history.
         if (latest.redFlag || latest.adverseEvent || latest.postOperativeRestrictionConflict)
             return {ProgressionDecision::Review,
                     latest.redFlag ? "RED_FLAG_REQUIRES_CLINICAL_REVIEW" :
                     latest.adverseEvent ? "ADVERSE_EVENT_REQUIRES_REVIEW" :
                     "POST_OPERATIVE_RESTRICTION_CONFLICT", true};
+
+        if (!validPolicy(policy) || consecutiveQualifyingSessions < 0)
+            return {ProgressionDecision::NotEvaluable, "INVALID_POLICY_OR_HISTORY", true};
 
         if (latest.painBefore < -1 || latest.painAfter < -1 ||
             latest.painAt24Hours < -1 || latest.painBefore > 10 ||
@@ -63,13 +66,16 @@ public:
             latest.completedDoseRatio > 1.0)
             return {ProgressionDecision::NotEvaluable, "INCOMPLETE_SESSION_EVIDENCE", true};
 
-        if (!latest.movementQualityAcceptable)
-            return {ProgressionDecision::Hold, "MOVEMENT_QUALITY_NOT_ACCEPTABLE", true};
-
         if (latest.painAfter > policy.maximumPermittedPain ||
             latest.painAt24Hours > policy.maximumPermittedPain ||
             latest.painAt24Hours > latest.painBefore)
             return {ProgressionDecision::RegressionReview, "SYMPTOM_RESPONSE_EXCEEDS_POLICY", true};
+
+        if (latest.painBefore > policy.maximumPermittedPain)
+            return {ProgressionDecision::Review, "BASELINE_PAIN_EXCEEDS_CONFIGURED_POLICY", true};
+
+        if (!latest.movementQualityAcceptable)
+            return {ProgressionDecision::Hold, "MOVEMENT_QUALITY_NOT_ACCEPTABLE", true};
 
         if (latest.completedDoseRatio < policy.minimumCompletedDoseRatio)
             return {ProgressionDecision::Hold, "PRESCRIBED_DOSE_NOT_TOLERATED", true};
@@ -77,7 +83,9 @@ public:
         if (policy.requireCalibratedMeasurement && !latest.calibratedMeasurementValid)
             return {ProgressionDecision::NotEvaluable, "VALID_CALIBRATED_MEASUREMENT_REQUIRED", true};
 
-        if (consecutiveQualifyingSessions + 1 < policy.minimumQualifyingSessions)
+        // validPolicy guarantees minimumQualifyingSessions >= 1. Subtract
+        // from that bound rather than overflowing an INT_MAX history count.
+        if (consecutiveQualifyingSessions < policy.minimumQualifyingSessions - 1)
             return {ProgressionDecision::Hold, "INSUFFICIENT_CONSECUTIVE_QUALIFYING_SESSIONS", true};
 
         return {ProgressionDecision::SuggestProgress,
