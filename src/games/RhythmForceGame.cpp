@@ -130,6 +130,7 @@ void RhythmForceGame::initialize()
     m_hasSensorSample = false;
     m_awaitingNeutral = true;
     m_pulseActive = false;
+    m_pulseNeedsRelease = false;
     m_roundCompleted = false;
     m_lastGrade = NoGrade;
     m_status = QStringLiteral("Oczekiwanie na neutralny sygnał tensometru");
@@ -151,6 +152,7 @@ bool RhythmForceGame::handleInput(double value)
     if (m_awaitingNeutral || !wasFresh) {
         m_pulseActive = false;
         m_pulseElapsed = 0.0;
+        m_pulseNeedsRelease = false;
         m_lastForce = force;
         if (force <= kRestThresholdPercent) {
             m_awaitingNeutral = false;
@@ -162,6 +164,11 @@ bool RhythmForceGame::handleInput(double value)
         return true;
     }
 
+    if (m_pulseNeedsRelease) {
+        if (force <= kRestThresholdPercent) m_pulseNeedsRelease = false;
+        m_lastForce = force;
+        return true;
+    }
     if (!m_pulseActive && force > kForceTriggerPercent) {
         m_pulseActive = true;
         m_pulseStartedAt = m_songTime;
@@ -339,8 +346,16 @@ void RhythmForceGame::update(double deltaTime)
         return;
 
     m_songTime += frameStep;
-    if (m_pulseActive)
+    if (m_pulseActive) {
         m_pulseElapsed += frameStep;
+        if (m_pulseElapsed > kMaximumPulseSeconds) {
+            // Reuse the existing invalid-duration rule, then require release
+            // before a new pulse. A held input cannot block chart expiry.
+            m_pulseNeedsRelease = true;
+            finishPulse();
+            if (!isRunning()) return;
+        }
+    }
 
     while (m_nextBeatIndex <= kRoundBeats &&
            m_songTime > beatTimeSeconds(m_nextBeatIndex) + timingWindowSeconds()) {

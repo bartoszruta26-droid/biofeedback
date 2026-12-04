@@ -1862,6 +1862,18 @@ int main(int argc, char **argv)
     REQUIRE(rhythm->difficultyLevel() == 1);
     rhythm->stop();
 
+    // BF-144: a sustained pulse expires using the existing duration limit.
+    games::RhythmForceGame longRhythm;
+    longRhythm.resize(640,480); longRhythm.start();
+    games::RhythmForceGameTestAccess::beginPulse(longRhythm,1.0,70.0);
+    for(int i=0;i<9;++i){longRhythm.handleSensorInput(70.0);games::RhythmForceGameTestAccess::advance(longRhythm,0.1);}
+    REQUIRE(!longRhythm.pulseActive());
+    REQUIRE(longRhythm.nextBeatNumber()>1 && longRhythm.missCount()>=1);
+    longRhythm.handleSensorInput(70.0);
+    REQUIRE(!longRhythm.pulseActive());
+    longRhythm.handleSensorInput(0.0);longRhythm.handleSensorInput(70.0);
+    REQUIRE(longRhythm.pulseActive());longRhythm.stop();
+
     // Signal loss cancels an in-progress pulse and freezes the chart. A high
     // reconnecting sample is ignored until a neutral sample rearms the input.
     std::unique_ptr<games::RhythmForceGame> rhythmSafety(new games::RhythmForceGame);

@@ -97,6 +97,7 @@ private:
     bool m_hasSensorSample;
     bool m_awaitingNeutral;
     bool m_pulseActive;
+    bool m_pulseNeedsRelease{false};
     bool m_roundCompleted;
     HitGrade m_lastGrade;
     QString m_status;
