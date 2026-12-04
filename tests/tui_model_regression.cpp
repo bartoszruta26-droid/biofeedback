@@ -1,6 +1,7 @@
 #include "tui/TuiModel.hpp"
 #include "tui/RestCountdown.hpp"
 #include "tui/LiveForcePresentation.hpp"
+#include "tui/SingleLineText.hpp"
 #include <limits>
 #include <cstdlib>
 #include <iostream>
@@ -28,6 +29,9 @@ int main() {
         expect(TuiModel::visibleWindowStart(12, 4, 7) == 4, "selected row remains visible");
         expect(TuiModel::visibleWindowStart(12, 4, 99) == 8, "clamp invalid selection");
         expect(TuiModel::visibleWindowStart(12, 0, 7) == 0, "zero capacity");
+        expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
+        expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
+        expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
         using namespace std::chrono_literals;
         tui::RestCountdown rest;
         const auto origin = tui::RestCountdown::TimePoint{};

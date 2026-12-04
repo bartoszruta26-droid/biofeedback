@@ -1,6 +1,7 @@
 #include "tui/TuiModel.hpp"
 #include "tui/RestCountdown.hpp"
 #include "tui/LiveForcePresentation.hpp"
+#include "tui/SingleLineText.hpp"
 #include "core/Version.hpp"
 #include "tui/MeasurementArchiveBuffer.hpp"
 #include "sensor/SerialCommunication.hpp"
@@ -457,7 +458,10 @@ void drawText(int y, int x, const std::string& value, int maxWidth = -1)
 {
     if (y < 0 || y >= LINES || x < 0 || x >= COLS) return;
     const int available = maxWidth < 0 ? COLS - x : std::min(maxWidth, COLS - x);
-    if (available > 0) mvaddnstr(y, x, value.c_str(), available);
+    if (available > 0) {
+        const auto safe = tui::singleLineText(value);
+        mvaddnstr(y, x, safe.c_str(), available);
+    }
 }
 
 void drawPanel(int y, int x, int height, int width, const char* title)
