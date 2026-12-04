@@ -50,6 +50,7 @@ constexpr int MaximumPlanExercises = 256;
 constexpr double MaximumRestMs = MaximumRestSeconds * 1000.0;
 // Software display freshness policy, not a clinically validated limit.
 constexpr std::uint64_t MaximumLiveForceAgeNs = 250000000ULL;
+constexpr std::uint64_t TraceWindowNs = 7500000000ULL;
 std::uint64_t monotonicNowNs() {
     return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -136,15 +137,26 @@ void TrainingProgressWidget::setTargetForce(double force)
     update();
 }
 
-void TrainingProgressWidget::setCurrentForce(double force)
+double TrainingProgressWidget::traceTimeFraction(std::uint64_t pointNs, std::uint64_t latestNs) noexcept
 {
-    if (!std::isfinite(force))
-        return;
+    if (pointNs >= latestNs) return 1.0;
+    return std::max(0.0, 1.0 - static_cast<double>(latestNs - pointNs) /
+                                      static_cast<double>(TraceWindowNs));
+}
+
+void TrainingProgressWidget::setCurrentForce(double force, std::uint64_t ingressNs)
+{
+    if (!std::isfinite(force) || force < 0.0 || ingressNs == 0) return;
+    if (!m_forceHistory.empty() && ingressNs < m_forceHistory.back().ingressNs) return;
     m_currentForce = force;
     m_forceAvailable = true;
-    constexpr std::size_t MaximumTraceSamples = 600; // 7.5 s at 80 SPS
-    m_forceHistory.push_back(force);
-    while (m_forceHistory.size() > MaximumTraceSamples)
+    constexpr std::size_t MaximumTraceSamples = 600;
+    if (!m_forceHistory.empty() && ingressNs == m_forceHistory.back().ingressNs)
+        m_forceHistory.back().force = force;
+    else
+        m_forceHistory.push_back({force, ingressNs});
+    while (m_forceHistory.size() > MaximumTraceSamples ||
+           ingressNs - m_forceHistory.front().ingressNs > TraceWindowNs)
         m_forceHistory.pop_front();
     update();
 }
@@ -203,16 +215,16 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
     painter.drawText(repRect, Qt::AlignTop | Qt::AlignHCenter,
                     progressLabel(QStringLiteral("Powtórzenie"), m_currentRep, m_totalReps));
     
-    // Live force trace: bounded six-second window, updated on every sensor
-    // sample and painted at the display cadence with sub-pixel coordinates.
+    // Live force magnitude trace: bounded 7.5-second monotonic ingress window.
+    // Coalesced GUI observations retain their actual host arrival times.
     const int barHeight = 20;
     const int barY = height() - barHeight - margin;
     const int barWidth = width() - 2 * margin;
     const QRectF traceRect(margin, 42, barWidth, qMax(8, barY - 50));
     if (m_forceHistory.size() >= 2 && traceRect.width() > 1.0 && traceRect.height() > 1.0) {
         double scaleMax = qMax(1.0, m_targetForce * 1.2);
-        for (double value : m_forceHistory)
-            scaleMax = qMax(scaleMax, value * 1.05);
+        for (const auto& point : m_forceHistory)
+            scaleMax = qMax(scaleMax, point.force * 1.05);
 
         painter.save();
         painter.setClipRect(traceRect);
@@ -224,12 +236,12 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
 
         QVector<QPointF> tracePoints;
         tracePoints.reserve(static_cast<int>(m_forceHistory.size()));
-        const double denominator = static_cast<double>(m_forceHistory.size() - 1);
-        for (std::size_t index = 0; index < m_forceHistory.size(); ++index) {
+        const auto latestNs = m_forceHistory.back().ingressNs;
+        for (const auto& point : m_forceHistory) {
             const qreal x = traceRect.left() +
-                traceRect.width() * static_cast<double>(index) / denominator;
+                traceRect.width() * traceTimeFraction(point.ingressNs, latestNs);
             const qreal y = traceRect.bottom() -
-                qBound(0.0, m_forceHistory[index] / scaleMax, 1.0) * traceRect.height();
+                qBound(0.0, point.force / scaleMax, 1.0) * traceRect.height();
             tracePoints.append(QPointF(x, y));
         }
 
@@ -238,6 +250,13 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
         for (int index = 0; index + 1 < tracePoints.size(); ++index) {
             const QPointF& p1 = tracePoints[index];
             const QPointF& p2 = tracePoints[index + 1];
+            // Do not interpolate across an interval already beyond the live
+            // signal freshness bound. Leave a visible gap instead.
+            if (m_forceHistory[index + 1].ingressNs - m_forceHistory[index].ingressNs
+                >= MaximumLiveForceAgeNs) {
+                trace.moveTo(p2);
+                continue;
+            }
             const QPointF& p0 = tracePoints[qMax(0, index - 1)];
             const QPointF& p3 = tracePoints[qMin(index + 2, tracePoints.size() - 1)];
             const qreal lowY = qMin(p1.y(), p2.y());
@@ -246,6 +265,8 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
             QPointF control2 = p2 - (p3 - p1) / 6.0;
             control1.setY(qBound(lowY, control1.y(), highY));
             control2.setY(qBound(lowY, control2.y(), highY));
+            control1.setX(qBound(p1.x(), control1.x(), p2.x()));
+            control2.setX(qBound(control1.x(), control2.x(), p2.x()));
             trace.cubicTo(control1, control2, p2);
         }
         painter.setBrush(Qt::NoBrush);
@@ -253,6 +274,12 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
                             Qt::RoundCap, Qt::RoundJoin));
         painter.drawPath(trace);
         painter.restore();
+        painter.setPen(QColor(160, 175, 190));
+        painter.setFont(QFont("Arial", 8));
+        painter.drawText(traceRect.adjusted(3, 0, -3, -2),
+                         Qt::AlignBottom | Qt::AlignLeft, tr("−7,5 s"));
+        painter.drawText(traceRect.adjusted(3, 0, -3, -2),
+                         Qt::AlignBottom | Qt::AlignRight, tr("0 s (odbiór)"));
     }
 
     // Pasek siły
@@ -641,6 +668,7 @@ void TrainingTab::setupUI()
     forceLayout->addWidget(new QLabel("Aktualna siła:", this));
     
     m_lblCurrentForce = new QLabel(QStringLiteral("—"), this);
+    m_lblCurrentForce->setToolTip(tr("Moduł siły [N]. Siła ze znakiem zależy od kalibracji i polaryzacji czujnika."));
     m_lblCurrentForce->setFont(QFont("Arial", 8, QFont::Bold));
     forceLayout->addWidget(m_lblCurrentForce);
     
@@ -1280,6 +1308,7 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         {QStringLiteral("training_queue_dropped_samples"),
             QString::number(static_cast<qulonglong>(trainingQueueLossCount()))},
         {QStringLiteral("training_queue_loss_known"), m_sessionQueueLossKnown},
+        {QStringLiteral("force_quantity"), QStringLiteral("force_magnitude_n")},
         {QStringLiteral("source_client"), QStringLiteral("desktop")}
     };
 }
@@ -1605,6 +1634,8 @@ void TrainingTab::invalidateLiveForce()
     m_lastForceSampleNs = 0;
     m_pendingUiSamples = 0;
     m_currentForce = 0.0; // internal placeholder only; never presented as a measurement
+    m_currentSignedForceN = 0.0;
+    m_lblCurrentForce->setToolTip(tr("Moduł siły [N] — brak aktualnego pomiaru."));
     m_progressWidget->clearForceHistory();
     m_lblCurrentForce->setText(QStringLiteral("—"));
     m_forceBar->setValue(0);
@@ -1651,7 +1682,9 @@ void TrainingTab::refreshLiveUi()
 
     // A GUI frame consumes the newest state only. The repetition detector
     // still receives every acquired sample in onMeasurementSample().
-    m_progressWidget->setCurrentForce(force);
+    m_progressWidget->setCurrentForce(force, m_lastForceSampleNs);
+    m_lblCurrentForce->setToolTip(tr("Moduł siły [N]. Siła ze znakiem: %1 N. "
+        "Kierunek zależy od kalibracji i polaryzacji czujnika.").arg(m_currentSignedForceN, 0, 'f', 2));
     m_lblCurrentForce->setText(QString("%1 N").arg(force, 0, 'f', 2));
     const int barValue = targetForce > 0.0
         ? static_cast<int>(qBound(0.0, (force / targetForce) * 100.0, 100.0)) : 0;
@@ -1731,6 +1764,7 @@ void TrainingTab::onMeasurementSample(
     // Preserve every sample for analysis; coalesce only presentation and
     // game-control work onto a 60 Hz newest-value refresh.
     m_currentForce = force;
+    m_currentSignedForceN = sample.value;
     m_lastForceSampleNs = sample.ingestMonotonicNs;
     if (m_pendingUiSamples < std::numeric_limits<quint64>::max())
         ++m_pendingUiSamples;
@@ -2109,6 +2143,7 @@ QJsonObject TrainingTab::buildExecutionCheckpoint() const
     state.insert("training_queue_dropped_samples",
                  QString::number(static_cast<qulonglong>(trainingQueueLossCount())));
     state.insert("training_queue_loss_known", m_sessionQueueLossKnown);
+    state.insert("force_quantity", QStringLiteral("force_magnitude_n"));
     state.insert("state", static_cast<int>(m_stateMachine.state()));
     state.insert("resume_state", static_cast<int>(m_stateMachine.resumeState()));
     state.insert("current_exercise_index", m_currentExerciseIndex);
@@ -2199,6 +2234,9 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     // Legacy checkpoints lack this diagnostic. Never infer zero historical loss.
     std::uint64_t stagedQueueLoss = 0;
     bool stagedQueueLossKnown = false;
+    const auto quantity = checkpoint.value("force_quantity");
+    if (!quantity.isUndefined() && quantity.toString() != QStringLiteral("force_magnitude_n"))
+        return reject(QStringLiteral("force-quantity"));
     const auto lossValue = checkpoint.value("training_queue_dropped_samples");
     const auto knownValue = checkpoint.value("training_queue_loss_known");
     if (!lossValue.isUndefined() || !knownValue.isUndefined()) {

@@ -22,6 +22,7 @@
 #include <QSpinBox>
 #include <QTextEdit>
 #include <memory>
+#include <cstdint>
 #include <deque>
 #include <mutex>
 #include <vector>
@@ -49,7 +50,7 @@ public:
     void setCurrentSeries(int current, int total);
     void setCurrentRep(int current, int total);
     void setTargetForce(double force);
-    void setCurrentForce(double force);
+    void setCurrentForce(double force, std::uint64_t ingressNs);
     void clearForceHistory();
     void setSessionTime(int seconds);
     
@@ -66,7 +67,10 @@ private:
     double m_targetForce;
     double m_currentForce;
     bool m_forceAvailable{false};
-    std::deque<double> m_forceHistory;
+    struct ForceTracePoint { double force; std::uint64_t ingressNs; };
+    std::deque<ForceTracePoint> m_forceHistory;
+    static double traceTimeFraction(std::uint64_t pointNs, std::uint64_t latestNs) noexcept;
+    friend class TrainingTabProcessRestartRegression;
     int m_sessionTime;
     
     static QColor getForceColorStatic(double current, double target);
@@ -376,6 +380,7 @@ private:
     std::vector<biofeedback::training::RepetitionRecord> m_currentSeriesRepetitions;
 
     double m_currentForce;
+    double m_currentSignedForceN{0.0};
     double m_peakForceInRep;
     
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;

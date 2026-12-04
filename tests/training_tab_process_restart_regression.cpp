@@ -470,6 +470,30 @@ private:
         training.refreshLiveUi();
         assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
         assert(training.m_forceBar->value() == 50);
+        // BF-080/081: unequal time steps are represented at unequal x steps;
+        // the signed force is retained as a live diagnostic, not used as magnitude.
+        TrainingProgressWidget trace;
+        trace.setCurrentForce(10.0, 1000000000ULL);
+        trace.setCurrentForce(20.0, 1100000000ULL);
+        trace.setCurrentForce(30.0, 1400000000ULL);
+        assert(trace.m_forceHistory.size() == 3);
+        const auto x0 = trace.traceTimeFraction(1000000000ULL, 1400000000ULL);
+        const auto x1 = trace.traceTimeFraction(1100000000ULL, 1400000000ULL);
+        assert(std::abs((1.0 - x1) / (x1 - x0) - 3.0) < 1e-8);
+        trace.setCurrentForce(40.0, 1400000000ULL);
+        assert(trace.m_forceHistory.size() == 3 && trace.m_forceHistory.back().force == 40.0);
+        trace.setCurrentForce(99.0, 1300000000ULL);
+        assert(trace.m_forceHistory.back().force == 40.0);
+        trace.setCurrentForce(5.0, 10000000000ULL);
+        assert(trace.m_forceHistory.size() == 1);
+        input.deviceTimestampMs += 100;
+        input.value = -25.0;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
+        assert(training.m_lblCurrentForce->toolTip().contains(QStringLiteral("-25.00 N")));
+        assert(training.buildExecutionCheckpoint().value("force_quantity").toString() ==
+               QStringLiteral("force_magnitude_n"));
 
         // BF-074: a saturated bar must distinguish above-target force from
         // exact target attainment. A training target is not a safety limit.

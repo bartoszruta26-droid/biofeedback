@@ -180,6 +180,9 @@ public:
     std::string portName;
     int watchdogTimeoutMs = WATCHDOG_DEFAULT_TIMEOUT_MS;
     std::chrono::steady_clock::time_point lastActivityTime;
+    std::chrono::steady_clock::time_point lastValidFrameTime;
+    bool hasValidFrameTimestamp{false};
+    std::uint32_t lastValidFrameTimestamp{0};
     double zeroOffset = 0.0;
     double scaleFactor = 1.0;
     bool isCalibrated = false;
@@ -214,6 +217,22 @@ public:
     void markActivity() {
         std::lock_guard<std::mutex> lock(watchdogMutex);
         lastActivityTime = std::chrono::steady_clock::now();
+    }
+    void resetFrameFreshness() {
+        std::lock_guard<std::mutex> lock(watchdogMutex);
+        hasValidFrameTimestamp = false;
+        lastValidFrameTimestamp = 0;
+    }
+    void markValidFrame(std::uint32_t timestamp) {
+        std::lock_guard<std::mutex> lock(watchdogMutex);
+        if (!isConnected.load(std::memory_order_acquire)) return;
+        const std::uint32_t delta = timestamp - lastValidFrameTimestamp;
+        // A duplicate, backwards frame or ambiguous half-range jump is not
+        // new evidence of an advancing acquisition clock. Reconnect resets it.
+        if (hasValidFrameTimestamp && (delta == 0 || delta >= 0x80000000u)) return;
+        hasValidFrameTimestamp = true;
+        lastValidFrameTimestamp = timestamp;
+        lastValidFrameTime = std::chrono::steady_clock::now();
     }
     void setLastError(std::string error) {
         std::lock_guard<std::mutex> lock(errorMutex);
@@ -403,6 +422,7 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
             if (m_impl->portHandle >= 0) close(static_cast<int>(m_impl->portHandle));
 #endif
             m_impl->isConnected.store(false, std::memory_order_release);
+            m_impl->resetFrameFreshness();
             m_impl->portHandle = -1;
             { std::lock_guard<std::mutex> stateLock(m_impl->stateMutex); m_impl->portName.clear(); }
         }
@@ -527,6 +547,7 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
                 m_impl->portName = portName;
                 m_impl->baudRate = baudRate;
             }
+            m_impl->resetFrameFreshness();
             m_impl->isConnected.store(true, std::memory_order_release);
         }
         m_impl->markActivity();
@@ -586,6 +607,7 @@ void SerialCommunication::disconnect() {
         if (m_impl->portHandle >= 0) close(static_cast<int>(m_impl->portHandle));
 #endif
         m_impl->isConnected.store(false, std::memory_order_release);
+            m_impl->resetFrameFreshness();
         m_impl->portHandle = -1;
         { std::lock_guard<std::mutex> stateLock(m_impl->stateMutex); m_impl->portName.clear(); }
     }
@@ -810,8 +832,12 @@ ArduinoInfo SerialCommunication::identifyArduino(int timeout) {
 }
 
 bool SerialCommunication::autoConnect(int maxAttempts) {
+    if (maxAttempts <= 0) {
+        m_impl->setLastError("Automatic connection requires a positive attempt count");
+        return false;
+    }
     int attempt = 0;
-    while (maxAttempts <= 0 || attempt < maxAttempts) {
+    while (attempt < maxAttempts) {
         for (const auto& p : scanAvailablePorts()) {
             std::cout << "[SerialComm] Trying " << p << std::endl;
             if (connect(p, protocol::DefaultBaudRate)) {
@@ -824,8 +850,10 @@ bool SerialCommunication::autoConnect(int maxAttempts) {
             }
         }
         attempt++;
-        std::cout << "[SerialComm] Arduino not found. Retry " << attempt << std::endl;
-        std::this_thread::sleep_for(std::chrono::seconds(2));
+        if (attempt < maxAttempts) {
+            std::cout << "[SerialComm] Arduino not found. Retry " << attempt << std::endl;
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+        }
     }
     std::cerr << "[SerialComm] ERROR: Arduino not found after " << maxAttempts << " attempts." << std::endl;
     return false;
@@ -883,6 +911,7 @@ std::vector<SensorData> SerialCommunication::readDataBatch(int timeout) {
             sample.crc = frame->crc;
             sample.isValid = true;
             sample.hasFrame = true;
+            m_impl->markValidFrame(sample.timestamp);
             samples.push_back(sample);
         }
 
@@ -969,6 +998,8 @@ std::vector<SensorData> SerialCommunication::readDataBatch(int timeout) {
             fallback.hasCalibratedValue = calibrationConfirmed;
         }
         if (samples.empty()) {
+            if (fallback.isValid && fallback.hasTimestamp && fieldsValid && calibrationSeen)
+                m_impl->markValidFrame(fallback.timestamp);
             samples.push_back(fallback);
         } else if (fallback.isValid && fallback.hasTimestamp && fieldsValid) {
             SensorData* matched = nullptr;
@@ -1135,6 +1166,7 @@ void SerialCommunication::startAsyncReading() {
                         sample.crc = frame->crc;
                         sample.isValid = true;
                         sample.hasFrame = true;
+                        m_impl->markValidFrame(sample.timestamp);
                         notifyDataCallbacks(sample);
                     }
                 } else if (bytesRead < 0) {
@@ -1192,6 +1224,14 @@ int SerialCommunication::getTimeSinceLastActivity() const {
     std::lock_guard<std::mutex> lock(m_impl->watchdogMutex);
     return static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - m_impl->lastActivityTime).count());
+}
+int SerialCommunication::getTimeSinceLastValidFrame() const {
+    std::lock_guard<std::mutex> lock(m_impl->watchdogMutex);
+    if (!m_impl->hasValidFrameTimestamp ||
+        !m_impl->isConnected.load(std::memory_order_acquire)) return -1;
+    const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - m_impl->lastValidFrameTime).count();
+    return static_cast<int>(std::min<std::int64_t>(age, std::numeric_limits<int>::max()));
 }
 double SerialCommunication::tare(int samples) {
     (void)samples;

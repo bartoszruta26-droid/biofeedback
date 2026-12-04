@@ -44,3 +44,13 @@ if 'sendCommandWithTimeout("ID", true, timeout)' not in source:
     raise SystemExit("Identification must forward the requested response timeout")
 
 print("Serial command validation and bounded I/O policy passed.")
+
+# BF-070: nonpositive attempts must be rejected before scanning any port.
+auto_connect = source[source.index("bool SerialCommunication::autoConnect("):
+                      source.index("ArduinoInfo SerialCommunication::getArduinoInfo(")]
+guard = auto_connect.find("if (maxAttempts <= 0)")
+scan = auto_connect.find("scanAvailablePorts()")
+if guard < 0 or scan < 0 or guard >= scan or "while (maxAttempts <= 0 ||" in auto_connect:
+    raise SystemExit("BF-070: automatic port discovery must require a finite positive attempt count")
+if "if (attempt < maxAttempts)" not in auto_connect:
+    raise SystemExit("BF-070: no retry sleep after final failed attempt")

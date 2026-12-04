@@ -74,6 +74,16 @@ bool readBytes(int fd, std::vector<uint8_t>& bytes, std::size_t expected, int ti
 } // namespace
 
 int main() {
+    // BF-070: invalid budgets must return without enumerating physical ports.
+    {
+        sensor::SerialCommunication transport;
+        const auto started = std::chrono::steady_clock::now();
+        if (transport.autoConnect(0) || transport.autoConnect(-1) ||
+            std::chrono::steady_clock::now() - started > std::chrono::milliseconds(500)) {
+            std::cerr << "BF-070: invalid auto-connect budget not rejected promptly\n";
+            return 1;
+        }
+    }
     // BF-035: HX711 calibratedValue is grams, regardless of requested unit.
     {
         sensor::SerialCommunication transport;
@@ -470,6 +480,49 @@ int main() {
         device.join();
         return batch;
     };
+    // BF-066: a fresh connection has no advancing observation, and writes,
+    // malformed data, duplicate timestamps, and backwards timestamps cannot
+    // refresh the independent valid-frame diagnostic.
+    serial.disconnect();
+    if (!serial.connect(slaveName, 115200) || serial.getTimeSinceLastValidFrame() != -1) {
+        std::cerr << "BF-066: frame age not reset on reconnect\n";
+        serial.disconnect(); ::close(master); return 1;
+    }
+    const auto readTimestamp = [&](std::uint32_t ts) {
+        auto bytes = binaryFrame(ts, 100);
+        const std::string marker = "[DATA_SENT]\r\n";
+        bytes.insert(bytes.end(), marker.begin(), marker.end());
+        return readResponse(bytes);
+    };
+    (void)readTimestamp(0);
+    if (serial.getTimeSinceLastValidFrame() < 0 || serial.getTimeSinceLastValidFrame() > 200) {
+        std::cerr << "BF-066: explicit zero timestamp not observed\n";
+        serial.disconnect(); ::close(master); return 1;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    (void)readTimestamp(0);
+    serial.resetWatchdog();
+    if (serial.getTimeSinceLastValidFrame() < 60) {
+        std::cerr << "BF-066: duplicate or transport watchdog reset refreshed frame age\n";
+        serial.disconnect(); ::close(master); return 1;
+    }
+    (void)readTimestamp(12);
+    if (serial.getTimeSinceLastValidFrame() > 200) {
+        std::cerr << "BF-066: advancing observation did not refresh age\n";
+        serial.disconnect(); ::close(master); return 1;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    (void)readTimestamp(0);
+    if (serial.getTimeSinceLastValidFrame() < 60) {
+        std::cerr << "BF-066: backwards timestamp refreshed frame age\n";
+        serial.disconnect(); ::close(master); return 1;
+    }
+    (void)readResponse({0x11, 0x22, 0x33});
+    if (serial.getTimeSinceLastValidFrame() < 300) {
+        std::cerr << "BF-066: malformed bytes refreshed frame age\n";
+        serial.disconnect(); ::close(master); return 1;
+    }
+
     const auto readMixed = [&](const std::string& text) {
         auto bytes = binaryFrame(1000, 100);
         const auto second = binaryFrame(1012, 200);

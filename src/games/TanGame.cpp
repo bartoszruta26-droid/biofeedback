@@ -86,6 +86,7 @@ void TanGame::initialize()
     m_isHit = false;
     m_nearAsymptote = false;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_scoreFraction = 0.0;
     m_trackingSeconds = 0.0;
     m_combo = 0;
@@ -139,6 +140,7 @@ void TanGame::setForceCalibration(double minimum, double maximum)
     m_calibrationMaximum = maximum;
     m_currentForce = 0.0;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_trackingSeconds = 0.0;
     m_combo = 0;
     m_feedbackText = QStringLiteral("Kalibracja zmieniona — oczekiwanie na nowy pomiar");
@@ -186,9 +188,15 @@ void TanGame::resizeEvent(QResizeEvent* event)
     QWidget::update();
 }
 
+bool TanGame::inputStale() const
+{
+    return !m_lastValidInputClock.isValid() ||
+        static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 > kSampleTimeoutSeconds;
+}
+
 void TanGame::updateAutomaticDifficulty(double deltaTime)
 {
-    if (!m_automaticDifficulty || m_inputAge > kSampleTimeoutSeconds)
+    if (!m_automaticDifficulty || inputStale())
         return;
     // The tracking window is accumulated once in update(), alongside hit time.
     (void)deltaTime;
@@ -231,6 +239,7 @@ bool TanGame::handleInput(double value)
     // can also be captured from raw force values for a dedicated sensor range.
     m_currentForce = qBound(0.0, (value - m_calibrationMinimum) / span, 1.0);
     m_inputAge = 0.0;
+    m_lastValidInputClock.start();
     return true;
 }
 
@@ -259,7 +268,8 @@ void TanGame::update(double deltaTime)
     updateSpatialFrequency();
     m_phase = std::remainder(
         m_phase - m_scrollSpeed * m_frequency * dt, 2.0 * kPi);
-    m_inputAge += dt;
+    m_inputAge = m_lastValidInputClock.isValid()
+        ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;
 
     const double h = static_cast<double>(height());
@@ -271,7 +281,7 @@ void TanGame::update(double deltaTime)
     const double alpha = 1.0 - std::exp(-dt / kCursorTimeConstantSeconds);
     m_cursorY += (desiredY - m_cursorY) * alpha;
 
-    if (m_inputAge > kSampleTimeoutSeconds) {
+    if (inputStale()) {
         m_isHit = false;
         m_trackingSeconds = 0.0;
         m_combo = 0;
@@ -383,7 +393,7 @@ void TanGame::render(QPainter& painter)
     painter.drawLine(QPointF(gateX - 22, m_targetY + m_tolerance),
                      QPointF(gateX + 22, m_targetY + m_tolerance));
 
-    const bool stale = m_inputAge > kSampleTimeoutSeconds;
+    const bool stale = inputStale();
     const QColor cursorColor = stale ? QColor(145, 155, 170)
         : (m_nearAsymptote ? QColor(255, 190, 85)
                            : (m_isHit ? QColor(75, 235, 155) : QColor(75, 205, 245)));

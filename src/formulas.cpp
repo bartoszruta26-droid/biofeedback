@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <numeric>
 #include <stdexcept>
+#include <limits>
 
 // ============================================================================
 // BiomechanicalParams - Implementacja
@@ -808,11 +809,46 @@ double Formulas::calculateLPT(double currentCTS, double previousCTS) {
     return ((currentCTS - previousCTS) / previousCTS) * 100.0;
 }
 
+namespace {
+// Redundant metadata must agree with the trace, within numeric round-trip
+// tolerance. An equal-height plateau may have several legitimate peak times.
+bool repetitionMetadataMatchesTrace(const RepetitionData& rep) {
+    const auto duration = rep.endTime - rep.startTime;
+    if (duration == 0 || duration >= 0x80000000u ||
+        rep.peakTime - rep.startTime > duration ||
+        !std::isfinite(rep.startForce) || !std::isfinite(rep.peakForce) ||
+        !std::isfinite(rep.endForce))
+        return false;
+    const auto equalForce = [](double a, double b) {
+        return std::abs(a - b) <= 1e-9 * std::max({1.0, std::abs(a), std::abs(b)});
+    };
+    bool startMatches = false, peakMatches = false, endMatches = false;
+    double maximum = -std::numeric_limits<double>::infinity();
+    for (const auto& sample : rep.samples) {
+        if (!sample.isValid || !std::isfinite(sample.force)) continue;
+        if (sample.timestamp - rep.startTime > duration) return false;
+        maximum = std::max(maximum, sample.force);
+        if (sample.timestamp == rep.startTime)
+            startMatches = equalForce(sample.force, rep.startForce);
+        if (sample.timestamp == rep.peakTime)
+            peakMatches = equalForce(sample.force, rep.peakForce);
+        if (sample.timestamp == rep.endTime)
+            endMatches = equalForce(sample.force, rep.endForce);
+    }
+    return startMatches && peakMatches && endMatches &&
+           std::isfinite(maximum) && equalForce(maximum, rep.peakForce);
+}
+} // namespace
+
 BiomechanicalParams Formulas::calculateRepParams(const RepetitionData& rep) {
     BiomechanicalParams params;
     
     std::vector<double> forces = extractForces(rep.samples);
     if (forces.size() < 3) return params;
+    if (!repetitionMetadataMatchesTrace(rep)) {
+        params.availability.fill(ParameterAvailability::InvalidInput);
+        return params;
+    }
     bool hasPreviousTimestamp = false;
     std::uint32_t previousTimestamp = 0;
     for (const auto& sample : rep.samples) {
@@ -957,7 +993,8 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
             hasPreviousTimestamp = true;
         }
         if (validSamples < 3 || durationMs == 0 || durationMs >= 0x80000000u ||
-            concentricMs > durationMs || eccentricMs > durationMs || !timestampsValid) {
+            concentricMs > durationMs || eccentricMs > durationMs || !timestampsValid ||
+            !repetitionMetadataMatchesTrace(rep)) {
             params.availability.fill(ParameterAvailability::InvalidInput);
             return params;
         }
@@ -1396,9 +1433,20 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
             [](const BiomechanicalParams& p) {
                 return p.availabilityAt(22) == ParameterAvailability::Available;
             });
-        if (allPowerAvailable && result.FI_inter > 0.0) {
-            result.TAI = calculateTAI(setPowers[2], setPowers[0], result.FI_inter);
-            result.setAvailability(55, ParameterAvailability::Available);
+        // TAI uses the first and third series in both its numerator and
+        // fatigue term. FI_inter remains the first-to-last session metric.
+        const double firstPeak = setResults.front().F_set_peak;
+        const double thirdPeak = setResults[2].F_set_peak;
+        const double firstToThirdFatigue =
+            firstPeak > 0.0 ? calculateFatigueIndex(firstPeak, thirdPeak) : 0.0;
+        if (allPowerAvailable && setPowers[0] > 0.0 &&
+            std::isfinite(setPowers[0]) && std::isfinite(setPowers[2]) &&
+            std::isfinite(firstToThirdFatigue) && firstToThirdFatigue > 0.0) {
+            const double adaptation = calculateTAI(setPowers[2], setPowers[0], firstToThirdFatigue);
+            if (std::isfinite(adaptation)) {
+                result.TAI = adaptation;
+                result.setAvailability(55, ParameterAvailability::Available);
+            }
         } else if (!allPowerAvailable) {
             result.setAvailability(55, ParameterAvailability::RequiresCalibration);
         }

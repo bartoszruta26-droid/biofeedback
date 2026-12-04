@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QThread>
 #include <QKeyEvent>
 #include <QStringList>
 #include <cstdio>
@@ -34,6 +35,11 @@
 #include <functional>
 
 namespace games {
+struct SinGameTestAccess
+{
+    static bool staleAfterStall(SinGame& game) { return game.m_inputAge > 0.35; }
+};
+
 struct TanGameTestAccess
 {
     static bool rendersShortArcAcrossWrap(TanGame& game)
@@ -63,9 +69,15 @@ struct TanGameTestAccess
         return interpolated == reference;
     }
 
+    static bool staleAfterStall(TanGame& game)
+    {
+        return game.m_inputAge > 0.35;
+    }
+
     static void perfectStep(TanGame& game)
     {
         game.m_inputAge = 0.0;
+        game.m_lastValidInputClock.start();
         game.m_tolerance = 1e9;
         game.update(0.1);
     }
@@ -306,9 +318,11 @@ int main(int argc, char **argv)
         QStringLiteral("precision_crane"),
         QStringLiteral("rhythm_force"),
         QStringLiteral("force_maze"),
+        QStringLiteral("balance_tower"),
         QStringLiteral("reaction_force")
     };
 
+    REQUIRE(ids.size() == 18);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));
         REQUIRE(game != nullptr);
@@ -646,6 +660,32 @@ int main(int argc, char **argv)
     sinusGame->handleSensorInput(std::numeric_limits<double>::infinity());
     REQUIRE(sinusGame->isRunning());
     sinusGame->stop();
+
+    // BF-098: a stalled GUI cannot extend a force sample's freshness.
+    // Block event delivery, then execute only a small simulation step.
+    for (const auto& gameId : {QStringLiteral("sin_game"), QStringLiteral("tan")}) {
+        std::unique_ptr<games::GameEngine> staleGame(games::createGame(gameId));
+        REQUIRE(staleGame != nullptr);
+        staleGame->resize(640, 480);
+        staleGame->start();
+        staleGame->handleSensorInput(50.0);
+        const int beforeStall = staleGame->getScore();
+        QThread::msleep(450);
+        for (int step = 0; step < 3; ++step) {
+            if (auto* sin = dynamic_cast<games::SinGame*>(staleGame.get()))
+                sin->update(0.1);
+            else if (auto* tan = dynamic_cast<games::TanGame*>(staleGame.get()))
+                tan->update(0.1);
+        }
+        // The expired input must not accrue a score. The diagnostic is
+        // observable in the public game status through the test accessor.
+        if (auto* tan = dynamic_cast<games::TanGame*>(staleGame.get()))
+            REQUIRE(games::TanGameTestAccess::staleAfterStall(*tan));
+        if (auto* sin = dynamic_cast<games::SinGame*>(staleGame.get()))
+            REQUIRE(games::SinGameTestAccess::staleAfterStall(*sin));
+        REQUIRE(staleGame->getScore() == beforeStall);
+        staleGame->stop();
+    }
 
     // Mario Run: sensor-only double jump, enemies, lives and animated world.
     std::unique_ptr<games::GameEngine> marioBase(games::createGame(QStringLiteral("mario")));
