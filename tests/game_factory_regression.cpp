@@ -429,8 +429,17 @@ int main(int argc, char **argv)
     }
     balance->handleSensorInput(20.0);
     REQUIRE(balance->depthAxisActive());
-    // A missing sample freezes game progression and requires neutral re-arming.
-    games::BalanceTowerGameTestAccess::advance(*balance, 0.40);
+    // An unsettled gesture cannot complete from a queued neutral sample after a stall.
+    const int blocksBeforeStall = balance->placedBlocks();
+    balance->handleSensorInput(90.0);
+    games::BalanceTowerGameTestAccess::advance(*balance, 0.20);
+    QThread::msleep(420);
+    balance->handleSensorInput(20.0);
+    REQUIRE(balance->placedBlocks() == blocksBeforeStall);
+    REQUIRE(balance->hasFreshSignal());
+    // An expired sample freezes progression even when simulation step is small.
+    QThread::msleep(420);
+    games::BalanceTowerGameTestAccess::advance(*balance, 0.01);
     REQUIRE(!balance->hasFreshSignal());
     REQUIRE(balance->awaitingNeutral());
     balance->handleSensorInput(20.0);
