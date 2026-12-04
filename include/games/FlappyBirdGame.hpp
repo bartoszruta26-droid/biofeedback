@@ -138,6 +138,7 @@ private:
         float gapHeight;          ///< Wysokość luki
         bool passed;              ///< Czy ptak już minął tę przeszkodę
         
+        quint64 renderId{0};
         Obstacle() : xPosition(0), gapY(0), gapHeight(0), passed(false) {}
     };
 
@@ -154,6 +155,7 @@ private:
     // Stan gry - Ptak
     QPointF m_birdPos;            ///< Pozycja ptaka
     QPointF m_previousBirdPos;
+    quint64 m_nextRenderId{1};
     std::vector<Obstacle> m_previousObstacles;
     QPointF m_birdVelocity;       ///< Prędkość ptaka
     float m_birdRadius;           ///< Promień ptaka

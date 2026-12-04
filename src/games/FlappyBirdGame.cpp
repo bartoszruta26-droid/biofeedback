@@ -1,4 +1,5 @@
 #include "games/FlappyBirdGame.hpp"
+#include "games/RenderIdentity.hpp"
 #include <QPainter>
 #include <QPaintEvent>
 #include <QResizeEvent>
@@ -347,6 +348,7 @@ void FlappyBirdGame::spawnObstacle() {
     const float centerRange = qMax(0.0f, maxGapY - minGapY);
     obs.gapY = minGapY + static_cast<float>(QRandomGenerator::global()->generateDouble()) * centerRange;
     
+    obs.renderId = m_nextRenderId++;
     m_obstacles.push_back(obs);
 }
 
@@ -473,15 +475,13 @@ void FlappyBirdGame::renderInterpolated(QPainter& painter, double alpha)
     const QPointF currentBird = m_birdPos;
     const auto currentObstacles = m_obstacles;
     m_birdPos = m_previousBirdPos + (currentBird - m_previousBirdPos) * alpha;
-    if (m_previousObstacles.size() == m_obstacles.size()) {
-        for (std::size_t i = 0; i < m_obstacles.size(); ++i) {
-            m_obstacles[i].xPosition = static_cast<float>(
-                m_previousObstacles[i].xPosition +
-                (currentObstacles[i].xPosition - m_previousObstacles[i].xPosition) * alpha);
-            m_obstacles[i].gapY = static_cast<float>(
-                m_previousObstacles[i].gapY +
-                (currentObstacles[i].gapY - m_previousObstacles[i].gapY) * alpha);
-        }
+    for (std::size_t i = 0; i < m_obstacles.size(); ++i) {
+        const auto prior = previousEntity(m_previousObstacles,m_obstacles[i]);
+        if (prior == m_previousObstacles.cend()) continue;
+        m_obstacles[i].xPosition = static_cast<float>(prior->xPosition +
+            (currentObstacles[i].xPosition - prior->xPosition) * alpha);
+        m_obstacles[i].gapY = static_cast<float>(prior->gapY +
+            (currentObstacles[i].gapY - prior->gapY) * alpha);
     }
     render(painter);
     m_birdPos = currentBird;
