@@ -661,7 +661,7 @@ int main(int argc, char **argv)
     // BF-098: a stalled GUI cannot extend a force sample's freshness.
     // Block event delivery, then execute only a small simulation step.
     for (const auto& gameId : {QStringLiteral("sin_game"), QStringLiteral("tan")}) {
-        auto staleGame = games::createGame(gameId);
+        std::unique_ptr<games::GameEngine> staleGame(games::createGame(gameId));
         REQUIRE(staleGame != nullptr);
         staleGame->resize(640, 480);
         staleGame->start();
