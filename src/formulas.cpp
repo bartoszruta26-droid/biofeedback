@@ -875,7 +875,18 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
         params.availability.fill(ParameterAvailability::InvalidInput);
         return params;
     }
+    // Validate every repetition in the same bounded modular time domain.
+    // The vector order is the acquisition order; touching boundaries are valid.
+    std::uint32_t previousRepEndOffset = 0;
     for (const auto& rep : series.reps) {
+        const std::uint32_t startOffset = rep.startTime - series.startTime;
+        const std::uint32_t endOffset = rep.endTime - series.startTime;
+        if (startOffset < previousRepEndOffset || startOffset >= endOffset ||
+            endOffset > setDurationMs) {
+            params.availability.fill(ParameterAvailability::InvalidInput);
+            return params;
+        }
+        previousRepEndOffset = endOffset;
         const std::uint32_t durationMs = rep.endTime - rep.startTime;
         const std::uint32_t concentricMs = rep.peakTime - rep.startTime;
         const std::uint32_t eccentricMs = rep.endTime - rep.peakTime;
@@ -1228,6 +1239,17 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
 
     for (std::size_t setIndex = 0; setIndex < ordered.size(); ++setIndex) {
         const SeriesData& set = *ordered[setIndex];
+        const std::uint32_t startOffset = set.startTime - firstStart;
+        const std::uint32_t endOffset = set.endTime - firstStart;
+        // A session must occupy one unambiguous half-range of the device
+        // clock. Distinct series IDs and non-overlap are prerequisites for density.
+        if (startOffset >= endOffset || endOffset >= 0x80000000u ||
+            (setIndex > 0 &&
+             (set.seriesNumber == ordered[setIndex - 1]->seriesNumber ||
+              startOffset < previousEnd - firstStart))) {
+            result.availability.fill(ParameterAvailability::InvalidInput);
+            return result;
+        }
         const BiomechanicalParams setParams = calculateAllParams(set);
         for (std::size_t metric = 0; metric < BiomechanicalParams::ParameterCount; ++metric) {
             if (setParams.availabilityAt(metric) == ParameterAvailability::InvalidInput) {
