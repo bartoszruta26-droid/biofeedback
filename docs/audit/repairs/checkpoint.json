@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "aa32318f15ba38401f1db9975d2089b8ef3023c9",
-  "checkpointRevision": 43,
+  "checkpointRevision": 44,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -736,7 +736,8 @@
         "Cross-module candidate #333 cffdb02c08919a14f2370d10f1c8131d6aab5dd1 GREEN 6/6 incl desktop 47179789141/job 144515533136 35/35; extended #339 869181a8bbdc5cdf275242896ce151464243ae8c GREEN 6/6 (47183153158,47183153374,47183153187,47183153281,47183153337,47183153308). No merge, no clinical/hardware qualification.",
         "#335 follow-up UI/history/CSV explicit exclusion and peak metric semantics. RED 47180344579/job144517526656 UI; RED 47182590538/job144525665890 CSV; 0ec45255cc2933947b896058d63c2eb6846a871e 34/35 header encoding assertion in 47183604050/job144529336252; explicit UTF-8 follow-up latest, CI pending.",
         "#335 latest privacy green; desktop/security pending; do not promote UI/export follow-up until green.",
-        "#335 GREEN 3/3; combined #341 with #340, exact ref and restart stage readback verified. New combined CI pending."
+        "#335 GREEN 3/3; combined #341 with #340, exact ref and restart stage readback verified. New combined CI pending.",
+        "#341 1b0246c2f5bfa0465b666f87b085345464b01132 GREEN 6/6 (47273077379,47273076768,47273076451,47273076342,47273076385,47273076445)."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-096:repair",
       "commitSha": "cac61bf463898ad3ceba89b51fa96a1a4b96c5c3",
@@ -862,7 +863,8 @@
       "evidence": [
         "#335 test 168b1e28aa6c51cdecb442de3d4d94ca54b75b90 RED 47180344579/job144517526656; UI fix fc9af90aa2c8108b37843506feb6902a2b455f97; CSV RED 6fc9e88d4386495ac96a29db1867c4695e53efb6, fix 0ec45255cc2933947b896058d63c2eb6846a871e, header assertion then explicit UTF-8 latest. No invented clinical bounds.",
         "#335 cac61bf463898ad3ceba89b51fa96a1a4b96c5c3 privacy 47184622383 green, desktop 47184622257/security 47184622297 pending at observation.",
-        "#335 cac61bf463898ad3ceba89b51fa96a1a4b96c5c3 GREEN 3/3 (47184622297,47184622383,47184622257). Now combined with #340 in #341 1b0246c2f5bfa0465b666f87b085345464b01132; preserved CSV test and existing restart stages."
+        "#335 cac61bf463898ad3ceba89b51fa96a1a4b96c5c3 GREEN 3/3 (47184622297,47184622383,47184622257). Now combined with #340 in #341 1b0246c2f5bfa0465b666f87b085345464b01132; preserved CSV test and existing restart stages.",
+        "#341 1b0246c2f5bfa0465b666f87b085345464b01132 GREEN 6/6 (47273077379,47273076768,47273076451,47273076342,47273076385,47273076445)."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-095:repair",
       "commitSha": "cac61bf463898ad3ceba89b51fa96a1a4b96c5c3",
@@ -879,7 +881,8 @@
       "evidence": [
         "#337 RED f61b4d47cae1dd9f3b5a228bcc02d919780a45a7 desktop 47182300993/job144524611754; fix regular owner-only POSIX descriptor, no-follow, exclusive creation, bounded header/tail validation. GREEN 3/3 47183443470/47183443462/47183443331. Windows ACL and full tail semantics not established.",
         "Desktop job 144528722930 on 47183443331 confirmed CTest 35/35. #340 combined candidate 0c2b8ddf203507bc0daca24ed1407d2a86ee08ea with #338 and #339; four-file diff verified, combined CI pending.",
-        "#337 fd1dc0517acbae3c283363653234dacae5243097 GREEN 3/3 (47183443470,47183443462,47183443331); #340 0c2b8ddf203507bc0daca24ed1407d2a86ee08ea GREEN 6/6; #341 combines #335 with #340."
+        "#337 fd1dc0517acbae3c283363653234dacae5243097 GREEN 3/3 (47183443470,47183443462,47183443331); #340 0c2b8ddf203507bc0daca24ed1407d2a86ee08ea GREEN 6/6; #341 combines #335 with #340.",
+        "#341 1b0246c2f5bfa0465b666f87b085345464b01132 GREEN 6/6 (47273077379,47273076768,47273076451,47273076342,47273076385,47273076445)."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-041:repair",
       "commitSha": "fd1dc0517acbae3c283363653234dacae5243097",
@@ -896,7 +899,8 @@
       "evidence": [
         "#338 RED d4e0a6dbdeda707441a7a200e24d8ebed86aa38f desktop 47182836039/job144526557830; additional aggregate/nesting tests bed3bc3eca99dfe551718c05597c802e5e809d00; fix d2c1d56e23e99ecaf60943849229f9b59fff653c uses conservative charge, independent bounded JSON copy, 64KiB/16MiB defaults. Privacy green 47184406190, desktop/security pending. Not an exact process RSS bound.",
         "Standalone #338 d2c1d56e23e99ecaf60943849229f9b59fff653c GREEN 3/3 47184406190/47184406180/47184406196. #340 combines #339, #337, #338 as 0c2b8ddf203507bc0daca24ed1407d2a86ee08ea; compare to #339 verifies exactly four journal-related files, preserves both regression blocks; draft and combined CI pending (runtime 47185345024 green at observation).",
-        "#338 d2c1d56e23e99ecaf60943849229f9b59fff653c GREEN 3/3 (47184406190,47184406180,47184406196); #340 GREEN 6/6 (47185345180,47185344992,47185345024,47185345038,47185344978,47185344980)."
+        "#338 d2c1d56e23e99ecaf60943849229f9b59fff653c GREEN 3/3 (47184406190,47184406180,47184406196); #340 GREEN 6/6 (47185345180,47185344992,47185345024,47185345038,47185344978,47185344980).",
+        "#341 1b0246c2f5bfa0465b666f87b085345464b01132 GREEN 6/6 (47273077379,47273076768,47273076451,47273076342,47273076385,47273076445)."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-042:repair",
       "commitSha": "d2c1d56e23e99ecaf60943849229f9b59fff653c",
@@ -911,10 +915,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #342 test-first 68be3139f96a39241964f52fde47b43a36456931 exact file readback verified; RED pending."
+        "PR #342 test-first 68be3139f96a39241964f52fde47b43a36456931 exact file readback verified; RED pending.",
+        "RED #342 desktop 47273220255 job 144840622220 expected failed containment assertion, CTest 34/35. Fix exact readback; GREEN 6/6 (47273825175,47273825147,47273825230,47273825265,47273825242,47273825208).",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-059:repair",
-      "commitSha": "68be3139f96a39241964f52fde47b43a36456931",
+      "commitSha": "87668dfd7d70adf39824683cc0d0425838ec9b31",
       "priority": 80
     },
     {
@@ -926,10 +932,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #343 test-first eb7ab86f87c67a12d74e68793cb382c610595824 exact file readback verified; RED pending."
+        "PR #343 test-first eb7ab86f87c67a12d74e68793cb382c610595824 exact file readback verified; RED pending.",
+        "RED #343 desktop 47273290441 job 144840856283 expected impulse over gap assertion, CTest 34/35. Fix observed intervals only, explicit diagnostic coverage fraction, complete-trace impulse availability; GREEN 6/6 (47274022720,47274022759,47274022727,47274022721,47274022801,47274022683). Offline engineering bound 500 ms, live detector default 100 ms; clinical validation not claimed.",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-048:repair",
-      "commitSha": "eb7ab86f87c67a12d74e68793cb382c610595824",
+      "commitSha": "949ba622b7e97c1b9adac7efaa8d6ebc5dab47fb",
       "priority": 80
     },
     {
@@ -941,10 +949,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #343 test-first eb7ab86f87c67a12d74e68793cb382c610595824 exact file readback verified; RED pending."
+        "PR #343 test-first eb7ab86f87c67a12d74e68793cb382c610595824 exact file readback verified; RED pending.",
+        "Same #343 GREEN 6/6. Finite endpoints, threshold in [0,1], skip unobserved gaps and mark incomplete TUT.",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-051:repair",
-      "commitSha": "eb7ab86f87c67a12d74e68793cb382c610595824",
+      "commitSha": "949ba622b7e97c1b9adac7efaa8d6ebc5dab47fb",
       "priority": 80
     },
     {
@@ -956,10 +966,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending."
+        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending.",
+        "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-043:repair",
-      "commitSha": "a82c271306189cd39b7120ff64b41354703f1708",
+      "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
       "priority": 80
     },
     {
@@ -971,10 +983,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending."
+        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending.",
+        "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-044:repair",
-      "commitSha": "a82c271306189cd39b7120ff64b41354703f1708",
+      "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
       "priority": 80
     },
     {
@@ -986,10 +1000,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending."
+        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending.",
+        "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-045:repair",
-      "commitSha": "a82c271306189cd39b7120ff64b41354703f1708",
+      "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
       "priority": 80
     },
     {
@@ -1001,10 +1017,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending."
+        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending.",
+        "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-046:repair",
-      "commitSha": "a82c271306189cd39b7120ff64b41354703f1708",
+      "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
       "priority": 80
     },
     {
@@ -1016,10 +1034,12 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending."
+        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending.",
+        "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-053:repair",
-      "commitSha": "a82c271306189cd39b7120ff64b41354703f1708",
+      "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
       "priority": 80
     },
     {
@@ -1031,16 +1051,78 @@
         "CI evidence and integration"
       ],
       "evidence": [
-        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending."
+        "PR #344 test-first a82c271306189cd39b7120ff64b41354703f1708 exact file readback verified; RED pending.",
+        "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
+        "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-054:repair",
-      "commitSha": "a82c271306189cd39b7120ff64b41354703f1708",
+      "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
+      "priority": 80
+    },
+    {
+      "id": "BF-078-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Session overflow count persists through drain, recovery and stop, legacy unknown.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #345: RED test 92017e6bd26813bb64151225395d3fe098a0a8bb desktop 47273719335 job 144842279241 expected count missing. Exact fix readback, GREEN pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-078:repair",
+      "commitSha": "71d0cc8e4fad78ef066ecd2379b52de7e86a61e7",
+      "priority": 80
+    },
+    {
+      "id": "BF-050-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exclude missing derivatives, retain actual zero, require sufficient observations.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #346: Test-first exact file verified; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-050:repair",
+      "commitSha": "6b9a3b687c80c8a19cf31bdec593e85971370b65",
+      "priority": 80
+    },
+    {
+      "id": "BF-052-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Label Hooke model and operator supplied stiffness; independent validation remains required.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #347: Test-first structural presentation/serialization guard; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-052:repair",
+      "commitSha": "9dc426c611c86181c81c3ee48c20665e1a81b78d",
+      "priority": 80
+    },
+    {
+      "id": "BF-058-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Distinguish time/repetition/series means in UI and saved metadata.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #347: Test-first structural guard; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-058:repair",
+      "commitSha": "9dc426c611c86181c81c3ee48c20665e1a81b78d",
       "priority": 80
     }
   ],
   "timeBudget": {
     "startedAt": "2026-12-04T05:17:00Z",
     "deadlineAt": "2026-12-04T05:47:00Z",
-    "lastObservedAt": "2026-12-04T05:22:12Z"
+    "lastObservedAt": "2026-12-04T05:28:44Z"
   }
 }
