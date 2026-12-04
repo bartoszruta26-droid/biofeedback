@@ -259,6 +259,44 @@ int main()
     assert(gapsResult.availabilityAt(8) == insufficient);
     assert(gapsResult.availabilityAt(9) == insufficient);
 
+    // BF-048/051: use the existing 500 ms engineering gap bound from
+    // RepetitionDetector, not a nominal sample rate or a clinical threshold.
+    const std::vector<SensorSample> interrupted{
+        SensorSample(0, 10.0), SensorSample(100, 10.0),
+        SensorSample(10000, 10.0), SensorSample(10100, 10.0)};
+    assert(near(formulas.calculateImpulse(interrupted), 2.0));
+    assert(near(formulas.calculateTotalTUT({interrupted}, 0.5), 0.2));
+    assert(near(formulas.calculateAvgTUT({interrupted}, 0.5), 0.2));
+    auto nanTrace = interrupted;
+    nanTrace[1].force = std::numeric_limits<double>::quiet_NaN();
+    assert(near(formulas.calculateTotalTUT({nanTrace}, 0.5), 0.1));
+    assert(near(formulas.calculateAvgTUT({nanTrace}, 0.5), 0.1));
+    for (double invalidThreshold : {-0.1, 1.1, std::numeric_limits<double>::quiet_NaN(),
+                                    std::numeric_limits<double>::infinity()}) {
+        assert(near(formulas.calculateAvgTUT({interrupted}, invalidThreshold), 0.0));
+        assert(near(formulas.calculateTotalTUT({interrupted}, invalidThreshold), 0.0));
+    }
+    const std::vector<SensorSample> noInterval{
+        SensorSample(0, 10.0), SensorSample(1000, 10.0)};
+    assert(near(formulas.calculateAvgTUT({interrupted, noInterval}, 0.5), 0.2));
+    RepetitionData interruptedRep = first;
+    interruptedRep.samples = interrupted;
+    interruptedRep.startTime = 0;
+    interruptedRep.peakTime = 100;
+    interruptedRep.endTime = 10100;
+    interruptedRep.startForce = interruptedRep.peakForce = interruptedRep.endForce = 10.0;
+    auto partialResult = formulas.calculateRepParams(interruptedRep);
+    assert(partialResult.availabilityAt(8) == ParameterAvailability::InsufficientData);
+    assert(near(partialResult.I_impulse, 2.0));
+    SeriesData interruptedSet = series;
+    interruptedSet.startTime = 0;
+    interruptedSet.endTime = 10100;
+    interruptedSet.reps = {interruptedRep};
+    auto partialSetResult = formulas.calculateAllParams(interruptedSet);
+    assert(partialSetResult.availabilityAt(8) == ParameterAvailability::InsufficientData);
+    assert(partialSetResult.availabilityAt(48) == ParameterAvailability::InsufficientData);
+    assert(partialSetResult.availabilityAt(49) == ParameterAvailability::InsufficientData);
+
     series.reps = {first, second};
     const BiomechanicalParams result = formulas.calculateAllParams(series);
 
