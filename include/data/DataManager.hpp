@@ -127,9 +127,9 @@ struct ExerciseResult {
     std::string patientId;
     std::string exerciseId;
     std::string date;
-    int completedSets;
-    int completedReps;
-    double actualWeight;
+    int completedSets{0};
+    int completedReps{0};
+    double actualWeight{0.0};
     std::string rating; // np. "łatwe", "średnie", "trudne"
     std::string notes;
     

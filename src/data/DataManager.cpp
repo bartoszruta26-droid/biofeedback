@@ -43,6 +43,7 @@
 #include <stdexcept>
 #include <cstring>
 #include <limits>
+#include <cmath>
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
@@ -466,20 +467,46 @@ std::string ExerciseResult::toJson() const {
     return json.str();
 }
 
+namespace {
+bool parseExerciseResult(const QJsonObject& object, ExerciseResult& result) {
+    ExerciseResult candidate{};
+    const auto textField=[&](const char* key, std::string& value, bool required) {
+        const auto field=object.value(QString::fromLatin1(key));
+        if (field.isUndefined() && !required) return true;
+        if (!field.isString() || (required && field.toString().trimmed().isEmpty())) return false;
+        value=field.toString().toStdString();
+        return true;
+    };
+    const auto intField=[&](const char* key,int& value) {
+        const auto field=object.value(QString::fromLatin1(key));
+        const double number=field.toDouble(-1.0);
+        if (!field.isDouble() || !std::isfinite(number) || number<0 ||
+            number>std::numeric_limits<int>::max() || std::floor(number)!=number) return false;
+        value=static_cast<int>(number);
+        return true;
+    };
+    const auto weight=object.value(QStringLiteral("actualWeight"));
+    if (!textField("id",candidate.id,true) ||
+        !textField("patientId",candidate.patientId,true) ||
+        !textField("exerciseId",candidate.exerciseId,true) ||
+        !textField("date",candidate.date,false) ||
+        !textField("rating",candidate.rating,false) ||
+        !textField("notes",candidate.notes,false) ||
+        !intField("completedSets",candidate.completedSets) ||
+        !intField("completedReps",candidate.completedReps) ||
+        !weight.isDouble() || !std::isfinite(weight.toDouble())) return false;
+    candidate.actualWeight=weight.toDouble();
+    result=std::move(candidate);
+    return true;
+}
+}
+
 ExerciseResult ExerciseResult::fromJson(const std::string& json) {
-    ExerciseResult result;
-    DataManager dm;
-    
-    result.id = dm.extractStringValue(json, "id");
-    result.patientId = dm.extractStringValue(json, "patientId");
-    result.exerciseId = dm.extractStringValue(json, "exerciseId");
-    result.date = dm.extractStringValue(json, "date");
-    result.completedSets = dm.extractIntValue(json, "completedSets");
-    result.completedReps = dm.extractIntValue(json, "completedReps");
-    result.actualWeight = dm.extractDoubleValue(json, "actualWeight");
-    result.rating = dm.extractStringValue(json, "rating");
-    result.notes = dm.extractStringValue(json, "notes");
-    
+    QJsonParseError error;
+    const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+    ExerciseResult result{};
+    if (error.error==QJsonParseError::NoError && document.isObject())
+        (void)parseExerciseResult(document.object(),result);
     return result;
 }
 
@@ -753,7 +780,9 @@ bool DataManager::saveExerciseResults(const std::vector<ExerciseResult>& results
     try {
         std::ostringstream json; json << "[\n";
         for (std::size_t i=0;i<results.size();++i) {
-            json << "  " << results[i].toJson();
+            const auto serialized=results[i].toJson();
+            if (ExerciseResult::fromJson(serialized).id.empty()) { ++statistics.errors; return false; }
+            json << "  " << serialized;
             if (i+1<results.size()) json << ",";
             json << "\n";
         }
@@ -773,9 +802,17 @@ std::vector<ExerciseResult> DataManager::loadExerciseResults(const std::string& 
         const bool encryptedFile = encrypted.rfind("BFENC:v1:", 0) == 0;
         if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return results; }
         const std::string content = encryptedFile ? Encryption::decrypt(encrypted, encryptionKey) : encrypted;
-        for (const auto& objectJson : splitJsonObjectsFromArray(content)) {
-            ExerciseResult result=ExerciseResult::fromJson(objectJson);
-            if(!result.id.empty()||!result.exerciseId.empty()||!result.patientId.empty())results.push_back(result);
+        QJsonParseError error;
+        const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(content),&error);
+        if (error.error!=QJsonParseError::NoError || !document.isArray()) {
+            ++statistics.errors; return {};
+        }
+        for (const auto& entry : document.array()) {
+            ExerciseResult result{};
+            if (!entry.isObject() || !parseExerciseResult(entry.toObject(),result)) {
+                ++statistics.errors; return {};
+            }
+            results.push_back(std::move(result));
         }
     } catch (...) { ++statistics.errors; results.clear(); }
     return results;

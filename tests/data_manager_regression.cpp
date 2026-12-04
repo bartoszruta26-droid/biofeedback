@@ -173,6 +173,14 @@ int main() {
         expect(loadedResults.size() == 2, "loadExerciseResults powinno zwrócić 2 elementy");
         expect(loadedResults[0].patientId == "p-1", "result[0].patientId");
         expect(loadedResults[1].exerciseId == "ex-2", "result[1].exerciseId");
+        const auto resultBytes=readBytes(kResultsFile);
+        auto incomplete=results;
+        incomplete.back().patientId.clear();
+        expect(!dm.saveExerciseResults(incomplete,kResultsFile,false),"incomplete linked result must reject write");
+        expect(readBytes(kResultsFile)==resultBytes,"failed result write preserves existing archive");
+        expect(dm.exportToJson("["+results.front().toJson()+",{\"id\":\"incomplete\"}]",kResultsFile),"synthetic malformed archive fixture");
+        expect(dm.loadExerciseResults(kResultsFile,false).empty(),"malformed archive must not return a misleading subset");
+        expect(dm.saveExerciseResults(results,kResultsFile,false),"restore synthetic results fixture");
 
         PatientData patient;
         patient.id = "p-1";
