@@ -32,6 +32,8 @@
 #include <limits>
 #include <memory>
 #include <functional>
+#include <chrono>
+#include <thread>
 
 namespace games {
 struct TanGameTestAccess
@@ -787,8 +789,10 @@ int main(int argc, char **argv)
     waitForEvents(120);
     REQUIRE(mario->worldScrollDistance() > initialScroll);
     REQUIRE(mario->animationClock() > initialAnimation);
-    mario->handleSensorInput(100.0);
-    waitForEvents(300);
+    for (int i = 0; i < 6; ++i) {
+        mario->handleSensorInput(100.0);
+        waitForEvents(50);
+    }
     REQUIRE(mario->playerCharging());
     REQUIRE(mario->jumpCharge() > 0.0);
     mario->handleSensorInput(0.0);
@@ -806,6 +810,34 @@ int main(int argc, char **argv)
     mario->reset();
     REQUIRE(mario->livesRemaining() == 3);
     REQUIRE(mario->coinsCollected() == 0);
+
+    // A returning held input and its release must not launch an abandoned jump.
+    mario->start();
+    mario->handleSensorInput(100.0);
+    REQUIRE(mario->playerCharging());
+    waitForEvents(420);
+    REQUIRE(!mario->playerCharging());
+    REQUIRE(mario->jumpCharge() == 0.0);
+    mario->handleSensorInput(100.0);
+    mario->handleSensorInput(0.0);
+    REQUIRE(mario->playerOnGround());
+    REQUIRE(mario->playerVerticalVelocity() == 0.0);
+    mario->handleSensorInput(100.0);
+    REQUIRE(mario->playerCharging());
+    mario->handleSensorInput(0.0);
+    REQUIRE(mario->playerVerticalVelocity() < 0.0);
+    mario->stop();
+
+    // Also cover a stalled GUI: release is handled before any timer tick.
+    mario->start();
+    mario->handleSensorInput(100.0);
+    REQUIRE(mario->playerCharging());
+    std::this_thread::sleep_for(std::chrono::milliseconds(420));
+    mario->handleSensorInput(0.0);
+    REQUIRE(!mario->playerCharging());
+    REQUIRE(mario->playerOnGround());
+    REQUIRE(mario->playerVerticalVelocity() == 0.0);
+    mario->stop();
 
     std::unique_ptr<games::GameEngine> flappy(games::createGame(QStringLiteral("flappy")));
     auto* flappyGame = dynamic_cast<games::FlappyBirdGame*>(flappy.get());

@@ -2,6 +2,7 @@
 #define GAMES_MARIOGAME_HPP
 
 #include "games/GameEngine.hpp"
+#include "games/MarioChargeSignal.hpp"
 #include "sensor/SerialCommunication.hpp"
 #include <QPainter>
 #include <QVector>
@@ -222,7 +223,8 @@ private:
     
     // Tensometr
     double m_sensorThreshold;      // Próg aktywacji (skala 0–100)
-    bool m_sensorPressed = false;  // Histereza wejścia tensometru
+    MarioChargeSignal m_chargeSignal;
+    void expireCharge(MarioChargeSignal::Clock::time_point now);
     
     // Komunikacja szeregowa z Arduino Nano HX711
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;

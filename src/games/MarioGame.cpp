@@ -469,7 +469,7 @@ void MarioGame::initPlayer()
     m_player.isCharging = false;
     m_player.frame = 0;
     m_player.frameTimer = 0.0;
-    m_sensorPressed = false;
+    m_chargeSignal = {};
     m_player.doubleJumpAvailable = true;
 }
 
@@ -487,7 +487,7 @@ void MarioGame::resetLevel()
     m_obstacleSpawnInterval = 2.0;
     m_currentLevel = 1;
     m_obstaclesToNextLevel = 10;
-    m_sensorPressed = false;
+    m_chargeSignal = {};
     m_lives = STARTING_LIVES;
     m_coinsCollected = 0;
     m_coinStreak = 0;
@@ -524,7 +524,8 @@ void MarioGame::update(double deltaTime)
     m_animationTime += deltaTime;
     m_worldDistance += PLAYER_SPEED * qMax(0.5, width() / 640.0) * deltaTime;
 
-    // Aktualizacja gracza
+    // A disconnected or stalled input must not keep charging a jump.
+    expireCharge(MarioChargeSignal::Clock::now());
     updatePlayer(deltaTime);
     if (!isRunning()) return;
     
@@ -782,18 +783,25 @@ bool MarioGame::checkCollision(const Player& player, const Obstacle& obstacle)
     return hitbox.intersects(obstacle.rect);
 }
 
+void MarioGame::expireCharge(MarioChargeSignal::Clock::time_point now)
+{
+    if (!m_chargeSignal.expire(now))
+        return;
+    m_player.isCharging = false;
+    m_player.chargeLevel = 0.0;
+}
+
 bool MarioGame::handleInput(double value)
 {
     if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
-    // Schmitt trigger: 30% to press, 20% to release. This avoids repeated
-    // charge/release transitions when HX711 readings fluctuate near threshold.
-    const bool wasPressed = m_sensorPressed;
-    m_sensorPressed = wasPressed ? value > (m_sensorThreshold * 0.67)
-                                 : value >= m_sensorThreshold;
+    const auto now = MarioChargeSignal::Clock::now();
+    // Cancel an expired press even if a GUI stall delayed the next update.
+    expireCharge(now);
+    const auto edge = m_chargeSignal.accept(now, value, m_sensorThreshold);
 
-    if (!wasPressed && m_sensorPressed) {
+    if (edge == MarioChargeSignal::Edge::Press) {
         if (m_player.isOnGround) {
             m_player.isCharging = true;
             m_player.frame = 0;
@@ -804,14 +812,14 @@ bool MarioGame::handleInput(double value)
         return true;
     }
 
-    if (wasPressed && !m_sensorPressed && m_player.isCharging && m_player.isOnGround) {
+    if (edge == MarioChargeSignal::Edge::Release && m_player.isCharging && m_player.isOnGround) {
         const double chargeRatio = qBound(0.0, m_player.chargeLevel, 1.0);
         const double jumpForce = JUMP_FORCE * (0.43 + 0.57 * chargeRatio);
         launchJump(jumpForce);
         return true;
     }
 
-    return m_sensorPressed && m_player.isCharging;
+    return edge == MarioChargeSignal::Edge::Held && m_player.isCharging;
 }
 
 void MarioGame::interpolateMovingRects(double alpha)
