@@ -3,6 +3,7 @@
 
 #include "games/GameEngine.hpp"
 #include "sensor/SerialCommunication.hpp"
+#include <QElapsedTimer>
 #include <QPointF>
 #include <QRectF>
 #include <QVector>
@@ -42,6 +43,7 @@ protected:
     void renderInterpolated(QPainter& painter, double alpha) override;
 
 private:
+    friend struct GalagaGameTestAccess;
     struct Projectile {
         QRectF rect;
         double velocityX;
@@ -64,6 +66,8 @@ private:
     void firePlayerShot();
     void spawnPowerUp(const QPointF& position);
     void activatePulse();
+    void cancelSensorInput();
+    bool sensorInputFresh() const;
     void collectPowerUp(const PowerUp& powerUp);
     bool loseLife();
 
@@ -78,7 +82,7 @@ private:
     double m_previousBackgroundOffset{0.0};
     double m_previousElapsed{0.0};
     double m_force;
-    double m_sensorInputAge;
+    QElapsedTimer m_lastSensorSample;
     double m_forceBeforeSpecialGesture;
     double m_specialGestureSeconds;
     double m_fireCooldown;
@@ -97,7 +101,6 @@ private:
     int m_enemiesDefeated;
     int m_combo;
     bool m_specialGestureActive;
-    bool m_sensorInputValid;
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;
 };
 

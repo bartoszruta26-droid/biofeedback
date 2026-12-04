@@ -13,12 +13,12 @@ constexpr double kPlayerShotSpeed = 440.0;
 constexpr double kHostileShotSpeed = 190.0;
 constexpr double kHitProtection = 1.25;
 constexpr int kMaximumProjectiles = 64;
+constexpr qint64 kSensorInputTimeoutMs = 350;
 }
 
 GalagaGame::GalagaGame(QWidget *parent)
     : GameEngine(parent)
     , m_force(0.5)
-    , m_sensorInputAge(1.0)
     , m_forceBeforeSpecialGesture(0.5)
     , m_specialGestureSeconds(0.0)
     , m_fireCooldown(0.0)
@@ -37,7 +37,6 @@ GalagaGame::GalagaGame(QWidget *parent)
     , m_enemiesDefeated(0)
     , m_combo(0)
     , m_specialGestureActive(false)
-    , m_sensorInputValid(false)
 {
     setFocusPolicy(Qt::NoFocus);
 }
@@ -55,8 +54,7 @@ void GalagaGame::setSerialConnection(std::shared_ptr<sensor::SerialCommunication
 void GalagaGame::disconnectSerial()
 {
     m_serialPort.reset();
-    m_sensorInputValid = false;
-    m_sensorInputAge = 1.0;
+    cancelSensorInput();
 }
 
 bool GalagaGame::isSerialConnected() const
@@ -84,7 +82,7 @@ int GalagaGame::activePowerUpCount() const
 void GalagaGame::initialize()
 {
     m_force = 0.5;
-    m_sensorInputAge = 1.0;
+    m_lastSensorSample.invalidate();
     m_forceBeforeSpecialGesture = 0.5;
     m_specialGestureSeconds = 0.0;
     m_fireCooldown = 0.0;
@@ -103,7 +101,6 @@ void GalagaGame::initialize()
     m_enemiesDefeated = 0;
     m_combo = 0;
     m_specialGestureActive = false;
-    m_sensorInputValid = false;
     m_projectiles.clear();
     m_powerUps.clear();
     const double scaleX = qMax(0.5, width() / 640.0);
@@ -189,13 +186,31 @@ void GalagaGame::createWave()
     m_enemyFireCooldown = qMax(0.62, 1.45 - m_wave * 0.025);
 }
 
+bool GalagaGame::sensorInputFresh() const
+{
+    // Timestamp receipt by the game, not a capped simulation step.
+    return m_lastSensorSample.isValid() && m_lastSensorSample.elapsed() < kSensorInputTimeoutMs;
+}
+
+void GalagaGame::cancelSensorInput()
+{
+    m_lastSensorSample.invalidate();
+    if (m_specialGestureActive)
+        m_force = m_forceBeforeSpecialGesture;
+    m_specialGestureActive = false;
+    m_specialGestureSeconds = 0.0;
+}
+
 bool GalagaGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
+    // The first sample after a blocked GUI must not complete an old gesture
+    // before update() has a chance to observe the timeout.
+    if (!sensorInputFresh())
+        cancelSensorInput();
+    m_lastSensorSample.start();
     const double target = qBound(0.0, value / 100.0, 1.0);
-    m_sensorInputAge = 0.0;
-    m_sensorInputValid = true;
     if (m_specialGestureActive) {
         if (target <= 0.30) {
             const double duration = m_specialGestureSeconds;
@@ -335,17 +350,11 @@ void GalagaGame::update(double deltaTime)
     m_previousElapsed = m_elapsed;
     deltaTime = qMin(deltaTime, 0.1);
     m_elapsed += deltaTime;
-    m_sensorInputAge += deltaTime;
-    if (m_sensorInputAge > 0.35) {
-        m_sensorInputValid = false;
-        if (m_specialGestureActive) {
-            m_specialGestureActive = false;
-            m_specialGestureSeconds = 0.0;
-            m_force = m_forceBeforeSpecialGesture;
-        }
-    } else if (m_specialGestureActive) {
+    const bool inputFresh = sensorInputFresh();
+    if (!inputFresh)
+        cancelSensorInput();
+    else if (m_specialGestureActive)
         m_specialGestureSeconds += deltaTime;
-    }
     m_hitCooldown = qMax(0.0, m_hitCooldown - deltaTime);
     m_shieldRemaining = qMax(0.0, m_shieldRemaining - deltaTime);
     m_firePowerRemaining = qMax(0.0, m_firePowerRemaining - deltaTime);
@@ -359,7 +368,7 @@ void GalagaGame::update(double deltaTime)
     m_backgroundOffset = std::fmod(m_backgroundOffset + 24.0 * scaleY * deltaTime,
                                    40.0 * scaleY);
 
-    if (m_sensorInputValid) {
+    if (inputFresh) {
         const double sensorX = 8.0 * scaleX +
             m_force * qMax(0.0, width() - 16.0 * scaleX - m_player.width());
         m_player.moveLeft(qBound(6.0 * scaleX, sensorX,
@@ -367,7 +376,7 @@ void GalagaGame::update(double deltaTime)
     }
 
     m_fireCooldown = qMax(0.0, m_fireCooldown - deltaTime);
-    if (m_sensorInputValid && !m_specialGestureActive && m_fireCooldown <= 0.0) {
+    if (inputFresh && !m_specialGestureActive && m_fireCooldown <= 0.0) {
         firePlayerShot();
         m_fireCooldown = m_firePowerLevel == 2 ? 0.17 : (m_firePowerLevel == 3 ? 0.24 : 0.30);
     }

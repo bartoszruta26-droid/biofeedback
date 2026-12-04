@@ -32,8 +32,15 @@
 #include <limits>
 #include <memory>
 #include <functional>
+#include <chrono>
+#include <thread>
 
 namespace games {
+struct GalagaGameTestAccess
+{
+    static void step(GalagaGame& game) { game.update(0.05); }
+};
+
 struct TanGameTestAccess
 {
     static void perfectStep(TanGame& game)
@@ -744,6 +751,43 @@ int main(int argc, char **argv)
     REQUIRE(galagaGame->livesRemaining() == 3);
     REQUIRE(galagaGame->currentWave() == 1);
     REQUIRE(galagaGame->activeEnemyCount() == 24);
+
+    // Block the GUI without processing events, then run one short fixed tick.
+    // The wall-time timeout must inhibit both movement and automatic fire.
+    std::unique_ptr<games::GameEngine> galagaStale(games::createGame(QStringLiteral("galaga")));
+    auto* galagaStaleGame = dynamic_cast<games::GalagaGame*>(galagaStale.get());
+    REQUIRE(galagaStaleGame != nullptr);
+    galagaStaleGame->resize(640, 480);
+    galagaStaleGame->start();
+    const double staleStartX = galagaStaleGame->playerPositionX();
+    galagaStaleGame->handleSensorInput(80.0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(430));
+    galagaStaleGame->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
+    games::GalagaGameTestAccess::step(*galagaStaleGame);
+    REQUIRE(std::abs(galagaStaleGame->playerPositionX() - staleStartX) < 0.01);
+    REQUIRE(galagaStaleGame->activeProjectileCount() == 0);
+    galagaStaleGame->handleSensorInput(80.0);
+    games::GalagaGameTestAccess::step(*galagaStaleGame);
+    REQUIRE(galagaStaleGame->playerPositionX() > staleStartX);
+    REQUIRE(galagaStaleGame->activeProjectileCount() == 1);
+    galagaStaleGame->stop();
+
+    // A release can be delivered before the first simulation tick after
+    // a GUI stall. It must not spend a charge on the timed-out gesture.
+    std::unique_ptr<games::GameEngine> galagaStalePulse(games::createGame(QStringLiteral("galaga")));
+    auto* galagaStalePulseGame = dynamic_cast<games::GalagaGame*>(galagaStalePulse.get());
+    REQUIRE(galagaStalePulseGame != nullptr);
+    galagaStalePulseGame->resize(640, 480);
+    galagaStalePulseGame->start();
+    for (int sample = 0; sample < 8; ++sample) {
+        galagaStalePulseGame->handleSensorInput(98.0);
+        games::GalagaGameTestAccess::step(*galagaStalePulseGame);
+    } // 400 ms in simulation, sustained by fresh samples.
+    std::this_thread::sleep_for(std::chrono::milliseconds(430));
+    galagaStalePulseGame->handleSensorInput(20.0);
+    REQUIRE(galagaStalePulseGame->specialCharges() == 2);
+    REQUIRE(galagaStalePulseGame->activeEnemyCount() == 24);
+    galagaStalePulseGame->stop();
 
     // EMP is edge-triggered, consumes one charge, clears hostile fire and
     // wipes the first-wave formation; wave progression then rebuilds enemies.
