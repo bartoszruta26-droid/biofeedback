@@ -1,6 +1,6 @@
 # ⌨️ Biofeedback — projekt i stan interfejsu terminalowego TUI
 
-> 📘 Weryfikacja kodu: 2026-11-09 • Zakres: `src/tui/main.cpp`, `src/tui/TuiModel.cpp`, `MeasurementSerialAdapter`, `HttpApiClient`  
+> 📘 Aktualizacja kontraktu zapisu: 2026-12-05 • Zakres: `src/tui/main.cpp`, `src/tui/TuiModel.cpp`, `MeasurementSerialAdapter`, `HttpApiClient`  
 > Status: działający klient terminalowy z ograniczonym zakresem funkcji; bez pełnego parytetu z Desktop.
 
 ## 1. Cel i granice odpowiedzialności
@@ -25,16 +25,20 @@ TUI jest osobnym klientem C++17 opartym na ncurses. Loguje się do wspólnego AP
 4. Próbki w jednostce skalibrowanej są normalizowane z gramów do kilogramów, a następnie siła do obliczeń treningowych jest wyliczana jako masa × 9,80665 m/s².
 5. Archiwum pomiarowe zawiera próbki i jest wysyłane do kolekcji `measurements` przy rozłączeniu urządzenia lub zamknięciu TUI. Bufor sesji jest ograniczony do 100 000 próbek.
 6. Archiwum treningowe jest wysyłane do `training-sessions`, a podsumowanie do `training-results`. Zapis zawiera `patient_id`, jeśli operator wybrał pacjenta; w przeciwnym razie pole jest puste.
-7. Nieudany zapis pomiaru przywraca próbki do bufora w pamięci. Nie jest to trwała kolejka offline: awaria procesu przed ponowną próbą może utracić niezapisane dane. Nieudany zapis treningu jest komunikowany w statusie, ale nie ma automatycznego mechanizmu ponawiania po restarcie.
+7. Zapis pomiaru utrzymuje niezmienny ładunek i identyfikator żądania aż do potwierdzenia serwera. Nie usuwa niepotwierdzonych próbek. Przepełnienie bufora oznacza archiwum jako niekompletne i zapisuje liczbę odrzuconych próbek.
+8. Zapis treningu wymaga potwierdzenia rekordu sesji i rekordu wyniku. Ponowienie używa tych samych identyfikatorów; do zakończenia zapisu nie można uruchomić nowej sesji ani zmienić jej parametrów.
+9. Przypisanie pacjenta jest utrwalane przy rozpoczęciu pomiaru lub treningu. Zmiana pacjenta jest blokowana przy aktywnym połączeniu lub oczekującym archiwum. Zapisy wymagają serwera deklarującego `resource_create_replay_v1`.
+10. Kolejka pozostaje w pamięci procesu. Nie zapewnia odzyskania niezapisanych danych po awarii, utracie zasilania ani wymuszonym zakończeniu. Dwa rekordy treningu nie stanowią jednej transakcji.
 
 ## 4. Sterowanie
 
 - Strzałki góra/dół — wybór modułu.
 - Enter — otwarcie wybranego modułu.
-- W module Pacjenci: strzałki lewo/prawo — wybór pacjenta.
-- W module Urządzenia: strzałki lewo/prawo — wybór portu; C — połączenie; D — rozłączenie; R — ponowne skanowanie.
+- W module Pacjenci: strzałki lewo/prawo — wybór pacjenta; R — odświeżenie listy. Nieudany odczyt oznacza listę jako nieaktualną.
+- W module Urządzenia: strzałki lewo/prawo — wybór portu; C — połączenie; D — rozłączenie lub ponowienie zapisu oczekującego pomiaru; R — ponowne skanowanie.
 - W module Trening: S — start/stop; P — pauza/wznowienie; E — wybór zestawu ćwiczeń; + / - — cel siły; [ / ] — liczba serii; , / . — liczba powtórzeń; ; / ' — czas odpoczynku.
-- Q lub Esc — wyjście.
+- W module Trening: R — ponowienie oczekującego zapisu.
+- Q lub Esc — próba zakończenia z zapisem; niepotwierdzone dane blokują zwykłe wyjście. Dwukrotne X pozwala świadomie odrzucić te dane i kończy proces kodem błędu.
 
 Domyślny plan treningowy to 3 serie po 8 powtórzeń, cel 50 N i odpoczynek 60 sekund. Zakresy regulacji wynikają z implementacji w `src/tui/main.cpp`.
 
