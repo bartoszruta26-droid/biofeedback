@@ -1,4 +1,5 @@
 #include "games/GameFactory.hpp"
+#include "games/RenderIdentity.hpp"
 #include "games/ForceInputSmoothing.hpp"
 #include "games/TanGame.hpp"
 #include "games/FunctionTrackGame.hpp"
@@ -479,6 +480,13 @@ int main(int argc, char **argv)
         REQUIRE(std::abs((1.0-(1.0-half)*(1.0-half))-full)<1e-12);
         REQUIRE(games::forceSmoothingGain(gain,0.0)==0.0);
     }
+    // BF-127: removing the first entity and appending another must not
+    // interpolate the survivor from the removed entity's coordinates.
+    struct RenderFixture { quint64 renderId; int x; };
+    const QVector<RenderFixture> oldEntities{{1,10},{2,20}};
+    const QVector<RenderFixture> newEntities{{2,18},{3,99}};
+    REQUIRE(games::previousEntity(oldEntities,newEntities[0])->x==20);
+    REQUIRE(games::previousEntity(oldEntities,newEntities[1])==oldEntities.cend());
     REQUIRE(ids.size() == 18);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));

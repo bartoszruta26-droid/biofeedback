@@ -92,6 +92,7 @@ private:
         QRectF rect;           // Prostokąt przeszkody
         enum Type { SPIKE, PIPE, PLATFORM, GAP } type;  // Typ przeszkody
         bool passed;           // Czy gracz minął przeszkodę
+        quint64 renderId{0};
     };
 
     /**
@@ -102,18 +103,21 @@ private:
         enum Type { GOOMBA, PIRANHA_PLANT } type;
         double phase;
         bool alive;
+        quint64 renderId{0};
     };
 
     struct Collectible {
         QRectF rect;
         enum Type { COIN, STAR } type;
         double phase;
+        quint64 renderId{0};
     };
 
     struct Cloud {
         QPointF pos;           // Pozycja chmurki
         double speed;          // Szybkość ruchu
         int size;              // Rozmiar chmurki
+        quint64 renderId{0};
     };
 
     // Inicjalizacja gracza
@@ -185,6 +189,7 @@ private:
 
     // Stan gry
     Player m_player;
+    quint64 m_nextRenderId{1};
     QRectF m_previousPlayerBody;
     double m_previousWorldDistance = 0.0;
     QVector<Obstacle> m_obstacles;

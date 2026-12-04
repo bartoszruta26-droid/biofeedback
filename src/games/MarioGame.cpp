@@ -1,4 +1,5 @@
 #include "games/MarioGame.hpp"
+#include "games/RenderIdentity.hpp"
 #include "sensor/SerialCommunication.hpp"
 #include <QPaintEvent>
 #include <QResizeEvent>
@@ -27,6 +28,7 @@ MarioGame::MarioGame(QWidget *parent)
         const double scale = qMax(0.5, qMin(width() / 640.0, height() / 480.0));
         cloud.speed = (20.0 + QRandomGenerator::global()->bounded(30)) * scale;
         cloud.size = qMax(1, qRound((20 + QRandomGenerator::global()->bounded(30)) * scale));
+        cloud.renderId = m_nextRenderId++;
         m_clouds.append(cloud);
     }
 }
@@ -62,6 +64,7 @@ void MarioGame::initialize()
         cloud.pos.setY(QRandomGenerator::global()->bounded(qMax(1, height() / 3)));
         cloud.speed = 20.0 + QRandomGenerator::global()->bounded(30);
         cloud.size = 20 + QRandomGenerator::global()->bounded(30);
+        cloud.renderId = m_nextRenderId++;
         m_clouds.append(cloud);
     }
 }
@@ -95,6 +98,7 @@ void MarioGame::generateEnemies(double deltaTime)
         enemy.rect = QRectF(width() + 12.0, groundY - 29.0, 29.0, 29.0);
         enemy.phase = QRandomGenerator::global()->generateDouble() * 6.283185307179586;
         enemy.alive = true;
+        enemy.renderId = m_nextRenderId++;
         m_enemies.append(enemy);
     }
 }
@@ -687,6 +691,8 @@ void MarioGame::generateObstacles(double deltaTime)
             obstacle.rect = QRectF(width(), groundY - 30.0 * scaleY, 30.0 * scaleX, 30.0 * scaleY);
         }
         
+        obstacle.renderId = m_nextRenderId++;
+        
         m_obstacles.append(obstacle);
         if (obstacle.type == Obstacle::PIPE && QRandomGenerator::global()->bounded(100) < 38) {
             Enemy plant;
@@ -695,6 +701,7 @@ void MarioGame::generateObstacles(double deltaTime)
                                 26.0, 42.0);
             plant.phase = QRandomGenerator::global()->generateDouble() * 6.283185307179586;
             plant.alive = true;
+            plant.renderId = m_nextRenderId++;
             m_enemies.append(plant);
         }
 
@@ -708,6 +715,7 @@ void MarioGame::generateObstacles(double deltaTime)
                 item.rect = QRectF(width() + 35.0 + coin * 30.0,
                                    groundY - 48.0 - arc * 62.0, 18.0, 18.0);
                 item.phase = QRandomGenerator::global()->generateDouble() * 6.283185307179586;
+                item.renderId = m_nextRenderId++;
                 m_collectibles.append(item);
             }
         }
@@ -716,6 +724,7 @@ void MarioGame::generateObstacles(double deltaTime)
             star.type = Collectible::STAR;
             star.rect = QRectF(width() + 150.0, groundY - 112.0, 24.0, 24.0);
             star.phase = QRandomGenerator::global()->generateDouble() * 6.283185307179586;
+            star.renderId = m_nextRenderId++;
             m_collectibles.append(star);
         }
     }
@@ -845,11 +854,11 @@ void MarioGame::renderInterpolated(QPainter& painter, double alpha)
         (currentWorldDistance - m_previousWorldDistance) * alpha;
 
     const auto interpolateRects = [alpha](auto& current, const auto& previous) {
-        if (current.size() != previous.size())
-            return;
         for (int i = 0; i < current.size(); ++i) {
+            const auto prior = previousEntity(previous,current[i]);
+            if (prior == previous.cend()) continue;
             const QRectF now = current[i].rect;
-            const QRectF before = previous[i].rect;
+            const QRectF before = prior->rect;
             current[i].rect = QRectF(
                 before.x() + (now.x() - before.x()) * alpha,
                 before.y() + (now.y() - before.y()) * alpha,
@@ -859,9 +868,10 @@ void MarioGame::renderInterpolated(QPainter& painter, double alpha)
     interpolateRects(m_obstacles, m_previousObstacles);
     interpolateRects(m_enemies, m_previousEnemies);
     interpolateRects(m_collectibles, m_previousCollectibles);
-    for (int i = 0; i < m_clouds.size() && i < m_previousClouds.size(); ++i) {
-        m_clouds[i].pos = m_previousClouds[i].pos +
-            (currentClouds[i].pos - m_previousClouds[i].pos) * alpha;
+    for (int i = 0; i < m_clouds.size(); ++i) {
+        const auto prior = previousEntity(m_previousClouds,m_clouds[i]);
+        if (prior == m_previousClouds.cend() || currentClouds[i].pos.x() > prior->pos.x()) continue;
+        m_clouds[i].pos = prior->pos + (currentClouds[i].pos - prior->pos) * alpha;
     }
 
     render(painter);
