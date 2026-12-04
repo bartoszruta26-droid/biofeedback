@@ -96,6 +96,11 @@ int main(int argc, char** argv) {
     assert(server.listen(QHostAddress::LocalHost, 0));
     const quint16 port = server.serverPort();
 
+    // BF-167: reject surplus body bytes and oversized headers before dispatch.
+    const auto surplus = transact(port, "GET /healthz HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\nextra");
+    assert(statusCode(surplus)==400);
+    const auto oversizedHeader = transact(port, "GET /healthz HTTP/1.1\r\nHost: localhost\r\nX-Large: " + QByteArray(17000,'x') + "\r\n\r\n");
+    assert(statusCode(oversizedHeader)==431);
     const QByteArray unauthenticated = transact(
         port, "GET /api/v1/auth/me HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     assert(statusCode(unauthenticated) == 401);
