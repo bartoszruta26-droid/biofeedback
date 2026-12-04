@@ -57,4 +57,14 @@ invalid_branch = tui[tui.index('if (!sample.isValid() || sample.unit != "kg"'):
 if "live.repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);" not in invalid_branch:
     raise SystemExit("TUI must explicitly invalidate the detector before skipping a rejected sample")
 
+# BF-181: capture attribution when acquisition/training begins, not when it saves.
+for context in ("measurement", "session"):
+    if f"live.{context}PatientId = live.selectedPatientId;" not in tui or \
+            f"patientId = live.{context}PatientId;" not in tui:
+        raise SystemExit("TUI must preserve the initial patient binding for " + context)
+if "patientId = live.selectedPatientId;" in tui:
+    raise SystemExit("TUI save must not rebind historical records to the current selection")
+if tui.count("if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty()) break;") != 2:
+    raise SystemExit("Both TUI selection directions must reject a change while data is pending")
+
 print("Patient routing and device timestamp integration regression passed")

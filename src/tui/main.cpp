@@ -164,7 +164,9 @@ struct LiveData {
     bool sessionSaved = false;
     bool sessionSaveAttempted = false;
     QString sessionStartedAt;
+    QString sessionPatientId;
     QString measurementStartedAt;
+    QString measurementPatientId;
     QString selectedPatientId;
     QJsonArray measurementSamples;
     std::uint64_t validSampleCount = 0;
@@ -194,7 +196,7 @@ void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& api
         if (live.measurementSamples.isEmpty()) return;
         samples = live.measurementSamples;
         startedAt = live.measurementStartedAt;
-        patientId = live.selectedPatientId;
+        patientId = live.measurementPatientId;
         live.measurementSamples = QJsonArray();
         live.measurementStartedAt.clear();
     }
@@ -241,7 +243,7 @@ void saveTrainingSession(LiveData& live, biofeedback::api::HttpApiClient& apiCli
         targetReps = live.targetRepsPerSeries;
         completedSeries = live.completedSeries;
         completedReps = live.completedReps;
-        patientId = live.selectedPatientId;
+        patientId = live.sessionPatientId;
     }
 
     QJsonArray repetitionRecords;
@@ -421,9 +423,11 @@ void drawModule(tui::Screen screen,
     }
     case tui::Screen::Patients: {
         QString selectedPatientId;
+        bool selectionLocked = serial.isConnected();
         {
             std::lock_guard<std::mutex> lock(live.mutex);
             selectedPatientId = live.selectedPatientId;
+            selectionLocked = selectionLocked || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty();
         }
         drawText(8, x + 2, "Karty pobrane z tego samego repozytorium co Desktop i WebUI.");
         if (patientSummaries.empty()) {
@@ -441,7 +445,9 @@ void drawModule(tui::Screen screen,
                 drawText(11 + visible, x + 2, "... pozostale rekordy: " +
                          std::to_string(patientSummaries.size() - static_cast<std::size_t>(visible)));
         }
-        drawText(LINES - 6, x + 2, "Wybierz pacjenta: strzalki lewo/prawo   Brak wyboru = zapis bez przypisania.");
+        drawText(LINES - 6, x + 2, selectionLocked
+            ? "Zmiana pacjenta zablokowana do zakonczenia i zapisu sesji."
+            : "Wybierz pacjenta: lewo/prawo. Brak wyboru = zapis bez przypisania.", width - 4);
         break;
     }
     case tui::Screen::Training: {
@@ -749,9 +755,11 @@ int main(int argc, char** argv)
         case 13: active = selected; break;
         case KEY_LEFT:
             if (active == static_cast<std::size_t>(tui::Screen::Patients) && !patientIds.isEmpty()) {
+                const bool connected = serial.isConnected();
+                std::lock_guard<std::mutex> lock(live.mutex);
+                if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty()) break;
                 selectedPatientIndex = selectedPatientIndex <= 0
                     ? patientIds.size() - 1 : selectedPatientIndex - 1;
-                std::lock_guard<std::mutex> lock(live.mutex);
                 live.selectedPatientId = patientIds.at(selectedPatientIndex);
             } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && selectedPort > 0) {
                 --selectedPort;
@@ -759,8 +767,10 @@ int main(int argc, char** argv)
             break;
         case KEY_RIGHT:
             if (active == static_cast<std::size_t>(tui::Screen::Patients) && !patientIds.isEmpty()) {
-                selectedPatientIndex = (selectedPatientIndex + 1) % patientIds.size();
+                const bool connected = serial.isConnected();
                 std::lock_guard<std::mutex> lock(live.mutex);
+                if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty()) break;
+                selectedPatientIndex = (selectedPatientIndex + 1) % patientIds.size();
                 live.selectedPatientId = patientIds.at(selectedPatientIndex);
             } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && selectedPort + 1 < ports.size()) {
                 ++selectedPort;
@@ -780,8 +790,10 @@ int main(int argc, char** argv)
                 if (serial.connect(ports[selectedPort], sensor::protocol::DefaultBaudRate)) {
                     {
                         std::lock_guard<std::mutex> lock(live.mutex);
-                        if (live.measurementSamples.isEmpty())
+                        if (live.measurementSamples.isEmpty()) {
                             live.measurementStartedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+                            live.measurementPatientId = live.selectedPatientId;
+                        }
                     }
                     serial.startAsyncReading();
                 }
@@ -809,6 +821,7 @@ int main(int argc, char** argv)
                         live.currentSeries.clear();
                         live.sessionRepetitions.clear();
                         live.sessionStartedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+                        live.sessionPatientId = live.selectedPatientId;
                         live.lastSeries = {};
                         live.trainingResting = false;
                         live.restRemaining = 0;
