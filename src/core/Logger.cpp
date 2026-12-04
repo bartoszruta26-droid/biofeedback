@@ -557,6 +557,11 @@ void Logger::checkRotation() {
     try {
         m_logFile.seekp(0, std::ios::end);
         std::streampos size = m_logFile.tellp();
+        if (!m_logFile || size == std::streampos(-1)) {
+            m_statistics.writeErrors.fetch_add(1);
+            m_initialized = false;
+            return;
+        }
         
         if (size > static_cast<std::streampos>(m_maxSizeBytes)) {
 #if DEBUG_ROTATION
@@ -582,6 +587,7 @@ void Logger::rotate() {
     m_logFile.close();
     
     bool rotationSuccess = false;
+    bool activeArchived = false;
     int retryCount = 0;
     
     while (!rotationSuccess && retryCount < MAX_ROTATION_RETRIES) {
@@ -591,39 +597,45 @@ void Logger::rotate() {
                       << " of " << MAX_ROTATION_RETRIES << ")" << std::endl;
 #endif
             
-            // Rotate existing logs
-            for (int i = m_rotateCount - 1; i > 0; --i) {
-                std::string oldPath = m_logPath + "." + std::to_string(i);
-                std::string newPath = m_logPath + "." + std::to_string(i + 1);
+            // Archive only once. If reopening fails, retry opening, not renaming
+            // the already archived active file or shifting existing archives again.
+            if (!activeArchived) {
+                // Rotate existing logs
+                for (int i = m_rotateCount - 1; i > 0; --i) {
+                    std::string oldPath = m_logPath + "." + std::to_string(i);
+                    std::string newPath = m_logPath + "." + std::to_string(i + 1);
                 
-                // Check if old file exists before renaming
-                struct stat buffer;
-                if (stat(oldPath.c_str(), &buffer) == 0) {
-                    const int renameResult = rename(oldPath.c_str(), newPath.c_str());
-                    if (renameResult != 0) {
-                        std::cerr << "[LOGGER] WARNING: Failed to rename '" << oldPath 
-                                  << "' to '" << newPath << "': " << std::strerror(errno) << std::endl;
+                    // Check if old file exists before renaming
+                    struct stat buffer;
+                    if (stat(oldPath.c_str(), &buffer) == 0) {
+                        const int renameResult = rename(oldPath.c_str(), newPath.c_str());
+                        if (renameResult != 0) {
+                            std::cerr << "[LOGGER] WARNING: Failed to rename '" << oldPath 
+                                      << "' to '" << newPath << "': " << std::strerror(errno) << std::endl;
+                        }
                     }
                 }
-            }
             
-            // Rename current log
-            const int renameResult = rename(m_logPath.c_str(), (m_logPath + ".1").c_str());
-            if (renameResult != 0) {
-                // Never truncate the active log if archiving it failed.
-                std::cerr << "[LOGGER] WARNING: Failed to archive current diagnostic log" << std::endl;
-                m_statistics.writeErrors.fetch_add(1);
-                m_logFile.clear();
-                m_logFile.open(m_logPath, std::ios::app);
-                m_initialized = m_logFile.is_open() && m_logFile.good();
-                return;
-            }
+                // Rename current log
+                const int renameResult = rename(m_logPath.c_str(), (m_logPath + ".1").c_str());
+                if (renameResult != 0) {
+                    // Never truncate the active log if archiving it failed.
+                    std::cerr << "[LOGGER] WARNING: Failed to archive current diagnostic log" << std::endl;
+                    m_statistics.writeErrors.fetch_add(1);
+                    m_logFile.clear();
+                    m_logFile.open(m_logPath, std::ios::app);
+                    m_initialized = m_logFile.is_open() && m_logFile.good();
+                    return;
+                }
             
+                activeArchived = true;
+            }
             // Append instead of truncating if another writer created this path.
             m_logFile.clear();
             m_logFile.open(m_logPath, std::ios::app);
             
-            if (m_logFile.is_open()) {
+            if (m_logFile.is_open() && m_logFile.good()) {
+                m_initialized = true;
 #if DEBUG_ROTATION
                 std::cout << "[LOGGER] Log rotation completed successfully" << std::endl;
 #endif
@@ -634,9 +646,16 @@ void Logger::rotate() {
                 std::string timestamp = getTimestamp();
                 std::string logLine = "[" + timestamp + "] [INFO] Log file rotated\n";
                 m_logFile << logLine;
-                m_statistics.infoCount.fetch_add(1);
-                m_statistics.totalMessages.fetch_add(1);
+                if (!m_logFile) {
+                    m_initialized = false;
+                    m_statistics.writeErrors.fetch_add(1);
+                } else {
+                    m_statistics.infoCount.fetch_add(1);
+                    m_statistics.totalMessages.fetch_add(1);
+                }
             } else {
+                m_initialized = false;
+                m_statistics.writeErrors.fetch_add(1);
                 std::cerr << "[LOGGER] ERROR: Failed to open new log file after rotation" << std::endl;
             }
             
