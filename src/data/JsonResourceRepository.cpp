@@ -757,12 +757,16 @@ bool JsonResourceRepository::readRecord(const QString& collection, const QString
         setError(error, QStringLiteral("RESOURCE_INVALID_JSON"));
         return false;
     }
-    record = document.object();
-    if (record.value(QStringLiteral("id")).toString().compare(id, Qt::CaseInsensitive) != 0 ||
-        record.value(QStringLiteral("version")).toInt(0) < 1) {
+    const QJsonObject candidate = document.object();
+    const QJsonValue versionValue = candidate.value(QStringLiteral("version"));
+    const double version = versionValue.toDouble(-1.0);
+    if (candidate.value(QStringLiteral("id")).toString().compare(id, Qt::CaseInsensitive) != 0 ||
+        !versionValue.isDouble() || !std::isfinite(version) || version < 1.0 ||
+        version > std::numeric_limits<int>::max() || std::floor(version) != version) {
         setError(error, QStringLiteral("RESOURCE_INTEGRITY_ERROR"));
         return false;
     }
+    record = candidate;
     return true;
 }
 

@@ -436,6 +436,20 @@ int main(int argc, char** argv) {
         assert(error==QStringLiteral("RESOURCE_VERSION_EXHAUSTED"));
         assert(versionRepo.get(QStringLiteral("patients"),itemId,changed,&error));
         assert(changed.value(QStringLiteral("version")).toInt()==std::numeric_limits<int>::max());
+        for (const QJsonValue invalidVersion : {QJsonValue(1.5), QJsonValue("1"), QJsonValue(0),
+                 QJsonValue(static_cast<double>(std::numeric_limits<int>::max())+1.0)}) {
+            item.insert(QStringLiteral("version"),invalidVersion);
+            assert(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+            const auto invalidBytes=QJsonDocument(item).toJson(QJsonDocument::Compact);
+            assert(file.write(invalidBytes)==invalidBytes.size());
+            file.close();
+            changed=QJsonObject{{"sentinel",true}};
+            assert(!versionRepo.get(QStringLiteral("patients"),itemId,changed,&error));
+            assert(error==QStringLiteral("RESOURCE_INTEGRITY_ERROR"));
+            assert(changed==QJsonObject({{"sentinel",true}}));
+            assert(!versionRepo.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+            assert(error==QStringLiteral("RESOURCE_INTEGRITY_ERROR"));
+        }
     }
 
     // Encrypted storage expands Base64: a valid 13 MiB plaintext record must remain readable.
