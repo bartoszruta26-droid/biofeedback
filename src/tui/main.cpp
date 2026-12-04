@@ -617,7 +617,7 @@ void drawModule(tui::Screen screen,
         }
         drawText(LINES - 6, x + 2, selectionLocked
             ? "Zmiana pacjenta zablokowana do zakonczenia i zapisu sesji."
-            : "Wybierz pacjenta: lewo/prawo. Brak wyboru = zapis bez przypisania.", width - 4);
+            : "Lewo/prawo: pacjent. A: bez przypisania.", width - 4);
         break;
     }
     case tui::Screen::Training: {
@@ -770,7 +770,7 @@ void draw(std::size_t selected,
     if (active == static_cast<std::size_t>(tui::Screen::Devices)) {
         drawText(LINES - 3, 2, "LEWO/PRAWO: port   C: polacz   D: rozlacz   R: skanuj   Q: wyjscie");
     } else if (active == static_cast<std::size_t>(tui::Screen::Patients)) {
-        drawText(LINES - 3, 2, "LEWO/PRAWO: pacjent   R: odswiez liste   Q: wyjscie");
+        drawText(LINES - 3, 2, "LEWO/PRAWO: pacjent  A: bez przypisania  R: odswiez  Q: wyjscie");
     } else if (active == static_cast<std::size_t>(tui::Screen::Training)) {
         drawText(LINES - 3, 2, "S: start/stop P: pauza R: ponow zapis E: cwiczenie +/-: cel [ ]: serie , .: powt.");
     } else {
@@ -986,6 +986,18 @@ int main(int argc, char** argv)
                 live.selectedPatientId = nextId;
             } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && selectedPort + 1 < ports.size()) {
                 ++selectedPort;
+            }
+            break;
+        case 'a':
+        case 'A':
+            if (active == static_cast<std::size_t>(tui::Screen::Patients)) {
+                const bool connected = serial.isConnected();
+                std::lock_guard<std::mutex> lock(live.mutex);
+                if (connected || live.trainingActive || live.sessionNeedsSave ||
+                    !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
+                if (!live.selectedPatientId.isEmpty()) clearPatientPresentation(live);
+                live.selectedPatientId.clear();
+                selectedPatientIndex = -1;
             }
             break;
         case 'r':

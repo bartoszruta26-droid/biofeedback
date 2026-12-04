@@ -166,3 +166,9 @@ assert start_path.index("else if (!currentForce(live, true))") < start_path.inde
 # Missing live input pauses the training; recovery requires explicit operator resume.
 assert "live.trainingActive && !live.trainingPaused && !currentForce(live, true)" in tui
 assert "if (live.trainingPaused && !currentForce(live, serial.isConnected()))" in tui
+
+# Explicitly returning to an unassigned acquisition requires an unlocked context.
+anonymous = tui[tui.index("case 'a':"):tui.index("case 'r':")]
+assert anonymous.index("live.sessionNeedsSave") < anonymous.index("live.selectedPatientId.clear();")
+assert "clearPatientPresentation(live);" in anonymous
+assert "selectedPatientIndex = -1;" in anonymous

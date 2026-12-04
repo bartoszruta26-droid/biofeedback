@@ -36,7 +36,7 @@ Minimalny rozmiar terminala: 72 kolumny × 25 wierszy. Po zmniejszeniu okna do r
 
 - Strzałki góra/dół — wybór modułu.
 - Enter — otwarcie wybranego modułu.
-- W module Pacjenci: strzałki lewo/prawo — wybór pacjenta; R — odświeżenie listy. Nieudany odczyt oznacza listę jako nieaktualną.
+- W module Pacjenci: strzałki lewo/prawo — wybór pacjenta; A — świadome wyczyszczenie przypisania; R — odświeżenie listy. Zmiana przypisania jest możliwa tylko poza aktywną sesją i po potwierdzeniu oczekujących archiwów. Nieudany odczyt oznacza listę jako nieaktualną.
 - W module Urządzenia: strzałki lewo/prawo — wybór portu; C — połączenie; D — rozłączenie lub ponowienie zapisu oczekującego pomiaru; R — ponowne skanowanie.
 - W module Trening: S — start/stop; P — pauza/wznowienie; E — wybór zestawu ćwiczeń; + / - — cel siły; [ / ] — liczba serii; , / . — liczba powtórzeń; ; / ' — czas odpoczynku.
 - W module Trening: R — ponowienie oczekującego zapisu.
