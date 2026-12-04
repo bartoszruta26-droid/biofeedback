@@ -148,15 +148,16 @@ bool ForceMazeGame::handleInput(double value)
         if (inNeutralBand) {
             m_awaitingNeutral = false;
             m_targetColumn = 4.0;
-            m_status = QStringLiteral("Gotowy — strefa neutralna 10–30%, sterowanie aktywne");
+            m_status = QStringLiteral("Neutralnie: cel bez zmian, znacznik może nadal się przesuwać");
         } else {
             m_status = QStringLiteral("Ustaw nacisk w szerokiej strefie neutralnej 10–30%");
         }
         return true;
     }
 
-    // Wide dead zone: values from 10% to 30% hold the current target and
-    // cannot cause drift. Outside it, force is mapped continuously to the
+    // The 10–30% neutral band preserves the last target, not the current
+    // player position: smoothing may still move the player toward it.
+    // Outside the band, force is mapped continuously to the
     // two sides. The handedness setting reverses the horizontal direction.
     if (inNeutralBand)
         return true;
@@ -570,7 +571,7 @@ void ForceMazeGame::render(QPainter &painter)
     const QRectF footer(margin, height() - 38, width() - 2 * margin, 28);
     painter.setPen(QColor(180, 211, 220));
     const QString state = hasFreshSignal()
-        ? QStringLiteral("Strefa neutralna 10–30% — położenie reguluje wyłącznie tensometr; rękę zmienia się w ustawieniach")
+        ? QStringLiteral("Strefa neutralna: cel bez zmian, znacznik może do niego dojechać")
         : QStringLiteral("PAUZA — oczekiwanie na świeży sygnał i nacisk w strefie neutralnej 10–30%");
     painter.drawText(footer, Qt::AlignCenter, m_status.isEmpty() ? state : m_status);
 
