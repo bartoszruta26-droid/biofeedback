@@ -14,6 +14,9 @@ on:
       - "tests/serial_command_validation_regression.py"
       - ".github/workflows/serial-command-validation.yml"
 
+permissions:
+  contents: read
+
 jobs:
   serial-command-validation:
     runs-on: ubuntu-latest

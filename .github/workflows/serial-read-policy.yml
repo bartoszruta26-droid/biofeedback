@@ -8,6 +8,9 @@ on:
     branches:
       - integration/all-work
 
+permissions:
+  contents: read
+
 jobs:
   serial-read-policy:
     runs-on: ubuntu-latest

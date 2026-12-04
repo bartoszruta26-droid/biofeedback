@@ -10,6 +10,7 @@ assert paths, "No workflow files found"
 uses = 0
 for path in paths:
     content = path.read_text(encoding="utf-8")
+    assert re.search(r"^permissions:\s*\n[ \t]+contents: read\b", content, re.MULTILINE), path
     for line in content.splitlines():
         match = re.match(r"^\s*(?:-\s*)?uses:\s*['\"]?([^'\"\s#]+)", line)
         if not match:

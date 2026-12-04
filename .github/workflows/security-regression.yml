@@ -12,6 +12,9 @@ on:
       - main
       - integration/all-work
 
+permissions:
+  contents: read
+
 jobs:
   core-regressions:
     runs-on: ubuntu-latest
