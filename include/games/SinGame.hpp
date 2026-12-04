@@ -7,6 +7,7 @@
 #include <QVector>
 #include <QResizeEvent>
 #include <QString>
+#include <QElapsedTimer>
 #include <memory>
 
 namespace games {
@@ -72,7 +73,9 @@ private:
     double m_scrollSpeed;        // Wave scroll speed in pixels per second
     double m_tolerance;          // Target-band half-width in pixels
     double m_frequency;          // Wave spatial frequency, radians per pixel
-    double m_inputAge;           // Seconds since the last valid sensor sample
+    double m_inputAge; // last observed monotonic input age (seconds)
+    QElapsedTimer m_lastValidInputClock;
+    bool inputStale() const;
     double m_scoreFraction;      // Fractional points accumulated between frames
     double m_comboSeconds;
     int m_combo;

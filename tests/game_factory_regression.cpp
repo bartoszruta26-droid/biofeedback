@@ -77,6 +77,7 @@ struct TanGameTestAccess
     static void perfectStep(TanGame& game)
     {
         game.m_inputAge = 0.0;
+        game.m_lastValidInputClock.start();
         game.m_tolerance = 1e9;
         game.update(0.1);
     }

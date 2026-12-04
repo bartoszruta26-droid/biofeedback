@@ -63,6 +63,7 @@ void SinGame::initialize()
     m_phase = 0.0;
     m_isHit = false;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_scoreFraction = 0.0;
     m_comboSeconds = 0.0;
     m_combo = 0;
@@ -105,6 +106,7 @@ void SinGame::setForceCalibration(double minimum, double maximum)
     m_calibrationMaximum = maximum;
     m_currentForce = 0.0;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_feedbackText = QStringLiteral("Kalibracja zmieniona — oczekiwanie na nowy pomiar");
 }
 
@@ -186,9 +188,15 @@ double SinGame::waveformValue(double phase) const
     return sine;
 }
 
+bool SinGame::inputStale() const
+{
+    return !m_lastValidInputClock.isValid() ||
+        static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 > 0.35;
+}
+
 void SinGame::updateAutomaticDifficulty(double deltaTime)
 {
-    if (!m_automaticDifficulty || m_inputAge > 0.35)
+    if (!m_automaticDifficulty || inputStale())
         return;
     m_accuracyWindowSeconds += deltaTime;
     if (m_accuracyWindowSeconds < 12.0)
@@ -268,6 +276,7 @@ void SinGame::normalizeForceValue(double rawValue)
 
     m_currentForce = qBound(0.0, normalizedForce, 1.0);
     m_inputAge = 0.0;
+    m_lastValidInputClock.start();
 }
 
 bool SinGame::handleInput(double value)
@@ -303,7 +312,8 @@ void SinGame::update(double deltaTime)
     const double h = static_cast<double>(height());
     refreshGeometryParameters();
     m_phase -= m_scrollSpeed * m_frequency * dt;
-    m_inputAge += dt;
+    m_inputAge = m_lastValidInputClock.isValid()
+        ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;
 
     const double checkX = w * 0.72;
@@ -315,7 +325,7 @@ void SinGame::update(double deltaTime)
     const double alpha = 1.0 - std::exp(-dt / 0.055);
     m_cursorY += (rawCursorY - m_cursorY) * alpha;
 
-    if (m_inputAge > 0.35) {
+    if (inputStale()) {
         m_isHit = false;
         m_comboSeconds = 0.0;
         m_combo = 0;
@@ -434,7 +444,7 @@ void SinGame::render(QPainter& painter)
                      QPointF(gateX + 22, m_targetY + band));
 
     // Live cursor: horizontal guide plus a high-contrast marker.
-    const QColor cursorColor = m_inputAge > 0.35 ? QColor(145, 155, 170)
+    const QColor cursorColor = inputStale() ? QColor(145, 155, 170)
         : (m_isHit ? QColor(75, 235, 155) : QColor(75, 205, 245));
     painter.setPen(QPen(QColor(cursorColor.red(), cursorColor.green(), cursorColor.blue(), 105), 1));
     painter.drawLine(QPointF(0, m_cursorY), QPointF(widthD, m_cursorY));
@@ -454,7 +464,7 @@ void SinGame::render(QPainter& painter)
                      QStringLiteral("SINUS FORCE  •  POZIOM %1").arg(m_difficultyLevel));
 
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(11, h / 42), QFont::DemiBold));
-    const QColor feedbackColor = m_inputAge > 0.35 ? QColor(255, 190, 90)
+    const QColor feedbackColor = inputStale() ? QColor(255, 190, 90)
         : (m_isHit ? QColor(90, 245, 165) : QColor(255, 205, 105));
     painter.setPen(feedbackColor);
     painter.drawText(QRect(margin, margin + 38, w - 2 * margin, 30),
