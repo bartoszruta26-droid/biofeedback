@@ -438,6 +438,21 @@ int main(int argc, char** argv) {
         assert(changed.value(QStringLiteral("version")).toInt()==std::numeric_limits<int>::max());
     }
 
+    // BF-159: the legacy list must fail explicitly instead of returning a partial collection.
+    {
+        const QString listRoot=directory.filePath(QStringLiteral("list-limit"));
+        biofeedback::data::JsonResourceRepository listRepo(listRoot);
+        assert(QDir().mkpath(QDir(listRoot).filePath(QStringLiteral("measurements"))));
+        const QString dataDir=QDir(listRoot).filePath(QStringLiteral("measurements"));
+        for (int i=0;i<4097;++i) {
+            QFile file(QDir(dataDir).filePath(QString::number(i)+QStringLiteral(".json")));
+            assert(file.open(QIODevice::WriteOnly));
+            file.close();
+        }
+        assert(listRepo.list(QStringLiteral("measurements"),&error).isEmpty());
+        assert(error==QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED"));
+    }
+
     // BF-247: normalized references must be stored consistently and protect
     // both new and pre-existing padded records from orphaning on deletion.
     const QString relationRoot = directory.filePath(QStringLiteral("relation-store"));

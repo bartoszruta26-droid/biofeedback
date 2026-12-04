@@ -19,6 +19,9 @@
 namespace biofeedback::data {
 namespace {
 constexpr qint64 MaxRecordBytes = 16 * 1024 * 1024;
+// Bound the legacy unpaged response; never return a misleading partial list.
+constexpr qint64 MaxListBytes = 32 * 1024 * 1024;
+constexpr int MaxListRecords = 4096;
 
 // Validation and persistence must use the same representation for references.
 QJsonObject normalizedReferences(QJsonObject payload) {
@@ -104,8 +107,15 @@ QJsonArray JsonResourceRepository::list(const QString& collection, QString* erro
 
     QDir directory(collectionPath(collection));
     if (!directory.exists()) return records;
+    if (!QFileInfo(directory.absolutePath()).isReadable()) {
+        setError(error, QStringLiteral("RESOURCE_READ_FAILED")); return {};
+    }
     const QFileInfoList files = directory.entryInfoList(QStringList{QStringLiteral("*.json")},
-                                                         QDir::Files | QDir::Readable, QDir::Name);
+                                                         QDir::Files | QDir::Hidden, QDir::Name);
+    if (files.size() > MaxListRecords) {
+        setError(error, QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED")); return {};
+    }
+    qint64 responseBytes = 2;
     for (const QFileInfo& fileInfo : files) {
         const QString id = fileInfo.completeBaseName();
         if (!validId(id)) continue;
@@ -114,6 +124,10 @@ QJsonArray JsonResourceRepository::list(const QString& collection, QString* erro
         if (!readRecord(collection, id, record, &readError)) {
             setError(error, readError);
             return QJsonArray();
+        }
+        responseBytes += QJsonDocument(record).toJson(QJsonDocument::Compact).size() + 1;
+        if (responseBytes > MaxListBytes) {
+            setError(error, QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED")); return {};
         }
         records.append(record);
     }
