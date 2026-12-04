@@ -405,6 +405,7 @@ public:
     /**
      * @brief 35. Współczynnik Jednorodności Ruchu (Movement Consistency Index)
      * MCI = 1 - (sigma_T / T_rep_avg)
+     * For nonnegative SD and positive mean, signed range (-infinity, 1].
      */
     static double calculateMCI(double timeStdDev, double avgTime);
     
@@ -509,7 +510,7 @@ public:
     
     /**
      * @brief 52. Indeks Obciążenia Neuromięśniowego (Neuromuscular Load Index)
-     * NML = RFD_max * sigma_F * (T_set / N_reps)
+     * NML = RFD_max * sigma_F * (T_set / N_reps) [N²]
      */
     static double calculateNML(double maxRFD, double forceStdDev, double setTime, int numReps);
     
@@ -526,7 +527,8 @@ public:
     
     /**
      * @brief 55. Wskaźnik Ryzyka Kontuzji (Injury Risk Indicator)
-     * IRI = (RFD / F_peak) * (T_conc / T_ecc)
+     * IRI = (RFD / F_peak) * (T_conc / T_ecc) [1/s]
+     * Mathematical proxy only; not a validated injury-risk probability.
      */
     static double calculateIRI(double rfd, double peakForce, double concTime, double eccTime);
     
@@ -538,13 +540,14 @@ public:
     
     /**
      * @brief 57. Wskaźnik Ekonomii Ruchu (Movement Economy Index)
-     * MEI = W / (I_total * F_set_mean)
+     * MEI = W / (I_total * F_set_mean) [m/(N·s)]
      */
     static double calculateMEI(double work, double totalImpulse, double setMeanForce);
     
     /**
      * @brief 58. Indeks Zrównoważenia Obciążenia (Load Balance Index)
      * LBI = 1 - (|W1-W2| + |W2-W3| + |W1-W3|) / (3 * W_avg)
+     * For nonnegative work and positive mean, signed range [-1, 1].
      */
     static double calculateLBI(double work1, double work2, double work3);
     
@@ -556,7 +559,8 @@ public:
     
     /**
      * @brief 60. Kompleksowy Wynik Treningowy (Composite Training Score)
-     * CTS = w1*(F_grand/F_ref) + w2*(1-CV_F) + w3*MCI + w4*(1-FI_inter)
+     * CTS combines four components clamped to [0,1]; CV_F and FI_inter are percentages.
+     * Weights must be finite, nonnegative and sum to one. Legacy invalid-input result is 0.
      */
     static double calculateCTS(double grandMeanForce, double refForce, double cvForce, 
                                double mci, double interSetFatigue,
@@ -572,7 +576,7 @@ public:
     
     /**
      * @brief 62. Indeks Eksplozywnej Siły (Explosive Strength Index)
-     * ESI = F_peak / T_conc
+     * ESI = F_peak / T_conc [N/s]
      */
     static double calculateESI(double peakForce, double concTime);
     
