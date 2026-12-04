@@ -1,5 +1,6 @@
 #include "games/GameFactory.hpp"
 #include "games/TanGame.hpp"
+#include "games/FunctionTrackGame.hpp"
 #include "games/SinGame.hpp"
 #include "games/ArkanoidGame.hpp"
 #include "games/FlappyBirdGame.hpp"
@@ -81,6 +82,16 @@ struct TanGameTestAccess
         game.m_tolerance = 1e9;
         game.update(0.1);
     }
+};
+
+struct FunctionTrackGameTestAccess
+{
+    static double target(const FunctionTrackGame& game, double x) { return game.targetAt(x); }
+    static void elapsed(FunctionTrackGame& game, double value) { game.m_elapsed = value; }
+    static double elapsed(const FunctionTrackGame& game) { return game.m_elapsed; }
+    static double phase(const FunctionTrackGame& game) { return game.m_phase; }
+    static double tolerance(const FunctionTrackGame& game) { return game.toleranceFraction(); }
+    static bool stale(const FunctionTrackGame& game) { return game.inputStale(); }
 };
 
 struct PongGameTestAccess
@@ -351,6 +362,54 @@ int main(int argc, char **argv)
         REQUIRE(game->isRunning() && !game->isPaused());
         game->stop();
         REQUIRE(!game->isRunning());
+    }
+
+    // BF-104/105/107: all mathematical modes remain within the reachable
+    // viewport at maximum amplitude and the common setter controls every wave.
+    using Track = games::FunctionTrackGame;
+    using TrackAccess = games::FunctionTrackGameTestAccess;
+    for (const auto mode : {Track::Mode::Cotangent, Track::Mode::Trapezoid, Track::Mode::Mixed}) {
+        Track track(mode);
+        track.resize(640, 480);
+        track.setTrackWidth(0.48);
+        REQUIRE(std::abs(track.trackWidth() - 0.48) < 1e-9);
+        for (int time = 0; time < 36; ++time) {
+            TrackAccess::elapsed(track, time * 0.5);
+            for (int x = 0; x <= 640; x += 8) {
+                const double y = TrackAccess::target(track, x);
+                REQUIRE(std::isfinite(y) && y >= 9.6 - 1e-8 && y <= 470.4 + 1e-8);
+            }
+        }
+        TrackAccess::elapsed(track, 1.0);
+        const double before = TrackAccess::target(track, mode == Track::Mode::Mixed ? 160 : 0);
+        track.setTrackWidth(0.12);
+        const double after = TrackAccess::target(track, mode == Track::Mode::Mixed ? 160 : 0);
+        REQUIRE(std::abs(after - 240.0) < std::abs(before - 240.0));
+        track.setTrackWidth(std::numeric_limits<double>::quiet_NaN());
+        REQUIRE(std::abs(track.trackWidth() - 0.12) < 1e-9);
+        track.setDifficultyLevel(1);
+        REQUIRE(std::abs(TrackAccess::tolerance(track) - 0.22) < 1e-9);
+        track.setDifficultyLevel(5);
+        REQUIRE(std::abs(TrackAccess::tolerance(track) - 0.10) < 1e-9);
+        // BF-106: no sample, or a stale sample after a blocked GUI, cannot
+        // advance the target or award points; a fresh sample resumes tracking.
+        track.start();
+        track.update(0.05);
+        REQUIRE(TrackAccess::stale(track) && TrackAccess::elapsed(track) == 0.0);
+        track.handleSensorInput(50.0);
+        track.update(0.05);
+        REQUIRE(!TrackAccess::stale(track) && TrackAccess::elapsed(track) > 0.0);
+        const double elapsed = TrackAccess::elapsed(track);
+        const double phase = TrackAccess::phase(track);
+        const int score = track.getScore();
+        QThread::msleep(400);
+        track.update(0.01);
+        REQUIRE(TrackAccess::stale(track) && TrackAccess::elapsed(track) == elapsed);
+        REQUIRE(TrackAccess::phase(track) == phase && track.getScore() == score);
+        track.handleSensorInput(50.0);
+        track.update(0.01);
+        REQUIRE(TrackAccess::elapsed(track) > elapsed);
+        track.stop();
     }
 
     // Reaction Force: one HX711 channel, neutral arming, reaction timing,

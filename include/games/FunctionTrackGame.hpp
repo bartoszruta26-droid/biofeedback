@@ -3,6 +3,7 @@
 
 #include "games/GameEngine.hpp"
 #include <QString>
+#include <QElapsedTimer>
 
 namespace games {
 
@@ -15,7 +16,9 @@ public:
     QString gameName() const override;
     void setDifficultyLevel(int level);
     int difficultyLevel() const;
+    // Set all three wave amplitudes; subsequent per-wave setters override individually.
     void setTrackWidth(double normalizedWidth);
+    // Last uniform amplitude requested (not the instantaneous mixed-mode amplitude).
     double trackWidth() const;
     void setSinusWidth(double normalizedWidth);
     void setTangentWidth(double normalizedWidth);
@@ -29,6 +32,9 @@ protected:
     bool handleInput(double value) override;
 
 private:
+    friend struct FunctionTrackGameTestAccess;
+    bool inputStale() const;
+    double toleranceFraction() const;
     double targetAt(double x) const;
     void updateTarget();
     Mode m_mode;
@@ -44,8 +50,7 @@ private:
     double m_targetY{0.0};
     double m_previousTargetY{0.0};
     double m_force{0.0};
-    double m_inputAge{1.0};
-    double m_tolerance{80.0};
+    QElapsedTimer m_lastValidInputClock;
     double m_elapsed{0.0};
     double m_hitTime{0.0};
     double m_scoreFraction{0.0};
