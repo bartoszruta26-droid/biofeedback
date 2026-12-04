@@ -631,17 +631,30 @@ double Formulas::calculateNML(double maxRFD, double forceStdDev, double setTime,
 }
 
 double Formulas::calculatePSE(const std::vector<SensorSample>& samples) const {
-    if (samples.size() < 2) return 0.0;
-    
+    // A centered derivative needs three valid observations. Endpoints and
+    // invalid triples are missing data, not measurements of zero slope.
     std::vector<double> derivatives;
-    for (size_t i = 1; i < samples.size(); ++i) {
-        derivatives.push_back(std::abs(calculateDerivative(samples, i)));
+    for (std::size_t i = 1; i + 1 < samples.size(); ++i) {
+        const auto& a = samples[i - 1];
+        const auto& b = samples[i];
+        const auto& c = samples[i + 1];
+        if (!a.isValid || !b.isValid || !c.isValid ||
+            !std::isfinite(a.force) || !std::isfinite(b.force) || !std::isfinite(c.force))
+            continue;
+        const std::uint32_t left = b.timestamp - a.timestamp;
+        const std::uint32_t right = c.timestamp - b.timestamp;
+        if (left == 0 || right == 0 ||
+            static_cast<std::uint64_t>(left) + right >= 0x80000000u)
+            continue;
+        const double derivative = std::abs(calculateDerivative(samples, i));
+        if (std::isfinite(derivative)) derivatives.push_back(derivative);
     }
-    
-    double meanDeriv = calculateMeanForce(derivatives);
-    double stdDevDeriv = calculateStdDev(derivatives);
-    
-    return (meanDeriv > 0) ? 1.0 / (1.0 + (stdDevDeriv / meanDeriv)) : 0.0;
+    // A variance estimate needs at least two observed derivatives.
+    if (derivatives.size() < 2) return 0.0;
+    const double mean = calculateMeanForce(derivatives);
+    const double sd = calculateStdDev(derivatives);
+    if (!std::isfinite(mean) || mean <= 0.0 || !std::isfinite(sd)) return 0.0;
+    return 1.0 / (1.0 + sd / mean);
 }
 
 // ==================== Kategoria 6: Parametry Zaawansowane (54-60) ====================
