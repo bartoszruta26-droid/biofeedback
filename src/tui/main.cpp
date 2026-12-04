@@ -190,6 +190,33 @@ std::vector<std::string> scanSerialPortCandidates()
 }
 
 
+// Stage the whole response before replacing a previously valid patient list.
+bool refreshPatientList(biofeedback::api::HttpApiClient& apiClient,
+                        std::vector<std::string>& summaries, QStringList& ids,
+                        QString& error)
+{
+    QJsonArray rows;
+    if (!apiClient.listResources(QStringLiteral("patients"), rows, &error)) return false;
+    std::vector<std::string> stagedSummaries;
+    QStringList stagedIds;
+    for (const QJsonValue& value : rows) {
+        const QJsonObject patient = value.toObject();
+        const QString id = patient.value(QStringLiteral("id")).toString().trimmed();
+        if (!value.isObject() || id.isEmpty() || stagedIds.contains(id)) {
+            error = QStringLiteral("INVALID_PATIENT_LIST");
+            return false;
+        }
+        const QString label = patient.value(QStringLiteral("firstName")).toString() +
+            QStringLiteral(" ") + patient.value(QStringLiteral("lastName")).toString();
+        stagedSummaries.push_back((label + QStringLiteral(" [") + id + QStringLiteral("]")).toStdString());
+        stagedIds.push_back(id);
+    }
+    summaries.swap(stagedSummaries);
+    ids.swap(stagedIds);
+    error.clear();
+    return true;
+}
+
 void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& apiClient)
 {
     QJsonArray samples;
@@ -407,7 +434,8 @@ void drawModule(tui::Screen screen,
                 const std::vector<std::string>& ports,
                 std::size_t selectedPort,
                 const LiveData& live,
-                const std::vector<std::string>& patientSummaries)
+                const std::vector<std::string>& patientSummaries,
+                const QStringList& patientIds, bool patientListReady)
 {
     const auto& info = tui::TuiModel::info(screen);
     const int x = 25;
@@ -462,15 +490,17 @@ void drawModule(tui::Screen screen,
             selectedPatientId = live.selectedPatientId;
             selectionLocked = selectionLocked || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0;
         }
-        drawText(8, x + 2, "Karty pobrane z tego samego repozytorium co Desktop i WebUI.");
+        drawText(8, x + 2, patientListReady
+            ? "Karty ze wspolnego repozytorium. R - odswiez."
+            : "Lista nieaktualna lub niedostepna. R - ponow odczyt.", width - 4);
         if (patientSummaries.empty()) {
             drawText(10, x + 2, "Brak kart pacjentow lub brak uprawnien do ich odczytu.");
         } else {
             const int visible = std::min<int>(static_cast<int>(patientSummaries.size()), LINES - 14);
             for (int i = 0; i < visible; ++i) {
                 const std::string& summary = patientSummaries[static_cast<std::size_t>(i)];
-                const bool selected = !selectedPatientId.isEmpty() &&
-                    summary.find(selectedPatientId.toStdString()) != std::string::npos;
+                const bool selected = i < patientIds.size() && !selectedPatientId.isEmpty() &&
+                    patientIds.at(i) == selectedPatientId;
                 drawText(10 + i, x + 2,
                          std::string(selected ? "[WYBRANY] " : "          ") + summary, width - 4);
             }
@@ -595,7 +625,8 @@ void draw(std::size_t selected,
           const std::vector<std::string>& ports,
           std::size_t selectedPort,
           const LiveData& live,
-          const std::vector<std::string>& patientSummaries)
+          const std::vector<std::string>& patientSummaries,
+          const QStringList& patientIds, bool patientListReady)
 {
     erase();
     attron(A_BOLD | COLOR_PAIR(1));
@@ -616,11 +647,13 @@ void draw(std::size_t selected,
             drawText(y, 3, marker + screens[i].title, 18);
         }
     }
-    drawModule(screens[active].id, serial, ports, selectedPort, live, patientSummaries);
+    drawModule(screens[active].id, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady);
     attron(COLOR_PAIR(1));
     mvhline(LINES - 3, 0, ' ', COLS);
     if (active == static_cast<std::size_t>(tui::Screen::Devices)) {
         drawText(LINES - 3, 2, "LEWO/PRAWO: port   C: polacz   D: rozlacz   R: skanuj   Q: wyjscie");
+    } else if (active == static_cast<std::size_t>(tui::Screen::Patients)) {
+        drawText(LINES - 3, 2, "LEWO/PRAWO: pacjent   R: odswiez liste   Q: wyjscie");
     } else if (active == static_cast<std::size_t>(tui::Screen::Training)) {
         drawText(LINES - 3, 2, "S: start/stop P: pauza E: cwiczenie +/-: cel [ ]: serie , .: powt. ;: odpoczynek - / apostrof +");
     } else {
@@ -666,21 +699,8 @@ int main(int argc, char** argv)
 
     std::vector<std::string> patientSummaries;
     QStringList patientIds;
-    QJsonArray sharedPatients;
     QString patientLoadError;
-    if (apiClient->listResources(QStringLiteral("patients"), sharedPatients, &patientLoadError)) {
-        for (const QJsonValue& value : sharedPatients) {
-            if (!value.isObject()) continue;
-            const QJsonObject patient = value.toObject();
-            const QString label = patient.value(QStringLiteral("firstName")).toString() +
-                QStringLiteral(" ") + patient.value(QStringLiteral("lastName")).toString();
-            const QString id = patient.value(QStringLiteral("id")).toString();
-            patientSummaries.push_back((label + QStringLiteral(" [") + id + QStringLiteral("]")).toStdString());
-            patientIds.push_back(id);
-        }
-    } else {
-        patientSummaries.push_back("Blad odczytu repozytorium: " + patientLoadError.toStdString());
-    }
+    bool patientListReady = refreshPatientList(*apiClient, patientSummaries, patientIds, patientLoadError);
 
     std::setlocale(LC_ALL, "");
     core::DebugManager::instance().setConsoleOutputEnabled(false);
@@ -780,7 +800,7 @@ int main(int argc, char** argv)
     std::size_t active = 0;
     bool running = true;
     while (running) {
-        draw(selected, active, serial, ports, selectedPort, live, patientSummaries);
+        draw(selected, active, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady);
         const int key = getch();
         switch (key) {
         case KEY_UP:
@@ -795,7 +815,7 @@ int main(int argc, char** argv)
         case 10:
         case 13: active = selected; break;
         case KEY_LEFT:
-            if (active == static_cast<std::size_t>(tui::Screen::Patients) && !patientIds.isEmpty()) {
+            if (active == static_cast<std::size_t>(tui::Screen::Patients) && patientListReady && !patientIds.isEmpty()) {
                 const bool connected = serial.isConnected();
                 std::lock_guard<std::mutex> lock(live.mutex);
                 if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
@@ -807,7 +827,7 @@ int main(int argc, char** argv)
             }
             break;
         case KEY_RIGHT:
-            if (active == static_cast<std::size_t>(tui::Screen::Patients) && !patientIds.isEmpty()) {
+            if (active == static_cast<std::size_t>(tui::Screen::Patients) && patientListReady && !patientIds.isEmpty()) {
                 const bool connected = serial.isConnected();
                 std::lock_guard<std::mutex> lock(live.mutex);
                 if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
@@ -822,6 +842,19 @@ int main(int argc, char** argv)
             if (active == static_cast<std::size_t>(tui::Screen::Devices)) {
                 ports = scanSerialPortCandidates();
                 selectedPort = std::min(selectedPort, ports.empty() ? std::size_t(0) : ports.size() - 1);
+            } else if (active == static_cast<std::size_t>(tui::Screen::Patients)) {
+                const bool connected = serial.isConnected();
+                {
+                    std::lock_guard<std::mutex> lock(live.mutex);
+                    if (connected || live.trainingActive || live.sessionNeedsSave ||
+                        !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
+                }
+                patientListReady = refreshPatientList(*apiClient, patientSummaries, patientIds, patientLoadError);
+                if (patientListReady) {
+                    std::lock_guard<std::mutex> lock(live.mutex);
+                    selectedPatientIndex = patientIds.indexOf(live.selectedPatientId);
+                    if (selectedPatientIndex < 0) live.selectedPatientId.clear();
+                }
             }
             break;
         case 'c':
@@ -832,6 +865,10 @@ int main(int argc, char** argv)
                     std::lock_guard<std::mutex> lock(live.mutex);
                     if (!live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) {
                         live.measurementMessage = "Najpierw zapisz poprzedni pomiar klawiszem D.";
+                        break;
+                    }
+                    if (!patientListReady && !live.selectedPatientId.isEmpty()) {
+                        live.measurementMessage = "Odswiez liste pacjentow przed nowym pomiarem.";
                         break;
                     }
                 }

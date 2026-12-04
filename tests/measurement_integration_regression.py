@@ -86,4 +86,16 @@ if "live.measurementDroppedCount -= droppedCount;" not in save[ack:]:
 if "Najpierw zapisz poprzedni pomiar klawiszem D." not in tui:
     raise SystemExit("TUI must not merge new acquisitions with an unsaved previous one")
 
+# BF-185: refresh is staged, stale selection cannot start a new acquisition,
+# and row highlighting compares actual IDs rather than displayed text.
+refresh = tui[tui.index("bool refreshPatientList("):tui.index("void saveMeasurementSession(")]
+if "stagedIds.contains(id)" not in refresh or "summaries.swap(stagedSummaries)" not in refresh:
+    raise SystemExit("TUI patient refresh must validate and replace atomically")
+if "patientIds.indexOf(live.selectedPatientId)" not in tui or "if (selectedPatientIndex < 0) live.selectedPatientId.clear();" not in tui:
+    raise SystemExit("TUI must clear a selection removed from the refreshed repository")
+if "patientIds.at(i) == selectedPatientId" not in tui or "summary.find(selectedPatientId" in tui:
+    raise SystemExit("TUI must select patient rows by exact identifier")
+if "!patientListReady && !live.selectedPatientId.isEmpty()" not in tui:
+    raise SystemExit("A stale patient selection must not begin a new acquisition")
+
 print("Patient routing and device timestamp integration regression passed")
