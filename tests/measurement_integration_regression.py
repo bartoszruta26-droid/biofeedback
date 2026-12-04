@@ -52,8 +52,10 @@ if "deviceTimestampMs == 0" in measurement_tab:
 
 # BF-184: even a single rejected sample must invalidate an in-flight TUI repetition.
 tui = Path("src/tui/main.cpp").read_text(encoding="utf-8")
-invalid_branch = tui[tui.index('if (!sample.isValid() || sample.unit != "kg"'):
-                     tui.index("++live.validSampleCount;")]
+force_helper = Path("include/tui/LiveForcePresentation.hpp").read_text(encoding="utf-8")
+if 'sample.unit != "kg"' not in force_helper or "!sample.isValid()" not in force_helper:
+    raise SystemExit("TUI force conversion must reject invalid samples and unexpected units")
+invalid_branch = tui[tui.index("if (!convertedForce)"):tui.index("++live.validSampleCount;")]
 if "live.repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);" not in invalid_branch:
     raise SystemExit("TUI must explicitly invalidate the detector before skipping a rejected sample")
 
@@ -131,3 +133,13 @@ if "if (discardArmed)" not in tui or "return forcedExit ? EXIT_FAILURE : EXIT_SU
     raise SystemExit("Explicit discard must be deliberate and return a non-success status")
 
 print("Patient routing and device timestamp integration regression passed")
+
+# Reconnect must clear previous session's presentation before the new reader starts.
+connect_path = tui[tui.index("if (serial.connect("):tui.index("case 'd':")]
+for marker in ("live.hasSample = false;", "live.latest = {};", "live.recentForceN.clear();"):
+    if marker not in connect_path or connect_path.index(marker) > connect_path.index("serial.startAsyncReading();"):
+        raise SystemExit("TUI must isolate displayed samples between connections")
+if "if (!serial.isConnected()) stopTrainingForArchive(live);" not in tui:
+    raise SystemExit("TUI must stop active training after transport loss")
+if "!tui::isCurrentSample(live.latest, connected, nowNs)" not in tui:
+    raise SystemExit("TUI must not present stale force as a live measurement")
