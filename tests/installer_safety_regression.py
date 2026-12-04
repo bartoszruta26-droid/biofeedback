@@ -50,3 +50,12 @@ package = cmake[cmake.index("# Linux desktop integration and Debian package."):c
 assert package.index("if(TARGET ${PROJECT_NAME})") < package.index("include(CPack)") < package.index("else()")
 for workflow in ("desktop-gui-build.yml", "raspberry-pi-trixie-arm64.yml"):
     assert "-DBIOFEEDBACK_REQUIRE_GUI=ON" in (root / ".github/workflows" / workflow).read_text(encoding="utf-8")
+
+# BF-208: package from Release and keep Debug regression coverage on both hosts.
+for workflow in ("desktop-gui-build.yml", "raspberry-pi-trixie-arm64.yml"):
+    text = (root / ".github/workflows" / workflow).read_text(encoding="utf-8")
+    assert "-B build -DCMAKE_BUILD_TYPE=Release -DBIOFEEDBACK_REQUIRE_GUI=ON" in text
+    assert "-B build-debug -DCMAKE_BUILD_TYPE=Debug -DBIOFEEDBACK_REQUIRE_GUI=ON" in text
+    assert "ctest --test-dir build --output-on-failure" in text
+    assert "ctest --test-dir build-debug --output-on-failure" in text
+    assert "cpack --config build/CPackConfig.cmake" in text

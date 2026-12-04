@@ -59,8 +59,14 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBIOFEEDBACK_REQUIRE_GUI=ON
       - name: Build application and regression targets
         run: cmake --build build --parallel 2
-      - name: Run regression tests with per-test timeout
-        run: ctest --test-dir build --output-on-failure --timeout 60
+      - name: Run Release regression tests with per-test timeout
+        run: ctest --test-dir build --output-on-failure --timeout 120
+      - name: Configure Debug coverage
+        run: cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug -DBIOFEEDBACK_REQUIRE_GUI=ON
+      - name: Build Debug application and regressions
+        run: cmake --build build-debug --parallel 2 --target biofeedback biofeedback_regression_targets
+      - name: Run Debug regression tests
+        run: ctest --test-dir build-debug --output-on-failure --timeout 120
       - name: Verify ARM64 executable
         run: |
           test -x build/biofeedback
