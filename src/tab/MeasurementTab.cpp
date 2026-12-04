@@ -2082,8 +2082,9 @@ void MeasurementTab::updateBiomechanicalTable()
         QString statusText;
         switch (status) {
         case ParameterAvailability::Available:
-            statusText = BiomechanicalParams::isElasticModelDerived(i)
-                ? tr("Oszacowano (model Hooke'a)") : tr("Obliczono");
+            statusText = i == 54 ? tr("Heurystyka (niezwalidowana)")
+                : BiomechanicalParams::isElasticModelDerived(i)
+                    ? tr("Oszacowano (model Hooke'a)") : tr("Obliczono");
             break;
         case ParameterAvailability::RequiresCalibration: statusText = tr("Wymaga kalibracji"); break;
         case ParameterAvailability::RequiresAdditionalSensor: statusText = tr("Wymaga dodatkowego czujnika"); break;
@@ -2906,6 +2907,8 @@ QString MeasurementTab::serializeSessionToJSON(const MeasurementSession& session
     root["patientMassKg"] = session.patientMassKg;
     root["biomechanicalModel"] = QStringLiteral("hooke_linear_elastic_estimate");
     root["elasticStiffnessProvenance"] = QStringLiteral("operator_supplied_unverified");
+    root["injuryRiskIndicatorInterpretation"] = QStringLiteral("unvalidated_force_time_heuristic");
+    root["posturalStabilityInterpretation"] = QStringLiteral("requires_additional_sensor");
     root["biomechanicalMeanDefinitions"] = QJsonObject{
         {QStringLiteral("F_mean"), QStringLiteral("time_weighted_observed_intervals_or_sample_mean_fallback")},
         {QStringLiteral("F_set_mean"), QStringLiteral("arithmetic_mean_of_repetition_means")},
