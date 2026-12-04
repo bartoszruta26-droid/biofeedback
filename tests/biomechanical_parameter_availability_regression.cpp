@@ -21,6 +21,27 @@ int main()
 {
     Formulas formulas(100.0, 70.0, 100.0);
 
+    // BF-050: missing derivatives are not measured zero derivatives.
+    const std::vector<SensorSample> linear{
+        SensorSample(0, 0), SensorSample(100, 10),
+        SensorSample(200, 20), SensorSample(300, 30)};
+    assert(near(formulas.calculatePSE(linear), 1.0));
+    const std::vector<SensorSample> separated{
+        SensorSample(0, 0), SensorSample(100, 10), SensorSample(200, 20),
+        SensorSample(), SensorSample(400, 40), SensorSample(500, 50),
+        SensorSample(600, 60)};
+    assert(near(formulas.calculatePSE(separated), 1.0));
+    auto nanCenter = linear;
+    nanCenter[1].force = std::numeric_limits<double>::quiet_NaN();
+    assert(near(formulas.calculatePSE(nanCenter), 0.0));
+    const std::vector<SensorSample> actualZero{
+        SensorSample(0, 0), SensorSample(100, 0),
+        SensorSample(200, 0), SensorSample(300, 10)};
+    assert(near(formulas.calculatePSE(actualZero), 1.0 / (1.0 + std::sqrt(2.0))));
+    const std::vector<SensorSample> oneDerivative{
+        SensorSample(0, 0), SensorSample(100, 10), SensorSample(200, 20)};
+    assert(near(formulas.calculatePSE(oneDerivative), 0.0));
+
     // BF-047: reject malformed entropy inputs before allocation/indexing.
     // Constant data intentionally exercises the old early-return path safely.
     const auto rejectsEntropy = [](const std::vector<double>& values, int bins) {
