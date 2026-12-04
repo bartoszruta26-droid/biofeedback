@@ -33,7 +33,7 @@ jobs:
   raspberry-pi-trixie-arm64:
     runs-on: ubuntu-24.04-arm
     container:
-      image: debian:trixie
+      image: debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     timeout-minutes: 60
     steps:
       - name: Install Debian Trixie ARM64 build dependencies
