@@ -44,6 +44,8 @@ jobs:
           PY
       - name: Check installer, udev and production security defaults
         run: python3 tests/installer_safety_regression.py
+      - name: Check immutable workflow and firmware dependency references
+        run: python3 tests/workflow_supply_chain_regression.py
       - name: Check shared serial configuration
         run: python3 tests/serial_configuration_regression.py
       - name: Check bounded serial batch delivery policy
