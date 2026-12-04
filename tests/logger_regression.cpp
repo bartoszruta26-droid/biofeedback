@@ -35,6 +35,29 @@ int main() {
     moved.info("synthetic moved diagnostic");
     assert(moved.getStatistics().totalMessages.load()==initialMessages+3);
     moved.flush();
+    const auto successfulPath=directory.filePath("successful.log");
+    config.setValue("logging.file",successfulPath.toStdString());
+    config.setValue("logging.max_size_mb",1);
+    config.setValue("logging.rotate_count",2);
+    {
+        biofeedback::Logger successful(config);
+        successful.info("synthetic archived sentinel");
+        successful.info(std::string(1024*1024,'x'));
+        assert(successful.isInitialized());
+        assert(successful.getStatistics().rotationCount.load()==1);
+        assert(successful.getStatistics().writeErrors.load()==0);
+        successful.info("synthetic active sentinel");
+        successful.flush();
+        QFile archive(successfulPath+".1");
+        assert(archive.open(QIODevice::ReadOnly));
+        assert(archive.readAll().contains("synthetic archived sentinel"));
+        QFile active(successfulPath);
+        assert(active.open(QIODevice::ReadOnly));
+        const auto activeData=active.readAll();
+        assert(activeData.contains("Log file rotated"));
+        assert(activeData.contains("synthetic active sentinel"));
+        assert(!activeData.contains("synthetic archived sentinel"));
+    }
 #ifndef _WIN32
     // A directory at the archive destination makes rename fail. The active
     // diagnostic file must retain its sentinel instead of being truncated.
