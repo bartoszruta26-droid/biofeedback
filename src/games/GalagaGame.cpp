@@ -1,4 +1,5 @@
 #include "games/GalagaGame.hpp"
+#include "games/ForceInputSmoothing.hpp"
 #include <QResizeEvent>
 #include <QPainter>
 #include <QFont>
@@ -208,6 +209,8 @@ bool GalagaGame::handleInput(double value)
         return false;
     const double target = qBound(0.0, value / 100.0, 1.0);
     if (m_inputClock.isValid() && m_inputClock.elapsed() > 350) invalidateSignal();
+    const double sampleInterval = m_inputClock.isValid()
+        ? m_inputClock.nsecsElapsed()/1.0e9 : nominalForceSampleSeconds();
     m_inputClock.start();
     m_sensorInputAge = 0.0;
     m_sensorInputValid = true;
@@ -228,7 +231,7 @@ bool GalagaGame::handleInput(double value)
         m_forceBeforeSpecialGesture = m_force;
         return true;
     }
-    m_force += (target - m_force) * 0.45;
+    m_force += (target - m_force) * forceSmoothingGain(0.45, sampleInterval);
     return true;
 }
 

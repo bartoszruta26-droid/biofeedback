@@ -1,4 +1,5 @@
 #include "games/GameFactory.hpp"
+#include "games/ForceInputSmoothing.hpp"
 #include "games/TanGame.hpp"
 #include "games/FunctionTrackGame.hpp"
 #include "games/SinGame.hpp"
@@ -465,6 +466,14 @@ int main(int argc, char **argv)
         QStringLiteral("reaction_force")
     };
 
+    // BF-131/136: the same elapsed interval yields the same filter response.
+    for (double gain : {0.45,0.65}) {
+        REQUIRE(std::abs(games::forceSmoothingGain(gain,games::nominalForceSampleSeconds())-gain)<1e-12);
+        const double half=games::forceSmoothingGain(gain,0.05);
+        const double full=games::forceSmoothingGain(gain,0.10);
+        REQUIRE(std::abs((1.0-(1.0-half)*(1.0-half))-full)<1e-12);
+        REQUIRE(games::forceSmoothingGain(gain,0.0)==0.0);
+    }
     REQUIRE(ids.size() == 18);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));
@@ -1295,13 +1304,16 @@ int main(int argc, char **argv)
     REQUIRE(carRaceControlsGame->currentLane() == 1);
     carRaceControlsGame->handleSensorInput(0.0);
     REQUIRE(carRaceControlsGame->currentLane() == 0);
+    QThread::msleep(20);
     carRaceControlsGame->handleSensorInput(50.0);
     REQUIRE(carRaceControlsGame->currentLane() == 1);
     QKeyEvent carRaceLeft(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
     QApplication::sendEvent(carRaceControlsGame, &carRaceLeft);
     REQUIRE(carRaceControlsGame->currentLane() == 1);
+    QThread::msleep(20);
     carRaceControlsGame->handleSensorInput(90.0);
     REQUIRE(carRaceControlsGame->currentLane() == 2);
+    QThread::msleep(20);
     carRaceControlsGame->handleSensorInput(50.0);
     REQUIRE(carRaceControlsGame->currentLane() == 1);
     carRaceControlsGame->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
@@ -1381,7 +1393,9 @@ int main(int argc, char **argv)
         carRaceGameOverInstance->handleSensorInput(0.0);
         return carRaceGameOverInstance->collisionProtectionRemaining() <= 0.0;
     }, 2500));
+    QThread::msleep(20);
     carRaceGameOverInstance->handleSensorInput(90.0); // Third obstacle: right lane.
+    QThread::msleep(20);
     carRaceGameOverInstance->handleSensorInput(90.0); // Cross the lane hysteresis from centre to right.
     REQUIRE(waitForCondition([&] {
         carRaceGameOverInstance->handleSensorInput(90.0);

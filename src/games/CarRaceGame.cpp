@@ -1,4 +1,5 @@
 #include "games/CarRaceGame.hpp"
+#include "games/ForceInputSmoothing.hpp"
 #include <QResizeEvent>
 #include <QPainter>
 #include <QPolygonF>
@@ -146,6 +147,8 @@ bool CarRaceGame::handleInput(double value)
 
     const double force = qBound(0.0, value, 100.0);
     if (m_inputClock.isValid() && m_inputClock.elapsed() > 350) invalidateSignal();
+    const double sampleInterval = m_inputClock.isValid()
+        ? m_inputClock.nsecsElapsed()/1.0e9 : nominalForceSampleSeconds();
     m_inputClock.start();
     m_inputAge = 0.0;
     // A short high-force hold followed by neutral release activates the boost.
@@ -170,7 +173,7 @@ bool CarRaceGame::handleInput(double value)
     }
     const double target = force / 100.0;
     // Low-pass filtering removes sensor jitter without making steering sluggish.
-    m_force += (target - m_force) * 0.65;
+    m_force += (target - m_force) * forceSmoothingGain(0.65, sampleInterval);
 
     // Hysteresis keeps the car in its lane when the signal fluctuates near a boundary.
     if (m_lane == 0 && m_force > 0.38)
