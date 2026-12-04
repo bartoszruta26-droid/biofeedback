@@ -55,6 +55,24 @@ const char* BiomechanicalParams::parameterUnit(std::size_t index) noexcept
     return index < ParameterCount ? units[index] : "";
 }
 
+bool BiomechanicalParams::isElasticModelDerived(std::size_t index) noexcept {
+    switch (index) {
+        case 6: case 7: case 18: case 20: case 21: case 22: case 23:
+        case 24: case 28: case 45: case 55: case 56: case 57:
+            return true;
+        default: return false;
+    }
+}
+
+const char* BiomechanicalParams::parameterDefinition(std::size_t index) noexcept {
+    switch (index) {
+        case 1: return "Średnia ważona czasem dla poprawnych sąsiednich próbek; przy braku odcinka średnia próbek.";
+        case 4: return "Średnia arytmetyczna średnich poszczególnych powtórzeń.";
+        case 40: return "Średnia średnich serii ważona liczbą powtórzeń, a nie czasem trwania.";
+        default: return "";
+    }
+}
+
 std::array<double, BiomechanicalParams::ParameterCount> BiomechanicalParams::values() const noexcept
 {
     return {F_peak, F_mean, F_min, F_range, F_set_mean, F_set_peak, W_total, W_rep_avg, I_impulse, I_set_avg, T_rep, T_conc, T_ecc, R_CE, T_rest_rep, T_set, T_rest_set, T_rep_avg, v_avg, f_rep, P_peak, P_rep_avg, P_set_avg, E_total, P_norm, RFD, RFD_set_avg, RFD_max, E_elastic, eta, sigma_F, CV_F, FI_set, FI_inter, MCI, PSI, Var_T, SI, H_entropy, BPR, F_grand_mean, I_total, V_training, INT, D_training, SEI, FMC, ISI, TUT_avg, TUT_total, MQS, NML, PSE, TRI, IRI, TAI, MEI, LBI, FRI, CTS, FG, ESI, BRC, CEI, LPT};

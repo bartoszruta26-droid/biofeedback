@@ -2081,7 +2081,10 @@ void MeasurementTab::updateBiomechanicalTable()
             : ParameterAvailability::InsufficientData;
         QString statusText;
         switch (status) {
-        case ParameterAvailability::Available: statusText = tr("Obliczono"); break;
+        case ParameterAvailability::Available:
+            statusText = BiomechanicalParams::isElasticModelDerived(i)
+                ? tr("Oszacowano (model Hooke'a)") : tr("Obliczono");
+            break;
         case ParameterAvailability::RequiresCalibration: statusText = tr("Wymaga kalibracji"); break;
         case ParameterAvailability::RequiresAdditionalSensor: statusText = tr("Wymaga dodatkowego czujnika"); break;
         case ParameterAvailability::RequiresHistory: statusText = tr("Wymaga historii"); break;
@@ -2106,6 +2109,16 @@ void MeasurementTab::updateBiomechanicalTable()
         m_biomechTable->setItem(row, 2,
             new QTableWidgetItem(QString::fromUtf8(BiomechanicalParams::parameterUnit(i))));
         m_biomechTable->setItem(row, 3, new QTableWidgetItem(statusText));
+        QString definition = QString::fromUtf8(BiomechanicalParams::parameterDefinition(i));
+        if (BiomechanicalParams::isElasticModelDerived(i)) {
+            if (!definition.isEmpty()) definition += QStringLiteral("\n");
+            definition += tr("Oszacowanie liniowego modelu sprężystego na podstawie siły i sztywności. "
+                             "Nie jest to bezpośredni pomiar ruchu kończyny ani energii metabolicznej. "
+                             "Sztywność podana przez operatora wymaga niezależnej walidacji.");
+        }
+        if (!definition.isEmpty())
+            for (int column = 0; column < 4; ++column)
+                m_biomechTable->item(row, column)->setToolTip(definition);
     }
 }
 
@@ -2891,6 +2904,13 @@ QString MeasurementTab::serializeSessionToJSON(const MeasurementSession& session
     root["schemaVersion"] = 3;
     root["elasticConstantNPerM"] = session.elasticConstantNPerM;
     root["patientMassKg"] = session.patientMassKg;
+    root["biomechanicalModel"] = QStringLiteral("hooke_linear_elastic_estimate");
+    root["elasticStiffnessProvenance"] = QStringLiteral("operator_supplied_unverified");
+    root["biomechanicalMeanDefinitions"] = QJsonObject{
+        {QStringLiteral("F_mean"), QStringLiteral("time_weighted_observed_intervals_or_sample_mean_fallback")},
+        {QStringLiteral("F_set_mean"), QStringLiteral("arithmetic_mean_of_repetition_means")},
+        {QStringLiteral("F_grand_mean"), QStringLiteral("repetition_count_weighted_set_means")}
+    };
 
     QJsonArray samplesArray;
     for (const auto& sample : session.samples) {
