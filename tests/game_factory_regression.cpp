@@ -32,6 +32,8 @@
 #include <limits>
 #include <memory>
 #include <functional>
+#include <chrono>
+#include <thread>
 
 namespace games {
 struct TanGameTestAccess
@@ -211,6 +213,8 @@ struct ReactionForceGameTestAccess
         game.handleInput(0.0);
     }
 
+    static void advance(ReactionForceGame& game, double step) { game.update(step); }
+
     static void expireSignal(ReactionForceGame& game)
     {
         // Set a deterministic stale-sample age instead of relying on wall-clock
@@ -373,6 +377,31 @@ int main(int argc, char **argv)
     REQUIRE(!reaction->awaitingNeutral());
     reaction->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
     REQUIRE(reaction->hasFreshSignal());
+
+    // The animation driver may cap a full GUI stall to one short simulation step.
+    // Neither that step nor a first neutral sample after the stall may preserve GO.
+    games::ReactionForceGameTestAccess::prepareGo(*reaction, 0.18);
+    reaction->handleSensorInput(reaction->targetForcePercent());
+    REQUIRE(reaction->pulseActive());
+    std::this_thread::sleep_for(std::chrono::milliseconds(420));
+    games::ReactionForceGameTestAccess::advance(*reaction, 0.01);
+    REQUIRE(!reaction->hasFreshSignal());
+    REQUIRE(!reaction->pulseActive());
+    REQUIRE(reaction->phase() == games::ReactionForceGame::AwaitNeutral);
+    REQUIRE(reaction->hits() == reactionHitsBeforeTimeout);
+    REQUIRE(reaction->misses() == 1);
+
+    // Also cover a queued sample arriving before the next animation callback.
+    games::ReactionForceGameTestAccess::prepareGo(*reaction, 0.18);
+    reaction->handleSensorInput(reaction->targetForcePercent());
+    REQUIRE(reaction->pulseActive());
+    std::this_thread::sleep_for(std::chrono::milliseconds(420));
+    reaction->handleSensorInput(0.0);
+    REQUIRE(!reaction->pulseActive());
+    REQUIRE(!reaction->awaitingNeutral());
+    REQUIRE(reaction->phase() == games::ReactionForceGame::Delay);
+    REQUIRE(reaction->hits() == reactionHitsBeforeTimeout);
+    REQUIRE(reaction->misses() == 1);
 
     // Correct timing with force outside the target band must still be a miss.
     games::ReactionForceGameTestAccess::prepareGo(*reaction, 0.20);
