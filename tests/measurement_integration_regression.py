@@ -98,4 +98,15 @@ if "patientIds.at(i) == selectedPatientId" not in tui or "summary.find(selectedP
 if "!patientListReady && !live.selectedPatientId.isEmpty()" not in tui:
     raise SystemExit("A stale patient selection must not begin a new acquisition")
 
+# BF-186: retries use the original UUID, prefix and timestamps and require
+# the server to advertise the replay contract before sending the request.
+if "if (live.pendingMeasurementPayload.isEmpty())" not in save or "payload = live.pendingMeasurementPayload;" not in save:
+    raise SystemExit("TUI must freeze a measurement payload across attempts")
+if "apiClient.supportsCreateReplay(&error)" not in save[:request]:
+    raise SystemExit("TUI must negotiate safe create replay before submission")
+if 'stored.value(QStringLiteral("id")) != payload.value(QStringLiteral("client_request_id"))' not in save[:ack]:
+    raise SystemExit("TUI must verify the acknowledgement identity before discarding data")
+if save.index("live.pendingMeasurementPayload = QJsonObject();") < ack:
+    raise SystemExit("TUI must retain the replay key until acknowledgement")
+
 print("Patient routing and device timestamp integration regression passed")

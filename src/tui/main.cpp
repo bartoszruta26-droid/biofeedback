@@ -19,6 +19,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QUrl>
+#include <QUuid>
 #include <QStringList>
 
 #include <ncurses.h>
@@ -171,6 +172,8 @@ struct LiveData {
     QString selectedPatientId;
     QJsonArray measurementSamples;
     bool measurementSaveInProgress = false;
+    bool measurementReplayUnsafe = false;
+    QJsonObject pendingMeasurementPayload;
     quint64 measurementDroppedCount = 0;
     std::string measurementMessage;
     std::uint64_t validSampleCount = 0;
@@ -219,45 +222,64 @@ bool refreshPatientList(biofeedback::api::HttpApiClient& apiClient,
 
 void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& apiClient)
 {
-    QJsonArray samples;
-    QString startedAt;
-    QString patientId;
+    QJsonObject payload;
     quint64 droppedCount = 0;
+    int submittedCount = 0;
     {
         std::lock_guard<std::mutex> lock(live.mutex);
         if ((live.measurementSamples.isEmpty() && live.measurementDroppedCount == 0) || live.measurementSaveInProgress) return;
-        droppedCount = live.measurementDroppedCount;
-        samples = live.measurementSamples;
-        startedAt = live.measurementStartedAt;
-        patientId = live.measurementPatientId;
-        // Keep the entire buffer and its context until the server confirms.
+        if (live.measurementReplayUnsafe) {
+            live.measurementMessage = "Niezgodny identyfikator zapisu; wymagana weryfikacja serwera.";
+            return;
+        }
+        // Freeze the exact prefix, timestamps and UUID until it is acknowledged.
+        // A later sample must never change the request associated with this key.
+        if (live.pendingMeasurementPayload.isEmpty()) {
+            const QString startedAt = live.measurementStartedAt;
+            if (startedAt.isEmpty()) {
+                live.measurementMessage = "Brak czasu rozpoczecia; zachowano dane do weryfikacji.";
+                return;
+            }
+            droppedCount = live.measurementDroppedCount;
+            const QString patientId = live.measurementPatientId;
+            live.pendingMeasurementPayload = QJsonObject{
+                {QStringLiteral("client_request_id"), QUuid::createUuid().toString(QUuid::WithoutBraces)},
+                {QStringLiteral("started_at"), startedAt},
+                {QStringLiteral("finished_at"), QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+                {QStringLiteral("patient_id"), patientId},
+                {QStringLiteral("sample_count"), live.measurementSamples.size()},
+                {QStringLiteral("samples"), live.measurementSamples},
+                {QStringLiteral("source_client"), QStringLiteral("tui")},
+                {QStringLiteral("dropped_sample_count"), static_cast<qint64>(droppedCount)},
+                {QStringLiteral("status"), droppedCount > 0 ? QStringLiteral("incomplete") : QStringLiteral("completed")}
+            };
+        }
+        payload = live.pendingMeasurementPayload;
+        submittedCount = payload.value(QStringLiteral("sample_count")).toInt();
+        droppedCount = static_cast<quint64>(payload.value(QStringLiteral("dropped_sample_count")).toDouble());
         live.measurementSaveInProgress = true;
     }
-    const QJsonObject payload{
-        {QStringLiteral("started_at"), startedAt.isEmpty()
-            ? QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs) : startedAt},
-        {QStringLiteral("finished_at"), QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
-        {QStringLiteral("patient_id"), patientId},
-        {QStringLiteral("sample_count"), samples.size()},
-        {QStringLiteral("samples"), samples},
-        {QStringLiteral("source_client"), QStringLiteral("tui")},
-        {QStringLiteral("dropped_sample_count"), static_cast<qint64>(droppedCount)},
-        {QStringLiteral("status"), droppedCount > 0 ? QStringLiteral("incomplete") : QStringLiteral("completed")}
-    };
     QJsonObject stored;
     QString error;
-    const bool saved = apiClient.createResource(QStringLiteral("measurements"), payload, stored, &error);
+    const bool saved = apiClient.supportsCreateReplay(&error) &&
+        apiClient.createResource(QStringLiteral("measurements"), payload, stored, &error);
     std::lock_guard<std::mutex> lock(live.mutex);
     live.measurementSaveInProgress = false;
     if (!saved) {
         live.measurementMessage = "Blad archiwizacji; dane w pamieci: " + error.toStdString();
         return;
     }
-    if (!samples.isEmpty() && !tui::acknowledgeMeasurementPrefix(live.measurementSamples, samples.size())) {
+    if (stored.value(QStringLiteral("id")) != payload.value(QStringLiteral("client_request_id"))) {
+        live.measurementReplayUnsafe = true;
+        live.measurementMessage = "Niezgodny identyfikator zapisu; wymagana weryfikacja serwera.";
+        return;
+    }
+    if (submittedCount > 0 && !tui::acknowledgeMeasurementPrefix(live.measurementSamples, submittedCount)) {
         live.measurementMessage = "Niespojnosc bufora pomiarowego; nie usunieto danych.";
         return;
     }
     live.measurementDroppedCount -= droppedCount;
+    live.pendingMeasurementPayload = QJsonObject();
     live.measurementMessage = droppedCount > 0
         ? "Zapis niekompletny; utracone probki: " + std::to_string(droppedCount)
         : "Zapis pomiaru potwierdzony.";
