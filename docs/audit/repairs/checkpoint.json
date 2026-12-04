@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "aa32318f15ba38401f1db9975d2089b8ef3023c9",
-  "checkpointRevision": 46,
+  "checkpointRevision": 47,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -919,7 +919,8 @@
         "RED #342 desktop 47273220255 job 144840622220 expected failed containment assertion, CTest 34/35. Fix exact readback; GREEN 6/6 (47273825175,47273825147,47273825230,47273825265,47273825242,47273825208).",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-059:repair",
       "commitSha": "87668dfd7d70adf39824683cc0d0425838ec9b31",
@@ -938,7 +939,8 @@
         "RED #343 desktop 47273290441 job 144840856283 expected impulse over gap assertion, CTest 34/35. Fix observed intervals only, explicit diagnostic coverage fraction, complete-trace impulse availability; GREEN 6/6 (47274022720,47274022759,47274022727,47274022721,47274022801,47274022683). Offline engineering bound 500 ms, live detector default 100 ms; clinical validation not claimed.",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-048:repair",
       "commitSha": "949ba622b7e97c1b9adac7efaa8d6ebc5dab47fb",
@@ -957,7 +959,8 @@
         "Same #343 GREEN 6/6. Finite endpoints, threshold in [0,1], skip unobserved gaps and mark incomplete TUT.",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-051:repair",
       "commitSha": "949ba622b7e97c1b9adac7efaa8d6ebc5dab47fb",
@@ -976,7 +979,8 @@
         "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-043:repair",
       "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
@@ -995,7 +999,8 @@
         "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-044:repair",
       "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
@@ -1014,7 +1019,8 @@
         "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-045:repair",
       "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
@@ -1033,7 +1039,8 @@
         "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-046:repair",
       "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
@@ -1052,7 +1059,8 @@
         "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-053:repair",
       "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
@@ -1071,7 +1079,8 @@
         "RED #344 desktop 47273420226 job 144841289111 expected NML unit assertion, CTest 34/35. Fix correct units and validated finite normalized weights, signed MCI/LBI documented; GREEN 6/6 (47274146555,47274146564,47274146626,47274146566,47274146583,47274146595).",
         "Combined #348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 with other formula repairs; exact hunks and tests read back, combined CI pending.",
         "#348 c5250546ec151e3ba4f2a89c523bb372be74d1e2 combined GREEN 6/6 (47274759535,47274759499,47274759490,47274759468,47274759528,47274759545). Offline 500 ms bound distinct from 100 ms live detector; clinical validation not claimed. F_mean and other time-integrated mechanics gaps remain follow-up scope.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-054:repair",
       "commitSha": "a9f8db70efa9cde6ec523ad163902f60f2248522",
@@ -1089,7 +1098,8 @@
         "PR #345: RED test 92017e6bd26813bb64151225395d3fe098a0a8bb desktop 47273719335 job 144842279241 expected count missing. Exact fix readback, GREEN pending.",
         "Initial fix 71d0cc8e4fad78ef066ecd2379b52de7e86a61e7 GREEN 6/6 (47274424954,47274424834,47274425081,47274424823,47274425155,47274425118). Added exact readback-verified test 4a21043ab9cbe4d69178f6494e565fea588b5c73 for legacy unknown, malformed decimal uint64 and unchanged restored state; CI pending.",
         "Additional legacy/malformed tests head 4a21043ab9cbe4d69178f6494e565fea588b5c73; 4/6 GREEN at observation (47275451776,47275451755,47275451748,47275451743); desktop/security pending.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-078:repair",
       "commitSha": "4a21043ab9cbe4d69178f6494e565fea588b5c73",
@@ -1107,7 +1117,8 @@
         "PR #346: Test-first exact file verified; RED pending.",
         "RED #346 desktop 47274502356 job 144844857791 linear slope PSE !=1, CTest 34/35. Fix excludes missing centered derivatives and preserves true zeros; exact readback. GREEN pending; clinical PSE remains requires additional sensor.",
         "Head dbfd33563f11b946ab070bd0a3be34bb053f5b72 5/6 GREEN (47275173245,47275173233,47275173207,47275173376,47275173206), desktop pending.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-050:repair",
       "commitSha": "dbfd33563f11b946ab070bd0a3be34bb053f5b72",
@@ -1125,7 +1136,8 @@
         "PR #347: Test-first structural presentation/serialization guard; RED pending.",
         "RED #347 security 47274616339 job 144845241659 missing model-label guard, 34/35. Implementation labels Hooke-derived estimates and operator supplied stiffness as unverified, serializes model metadata. Exact readback, GREEN pending. Independent stiffness validation open.",
         "Head 333b3736c83f43df5b7c45e0b414444f3279424e 5/6 GREEN (47275312077,47275312072,47275312331,47275312091,47275312066); security pending. Independent stiffness validation open.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-052:repair",
       "commitSha": "333b3736c83f43df5b7c45e0b414444f3279424e",
@@ -1143,7 +1155,8 @@
         "PR #347: Test-first structural guard; RED pending.",
         "Same #347 adds UI tooltips and persisted explicit definitions of three force means, including existing sample-mean fallback; exact readback; GREEN pending.",
         "Head 333b3736c83f43df5b7c45e0b414444f3279424e 5/6 GREEN; security pending. Other F_mean gap availability open.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-058:repair",
       "commitSha": "333b3736c83f43df5b7c45e0b414444f3279424e",
@@ -1160,7 +1173,8 @@
       "evidence": [
         "PR #349: RED test a0fc0fad75e2cdb49eeb6fddc441d37949834f62 security 47274922890 job 144846245940 expected duplicate-write failure. Fix exact readback; GREEN pending.",
         "Head 33ff1011b33fe0abc9a5ec82e025955904baf7d5 GREEN 6/6 (47275203213,47275203076,47275203188,47275203173,47275203079,47275203138).",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-079:repair",
       "commitSha": "33ff1011b33fe0abc9a5ec82e025955904baf7d5",
@@ -1177,16 +1191,77 @@
       "evidence": [
         "PR #350: Test-first exact file readback verified. MainWindow/TrainingTab stop paths audited. RED pending.",
         "RED #350 desktop 47275057644 job 144846692498 expected endedCount==1 failure, 34/35. Fix efac25e496d1b6b7d80b982103bce7a3d3f53e8b silent destruction, explicit stop contract, exact source verified. 4/6 GREEN (47275708895,47275708890,47275708884,47275708929), desktop/security pending.",
-        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open."
+        "Combined draft #351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec exact tree 696cc190c6ad912cd836be0e589a7b155b5f5f34, 6 parents, 44 changed files versus unchanged main, behind=0. Regression blocks and training checkpoints preserved by readback. Combined CI 3/6 GREEN at observation, remaining pending. No main merge authorization; hardware/clinical validation open.",
+        "#351 9edf7bf68f17f91032c5e8dc88f2dd3f1ba792ec GREEN 6/6 (47275970238,47275970151,47275970175,47275970127,47275970198,47275970217). Exact individual #345/346/347/349/350 heads also GREEN 6/6 each. No main merge or clinical qualification."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-088:repair",
       "commitSha": "efac25e496d1b6b7d80b982103bce7a3d3f53e8b",
       "priority": 60
+    },
+    {
+      "id": "BF-060-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "TAI uses the same first-to-third scope for power and fatigue; preserve session FI_inter.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #352: RED e9a13aa5bf42b699df282677990bc45db5190f45 desktop 47302104037 job 144935933285 34/35 expected TAI changed by fourth set. Fix readback verified, CI pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-060:repair",
+      "commitSha": "8189cca5fce6c0f7e32d1608d047a7e4af703243",
+      "priority": 80
+    },
+    {
+      "id": "BF-098-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Sine/tangent freshness follows actual monotonic time, no score on expired input.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #353: Test-first original compile failure (raw factory pointer), corrected canonical ID, friend access and unique_ptr. Latest test exact readback; behavioral RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-098:repair",
+      "commitSha": "117fde89ee3d24f830950d04b92249cee453586f",
+      "priority": 80
+    },
+    {
+      "id": "BF-061-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Reject contradictory redundant peak/start/end metadata and preserve valid ties and rollover.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #354: Test-first exact file readback; RED pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-061:repair",
+      "commitSha": "94380ee4cbc342f1da6b8c2ffc2a6a8958b0702f",
+      "priority": 80
+    },
+    {
+      "id": "BF-070-repair",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Reject nonpositive attempt budget before scan; no sleep after final failure.",
+        "CI evidence and integration"
+      ],
+      "evidence": [
+        "PR #355: RED 1805a93dda849f03ca342764dd3d06e533ed9967 serial 47302689046 job 144937883372 expected unbounded policy. Fix and PTY guard readback, CI pending."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-070:repair",
+      "commitSha": "2a115c7b058355a7434aa76144df2c7a55f3145d",
+      "priority": 80
     }
   ],
   "timeBudget": {
-    "startedAt": "2026-12-04T05:17:00Z",
-    "deadlineAt": "2026-12-04T05:47:00Z",
-    "lastObservedAt": "2026-12-04T05:43:34Z"
+    "startedAt": "2026-12-04T08:56:00Z",
+    "deadlineAt": "2026-12-04T09:26:00Z",
+    "lastObservedAt": "2026-12-04T09:03:46Z"
   }
 }
