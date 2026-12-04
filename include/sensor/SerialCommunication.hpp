@@ -246,6 +246,9 @@ public:
      * @return Czas w milisekundach
      */
     int getTimeSinceLastActivity() const;
+    // Age of the last progressing, valid device timestamp; -1 before any
+    // observation in the current connection. Transport diagnostic only.
+    int getTimeSinceLastValidFrame() const;
 
     // ==================== Kalibracja ====================
     
