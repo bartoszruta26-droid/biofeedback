@@ -381,6 +381,15 @@ if "trace.cubicTo(control1, control2, p2);" not in training_source:
 if "LiveUiIntervalMs" in training_source:
     raise SystemExit("Training must not drop real sensor samples using a host-clock UI throttle")
 
+# BF-079: one timer tick may persist at most one checkpoint.
+tick_start = training_source.index("void TrainingTab::onTimerTick()")
+tick_end = training_source.index("void TrainingTab::updateSessionClocks()", tick_start)
+tick = training_source[tick_start:tick_end]
+if tick.count("saveExecutionCheckpoint()") != 1:
+    raise SystemExit("BF-079: periodic training tick contains duplicate checkpoint writes")
+if "m_sessionTime % 5 == 0" not in tick or "!m_stateMachine.paused()" not in tick:
+    raise SystemExit("Active and paused periodic checkpoint policies must both remain represented")
+
 print("Measurement, training and game realtime dispatch regression passed")
 
 # Measurement analysis must process every sample in order. Only the
