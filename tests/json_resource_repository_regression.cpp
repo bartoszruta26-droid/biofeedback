@@ -420,6 +420,24 @@ int main(int argc, char** argv) {
         assert(error==QStringLiteral("VERSION_CONFLICT"));
     }
 
+    // BF-161: a saturated record version cannot wrap or overwrite the record.
+    {
+        const QString versionRoot=directory.filePath(QStringLiteral("version-store"));
+        biofeedback::data::JsonResourceRepository versionRepo(versionRoot);
+        QJsonObject item, changed;
+        assert(versionRepo.create(QStringLiteral("patients"),patientPayload,item,&error));
+        const QString itemId=item.value(QStringLiteral("id")).toString();
+        item.insert(QStringLiteral("version"),std::numeric_limits<int>::max());
+        QFile file(QDir(versionRoot).filePath(QStringLiteral("patients/")+itemId+QStringLiteral(".json")));
+        assert(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+        const auto bytes=QJsonDocument(item).toJson(QJsonDocument::Compact);
+        assert(file.write(bytes)==bytes.size());file.close();
+        assert(!versionRepo.update(QStringLiteral("patients"),itemId,std::numeric_limits<int>::max(),patientPayload,changed,&error));
+        assert(error==QStringLiteral("RESOURCE_VERSION_EXHAUSTED"));
+        assert(versionRepo.get(QStringLiteral("patients"),itemId,changed,&error));
+        assert(changed.value(QStringLiteral("version")).toInt()==std::numeric_limits<int>::max());
+    }
+
     // BF-247: normalized references must be stored consistently and protect
     // both new and pre-existing padded records from orphaning on deletion.
     const QString relationRoot = directory.filePath(QStringLiteral("relation-store"));

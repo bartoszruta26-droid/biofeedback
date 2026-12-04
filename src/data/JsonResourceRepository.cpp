@@ -179,6 +179,10 @@ bool JsonResourceRepository::update(const QString& collection, const QString& id
     if (!validatePayload(collection, id, record, error)) return false;
     const int version = current.value(QStringLiteral("version")).toInt(0);
     if (version != expectedVersion) { setError(error, QStringLiteral("VERSION_CONFLICT")); return false; }
+    if (version == std::numeric_limits<int>::max()) {
+        setError(error, QStringLiteral("RESOURCE_VERSION_EXHAUSTED"));
+        return false;
+    }
     record.remove(QStringLiteral("id"));
     record.remove(QStringLiteral("version"));
     record.remove(QStringLiteral("created_at"));
