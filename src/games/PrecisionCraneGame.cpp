@@ -61,6 +61,7 @@ PrecisionCraneGame::PrecisionCraneGame(QWidget *parent, const QString &recordsFi
     m_obstacles = {{0.40, 34.0, 28.0, 0.42, 0.0},
                    {0.58, 42.0, 32.0, 0.31, 2.1}};
     setFocusPolicy(Qt::NoFocus);
+    connect(this, &GameEngine::gamePaused, this, &PrecisionCraneGame::invalidateSignal);
 }
 
 QString PrecisionCraneGame::gameName() const
@@ -133,6 +134,7 @@ void PrecisionCraneGame::initialize()
 {
     m_force = 0.0;
     m_inputAge = 1.0;
+    m_inputClock.invalidate();
     m_animationTime = 0.0;
     m_obstacleClock = 0.0;
     m_sway = 0.0;
@@ -159,14 +161,27 @@ void PrecisionCraneGame::initialize()
     m_previousObstacleClock = m_obstacleClock;
 }
 
+void PrecisionCraneGame::invalidateSignal()
+{
+    m_inputClock.invalidate();
+    m_inputAge = 1.0;
+    m_gestureActive = false;
+    m_gestureSeconds = 0.0;
+    m_force = 0.0;
+    m_trolleyVelocity = 0.0;
+    m_status = QStringLiteral("Brak świeżego sygnału — ruch wstrzymany");
+}
+
 bool PrecisionCraneGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
-    // The central sensor pipeline supplies calibrated force in the 0–100 N domain.
+    // The central sensor pipeline supplies normalized exercise force (0–100 percent), not newtons.
     // Invalid values are ignored; freshness is updated only by a valid sample.
-    const bool signalWasStale = m_inputAge > kSignalTimeoutSeconds;
+    const bool signalWasStale = !hasFreshSignal();
+    if (signalWasStale) invalidateSignal();
+    m_inputClock.start();
     m_force = qBound(0.0, value / 100.0, 1.0);
     m_inputAge = 0.0;
     if (signalWasStale)
@@ -282,14 +297,10 @@ void PrecisionCraneGame::update(double deltaTime)
     m_previousObstacleClock = m_obstacleClock;
     const double dt = qMin(deltaTime, 0.1);
     const double h = static_cast<double>(height());
-    m_inputAge += dt;
+    m_inputAge = m_inputClock.isValid() ? m_inputClock.nsecsElapsed() / 1.0e9 : 1.0;
 
     if (m_inputAge > kSignalTimeoutSeconds) {
-        m_gestureActive = false;
-        m_gestureSeconds = 0.0;
-        m_force = 0.0;
-        m_status = QStringLiteral("Brak świeżego sygnału — ruch wstrzymany");
-        m_trolleyVelocity = 0.0;
+        invalidateSignal();
         return; // Freeze load, obstacles, collision processing and sway.
     }
     m_animationTime += dt;
@@ -320,7 +331,8 @@ void PrecisionCraneGame::update(double deltaTime)
     if (m_loadAttached)
         processObstacleCollision();
 
-    // Damped-pendulum model: trolley acceleration excites the suspended load.
+    // Game-specific damped sway model: trolley acceleration excites the suspended load.
+    // Mass-dependent tuning is a difficulty heuristic, not ideal-pendulum physics or a clinical measurement.
     // The single force sensor remains the only player input; sway is simulation state.
     const double trolleyVelocity = (m_carriageX - m_previousCarriageX) / dt;
     const double trolleyAcceleration = (trolleyVelocity - m_trolleyVelocity) / dt;

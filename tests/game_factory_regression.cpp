@@ -252,6 +252,8 @@ struct PongGameTestAccess
 
 struct PrecisionCraneGameTestAccess
 {
+    static double obstacleClock(const PrecisionCraneGame& game) { return game.m_obstacleClock; }
+    static void step(PrecisionCraneGame& game) { game.update(0.1); }
     static bool collideWithFirstObstacle(PrecisionCraneGame& game)
     {
         game.m_obstacleClock = 1.25; // Non-zero phase: the container has moved along its track.
@@ -548,6 +550,19 @@ int main(int argc, char **argv)
     staleCar.handleSensorInput(50.0);
     REQUIRE(games::CarRaceGameTestAccess::boostedDistance(staleCar));
     staleArkanoid.stop(); staleFlappy.stop(); staleCar.stop();
+    games::PrecisionCraneGame staleCrane;
+    staleCrane.resize(640,480); staleCrane.start(); staleCrane.handleSensorInput(90.0);
+    games::PrecisionCraneGameTestAccess::step(staleCrane);
+    const auto craneClock=games::PrecisionCraneGameTestAccess::obstacleClock(staleCrane);
+    QThread::msleep(400);
+    REQUIRE(!staleCrane.hasFreshSignal());
+    games::PrecisionCraneGameTestAccess::step(staleCrane);
+    REQUIRE(games::PrecisionCraneGameTestAccess::obstacleClock(staleCrane)==craneClock);
+    REQUIRE(!staleCrane.gestureActive());
+    staleCrane.handleSensorInput(0.0);
+    games::PrecisionCraneGameTestAccess::step(staleCrane);
+    REQUIRE(staleCrane.controlAxis()==games::PrecisionCraneGame::HorizontalAxis);
+    staleCrane.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
     games::ArkanoidGame geometryArkanoid;
