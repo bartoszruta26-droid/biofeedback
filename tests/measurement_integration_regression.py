@@ -50,4 +50,11 @@ if "else if (!input.hasTimestamp)" not in engine_source:
 if "deviceTimestampMs == 0" in measurement_tab:
     raise SystemExit("MeasurementTab must not treat a valid wrapped device timestamp as a reset signal")
 
+# BF-184: even a single rejected sample must invalidate an in-flight TUI repetition.
+tui = Path("src/tui/main.cpp").read_text(encoding="utf-8")
+invalid_branch = tui[tui.index('if (!sample.isValid() || sample.unit != "kg"'):
+                     tui.index("++live.validSampleCount;")]
+if "live.repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);" not in invalid_branch:
+    raise SystemExit("TUI must explicitly invalidate the detector before skipping a rejected sample")
+
 print("Patient routing and device timestamp integration regression passed")

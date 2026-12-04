@@ -178,6 +178,18 @@ int main() {
     assert(!detector.process(1010, 30.0, false, rep));
     assert(!detector.isActive());
 
+    // A rejected sample inside the maximum gap still invalidates the contraction.
+    RepetitionDetector shortGap;
+    assert(!shortGap.process(0, 0.0, true, rep));
+    assert(!shortGap.process(10, 30.0, true, rep));
+    assert(shortGap.isActive());
+    assert(!shortGap.process(20, 0.0, false, rep));
+    assert(!shortGap.process(30, 30.0, true, rep));
+    assert(!shortGap.isActive());
+    assert(!shortGap.process(40, 0.0, true, rep));
+    assert(!shortGap.process(50, 30.0, true, rep));
+    assert(shortGap.isActive());
+
     // Missing sample intervals reset the active repetition.
     assert(!detector.process(1050, 0.0, true, rep));
     assert(!detector.process(1100, 20.0, true, rep));

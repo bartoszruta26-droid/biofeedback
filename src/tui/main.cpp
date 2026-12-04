@@ -654,13 +654,17 @@ int main(int argc, char** argv)
         live.latest = sample;
         live.hasSample = true;
         live.lastSampleQuality = QString::fromLatin1(biofeedback::measurement::qualityName(sample.quality));
-        if (!sample.isValid() || sample.unit != "kg") {
+        const double forceN = sample.value * 9.80665;
+        if (!sample.isValid() || sample.unit != "kg" ||
+            !std::isfinite(forceN) || forceN < 0.0) {
             ++live.invalidSampleCount;
+            if (live.trainingActive && !live.trainingPaused && !live.trainingResting) {
+                biofeedback::training::RepetitionRecord discarded;
+                live.repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);
+            }
             return;
         }
         ++live.validSampleCount;
-        const double forceN = sample.value * 9.80665;
-        if (!std::isfinite(forceN) || forceN < 0.0) return;
         if (live.measurementSamples.size() < 100000) {
             live.measurementSamples.append(QJsonObject{
                 {QStringLiteral("timestamp_ms"), static_cast<qint64>(sample.deviceTimestampMs)},
