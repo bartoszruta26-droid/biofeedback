@@ -27,7 +27,7 @@ find_package(PkgConfig REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Network)
 
-# Core library (no Qt dependency) available in all environments.
+# Core library requires Qt5 Core but not GUI components.
 add_library(biofeedback_core STATIC
     src/core/Logger.cpp
     src/core/PasswordHasher.cpp
@@ -49,7 +49,7 @@ target_link_libraries(biofeedback_core
     PUBLIC
         OpenSSL::SSL
         OpenSSL::Crypto
-        pthread
+        Threads::Threads
         Qt5::Core
 )
 
@@ -220,7 +220,7 @@ set_tests_properties(api_auth_regression PROPERTIES TIMEOUT 20)
 
 install(TARGETS biofeedback_api DESTINATION bin)
 
-# Regression targets that can be built without Qt.
+# Regression targets without GUI dependencies (core still links Qt5::Core).
 add_executable(encryption_regression tests/encryption_regression.cpp)
 target_link_libraries(encryption_regression PRIVATE biofeedback_core)
 add_test(NAME encryption_regression COMMAND encryption_regression)
@@ -618,7 +618,7 @@ if(Qt5_FOUND)
         nlohmann_json::nlohmann_json
         OpenSSL::SSL
         OpenSSL::Crypto
-        pthread
+        Threads::Threads
     )
 
     target_link_libraries(qt5_mandatory_example

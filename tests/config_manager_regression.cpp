@@ -36,6 +36,11 @@ int main(int argc, char** argv)
     biofeedback::ConfigManager mariadbConfig;
     assert(mariadbConfig.load(path, true));
     assert(mariadbConfig.getString("storage.patient_backend") == "mariadb");
+    reader.setValue("storage.mariadb.port", 3306.5);
+    assert(reader.save(path, false));
+    biofeedback::ConfigManager fractionalPort;
+    assert(!fractionalPort.load(path, true));
+    reader.setValue("storage.mariadb.port", 3306);
     reader.setValue("storage.patient_backend", std::string("invalid"));
     assert(reader.save(path, false));
     biofeedback::ConfigManager invalidStorage;
