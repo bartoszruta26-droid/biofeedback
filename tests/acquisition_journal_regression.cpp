@@ -52,6 +52,22 @@ int main(int argc, char** argv) {
         assert(recovered.readAfter(300, &error).isEmpty());
     }
     {
+        const QString collisionPath=temporary.filePath(QStringLiteral("collision"));
+        biofeedback::data::AcquisitionJournal journal(collisionPath,key);
+        assert(journal.append(1,QJsonObject{{"sequence",1}}));
+        const QString target=QDir(collisionPath).filePath(QStringLiteral("00000000000000000001-00000000000000000001.bfj"));
+        QFile existing(target);
+        assert(existing.open(QIODevice::WriteOnly));
+        assert(existing.write("sentinel")==8);existing.close();
+        QString error;
+        assert(!journal.flush(&error) && error==QStringLiteral("JOURNAL_BATCH_ALREADY_EXISTS"));
+        assert(journal.pendingCount()==1);
+        assert(existing.open(QIODevice::ReadOnly));
+        assert(existing.readAll()==QByteArray("sentinel"));existing.close();
+        assert(existing.remove());
+        assert(journal.flush(&error));
+    }
+    {
         const QString largePath=temporary.filePath(QStringLiteral("large"));
         biofeedback::data::AcquisitionJournal large(largePath,key);
         const QString blob(180*1024, QLatin1Char('x'));

@@ -228,19 +228,26 @@ bool AcquisitionJournal::flushLocked(QString* error) {
         setError(error, QStringLiteral("JOURNAL_BATCH_TOO_LARGE"));
         return false;
     }
-    QSaveFile file(batchPath(first, last));
+    const QString target = batchPath(first,last);
+    if (QFileInfo::exists(target) || QFileInfo(target).isSymLink()) {
+        setError(error, QStringLiteral("JOURNAL_BATCH_ALREADY_EXISTS"));
+        return false;
+    }
+    QSaveFile file(target);
     file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly) ||
-        file.write(encrypted.data(), static_cast<qint64>(encrypted.size())) !=
-            static_cast<qint64>(encrypted.size()) || !file.commit()) {
-        file.cancelWriting();
+    if (!file.open(QIODevice::WriteOnly)) {
         setError(error, QStringLiteral("JOURNAL_COMMIT_FAILED"));
         return false;
     }
-    if (!QFile::setPermissions(batchPath(first, last),
-            QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
-        QFile::remove(batchPath(first, last));
+    if (!file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        file.cancelWriting();
         setError(error, QStringLiteral("JOURNAL_PERMISSION_FAILED"));
+        return false;
+    }
+    if (file.write(encrypted.data(), static_cast<qint64>(encrypted.size())) !=
+            static_cast<qint64>(encrypted.size()) || !file.commit()) {
+        file.cancelWriting();
+        setError(error, QStringLiteral("JOURNAL_COMMIT_FAILED"));
         return false;
     }
     m_persistedSequence = last;
