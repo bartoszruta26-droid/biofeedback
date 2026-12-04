@@ -9,6 +9,9 @@
 #include <QTemporaryDir>
 
 #include <cassert>
+#ifdef NDEBUG
+#error "Acquisition journal regression requires active assertions"
+#endif
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);

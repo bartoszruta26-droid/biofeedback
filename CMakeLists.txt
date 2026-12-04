@@ -715,14 +715,24 @@ include(CPack)
 # Keep assertions enabled in regression executables even in Release builds.
 # Several tests intentionally perform the operation being checked inside assert();
 # compiling them with NDEBUG removes those operations and can cause hangs or crashes.
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    get_property(BIOFEEDBACK_DIRECTORY_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
-    foreach(BIOFEEDBACK_TARGET IN LISTS BIOFEEDBACK_DIRECTORY_TARGETS)
-        if(BIOFEEDBACK_TARGET MATCHES "regression$")
-            target_compile_options(${BIOFEEDBACK_TARGET} PRIVATE
-                "$<$<CONFIG:Release>:-UNDEBUG>"
-            )
+function(biofeedback_enable_regression_assertions directory)
+    get_property(local_targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS local_targets)
+        if(target MATCHES "regression$")
+            get_target_property(kind "${target}" TYPE)
+            if(kind STREQUAL "EXECUTABLE")
+                if(MSVC)
+                    target_compile_options("${target}" PRIVATE /UNDEBUG)
+                elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+                    target_compile_options("${target}" PRIVATE -UNDEBUG)
+                endif()
+            endif()
         endif()
     endforeach()
-endif()
+    get_property(children DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+    foreach(child IN LISTS children)
+        biofeedback_enable_regression_assertions("${child}")
+    endforeach()
+endfunction()
+biofeedback_enable_regression_assertions("${CMAKE_CURRENT_SOURCE_DIR}")
 
