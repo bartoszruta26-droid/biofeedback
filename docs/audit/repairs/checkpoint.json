@@ -3,7 +3,7 @@
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
   "head": "aa32318f15ba38401f1db9975d2089b8ef3023c9",
-  "checkpointRevision": 48,
+  "checkpointRevision": 49,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -1208,7 +1208,8 @@
       ],
       "evidence": [
         "PR #352: RED e9a13aa5bf42b699df282677990bc45db5190f45 desktop 47302104037 job 144935933285 34/35 expected TAI changed by fourth set. Fix readback verified, CI pending.",
-        "PR #352 GREEN 6/6; desktop 47302790763. Consistent first-to-third scope."
+        "PR #352 GREEN 6/6; desktop 47302790763. Consistent first-to-third scope.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-060:repair",
       "commitSha": "8189cca5fce6c0f7e32d1608d047a7e4af703243",
@@ -1224,7 +1225,8 @@
       ],
       "evidence": [
         "PR #353: Test-first original compile failure (raw factory pointer), corrected canonical ID, friend access and unique_ptr. Latest test exact readback; behavioral RED pending.",
-        "PR #353 behavioral RED 117fde89ee3d24f830950d04b92249cee453586f desktop 47302803443 job 144938271095; fix GREEN 6/6 desktop 47303611607. Monotonic freshness."
+        "PR #353 behavioral RED 117fde89ee3d24f830950d04b92249cee453586f desktop 47302803443 job 144938271095; fix GREEN 6/6 desktop 47303611607. Monotonic freshness.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-098:repair",
       "commitSha": "031f8030c2c79bb88450b4a8fff29035fe7ffc34",
@@ -1240,7 +1242,8 @@
       ],
       "evidence": [
         "PR #354: Test-first exact file readback; RED pending.",
-        "PR #354 RED 94380ee4cbc342f1da6b8c2ffc2a6a8958b0702f desktop 47302416880 job 144937005407; fix GREEN 6/6 desktop 47303486040."
+        "PR #354 RED 94380ee4cbc342f1da6b8c2ffc2a6a8958b0702f desktop 47302416880 job 144937005407; fix GREEN 6/6 desktop 47303486040.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-061:repair",
       "commitSha": "6fe18b467722c5ddbb2d07b0832689fb7dae7037",
@@ -1256,7 +1259,8 @@
       ],
       "evidence": [
         "PR #355: RED 1805a93dda849f03ca342764dd3d06e533ed9967 serial 47302689046 job 144937883372 expected unbounded policy. Fix and PTY guard readback, CI pending.",
-        "PR #355 GREEN 6/6 desktop 47302913519. Nonpositive attempt budget rejected."
+        "PR #355 GREEN 6/6 desktop 47302913519. Nonpositive attempt budget rejected.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-070:repair",
       "commitSha": "2a115c7b058355a7434aa76144df2c7a55f3145d",
@@ -1270,7 +1274,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #356 RED d26329baa1de968d0ce242f1839d07aa17261ada security 47303297549 job 144939931544; GREEN 6/6 desktop 47304175832. Actual ingress-time trace; hardware timing unverified."
+        "PR #356 RED d26329baa1de968d0ce242f1839d07aa17261ada security 47303297549 job 144939931544; GREEN 6/6 desktop 47304175832. Actual ingress-time trace; hardware timing unverified.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-080:repair",
       "commitSha": "b0650ec2212b1b0e845de99bc70fa7ea72957256",
@@ -1284,7 +1289,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #356 GREEN 6/6. Magnitude explicitly identified, signed value in tooltip, checkpoint quantity validated; hardware polarity unverified."
+        "PR #356 GREEN 6/6. Magnitude explicitly identified, signed value in tooltip, checkpoint quantity validated; hardware polarity unverified.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-081:repair",
       "commitSha": "b0650ec2212b1b0e845de99bc70fa7ea72957256",
@@ -1298,7 +1304,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #357 GREEN 6/6 desktop 47303891023. Balance Tower included in smoke inventory; 18 modes."
+        "PR #357 GREEN 6/6 desktop 47303891023. Balance Tower included in smoke inventory; 18 modes.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-024:repair",
       "commitSha": "4f6f6f24bf9354a3b64363107ae445cf2132e838",
@@ -1312,7 +1319,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #357 GREEN 6/6. README synchronized to 18 modes / 16 classes."
+        "PR #357 GREEN 6/6. README synchronized to 18 modes / 16 classes.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-055:repair",
       "commitSha": "4f6f6f24bf9354a3b64363107ae445cf2132e838",
@@ -1326,7 +1334,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #358 RED a9bea0d52e0f9d536df9cc11f4ef6730a2b5230f desktop 47304296795 job 144943271122; heuristic interpretation in UI/JSON; fix readback verified CI pending."
+        "PR #358 RED a9bea0d52e0f9d536df9cc11f4ef6730a2b5230f desktop 47304296795 job 144943271122; heuristic interpretation in UI/JSON; fix readback verified CI pending.",
+        "Fix CI 4/6 GREEN; desktop 47305399722 and security 47305399660 pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-062:repair",
       "commitSha": "edade415dbc37608ff09d5d1e041a98765180b2b",
@@ -1340,7 +1349,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #358 additional-sensor requirement explicitly described in definitions and JSON; fix readback verified CI pending."
+        "PR #358 additional-sensor requirement explicitly described in definitions and JSON; fix readback verified CI pending.",
+        "Fix CI 4/6 GREEN; desktop 47305399722 and security 47305399660 pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-063:repair",
       "commitSha": "edade415dbc37608ff09d5d1e041a98765180b2b",
@@ -1354,7 +1364,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #359 RED 0dd7a4fa973bd680f1ceafc049128460e60a9efd security 47304442152 job 144943762834; GREEN 6/6 desktop 47304807272. Separate progressing frame age, no clinical inference."
+        "PR #359 RED 0dd7a4fa973bd680f1ceafc049128460e60a9efd security 47304442152 job 144943762834; GREEN 6/6 desktop 47304807272. Separate progressing frame age, no clinical inference.",
+        "Draft integration #361 0f3f8f02752b9a7e5014b5ad9b3dbc238c36bccd; verified eight parents and tree 5e34c9585693b99e2c89dc2fdb6f670f2b847df6; 17 files relative to #351, CI pending, main unchanged."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-066:repair",
       "commitSha": "d1453ebfaadb9fa22bfbf4925bdbad8ccc4c8035",
@@ -1368,7 +1379,8 @@
         "Regression evidence and independent CI; integration pending"
       ],
       "evidence": [
-        "PR #360 RED a9a5967068c718a260a41f61838d676abaaff232 desktop 47304564256 job 144944177455 34/35 premature connected callback; fix readback verified, CI pending. Boot grace period is not firmware handshake."
+        "PR #360 RED a9a5967068c718a260a41f61838d676abaaff232 desktop 47304564256 job 144944177455 34/35 premature connected callback; fix readback verified, CI pending. Boot grace period is not firmware handshake.",
+        "Fix CI 4/6 GREEN; desktop 47305570112 and security 47305570116 pending."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:BF-068:repair",
       "commitSha": "7ab108922ca79733ae87f4ec053ba575998ec9c9",
@@ -1378,6 +1390,6 @@
   "timeBudget": {
     "startedAt": "2026-12-04T08:56:00Z",
     "deadlineAt": "2026-12-04T09:26:00Z",
-    "lastObservedAt": "2026-12-04T09:20:16Z"
+    "lastObservedAt": "2026-12-04T09:22:27Z"
   }
 }
