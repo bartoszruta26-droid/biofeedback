@@ -26,7 +26,6 @@ ForceMazeGame::ForceMazeGame(QWidget *parent)
     , m_progressRows(0.0)
     , m_playerColumn(4.0)
     , m_targetColumn(4.0)
-    , m_inputAge(kSignalTimeoutSeconds + 1.0)
     , m_visualTime(0.0)
     , m_forwardSpeed(1.35)
     , m_hitFlash(0.0)
@@ -54,7 +53,13 @@ QString ForceMazeGame::gameName() const
 bool ForceMazeGame::hasFreshSignal() const
 {
     return m_hasSensorSample && !m_awaitingNeutral &&
-           std::isfinite(m_inputAge) && m_inputAge <= kSignalTimeoutSeconds;
+           inputAgeSeconds() <= kSignalTimeoutSeconds;
+}
+
+double ForceMazeGame::inputAgeSeconds() const
+{
+    return std::chrono::duration<double>(
+        std::chrono::steady_clock::now() - m_lastInputTime).count();
 }
 
 int ForceMazeGame::corridorCenter(int row) const
@@ -100,7 +105,6 @@ void ForceMazeGame::initialize()
     m_progressRows = 0.0;
     m_playerColumn = 4.0;
     m_targetColumn = 4.0;
-    m_inputAge = kSignalTimeoutSeconds + 1.0;
     m_visualTime = 0.0;
     m_forwardSpeed = 0.95;
     m_hitFlash = 0.0;
@@ -132,9 +136,12 @@ bool ForceMazeGame::handleInput(double value)
         return false;
 
     const double force = qBound(0.0, value, 100.0);
+    // A queued sample can reach the game before the timer resumes.
+    if (m_hasSensorSample && inputAgeSeconds() > kSignalTimeoutSeconds)
+        m_awaitingNeutral = true;
     m_currentForce = force;
     m_hasSensorSample = true;
-    m_inputAge = 0.0;
+    m_lastInputTime = std::chrono::steady_clock::now();
 
     const bool inNeutralBand = force >= kNeutralMin && force <= kNeutralMax;
     if (m_awaitingNeutral) {
@@ -336,10 +343,7 @@ void ForceMazeGame::update(double deltaTime)
     m_crystalPulse = qMax(0.0, m_crystalPulse - deltaTime);
     m_cameraShake = qMax(0.0, m_cameraShake - deltaTime);
     m_playerTrailPhase += deltaTime * 8.0;
-    if (m_inputAge <= kSignalTimeoutSeconds)
-        m_inputAge += deltaTime;
-
-    if (m_hasSensorSample && m_inputAge > kSignalTimeoutSeconds) {
+    if (m_hasSensorSample && inputAgeSeconds() > kSignalTimeoutSeconds) {
         m_awaitingNeutral = true;
         m_status = QStringLiteral("Brak świeżego sygnału — ruch zatrzymany");
     }

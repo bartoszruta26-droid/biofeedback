@@ -5,6 +5,7 @@
 #include <QVector>
 #include <QStringList>
 #include <QPointF>
+#include <chrono>
 
 
 namespace games {
@@ -56,6 +57,7 @@ private:
     static constexpr double kNeutralMax = 30.0;
     static constexpr double kCorridorHalfWidth = 1.28;
 
+    double inputAgeSeconds() const;
     int corridorCenter(int row) const;
     bool corridorContains(double column, int row) const;
     void processRowCrossing(int row);
@@ -81,7 +83,7 @@ private:
     double m_progressRows;
     double m_playerColumn;
     double m_targetColumn;
-    double m_inputAge;
+    std::chrono::steady_clock::time_point m_lastInputTime{};
     double m_visualTime;
     double m_forwardSpeed;
     double m_hitFlash;
