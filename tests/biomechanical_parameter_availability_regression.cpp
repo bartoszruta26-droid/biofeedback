@@ -265,6 +265,8 @@ int main()
         SensorSample(0, 10.0), SensorSample(100, 10.0),
         SensorSample(10000, 10.0), SensorSample(10100, 10.0)};
     assert(near(formulas.calculateImpulse(interrupted), 2.0));
+    assert(near(Formulas::calculateForceIntervalCoverage(interrupted), 200.0 / 10100.0));
+    assert(near(Formulas::calculateForceIntervalCoverage(wrapped), 1.0));
     assert(near(formulas.calculateTotalTUT({interrupted}, 0.5), 0.2));
     assert(near(formulas.calculateAvgTUT({interrupted}, 0.5), 0.2));
     auto nanTrace = interrupted;

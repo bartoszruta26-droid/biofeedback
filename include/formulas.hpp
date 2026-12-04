@@ -249,6 +249,11 @@ public:
      * I = sum(F_i * dt)
      */
     double calculateImpulse(const std::vector<SensorSample>& samples) const;
+    // Diagnostic fraction of the declared device-clock span supported by
+    // finite, consecutive observations. 0 means no usable coverage.
+    static double calculateForceIntervalCoverage(const std::vector<SensorSample>& samples) noexcept;
+    // Engineering acquisition bound shared with the default repetition detector.
+    static constexpr std::uint32_t MaximumIntegratedSampleGapMs = 500;
     
     /**
      * @brief 10. Średni Impuls z Serii (Average Impulse per Set)

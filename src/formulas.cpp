@@ -262,6 +262,42 @@ double Formulas::calculateAvgWorkPerRep(double totalWork, int numReps) {
     return (numReps > 0) ? totalWork / numReps : 0.0;
 }
 
+namespace {
+std::uint32_t usableForceIntervalMs(const SensorSample& a, const SensorSample& b) noexcept {
+    if (!a.isValid || !b.isValid || !std::isfinite(a.force) || !std::isfinite(b.force))
+        return 0;
+    const std::uint32_t dt = b.timestamp - a.timestamp;
+    return dt > 0 && dt <= Formulas::MaximumIntegratedSampleGapMs ? dt : 0;
+}
+
+bool completeForceTrace(const RepetitionData& rep) noexcept {
+    const auto durationMs = rep.endTime - rep.startTime;
+    return durationMs > 0 && durationMs < 0x80000000u && rep.samples.size() >= 2 &&
+        rep.samples.front().timestamp == rep.startTime &&
+        rep.samples.back().timestamp == rep.endTime &&
+        Formulas::calculateForceIntervalCoverage(rep.samples) == 1.0;
+}
+} // namespace
+
+double Formulas::calculateForceIntervalCoverage(const std::vector<SensorSample>& samples) noexcept {
+    if (samples.size() < 2) return 0.0;
+    const auto span = samples.back().timestamp - samples.front().timestamp;
+    if (span == 0 || span >= 0x80000000u) return 0.0;
+    std::uint64_t observed = 0;
+    std::uint32_t previousEnd = 0;
+    for (std::size_t i = 1; i < samples.size(); ++i) {
+        const auto dt = usableForceIntervalMs(samples[i - 1], samples[i]);
+        if (dt == 0) continue;
+        const auto start = samples[i - 1].timestamp - samples.front().timestamp;
+        const auto end = samples[i].timestamp - samples.front().timestamp;
+        // Never double-count overlapping or ambiguous modular intervals.
+        if (start < previousEnd || start >= end || end > span) return 0.0;
+        observed += dt;
+        previousEnd = end;
+    }
+    return static_cast<double>(observed) / static_cast<double>(span);
+}
+
 double Formulas::calculateImpulse(const std::vector<SensorSample>& samples) const {
     if (samples.size() < 2) return 0.0;
 
@@ -272,17 +308,10 @@ double Formulas::calculateImpulse(const std::vector<SensorSample>& samples) cons
     for (std::size_t i = 0; i + 1 < samples.size(); ++i) {
         const auto& current = samples[i];
         const auto& next = samples[i + 1];
-        if (!current.isValid || !next.isValid ||
-            !std::isfinite(current.force) || !std::isfinite(next.force))
-            continue;
-
-        // Unsigned subtraction handles a single uint32 device-clock wrap.
-        const std::uint32_t deltaMs = next.timestamp - current.timestamp;
-        if (deltaMs == 0 || deltaMs >= 0x80000000u)
-            continue;
-
+        const auto deltaMs = usableForceIntervalMs(current, next);
+        if (deltaMs == 0) continue;
         const double dt = static_cast<double>(deltaMs) / 1000.0;
-        impulse += 0.5 * (current.force + next.force) * dt;
+        impulse += (0.5 * current.force + 0.5 * next.force) * dt;
     }
     return impulse;
 }
@@ -558,65 +587,54 @@ double Formulas::calculateISI(double secondSetPeak, double firstSetPeak) {
     return (firstSetPeak > 0) ? ((secondSetPeak - firstSetPeak) / firstSetPeak) * 100.0 : 0.0;
 }
 
+namespace {
+// Return whether there is an observed interval, even if measured TUT is zero.
+bool observedTensionSeconds(const std::vector<SensorSample>& samples,
+                            double thresholdFactor, double& seconds) noexcept {
+    seconds = 0.0;
+    if (!std::isfinite(thresholdFactor) || thresholdFactor < 0.0 || thresholdFactor > 1.0)
+        return false;
+    double peak = 0.0;
+    for (const auto& sample : samples)
+        if (sample.isValid && std::isfinite(sample.force))
+            peak = std::max(peak, sample.force);
+    if (peak <= 0.0) return false;
+    const double threshold = peak * thresholdFactor;
+    bool observed = false;
+    for (std::size_t i = 1; i < samples.size(); ++i) {
+        const auto& a = samples[i - 1];
+        const auto& b = samples[i];
+        const auto dt = usableForceIntervalMs(a, b);
+        if (dt == 0) continue;
+        observed = true;
+        if (a.force > threshold && b.force > threshold)
+            seconds += static_cast<double>(dt) / 1000.0;
+    }
+    return observed;
+}
+} // namespace
+
 double Formulas::calculateAvgTUT(const std::vector<std::vector<SensorSample>>& repSamples,
                                   double thresholdFactor) const {
-    if (repSamples.empty()) return 0.0;
-    
-    double totalTUT = 0.0;
-    std::size_t validRepetitions = 0;
-    for (const auto& reps : repSamples) {
-        if (reps.size() < 2) continue;
-
-        double maxF = 0.0;
-        for (const auto& sample : reps) {
-            if (sample.isValid && std::isfinite(sample.force))
-                maxF = std::max(maxF, sample.force);
-        }
-        if (maxF <= 0.0) continue;
-        const double threshold = maxF * thresholdFactor;
-
-        double tut = 0.0;
-        for (size_t i = 1; i < reps.size(); ++i) {
-            if (!reps[i - 1].isValid || !reps[i].isValid ||
-                reps[i - 1].force <= threshold || reps[i].force <= threshold)
-                continue;
-            const std::uint32_t deltaMs = reps[i].timestamp - reps[i - 1].timestamp;
-            if (deltaMs == 0 || deltaMs >= 0x80000000u) continue;
-            tut += static_cast<double>(deltaMs) / 1000.0;
-        }
-        totalTUT += tut;
-        ++validRepetitions;
+    double total = 0.0;
+    std::size_t observedRepetitions = 0;
+    for (const auto& samples : repSamples) {
+        double seconds = 0.0;
+        if (!observedTensionSeconds(samples, thresholdFactor, seconds)) continue;
+        total += seconds;
+        ++observedRepetitions;
     }
-
-    return validRepetitions > 0
-        ? totalTUT / static_cast<double>(validRepetitions) : 0.0;
+    return observedRepetitions != 0 ? total / observedRepetitions : 0.0;
 }
 
 double Formulas::calculateTotalTUT(const std::vector<std::vector<SensorSample>>& repSamples,
                                     double thresholdFactor) const {
-    double totalTUT = 0.0;
-    for (const auto& reps : repSamples) {
-        if (reps.empty()) continue;
-        
-        double maxF = 0.0;
-        for (const auto& sample : reps) {
-            if (sample.isValid && std::isfinite(sample.force))
-                maxF = std::max(maxF, sample.force);
-        }
-        if (maxF <= 0.0) continue;
-        const double threshold = maxF * thresholdFactor;
-
-        for (size_t i = 1; i < reps.size(); ++i) {
-            if (!reps[i - 1].isValid || !reps[i].isValid ||
-                reps[i - 1].force <= threshold || reps[i].force <= threshold)
-                continue;
-            const std::uint32_t deltaMs = reps[i].timestamp - reps[i - 1].timestamp;
-            if (deltaMs == 0 || deltaMs >= 0x80000000u) continue;
-            totalTUT += static_cast<double>(deltaMs) / 1000.0;
-        }
+    double total = 0.0;
+    for (const auto& samples : repSamples) {
+        double seconds = 0.0;
+        if (observedTensionSeconds(samples, thresholdFactor, seconds)) total += seconds;
     }
-    
-    return totalTUT;
+    return total;
 }
 
 // ==================== Kategoria 6: Parametry Zaawansowane ====================
@@ -848,7 +866,7 @@ BiomechanicalParams Formulas::calculateRepParams(const RepetitionData& rep) {
     // require calibrated mechanics or additional context remain unavailable.
     for (std::size_t index : {0u, 1u, 2u, 3u, 10u, 11u, 12u, 37u, 38u})
         params.setAvailability(index, ParameterAvailability::Available);
-    if (validDurationSeconds > 0.0 && std::isfinite(params.I_impulse))
+    if (completeForceTrace(rep) && std::isfinite(params.I_impulse))
         params.setAvailability(8, ParameterAvailability::Available);
     if (params.T_ecc > 0.0 && std::isfinite(params.R_CE) && std::isfinite(params.PSI)) {
         params.setAvailability(13, ParameterAvailability::Available);
@@ -1118,8 +1136,12 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
     // Explicitly mark only metrics backed by this set's inputs. A value left
     // at its reset value is not evidence that the measured quantity was zero.
     for (std::size_t index : {4u, 5u, 11u, 12u, 15u, 17u, 19u,
-                              30u, 32u, 34u, 36u, 37u, 38u, 48u, 49u})
+                              30u, 32u, 34u, 36u, 37u, 38u})
         params.setAvailability(index, ParameterAvailability::Available);
+    if (allImpulsesAvailable && std::isfinite(params.TUT_avg) && std::isfinite(params.TUT_total)) {
+        params.setAvailability(48, ParameterAvailability::Available);
+        params.setAvailability(49, ParameterAvailability::Available);
+    }
     if (allImpulsesAvailable && std::isfinite(params.I_set_avg)) {
         params.setAvailability(8, ParameterAvailability::Available);
         params.setAvailability(9, ParameterAvailability::Available);
