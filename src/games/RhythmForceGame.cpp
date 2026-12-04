@@ -333,6 +333,11 @@ void RhythmForceGame::update(double deltaTime)
         return; // Freeze the chart; a disconnected sensor cannot cause misses.
     }
 
+    // A fresh high reading is not an armed input. Preserve the chart and the
+    // existing release-to-rearm message until a neutral sample arrives.
+    if (!hasFreshSignal())
+        return;
+
     m_songTime += frameStep;
     if (m_pulseActive)
         m_pulseElapsed += frameStep;
