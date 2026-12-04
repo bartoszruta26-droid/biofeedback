@@ -306,9 +306,11 @@ int main(int argc, char **argv)
         QStringLiteral("precision_crane"),
         QStringLiteral("rhythm_force"),
         QStringLiteral("force_maze"),
+        QStringLiteral("balance_tower"),
         QStringLiteral("reaction_force")
     };
 
+    REQUIRE(ids.size() == 18);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));
         REQUIRE(game != nullptr);
