@@ -42,6 +42,9 @@ protected:
     void renderInterpolated(QPainter& painter, double alpha) override;
 
 private:
+    friend struct GalagaGameTestAccess;
+    QElapsedTimer m_inputClock;
+    void invalidateSignal();
     struct Projectile {
         QRectF rect;
         double velocityX;

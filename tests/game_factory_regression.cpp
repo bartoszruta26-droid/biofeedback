@@ -169,6 +169,11 @@ struct ArkanoidGameTestAccess
     }
 };
 
+struct GalagaGameTestAccess
+{
+    static double elapsed(const GalagaGame& game) { return game.m_elapsed; }
+    static void step(GalagaGame& game) { game.update(0.1); }
+};
 struct PongGameTestAccess
 {
     static bool preservesMatchOnDifficultyChange(PongGame& game)
@@ -449,6 +454,23 @@ int main(int argc, char **argv)
         game->stop();
         REQUIRE(!game->isRunning());
     }
+
+    // BF-121/128/129: a real elapsed stall must cancel gestures and freeze Galaga.
+    games::MarioGame staleMario;
+    games::GalagaGame staleGalaga;
+    staleMario.resize(640,480); staleGalaga.resize(640,480);
+    staleMario.start(); staleGalaga.start();
+    staleMario.handleSensorInput(100.0); staleGalaga.handleSensorInput(98.0);
+    REQUIRE(staleMario.playerCharging());
+    const auto galagaClock=games::GalagaGameTestAccess::elapsed(staleGalaga);
+    QThread::msleep(400);
+    staleMario.handleSensorInput(0.0);
+    REQUIRE(!staleMario.playerCharging() && staleMario.playerVerticalVelocity()==0.0);
+    games::GalagaGameTestAccess::step(staleGalaga);
+    REQUIRE(games::GalagaGameTestAccess::elapsed(staleGalaga)==galagaClock);
+    staleGalaga.handleSensorInput(20.0);
+    REQUIRE(staleGalaga.specialCharges()==2);
+    staleMario.stop(); staleGalaga.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
     games::ArkanoidGame geometryArkanoid;
@@ -1093,8 +1115,10 @@ int main(int argc, char **argv)
     galagaHitGame->handleSensorInput(100.0);
     // Wait for the first hit rather than assuming a fixed wall-clock time:
     // CI load and event-loop scheduling can move the collision by several frames.
-    for (int attempt = 0; attempt < 500 && galagaHitGame->livesRemaining() == 3; ++attempt)
+    for (int attempt = 0; attempt < 500 && galagaHitGame->livesRemaining() == 3; ++attempt) {
+        galagaHitGame->handleSensorInput(100.0);
         waitForEvents(10);
+    }
     REQUIRE(galagaHitGame->livesRemaining() == 2);
     REQUIRE(galagaHitGame->isRunning());
     const double protectionAtHit = galagaHitGame->hitProtectionRemaining();

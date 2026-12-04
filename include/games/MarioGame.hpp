@@ -215,6 +215,9 @@ private:
     // Tensometr
     double m_sensorThreshold;      // Próg aktywacji (skala 0–100)
     bool m_sensorPressed = false;  // Histereza wejścia tensometru
+    QElapsedTimer m_jumpInputClock;
+    bool m_jumpNeedsNeutral{false};
+    void cancelJumpGesture();
     
     // Komunikacja szeregowa z Arduino Nano HX711
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;

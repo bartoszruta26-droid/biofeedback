@@ -18,6 +18,7 @@ MarioGame::MarioGame(QWidget *parent)
     , m_serialPort(nullptr)
     , m_ownSerial(false)
 {
+    connect(this, &GameEngine::gamePaused, this, &MarioGame::cancelJumpGesture);
     // Inicjalizacja chmurek dekoracyjnych
     for (int i = 0; i < 5; ++i) {
         Cloud cloud;
@@ -44,6 +45,8 @@ void MarioGame::initialize()
 {
     initPlayer();
     resetLevel();
+    m_jumpInputClock.invalidate();
+    m_jumpNeedsNeutral = false;
     m_previousPlayerBody = m_player.body;
     m_previousWorldDistance = m_worldDistance;
     m_previousObstacles = m_obstacles;
@@ -507,6 +510,9 @@ void MarioGame::update(double deltaTime)
     if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
+    if (m_jumpInputClock.isValid() && m_jumpInputClock.elapsed() > 350)
+        cancelJumpGesture();
+
     // Ogranicz bezpośrednie wywołania, tak jak w GameEngine.
     deltaTime = qMin(deltaTime, 0.1);
 
@@ -772,10 +778,27 @@ bool MarioGame::checkCollision(const Player& player, const Obstacle& obstacle)
     return hitbox.intersects(obstacle.rect);
 }
 
+void MarioGame::cancelJumpGesture()
+{
+    m_jumpInputClock.invalidate();
+    m_sensorPressed = false;
+    m_player.isCharging = false;
+    m_player.chargeLevel = 0.0;
+    m_jumpNeedsNeutral = true;
+}
+
 bool MarioGame::handleInput(double value)
 {
     if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
+
+    if (m_jumpInputClock.isValid() && m_jumpInputClock.elapsed() > 350)
+        cancelJumpGesture();
+    m_jumpInputClock.start();
+    if (m_jumpNeedsNeutral) {
+        if (value <= m_sensorThreshold * 0.67) m_jumpNeedsNeutral = false;
+        return true;
+    }
 
     // Schmitt trigger: 30% to press, 20% to release. This avoids repeated
     // charge/release transitions when HX711 readings fluctuate near threshold.

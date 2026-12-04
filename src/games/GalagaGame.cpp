@@ -40,6 +40,7 @@ GalagaGame::GalagaGame(QWidget *parent)
     , m_sensorInputValid(false)
 {
     setFocusPolicy(Qt::NoFocus);
+    connect(this, &GameEngine::gamePaused, this, &GalagaGame::invalidateSignal);
 }
 
 QString GalagaGame::gameName() const
@@ -85,6 +86,7 @@ void GalagaGame::initialize()
 {
     m_force = 0.5;
     m_sensorInputAge = 1.0;
+    m_inputClock.invalidate();
     m_forceBeforeSpecialGesture = 0.5;
     m_specialGestureSeconds = 0.0;
     m_fireCooldown = 0.0;
@@ -189,11 +191,24 @@ void GalagaGame::createWave()
     m_enemyFireCooldown = qMax(0.62, 1.45 - m_wave * 0.025);
 }
 
+void GalagaGame::invalidateSignal()
+{
+    m_sensorInputValid = false;
+    m_inputClock.invalidate();
+    if (m_specialGestureActive) {
+        m_specialGestureActive = false;
+        m_specialGestureSeconds = 0.0;
+        m_force = m_forceBeforeSpecialGesture;
+    }
+}
+
 bool GalagaGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
     const double target = qBound(0.0, value / 100.0, 1.0);
+    if (m_inputClock.isValid() && m_inputClock.elapsed() > 350) invalidateSignal();
+    m_inputClock.start();
     m_sensorInputAge = 0.0;
     m_sensorInputValid = true;
     if (m_specialGestureActive) {
@@ -325,7 +340,7 @@ bool GalagaGame::loseLife()
 
 void GalagaGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     m_previousPlayer = m_player;
     m_previousProjectiles = m_projectiles;
@@ -334,18 +349,13 @@ void GalagaGame::update(double deltaTime)
     m_previousBackgroundOffset = m_backgroundOffset;
     m_previousElapsed = m_elapsed;
     deltaTime = qMin(deltaTime, 0.1);
-    m_elapsed += deltaTime;
-    m_sensorInputAge += deltaTime;
-    if (m_sensorInputAge > 0.35) {
-        m_sensorInputValid = false;
-        if (m_specialGestureActive) {
-            m_specialGestureActive = false;
-            m_specialGestureSeconds = 0.0;
-            m_force = m_forceBeforeSpecialGesture;
-        }
-    } else if (m_specialGestureActive) {
-        m_specialGestureSeconds += deltaTime;
+    m_sensorInputAge = m_inputClock.isValid() ? m_inputClock.nsecsElapsed() / 1.0e9 : 1.0;
+    if (m_sensorInputAge > 0.35 || !m_sensorInputValid) {
+        invalidateSignal();
+        return; // Freeze opponents, projectiles, lives and timers as well.
     }
+    m_elapsed += deltaTime;
+    if (m_specialGestureActive) m_specialGestureSeconds += deltaTime;
     m_hitCooldown = qMax(0.0, m_hitCooldown - deltaTime);
     m_shieldRemaining = qMax(0.0, m_shieldRemaining - deltaTime);
     m_firePowerRemaining = qMax(0.0, m_firePowerRemaining - deltaTime);
