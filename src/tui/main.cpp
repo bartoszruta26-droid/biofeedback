@@ -192,6 +192,25 @@ struct LiveData {
     std::uint32_t lastTimeToPeakMs = 0;
 };
 
+// Call under live.mutex, only when selection is unlocked and archives are confirmed.
+void clearPatientPresentation(LiveData& live) {
+    live.hasSample = false;
+    live.latest = {};
+    live.recentForceN.clear();
+    live.lastSampleQuality = QStringLiteral("brak probki");
+    live.lastPeakForceN = 0.0;
+    live.lastMeanForceN = 0.0;
+    live.lastRepDurationMs = 0;
+    live.lastTimeToPeakMs = 0;
+    live.lastSeries = {};
+    live.currentSeries.clear();
+    live.sessionRepetitions.clear();
+    live.completedSeries = 0;
+    live.completedReps = 0;
+    live.trainingMessage = "Polacz czujnik, aby rozpoczac trening.";
+    live.measurementMessage.clear();
+}
+
 // The operator stops training before disconnecting the only sample source.
 void stopTrainingForArchive(LiveData& live) {
     std::lock_guard<std::mutex> lock(live.mutex);
@@ -909,7 +928,9 @@ int main(int argc, char** argv)
                 if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
                 selectedPatientIndex = selectedPatientIndex <= 0
                     ? patientIds.size() - 1 : selectedPatientIndex - 1;
-                live.selectedPatientId = patientIds.at(selectedPatientIndex);
+                const auto nextId = patientIds.at(selectedPatientIndex);
+                if (nextId != live.selectedPatientId) clearPatientPresentation(live);
+                live.selectedPatientId = nextId;
             } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && selectedPort > 0) {
                 --selectedPort;
             }
@@ -920,7 +941,9 @@ int main(int argc, char** argv)
                 std::lock_guard<std::mutex> lock(live.mutex);
                 if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
                 selectedPatientIndex = (selectedPatientIndex + 1) % patientIds.size();
-                live.selectedPatientId = patientIds.at(selectedPatientIndex);
+                const auto nextId = patientIds.at(selectedPatientIndex);
+                if (nextId != live.selectedPatientId) clearPatientPresentation(live);
+                live.selectedPatientId = nextId;
             } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && selectedPort + 1 < ports.size()) {
                 ++selectedPort;
             }
@@ -941,6 +964,7 @@ int main(int argc, char** argv)
                 if (patientListReady) {
                     std::lock_guard<std::mutex> lock(live.mutex);
                     selectedPatientIndex = patientIds.indexOf(live.selectedPatientId);
+                    if (selectedPatientIndex < 0 && !live.selectedPatientId.isEmpty()) clearPatientPresentation(live);
                     if (selectedPatientIndex < 0) live.selectedPatientId.clear();
                 }
             } else if (active == static_cast<std::size_t>(tui::Screen::Training)) {

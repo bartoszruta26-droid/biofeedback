@@ -143,3 +143,13 @@ if "if (!serial.isConnected()) stopTrainingForArchive(live);" not in tui:
     raise SystemExit("TUI must stop active training after transport loss")
 if "!tui::isCurrentSample(live.latest, connected, nowNs)" not in tui:
     raise SystemExit("TUI must not present stale force as a live measurement")
+
+# Presentation state belongs to the selected patient, not the next selection.
+selection_reset = tui[tui.index("void clearPatientPresentation("):tui.index("void stopTrainingForArchive(")]
+for marker in ("live.recentForceN.clear();", "live.lastSeries = {};", "live.sessionRepetitions.clear();"):
+    if marker not in selection_reset:
+        raise SystemExit("TUI must clear previous patient presentation data")
+if tui.count("if (nextId != live.selectedPatientId) clearPatientPresentation(live);") != 2:
+    raise SystemExit("TUI must reset presentation in both selection directions")
+if "if (selectedPatientIndex < 0 && !live.selectedPatientId.isEmpty()) clearPatientPresentation(live);" not in tui:
+    raise SystemExit("TUI must reset presentation after patient removal")
