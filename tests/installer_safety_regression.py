@@ -41,3 +41,12 @@ print("installer_safety_regression: PASS")
 for flag in ("DEBUG_ENCRYPTION", "DEBUG_XOR_OPERATIONS", "DEBUG_BASE64_OPERATIONS", "DEBUG_KEY_GENERATION", "DEBUG_ERROR_HANDLING"):
     assert f"#define {flag} 0" in encryption
 assert "bool Encryption::m_consoleOutputEnabled = false;" in encryption
+
+# BF-211: a desktop package is valid only when its GUI target exists.
+cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+assert 'option(BIOFEEDBACK_REQUIRE_GUI' in cmake
+assert 'find_package(Qt5 REQUIRED COMPONENTS Core Widgets Charts)' in cmake
+package = cmake[cmake.index("# Linux desktop integration and Debian package."):cmake.index("# Keep assertions enabled")]
+assert package.index("if(TARGET ${PROJECT_NAME})") < package.index("include(CPack)") < package.index("else()")
+for workflow in ("desktop-gui-build.yml", "raspberry-pi-trixie-arm64.yml"):
+    assert "-DBIOFEEDBACK_REQUIRE_GUI=ON" in (root / ".github/workflows" / workflow).read_text(encoding="utf-8")

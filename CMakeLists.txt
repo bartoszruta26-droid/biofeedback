@@ -306,8 +306,14 @@ add_executable(legacy_xor_migration_regression tests/legacy_xor_migration_regres
 target_link_libraries(legacy_xor_migration_regression PRIVATE biofeedback_core)
 add_test(NAME legacy_xor_migration_regression COMMAND legacy_xor_migration_regression)
 
-# Build GUI app only when Qt5 development packages are available.
-find_package(Qt5 QUIET COMPONENTS Core Widgets Charts)
+# Core-only development is supported, but a desktop release must never
+# produce a package with a launcher and no actual GUI executable.
+option(BIOFEEDBACK_REQUIRE_GUI "Fail configure unless the desktop GUI can be built" OFF)
+if(BIOFEEDBACK_REQUIRE_GUI)
+    find_package(Qt5 REQUIRED COMPONENTS Core Widgets Charts)
+else()
+    find_package(Qt5 QUIET COMPONENTS Core Widgets Charts)
+endif()
 if(Qt5_FOUND)
     find_package(nlohmann_json REQUIRED)
     pkg_check_modules(LIBSERIALPORT REQUIRED libserialport)
@@ -637,7 +643,10 @@ if(Qt5_FOUND)
         Qt5::Charts
     )
 else()
-    message(WARNING "Qt5 not found - GUI target '${PROJECT_NAME}' will not be built. Core/regression targets remain available.")
+    if(BIOFEEDBACK_REQUIRE_GUI)
+        message(FATAL_ERROR "Desktop release requires the Biofeedback GUI target")
+    endif()
+    message(WARNING "Qt5 Widgets/Charts not found - GUI target '${PROJECT_NAME}' will not be built. Core/regression targets remain available.")
 endif()
 
 # Compile the changed login dialog independently from unrelated legacy GUI tabs.
@@ -702,25 +711,29 @@ if(DOXYGEN_FOUND)
 endif()
 
 # Linux desktop integration and Debian package.
-install(FILES packaging/linux/biofeedback.desktop
-    DESTINATION share/applications)
-install(FILES resources/biofeedback.svg
-    DESTINATION share/icons/hicolor/scalable/apps)
+if(TARGET ${PROJECT_NAME})
+    install(FILES packaging/linux/biofeedback.desktop
+        DESTINATION share/applications)
+    install(FILES resources/biofeedback.svg
+        DESTINATION share/icons/hicolor/scalable/apps)
 
-set(CPACK_GENERATOR "DEB")
-set(CPACK_PACKAGE_NAME "biofeedback")
-set(CPACK_PACKAGE_VENDOR "Biofeedback Project")
-set(CPACK_PACKAGE_CONTACT "Biofeedback Project")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Biofeedback measurement and training application")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/bartoszruta26-droid/biofeedback")
-set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Biofeedback Project")
-set(CPACK_DEBIAN_PACKAGE_SECTION "science")
-set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
-set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
-include(CPack)
+    set(CPACK_GENERATOR "DEB")
+    set(CPACK_PACKAGE_NAME "biofeedback")
+    set(CPACK_PACKAGE_VENDOR "Biofeedback Project")
+    set(CPACK_PACKAGE_CONTACT "Biofeedback Project")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Biofeedback measurement and training application")
+    set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/bartoszruta26-droid/biofeedback")
+    set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Biofeedback Project")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "science")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+    include(CPack)
+else()
+    message(STATUS "Core-only build: desktop integration and Debian package are disabled")
+endif()
 
 # Keep assertions enabled in regression executables even in Release builds.
 # Several tests intentionally perform the operation being checked inside assert();

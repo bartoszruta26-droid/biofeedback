@@ -51,7 +51,7 @@ jobs:
       - name: Validate Linux packaging scripts
         run: bash -n packaging/linux/run.sh packaging/linux/install.sh packaging/linux/uninstall.sh
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBIOFEEDBACK_REQUIRE_GUI=ON
       - name: Build complete desktop application and test targets
         run: cmake --build build --parallel 2
       - name: Run registered regression tests
