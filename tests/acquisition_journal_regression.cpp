@@ -1,4 +1,6 @@
 #include "data/AcquisitionJournal.hpp"
+#include "data/Encryption.hpp"
+#include <QJsonDocument>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -19,6 +21,8 @@ int main(int argc, char** argv) {
         biofeedback::data::AcquisitionJournal journal(path, key);
         assert(journal.isReady());
         assert(journal.lastSequence() == 0);
+        assert(!journal.append(1,QJsonObject{{"sequence",1.4}}));
+        assert(!journal.append(1,QJsonObject{{"sequence",QStringLiteral("1")}}));
         QString error;
         for (quint64 sequence = 1; sequence <= 300; ++sequence) {
             assert(journal.append(sequence,
@@ -56,6 +60,18 @@ int main(int argc, char** argv) {
         assert(files.size()==2);
         assert(QFile::remove(QDir(largePath).filePath(files.front())));
         assert(large.readAfter(0,&error).isEmpty() && !error.isEmpty());
+    }
+    {
+        const QString versionPath=temporary.filePath(QStringLiteral("version"));
+        QDir().mkpath(versionPath);
+        QFile file(QDir(versionPath).filePath(QStringLiteral("00000000000000000001-00000000000000000001.bfj")));
+        const QByteArray wrongVersion=R"({"format_version":2,"first_sequence":1,"last_sequence":1,"samples":[{"sequence":1}]})";
+        const auto encrypted=Encryption::encrypt(wrongVersion.toStdString(),key.toStdString());
+        assert(file.open(QIODevice::WriteOnly));
+        assert(file.write(encrypted.data(),static_cast<qint64>(encrypted.size()))==static_cast<qint64>(encrypted.size()));
+        file.close();
+        biofeedback::data::AcquisitionJournal invalidVersion(versionPath,key);
+        assert(!invalidVersion.isReady());
     }
     {
         biofeedback::data::AcquisitionJournal wrongKey(path, QString(64, QLatin1Char('Z')));

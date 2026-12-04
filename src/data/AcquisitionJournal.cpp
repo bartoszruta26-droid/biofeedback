@@ -17,6 +17,12 @@ namespace {
 constexpr qsizetype MaxBatchSamples = 256;
 constexpr qsizetype MaxBatchPlainBytes = 256 * 1024;
 constexpr qint64 MaxEncryptedBatchBytes = 2 * 1024 * 1024;
+// Qt5 stores JSON numbers as doubles. Never admit imprecise sequence values.
+constexpr quint64 MaxExactSequence = 9007199254740991ULL;
+bool exactSequence(const QJsonValue& value, quint64 expected) {
+    return expected > 0 && expected <= MaxExactSequence && value.isDouble() &&
+        value.toDouble() == static_cast<double>(expected);
+}
 
 QString batchName(quint64 first, quint64 last) {
     return QStringLiteral("%1-%2.bfj")
@@ -33,8 +39,10 @@ bool decodeBatch(const QByteArray& encrypted, const QString& key,
         const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(plain), &parseError);
         if (parseError.error != QJsonParseError::NoError || !doc.isObject()) return false;
         const QJsonObject root = doc.object();
-        if (root.value(QStringLiteral("first_sequence")).toVariant().toULongLong() != expectedFirst ||
-            root.value(QStringLiteral("last_sequence")).toVariant().toULongLong() != expectedLast ||
+        if (!root.value(QStringLiteral("format_version")).isDouble() ||
+            root.value(QStringLiteral("format_version")).toDouble() != 1.0 ||
+            !exactSequence(root.value(QStringLiteral("first_sequence")), expectedFirst) ||
+            !exactSequence(root.value(QStringLiteral("last_sequence")), expectedLast) ||
             !root.value(QStringLiteral("samples")).isArray()) return false;
         const QJsonArray samples = root.value(QStringLiteral("samples")).toArray();
         if (samples.isEmpty() || samples.size() > MaxBatchSamples ||
@@ -43,8 +51,8 @@ bool decodeBatch(const QByteArray& encrypted, const QString& key,
         for (qsizetype i = 0; i < samples.size(); ++i) {
             if (!samples.at(i).isObject()) return false;
             const QJsonObject payload = samples.at(i).toObject();
-            const quint64 sequence = payload.value(QStringLiteral("sequence")).toVariant().toULongLong();
-            if (sequence != expectedFirst + static_cast<quint64>(i)) return false;
+            const quint64 sequence = expectedFirst + static_cast<quint64>(i);
+            if (!exactSequence(payload.value(QStringLiteral("sequence")), sequence)) return false;
             entries->append({sequence, payload});
         }
         return true;
@@ -112,7 +120,7 @@ bool AcquisitionJournal::recover(QString* error) {
         const quint64 first = range.size() == 2 ? range.at(0).toULongLong(&firstOk) : 0;
         const quint64 end = range.size() == 2 ? range.at(1).toULongLong(&lastOk) : 0;
         if (!firstOk || !lastOk || first == 0 || end < first ||
-            end > static_cast<quint64>(std::numeric_limits<qint64>::max()) ||
+            end > MaxExactSequence ||
             batchName(first, end) != info.fileName() || first != last + 1) {
             setError(error, QStringLiteral("JOURNAL_SEQUENCE_INVALID"));
             return false;
@@ -144,10 +152,10 @@ bool AcquisitionJournal::append(quint64 sequence, const QJsonObject& payload, QS
     QMutexLocker lock(&m_mutex);
     if (error) error->clear();
     if (!isReady()) { setError(error, m_initializationError); return false; }
-    if (sequence == 0 || sequence > static_cast<quint64>(std::numeric_limits<qint64>::max()) ||
-        m_lastSequence == static_cast<quint64>(std::numeric_limits<qint64>::max()) ||
+    if (sequence == 0 || sequence > MaxExactSequence ||
+        m_lastSequence == MaxExactSequence ||
         sequence != m_lastSequence + 1 ||
-        payload.value(QStringLiteral("sequence")).toVariant().toULongLong() != sequence) {
+        !exactSequence(payload.value(QStringLiteral("sequence")), sequence)) {
         setError(error, QStringLiteral("JOURNAL_SEQUENCE_CONFLICT"));
         return false;
     }
