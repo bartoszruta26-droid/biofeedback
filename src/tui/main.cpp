@@ -1,5 +1,6 @@
 #include "tui/TuiModel.hpp"
 #include "tui/RestCountdown.hpp"
+#include "tui/LiveForcePresentation.hpp"
 #include "core/Version.hpp"
 #include "tui/MeasurementArchiveBuffer.hpp"
 #include "sensor/SerialCommunication.hpp"
@@ -459,14 +460,17 @@ void drawPanel(int y, int x, int height, int width, const char* title)
     attroff(A_BOLD | COLOR_PAIR(3));
 }
 
-std::string sampleValue(const LiveData& live)
+std::string sampleValue(const LiveData& live, bool connected)
 {
     std::lock_guard<std::mutex> lock(live.mutex);
-    if (!live.hasSample || !live.latest.isValid()) return "-- N";
-    const double forceN = live.latest.unit == "kg"
-        ? live.latest.value * 9.80665 : live.latest.value;
+    const auto nowNs = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+    if (!live.hasSample || !tui::isCurrentSample(live.latest, connected, nowNs)) return "-- N";
+    const auto forceN = tui::forceInNewtons(live.latest);
+    if (!forceN) return "-- N";
     std::ostringstream value;
-    value << std::fixed << std::setprecision(2) << forceN << " N";
+    value << std::fixed << std::setprecision(2) << *forceN << " N";
     return value.str();
 }
 
@@ -483,7 +487,7 @@ void drawDashboard(const sensor::SerialCommunication& serial, const LiveData& li
     drawText(8, left + 2, "Sesja: oczekiwanie na pomiar");
 
     drawPanel(3, left + panelWidth + 2, 7, panelWidth, "PODGLAD POMIARU");
-    drawText(5, left + panelWidth + 4, std::string("Sila: ") + sampleValue(live));
+    drawText(5, left + panelWidth + 4, std::string("Sila: ") + sampleValue(live, serial.isConnected()));
     drawText(6, left + panelWidth + 4, "Probkowanie: wg konfiguracji urzadzenia");
     drawText(7, left + panelWidth + 4, "Ostatnia probka: strumien szeregowy");
     drawText(8, left + panelWidth + 4, connected ? "Dane: polaczenie aktywne" : "Dane: brak polaczenia");
@@ -528,7 +532,7 @@ void drawModule(tui::Screen screen,
             }
         }
         drawText(8, x + 2, serial.isConnected() ? "Czujnik polaczony - odczyt na zywo." : "Brak polaczenia z czujnikiem.");
-        drawText(10, x + 2, std::string("Sila: ") + sampleValue(live));
+        drawText(10, x + 2, std::string("Sila: ") + sampleValue(live, serial.isConnected()));
         drawText(11, x + 2, "Sekwencja: " + std::to_string(sequence) + " | Jakosc probki: " + quality);
         drawText(12, x + 2, dropped > 0
             ? "NIEKOMPLETNY POMIAR: utracone probki " + std::to_string(dropped)
@@ -788,9 +792,9 @@ int main(int argc, char** argv)
         live.latest = sample;
         live.hasSample = true;
         live.lastSampleQuality = QString::fromLatin1(biofeedback::measurement::qualityName(sample.quality));
-        const double forceN = sample.value * 9.80665;
-        if (!sample.isValid() || sample.unit != "kg" ||
-            !std::isfinite(forceN) || forceN < 0.0) {
+        const auto convertedForce = tui::forceInNewtons(sample);
+        if (!convertedForce) {
+            if (sample.isValid()) live.lastSampleQuality = QStringLiteral("invalid_force");
             ++live.invalidSampleCount;
             if (live.trainingActive && !live.trainingPaused && !live.trainingResting) {
                 biofeedback::training::RepetitionRecord discarded;
@@ -798,6 +802,7 @@ int main(int argc, char** argv)
             }
             return;
         }
+        const double forceN = *convertedForce;
         ++live.validSampleCount;
         if (live.measurementSamples.size() < 100000) {
             live.measurementSamples.append(QJsonObject{

@@ -1,5 +1,7 @@
 #include "tui/TuiModel.hpp"
 #include "tui/RestCountdown.hpp"
+#include "tui/LiveForcePresentation.hpp"
+#include <limits>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -35,6 +37,23 @@ int main() {
         expect(rest.remainingSeconds() == 1, "resume preserves remainder");
         rest.update(origin + 12s);
         expect(rest.remainingSeconds() == 0, "countdown expires without underflow");
+        biofeedback::measurement::MeasurementSample sample;
+        sample.quality = biofeedback::measurement::Quality::Valid;
+        sample.unit = "kg";
+        sample.value = 2.0;
+        sample.ingestMonotonicNs = 1000000000ULL;
+        expect(tui::forceInNewtons(sample).value() == 19.6133, "kg force conversion");
+        expect(tui::isCurrentSample(sample, true, 2000000000ULL), "timeout boundary");
+        expect(!tui::isCurrentSample(sample, true, 2000000001ULL), "expired reading");
+        expect(!tui::isCurrentSample(sample, false, 1000000000ULL), "disconnected reading");
+        expect(!tui::isCurrentSample(sample, true, 1ULL), "future timestamp rejected");
+        sample.unit = "N";
+        expect(!tui::forceInNewtons(sample), "unexpected unit rejected");
+        sample.unit = "kg";
+        sample.value = -1;
+        expect(!tui::forceInNewtons(sample), "negative force rejected");
+        sample.value = std::numeric_limits<double>::infinity();
+        expect(!tui::forceInNewtons(sample), "nonfinite force rejected");
         rest.reset();
         expect(rest.remainingSeconds() == 0, "reset clears countdown");
         std::cout << "OK: tui_model_regression\n";
