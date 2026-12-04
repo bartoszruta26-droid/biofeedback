@@ -2,6 +2,7 @@
 #define GAMES_REACTIONFORCEGAME_HPP
 
 #include "games/GameEngine.hpp"
+#include <QElapsedTimer>
 #include <QString>
 #include <QStringList>
 
@@ -33,7 +34,7 @@ public:
     double targetLowerPercent() const;
     double targetUpperPercent() const;
     double currentForcePercent() const { return m_lastForce; }
-    double inputAgeSeconds() const { return m_inputAge; }
+    double inputAgeSeconds() const;
     bool hasFreshSignal() const;
     bool awaitingNeutral() const { return m_awaitingNeutral; }
     bool stimulusActive() const { return m_phase == Go; }
@@ -70,6 +71,7 @@ private:
     double reactionWindowSeconds() const;
     double forceTolerancePercent() const;
     double targetForTrial(int trial) const;
+    void suspendForStaleSignal();
     void finishPulse();
     void registerMiss(const QString& reason, bool falseStart = false);
     void advanceTrial();
@@ -88,7 +90,7 @@ private:
     int m_personalBestScore;
     int m_personalBestCombo;
     double m_personalBestReactionMs;
-    double m_inputAge;
+    QElapsedTimer m_inputClock;
     double m_phaseTime;
     double m_pulseElapsed;
     double m_reactionAtOnset;
@@ -99,7 +101,6 @@ private:
     double m_previousVisualTime{0.0};
     double m_feedbackTime;
     double m_toastTime;
-    bool m_hasSensorSample;
     bool m_awaitingNeutral;
     bool m_pulseActive;
     bool m_roundCompleted;

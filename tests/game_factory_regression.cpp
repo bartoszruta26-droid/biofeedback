@@ -197,8 +197,7 @@ struct ReactionForceGameTestAccess
 {
     static void prepareGo(ReactionForceGame& game, double reactionSeconds)
     {
-        game.m_hasSensorSample = true;
-        game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_awaitingNeutral = false;
         game.m_phase = ReactionForceGame::Go;
         game.m_phaseTime = reactionSeconds;
@@ -209,7 +208,7 @@ struct ReactionForceGameTestAccess
     static void completePulse(ReactionForceGame& game, double duration)
     {
         game.m_pulseElapsed = duration;
-        game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.handleInput(0.0);
     }
 
@@ -217,9 +216,8 @@ struct ReactionForceGameTestAccess
 
     static void expireSignal(ReactionForceGame& game)
     {
-        // Set a deterministic stale-sample age instead of relying on wall-clock
-        // time or the QTimer event loop in this regression test.
-        game.m_inputAge = ReactionForceGame::kSignalTimeout + 0.01;
+        // Independently exercise the no-clock path without waiting for a tick.
+        game.m_inputClock.invalidate();
         game.m_awaitingNeutral = false;
         game.m_phase = ReactionForceGame::Go;
         game.update(0.01);

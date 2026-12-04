@@ -25,7 +25,6 @@ ReactionForceGame::ReactionForceGame(QWidget* parent)
     , m_personalBestScore(0)
     , m_personalBestCombo(0)
     , m_personalBestReactionMs(0.0)
-    , m_inputAge(kSignalTimeout + 1.0)
     , m_phaseTime(0.0)
     , m_pulseElapsed(0.0)
     , m_reactionAtOnset(0.0)
@@ -35,7 +34,6 @@ ReactionForceGame::ReactionForceGame(QWidget* parent)
     , m_visualTime(0.0)
     , m_feedbackTime(0.0)
     , m_toastTime(0.0)
-    , m_hasSensorSample(false)
     , m_awaitingNeutral(true)
     , m_pulseActive(false)
     , m_roundCompleted(false)
@@ -93,10 +91,28 @@ double ReactionForceGame::targetUpperPercent() const
     return qMin(100.0, targetForcePercent() + forceTolerancePercent());
 }
 
+double ReactionForceGame::inputAgeSeconds() const
+{
+    // Age since the GUI accepted the last finite sample, not the device timestamp.
+    return m_inputClock.isValid()
+        ? static_cast<double>(m_inputClock.nsecsElapsed()) / 1e9
+        : kSignalTimeout + 1.0;
+}
+
 bool ReactionForceGame::hasFreshSignal() const
 {
-    return m_hasSensorSample && std::isfinite(m_inputAge) &&
-           m_inputAge <= kSignalTimeout && !m_awaitingNeutral;
+    return inputAgeSeconds() <= kSignalTimeout && !m_awaitingNeutral;
+}
+
+void ReactionForceGame::suspendForStaleSignal()
+{
+    m_pulseActive = false;
+    m_pulseElapsed = 0.0;
+    m_awaitingNeutral = true;
+    m_phase = AwaitNeutral;
+    m_phaseTime = 0.0;
+    m_lastForce = 0.0;
+    m_status = QStringLiteral("Brak świeżego sygnału — runda wstrzymana");
 }
 
 void ReactionForceGame::initialize()
@@ -108,7 +124,7 @@ void ReactionForceGame::initialize()
     m_combo = 0;
     m_bestCombo = 0;
     m_perfectHits = 0;
-    m_inputAge = kSignalTimeout + 1.0;
+    m_inputClock.invalidate();
     m_phaseTime = 0.0;
     m_pulseElapsed = 0.0;
     m_reactionAtOnset = 0.0;
@@ -118,7 +134,6 @@ void ReactionForceGame::initialize()
     m_visualTime = 0.0;
     m_feedbackTime = 0.0;
     m_toastTime = 0.0;
-    m_hasSensorSample = false;
     m_awaitingNeutral = true;
     m_pulseActive = false;
     m_roundCompleted = false;
@@ -141,9 +156,11 @@ bool ReactionForceGame::handleInput(double value)
         return false;
 
     const double force = qBound(0.0, value, 100.0);
-    const bool wasFresh = hasFreshSignal();
-    m_hasSensorSample = true;
-    m_inputAge = 0.0;
+    // A queued sample can arrive before the first frame after a GUI stall.
+    // Cancel the old stimulus before accepting it, including a neutral release.
+    if (!m_roundCompleted && m_inputClock.isValid() && inputAgeSeconds() > kSignalTimeout)
+        suspendForStaleSignal();
+    m_inputClock.start();
 
     if (m_roundCompleted) {
         m_lastForce = force;
@@ -151,7 +168,7 @@ bool ReactionForceGame::handleInput(double value)
     }
 
     // A reconnect or first sample must be neutral before it can arm play.
-    if (m_awaitingNeutral || !wasFresh) {
+    if (m_awaitingNeutral) {
         m_pulseActive = false;
         m_pulseElapsed = 0.0;
         m_lastForce = force;
@@ -361,24 +378,15 @@ void ReactionForceGame::update(double deltaTime)
     m_visualTime += dt;
     m_feedbackTime = qMax(0.0, m_feedbackTime - dt);
     m_toastTime = qMax(0.0, m_toastTime - dt);
-    // Freshness is measured against real elapsed time, not the capped
-    // simulation/render step; a delayed UI tick must fail closed immediately.
-    m_inputAge += deltaTime;
+    if (m_roundCompleted)
+        return;
 
-    if (!m_hasSensorSample || m_inputAge > kSignalTimeout) {
-        if (m_pulseActive) {
-            m_pulseActive = false;
-            m_pulseElapsed = 0.0;
-        }
-        m_awaitingNeutral = true;
-        m_phase = AwaitNeutral;
-        m_phaseTime = 0.0;
-        m_lastForce = 0.0;
-        m_status = QStringLiteral("Brak świeżego sygnału — runda wstrzymana");
+    if (inputAgeSeconds() > kSignalTimeout) {
+        suspendForStaleSignal();
         return;
     }
 
-    if (m_awaitingNeutral || m_roundCompleted)
+    if (m_awaitingNeutral)
         return;
 
     m_phaseTime += dt;
