@@ -927,6 +927,16 @@ int main(int argc, char** argv)
     while (running) {
         // Also stop on a transport disconnect not initiated by the operator.
         if (!serial.isConnected()) stopTrainingForArchive(live);
+        else {
+            std::lock_guard<std::mutex> lock(live.mutex);
+            if (live.trainingActive && !live.trainingPaused && !currentForce(live, true)) {
+                live.trainingPaused = true;
+                if (live.trainingResting)
+                    live.restCountdown.pause(tui::RestCountdown::Clock::now());
+                live.repetitionDetector.reset();
+                live.trainingMessage = "Brak aktualnej probki. Trening wstrzymany; P - wznow po odzyskaniu sygnalu.";
+            }
+        }
         draw(selected, active, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady, exitWarning);
         int key = getch();
         if (LINES < kMinimumRows || COLS < kMinimumColumns) {
@@ -1095,6 +1105,10 @@ int main(int argc, char** argv)
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
                 if (live.trainingActive) {
+                    if (live.trainingPaused && !currentForce(live, serial.isConnected())) {
+                        live.trainingMessage = "Nie mozna wznowic bez aktualnej poprawnej probki.";
+                        break;
+                    }
                     live.trainingPaused = !live.trainingPaused;
                     live.trainingMessage = live.trainingPaused ? "Trening wstrzymany." : "Trening wznowiony.";
                     if (live.trainingResting) {

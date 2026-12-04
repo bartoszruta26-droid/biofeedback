@@ -162,3 +162,7 @@ assert "constexpr int kMinimumRows = 25;" in tui
 
 start_path = tui[tui.index("case 's':"):tui.index("case 'p':")]
 assert start_path.index("else if (!currentForce(live, true))") < start_path.index("live.trainingActive = true;")
+
+# Missing live input pauses the training; recovery requires explicit operator resume.
+assert "live.trainingActive && !live.trainingPaused && !currentForce(live, true)" in tui
+assert "if (live.trainingPaused && !currentForce(live, serial.isConnected()))" in tui
