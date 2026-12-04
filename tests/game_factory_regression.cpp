@@ -315,6 +315,7 @@ struct RhythmForceGameTestAccess
     {
         game.m_songTime = onset;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_hasSensorSample = true;
         game.m_awaitingNeutral = false;
         game.m_pulseActive = false;
@@ -324,6 +325,7 @@ struct RhythmForceGameTestAccess
     static void releasePulse(RhythmForceGame& game)
     {
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.handleInput(0.0);
     }
 
@@ -331,6 +333,7 @@ struct RhythmForceGameTestAccess
     {
         game.m_songTime = onset;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_hasSensorSample = true;
         game.m_awaitingNeutral = false;
         game.m_pulseActive = false;
@@ -338,6 +341,7 @@ struct RhythmForceGameTestAccess
         game.m_pulseElapsed = duration;
         game.m_songTime += duration;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.handleInput(0.0);
     }
 
@@ -355,6 +359,7 @@ struct RhythmForceGameTestAccess
     {
         game.m_songTime = songTime;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_hasSensorSample = true;
         game.m_awaitingNeutral = false;
         game.m_pulseActive = false;
@@ -1917,8 +1922,8 @@ int main(int argc, char **argv)
     rhythmSafety->handleSensorInput(0.0);
     rhythmSafety->handleSensorInput(68.0);
     REQUIRE(rhythmSafety->pulseActive());
-    for (int step = 0; step < 4; ++step)
-        games::RhythmForceGameTestAccess::advance(*rhythmSafety, 0.10);
+    QThread::msleep(400);
+    games::RhythmForceGameTestAccess::advance(*rhythmSafety, 0.01);
     REQUIRE(!rhythmSafety->hasFreshSignal());
     REQUIRE(!rhythmSafety->pulseActive());
     const double frozenRhythmTime = rhythmSafety->songTimeSeconds();
@@ -1942,6 +1947,13 @@ int main(int argc, char **argv)
     REQUIRE(rhythmSafety->songTimeSeconds() > frozenRhythmTime);
     rhythmSafety->handleSensorInput(70.0);
     REQUIRE(rhythmSafety->pulseActive());
+    rhythmSafety->pause();
+    REQUIRE(!rhythmSafety->pulseActive());
+    rhythmSafety->resume();
+    rhythmSafety->handleSensorInput(90.0);
+    REQUIRE(!rhythmSafety->hasFreshSignal() && !rhythmSafety->pulseActive());
+    rhythmSafety->handleSensorInput(0.0);
+    REQUIRE(rhythmSafety->hasFreshSignal());
     rhythmSafety->stop();
 
     // Resolving beat 32 closes the finite round and stops the game cleanly.

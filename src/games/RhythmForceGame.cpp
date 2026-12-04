@@ -42,6 +42,7 @@ RhythmForceGame::RhythmForceGame(QWidget *parent)
     , m_status(QStringLiteral("Oczekiwanie na neutralny sygnał tensometru"))
 {
     setMinimumSize(320, 240);
+    connect(this,&GameEngine::gamePaused,this,&RhythmForceGame::invalidateInput);
 }
 
 QString RhythmForceGame::gameName() const
@@ -100,7 +101,7 @@ double RhythmForceGame::accuracyPercent() const
 bool RhythmForceGame::hasFreshSignal() const
 {
     return m_hasSensorSample && !m_awaitingNeutral &&
-           std::isfinite(m_inputAge) && m_inputAge <= kSignalTimeoutSeconds;
+           m_inputClock.isValid() && m_inputClock.nsecsElapsed()/1.0e9 <= kSignalTimeoutSeconds;
 }
 
 void RhythmForceGame::initialize()
@@ -113,6 +114,7 @@ void RhythmForceGame::initialize()
     m_bestCombo = 0;
     m_songTime = 0.0;
     m_inputAge = kSignalTimeoutSeconds + 1.0;
+    m_inputClock.invalidate();
     m_pulseElapsed = 0.0;
     m_pulseStartedAt = 0.0;
     m_pulsePeakForce = 0.0;
@@ -137,13 +139,26 @@ void RhythmForceGame::initialize()
     setScore(0);
 }
 
+void RhythmForceGame::invalidateInput()
+{
+    m_inputClock.invalidate();
+    m_inputAge = kSignalTimeoutSeconds + 1.0;
+    m_pulseActive = false;
+    m_pulseElapsed = 0.0;
+    m_pulseNeedsRelease = false;
+    m_awaitingNeutral = true;
+    m_lastForce = 0.0;
+    m_status = QStringLiteral("Brak świeżego sygnału — rytm wstrzymany");
+}
+
 bool RhythmForceGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
     const double force = qBound(0.0, value, 100.0);
     const bool wasFresh = hasFreshSignal();
+    m_inputClock.start();
     m_hasSensorSample = true;
     m_inputAge = 0.0;
 
@@ -319,7 +334,7 @@ void RhythmForceGame::evaluateRoundAchievements()
 
 void RhythmForceGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     m_previousSongTime = m_songTime;
     m_previousVisualTime = m_visualTime;
@@ -328,15 +343,9 @@ void RhythmForceGame::update(double deltaTime)
     m_visualTime += frameStep;
     m_hitFlashSeconds = qMax(0.0, m_hitFlashSeconds - frameStep);
     m_achievementToastSeconds = qMax(0.0, m_achievementToastSeconds - frameStep);
-    m_inputAge += frameStep;
+    m_inputAge = m_inputClock.isValid() ? m_inputClock.nsecsElapsed()/1.0e9 : kSignalTimeoutSeconds + 1.0;
     if (!m_hasSensorSample || m_inputAge > kSignalTimeoutSeconds) {
-        if (m_pulseActive) {
-            m_pulseActive = false;
-            m_pulseElapsed = 0.0;
-        }
-        m_awaitingNeutral = true;
-        m_lastForce = 0.0;
-        m_status = QStringLiteral("Brak świeżego sygnału — rytm wstrzymany");
+        invalidateInput();
         return; // Freeze the chart; a disconnected sensor cannot cause misses.
     }
 
@@ -484,7 +493,7 @@ void RhythmForceGame::render(QPainter &painter)
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(87, 208, 170, 82));
     painter.drawRoundedRect(targetBand, 5, 5);
-    const double force = m_hasSensorSample && m_inputAge <= kSignalTimeoutSeconds
+    const double force = hasFreshSignal()
         ? qBound(0.0, m_lastForce / 100.0, 1.0) : 0.0;
     painter.setBrush(m_pulseActive ? QColor(255, 170, 75) : QColor(90, 190, 150));
     painter.drawRoundedRect(QRectF(forceTrack.left(), forceTrack.top(),

@@ -86,6 +86,8 @@ private:
     double m_previousSongTime{0.0};
     double m_previousVisualTime{0.0};
     double m_inputAge;
+    QElapsedTimer m_inputClock;
+    void invalidateInput();
     double m_pulseElapsed;
     double m_pulseStartedAt;
     double m_pulsePeakForce;
