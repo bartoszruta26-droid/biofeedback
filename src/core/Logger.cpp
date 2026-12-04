@@ -227,7 +227,7 @@ Logger::Logger(ConfigManager& config)
         
         if (!m_logFile.is_open()) {
             std::cerr << "[LOGGER] ERROR: Failed to open log file '" << m_logPath << "'" << std::endl;
-            std::cerr << "[LOGGER] Logging will be disabled for this session." << std::endl;
+            std::cerr << "[LOGGER] Diagnostic file logging is degraded; this is not an audit journal." << std::endl;
             // Don't throw - allow application to continue without file logging
             // Console logging will still work if enabled
             m_initialized = false;
@@ -604,12 +604,18 @@ void Logger::rotate() {
             // Rename current log
             const int renameResult = rename(m_logPath.c_str(), (m_logPath + ".1").c_str());
             if (renameResult != 0) {
-                std::cerr << "[LOGGER] WARNING: Failed to rename current log file: " 
-                          << std::strerror(errno) << std::endl;
+                // Never truncate the active log if archiving it failed.
+                std::cerr << "[LOGGER] WARNING: Failed to archive current diagnostic log" << std::endl;
+                m_statistics.writeErrors.fetch_add(1);
+                m_logFile.clear();
+                m_logFile.open(m_logPath, std::ios::app);
+                m_initialized = m_logFile.is_open() && m_logFile.good();
+                return;
             }
             
-            // Open new log file
-            m_logFile.open(m_logPath, std::ios::out | std::ios::trunc);
+            // Append instead of truncating if another writer created this path.
+            m_logFile.clear();
+            m_logFile.open(m_logPath, std::ios::app);
             
             if (m_logFile.is_open()) {
 #if DEBUG_ROTATION
@@ -649,7 +655,9 @@ void Logger::rotate() {
         std::cerr << "[LOGGER] ERROR: Log rotation failed after " << MAX_ROTATION_RETRIES 
                   << " attempts. Continuing with original file." << std::endl;
         // Try to reopen the original file
+        m_logFile.clear();
         m_logFile.open(m_logPath, std::ios::app);
+        m_initialized = m_logFile.is_open() && m_logFile.good();
     }
 }
 
