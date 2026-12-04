@@ -78,7 +78,7 @@ QString TanGame::gameName() const
 
 void TanGame::initialize()
 {
-    setDifficultyLevel(1);
+    setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_targetY = height() * 0.5;
     m_cursorY = height() * 0.5;
@@ -91,6 +91,7 @@ void TanGame::initialize()
     m_trackingSeconds = 0.0;
     m_combo = 0;
     m_sessionSeconds = 0.0;
+    m_validSignalSeconds = 0.0;
     m_timeInTarget = 0.0;
     m_accuracyWindowSeconds = 0.0;
     m_accuracyWindowHitSeconds = 0.0;
@@ -257,7 +258,7 @@ void TanGame::calculateTargetY(double x)
 
 void TanGame::update(double deltaTime)
 {
-    if (!isRunning() || width() <= 0 || height() <= 0 ||
+    if (!isRunning() || isPaused() || width() <= 0 || height() <= 0 ||
         !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
@@ -289,6 +290,7 @@ void TanGame::update(double deltaTime)
         return;
     }
 
+    m_validSignalSeconds += dt;
     // A bounded periodic tangent/cotangent track keeps the input cursor and
     // scoring active through the former asymptote transition.
 
@@ -423,13 +425,16 @@ void TanGame::render(QPainter& painter)
 
     painter.setPen(QColor(210, 220, 235));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, h / 52)));
-    const double targetAccuracy = m_sessionSeconds > 0.0
-        ? 100.0 * m_timeInTarget / m_sessionSeconds : 0.0;
+    const QString targetAccuracy = m_validSignalSeconds > 0.0
+        ? QString::number(qRound(100.0 * m_timeInTarget / m_validSignalSeconds)) + QStringLiteral("%")
+        : QStringLiteral("—");
+    const int coveragePercent = m_sessionSeconds > 0.0
+        ? qRound(100.0 * m_validSignalSeconds / m_sessionSeconds) : 0;
     painter.drawText(QRect(margin, h - 78, w - 2 * margin, 22),
         Qt::AlignLeft | Qt::AlignVCenter,
-        QStringLiteral("Siła: %1%    Wynik: %2    Seria: x%3    Czas w celu: %4%")
-            .arg(qRound(m_currentForce * 100.0)).arg(getScore()).arg(m_combo)
-            .arg(qRound(targetAccuracy)));
+        QStringLiteral("Siła: %1    Wynik: %2    Seria: x%3    Cel: %4    Pokrycie: %5%")
+            .arg(inputStale() ? QStringLiteral("—") : QString::number(qRound(m_currentForce * 100.0)) + QStringLiteral("%"))
+            .arg(getScore()).arg(m_combo).arg(targetAccuracy).arg(coveragePercent));
     painter.drawText(QRect(margin, h - 52, w - 2 * margin, 20),
         Qt::AlignLeft | Qt::AlignVCenter,
         QStringLiteral("Trudność: +/- | Auto: A | Kalibracja: [ minimum, ] maksimum | Ostrość: , / . (%1)")

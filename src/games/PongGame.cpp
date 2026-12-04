@@ -83,11 +83,8 @@ void PongGame::setDifficultyLevel(int level)
         qMin(width() / 640.0f, height() / 480.0f), 2.0f);
     m_aiSpeed = (80.0f + static_cast<float>(m_difficultyLevel) * 25.0f) * scale;
     m_ballSpeed = (200.0f + static_cast<float>(m_difficultyLevel) * 25.0f) * scale;
-    m_playerScore = 0;
-    m_aiScore = 0;
-    setScore(0);
-    resetBall();
-    m_serveDelayRemaining = kServeDelaySeconds;
+    // New speed settings apply to the AI and future serves/bounces.
+    // Only initialize() resets the match; a difficulty change is not a new game.
     QWidget::update();
 }
 
@@ -126,13 +123,6 @@ void PongGame::disconnectSerial()
 bool PongGame::isSerialConnected() const
 {
     return m_serialPort && m_serialPort->isConnected();
-}
-
-void PongGame::onSensorDataReceived(const sensor::SensorData& data)
-{
-    if (!data.isValid || !std::isfinite(data.calibratedValue))
-        return;
-    normalizeForceValue(data.calibratedValue);
 }
 
 void PongGame::onConnectionStatusChanged(bool connected, const std::string& message)

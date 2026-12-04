@@ -55,7 +55,6 @@ protected:
     void renderInterpolated(QPainter& painter, double alpha) override;
 
 private slots:
-    void onSensorDataReceived(const sensor::SensorData& data);
     void onConnectionStatusChanged(bool connected, const std::string& message);
 
 private:
@@ -89,6 +88,7 @@ private:
     int m_waveformMode;
     bool m_automaticDifficulty;
     double m_sessionSeconds;
+    double m_validSignalSeconds{0.0};
     double m_timeInTarget;
     double m_accuracyWindowSeconds;
     double m_accuracyWindowHitSeconds;

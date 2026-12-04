@@ -57,7 +57,7 @@ QString SinGame::gameName() const
 
 void SinGame::initialize()
 {
-    setDifficultyLevel(1);
+    setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_cursorY = height() * 0.5;
     m_phase = 0.0;
@@ -72,6 +72,7 @@ void SinGame::initialize()
     m_lastDistance = 0.0;
     m_feedbackText = QStringLiteral("Oczekiwanie na sygnał z czujnika");
     m_sessionSeconds = 0.0;
+    m_validSignalSeconds = 0.0;
     m_timeInTarget = 0.0;
     m_accuracyWindowSeconds = 0.0;
     m_accuracyWindowHitSeconds = 0.0;
@@ -243,12 +244,6 @@ bool SinGame::isSerialConnected() const
     return m_serialPort && m_serialPort->isConnected();
 }
 
-void SinGame::onSensorDataReceived(const sensor::SensorData& data)
-{
-    if (data.isValid)
-        normalizeForceValue(data.calibratedValue);
-}
-
 void SinGame::onConnectionStatusChanged(bool connected, const std::string& message)
 {
     if (connected) {
@@ -300,7 +295,7 @@ void SinGame::calculateTargetY(double x)
 
 void SinGame::update(double deltaTime)
 {
-    if (!isRunning() || width() <= 0 || height() <= 0 ||
+    if (!isRunning() || isPaused() || width() <= 0 || height() <= 0 ||
         !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
@@ -334,6 +329,7 @@ void SinGame::update(double deltaTime)
         return;
     }
 
+    m_validSignalSeconds += dt;
     m_lastDistance = std::abs(m_cursorY - m_targetY);
     m_isHit = m_lastDistance <= m_tolerance;
     if (m_isHit) {
@@ -472,17 +468,19 @@ void SinGame::render(QPainter& painter)
 
     painter.setPen(QColor(210, 220, 235));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, h / 52)));
-    const double accuracyPercent = m_sessionSeconds > 0.0
-        ? 100.0 * m_timeInTarget / m_sessionSeconds : 0.0;
+    const QString accuracyPercent = m_validSignalSeconds > 0.0
+        ? QString::number(qRound(100.0 * m_timeInTarget / m_validSignalSeconds)) + QStringLiteral("%")
+        : QStringLiteral("—");
+    const int coveragePercent = m_sessionSeconds > 0.0
+        ? qRound(100.0 * m_validSignalSeconds / m_sessionSeconds) : 0;
     static const QStringList modeNames = {QStringLiteral("SINUS"), QStringLiteral("TRÓJKĄT"),
         QStringLiteral("PLATEAU"), QStringLiteral("PIŁOKSZTAŁT"), QStringLiteral("IMPULS")};
     const QString modeName = modeNames.at(m_waveformMode);
     painter.drawText(QRect(margin, h - 78, w - 2 * margin, 22),
         Qt::AlignLeft | Qt::AlignVCenter,
-        QStringLiteral("Siła: %1%    Wynik: %2    Seria: x%3 (rekord x%4)    Cel: %5%")
-            .arg(static_cast<int>(std::round(m_currentForce * 100.0)))
-            .arg(getScore()).arg(m_combo).arg(m_bestCombo)
-            .arg(static_cast<int>(std::round(accuracyPercent))));
+        QStringLiteral("Siła: %1    Wynik: %2    Seria: x%3 (rekord x%4)    Cel: %5    Pokrycie: %6%")
+            .arg(inputStale() ? QStringLiteral("—") : QString::number(qRound(m_currentForce * 100.0)) + QStringLiteral("%"))
+            .arg(getScore()).arg(m_combo).arg(m_bestCombo).arg(accuracyPercent).arg(coveragePercent));
 
     painter.drawText(QRect(margin, h - 52, w - 2 * margin, 20),
         Qt::AlignLeft | Qt::AlignVCenter,

@@ -39,10 +39,12 @@ namespace games {
 struct SinGameTestAccess
 {
     static bool staleAfterStall(SinGame& game) { return game.m_inputAge > 0.35; }
+    static double coverage(const SinGame& game) { return game.m_validSignalSeconds / game.m_sessionSeconds; }
 };
 
 struct TanGameTestAccess
 {
+    static double coverage(const TanGame& game) { return game.m_validSignalSeconds / game.m_sessionSeconds; }
     static bool rendersShortArcAcrossWrap(TanGame& game)
     {
         constexpr double pi = 3.14159265358979323846;
@@ -127,6 +129,17 @@ struct MarioGameTestAccess
 
 struct PongGameTestAccess
 {
+    static bool preservesMatchOnDifficultyChange(PongGame& game)
+    {
+        game.m_playerScore = 3;
+        game.m_aiScore = 2;
+        game.setScore(30);
+        const auto pos = game.m_ballPos;
+        const auto velocity = game.m_ballVel;
+        game.setDifficultyLevel(4);
+        return game.m_playerScore == 3 && game.m_aiScore == 2 && game.getScore() == 30 &&
+            game.m_ballPos == pos && game.m_ballVel == velocity;
+    }
     static bool rejectsEarlyCornerBounce(PongGame& game)
     {
         const double maxY = qMax(0.0, static_cast<double>(game.height()) - game.m_paddleHeight);
@@ -394,6 +407,33 @@ int main(int argc, char **argv)
         game->stop();
         REQUIRE(!game->isRunning());
     }
+
+    // BF-101/103: configured difficulty survives start; missing signal is
+    // coverage loss, not an unsuccessful movement observation.
+    games::SinGame configuredSin;
+    games::TanGame configuredTan;
+    configuredSin.resize(640, 480);
+    configuredTan.resize(640, 480);
+    configuredSin.setDifficultyLevel(3);
+    configuredTan.setDifficultyLevel(4);
+    configuredSin.start();
+    configuredTan.start();
+    REQUIRE(configuredSin.getDifficultyLevel() == 3 && configuredTan.getDifficultyLevel() == 4);
+    configuredSin.update(0.1);
+    configuredTan.update(0.1);
+    configuredSin.handleSensorInput(50.0);
+    configuredTan.handleSensorInput(50.0);
+    configuredSin.update(0.1);
+    configuredTan.update(0.1);
+    REQUIRE(std::abs(games::SinGameTestAccess::coverage(configuredSin) - 0.5) < 1e-8);
+    REQUIRE(std::abs(games::TanGameTestAccess::coverage(configuredTan) - 0.5) < 1e-8);
+    configuredSin.stop();
+    configuredTan.stop();
+    games::PongGame configuredPong;
+    configuredPong.resize(640, 480);
+    configuredPong.start();
+    REQUIRE(games::PongGameTestAccess::preservesMatchOnDifficultyChange(configuredPong));
+    configuredPong.stop();
 
     // BF-104/105/107: all mathematical modes remain within the reachable
     // viewport at maximum amplitude and the common setter controls every wave.

@@ -75,6 +75,7 @@ private:
     double m_scoreFraction;
     double m_trackingSeconds;
     double m_sessionSeconds;
+    double m_validSignalSeconds{0.0};
     double m_timeInTarget;
     double m_accuracyWindowSeconds;
     double m_accuracyWindowHitSeconds;

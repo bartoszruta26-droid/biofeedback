@@ -14,6 +14,12 @@ for path in games:
         if forbidden in source:
             raise SystemExit(f"{path}: game must not own serial callbacks ({forbidden})")
 
+# BF-102/108: raw, unitless serial callbacks must not bypass the normalized mailbox.
+for game in ("SinGame", "PongGame"):
+    for path in (f"src/games/{game}.cpp", f"include/games/{game}.hpp"):
+        if "onSensorDataReceived" in Path(path).read_text(encoding="utf-8"):
+            raise SystemExit(f"{path}: legacy raw sensor slot must not be exposed")
+
 main = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
 training = Path("src/tab/TrainingTab.cpp").read_text(encoding="utf-8")
 measurement = Path("src/tab/MeasurementTab.cpp").read_text(encoding="utf-8")
