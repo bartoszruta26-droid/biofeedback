@@ -2,6 +2,7 @@
 #include "core/ConfigManager.hpp"
 #include <QTemporaryDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <cassert>
 #include <stdexcept>
@@ -41,6 +42,9 @@ int main() {
     assert(QDir().mkpath(rotationPath+".1"));
     config.setValue("logging.file",rotationPath.toStdString());
     config.setValue("logging.max_size_mb",1);
+    // Keep the blocking .1 directory at the destination: with a larger
+    // rotation count the archive loop moves it to .2 before rename.
+    config.setValue("logging.rotate_count",1);
     biofeedback::Logger rotating(config);
     rotating.info("synthetic sentinel");
     rotating.info(std::string(1024*1024,'x'));
@@ -49,6 +53,8 @@ int main() {
     assert(stored.open(QIODevice::ReadOnly));
     assert(stored.readAll().contains("synthetic sentinel"));
     assert(rotating.getStatistics().writeErrors.load()>0);
+    assert(rotating.getStatistics().rotationCount.load()==0);
+    assert(QFileInfo(rotationPath+".1").isDir());
 #endif
     return 0;
 }

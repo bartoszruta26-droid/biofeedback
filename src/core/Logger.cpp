@@ -537,8 +537,14 @@ std::string Logger::getTimestamp() const {
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         now.time_since_epoch()) % 1000;
     
+    std::tm localTime{};
+#if defined(_WIN32)
+    localtime_s(&localTime,&time);
+#else
+    localtime_r(&time,&localTime);
+#endif
     std::stringstream ss;
-    ss << std::put_time(std::localtime(&time), "%Y-%m-%d %H:%M:%S");
+    ss << std::put_time(&localTime, "%Y-%m-%d %H:%M:%S");
     ss << '.' << std::setfill('0') << std::setw(3) << ms.count();
     return ss.str();
 }
