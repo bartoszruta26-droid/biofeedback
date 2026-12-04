@@ -171,6 +171,8 @@ struct LiveData {
     QString selectedPatientId;
     QJsonArray measurementSamples;
     bool measurementSaveInProgress = false;
+    quint64 measurementDroppedCount = 0;
+    std::string measurementMessage;
     std::uint64_t validSampleCount = 0;
     std::uint64_t invalidSampleCount = 0;
     QString lastSampleQuality = "brak probki";
@@ -193,9 +195,11 @@ void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& api
     QJsonArray samples;
     QString startedAt;
     QString patientId;
+    quint64 droppedCount = 0;
     {
         std::lock_guard<std::mutex> lock(live.mutex);
-        if (live.measurementSamples.isEmpty() || live.measurementSaveInProgress) return;
+        if ((live.measurementSamples.isEmpty() && live.measurementDroppedCount == 0) || live.measurementSaveInProgress) return;
+        droppedCount = live.measurementDroppedCount;
         samples = live.measurementSamples;
         startedAt = live.measurementStartedAt;
         patientId = live.measurementPatientId;
@@ -210,7 +214,8 @@ void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& api
         {QStringLiteral("sample_count"), samples.size()},
         {QStringLiteral("samples"), samples},
         {QStringLiteral("source_client"), QStringLiteral("tui")},
-        {QStringLiteral("status"), QStringLiteral("completed")}
+        {QStringLiteral("dropped_sample_count"), static_cast<qint64>(droppedCount)},
+        {QStringLiteral("status"), droppedCount > 0 ? QStringLiteral("incomplete") : QStringLiteral("completed")}
     };
     QJsonObject stored;
     QString error;
@@ -218,17 +223,21 @@ void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& api
     std::lock_guard<std::mutex> lock(live.mutex);
     live.measurementSaveInProgress = false;
     if (!saved) {
-        live.trainingMessage = "Blad archiwizacji pomiaru; dane pozostaja w pamieci: " + error.toStdString();
+        live.measurementMessage = "Blad archiwizacji; dane w pamieci: " + error.toStdString();
         return;
     }
-    if (!tui::acknowledgeMeasurementPrefix(live.measurementSamples, samples.size())) {
-        live.trainingMessage = "Niespojnosc bufora pomiarowego; nie usunieto danych.";
+    if (!samples.isEmpty() && !tui::acknowledgeMeasurementPrefix(live.measurementSamples, samples.size())) {
+        live.measurementMessage = "Niespojnosc bufora pomiarowego; nie usunieto danych.";
         return;
     }
-    if (live.measurementSamples.isEmpty()) {
+    live.measurementDroppedCount -= droppedCount;
+    live.measurementMessage = droppedCount > 0
+        ? "Zapis niekompletny; utracone probki: " + std::to_string(droppedCount)
+        : "Zapis pomiaru potwierdzony.";
+    if (live.measurementSamples.isEmpty() && live.measurementDroppedCount == 0) {
         live.measurementStartedAt.clear();
         live.measurementPatientId.clear();
-    } else {
+    } else if (!live.measurementSamples.isEmpty()) {
         const auto first = live.measurementSamples.first().toObject();
         live.measurementStartedAt = QDateTime::fromMSecsSinceEpoch(
             static_cast<qint64>(first.value(QStringLiteral("timestamp_unix_ms")).toDouble()), Qt::UTC)
@@ -413,9 +422,13 @@ void drawModule(tui::Screen screen,
         std::vector<double> history;
         std::uint64_t sequence = 0;
         std::string quality = "brak probki";
+        std::string archiveMessage;
+        quint64 dropped = 0;
         {
             std::lock_guard<std::mutex> lock(live.mutex);
             history = live.recentForceN;
+            archiveMessage = live.measurementMessage;
+            dropped = live.measurementDroppedCount;
             if (live.hasSample) {
                 sequence = live.latest.sequence;
                 quality = biofeedback::measurement::qualityName(live.latest.quality);
@@ -424,6 +437,9 @@ void drawModule(tui::Screen screen,
         drawText(8, x + 2, serial.isConnected() ? "Czujnik polaczony - odczyt na zywo." : "Brak polaczenia z czujnikiem.");
         drawText(10, x + 2, std::string("Sila: ") + sampleValue(live));
         drawText(11, x + 2, "Sekwencja: " + std::to_string(sequence) + " | Jakosc probki: " + quality);
+        drawText(12, x + 2, dropped > 0
+            ? "NIEKOMPLETNY POMIAR: utracone probki " + std::to_string(dropped)
+            : archiveMessage, width - 4);
         drawText(13, x + 2, "Historia sily [N], ostatnie probki:");
         const int graphWidth = std::max(8, width - 6);
         const std::size_t shown = std::min<std::size_t>(history.size(), static_cast<std::size_t>(graphWidth));
@@ -444,7 +460,7 @@ void drawModule(tui::Screen screen,
         {
             std::lock_guard<std::mutex> lock(live.mutex);
             selectedPatientId = live.selectedPatientId;
-            selectionLocked = selectionLocked || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty();
+            selectionLocked = selectionLocked || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0;
         }
         drawText(8, x + 2, "Karty pobrane z tego samego repozytorium co Desktop i WebUI.");
         if (patientSummaries.empty()) {
@@ -529,6 +545,10 @@ void drawModule(tui::Screen screen,
             ? std::string("Polaczono: ") + serial.getPortName()
             : "Stan: rozlaczono";
         drawText(LINES - 6, x + 2, state);
+        {
+            std::lock_guard<std::mutex> lock(live.mutex);
+            drawText(LINES - 5, x + 2, live.measurementMessage, width - 4);
+        }
         break;
     }
     case tui::Screen::Diagnostics: {
@@ -695,6 +715,9 @@ int main(int argc, char** argv)
                 {QStringLiteral("force_n"), forceN},
                 {QStringLiteral("quality"), QString::fromLatin1(biofeedback::measurement::qualityName(sample.quality))}
             });
+        } else {
+            ++live.measurementDroppedCount;
+            live.measurementMessage = "UWAGA: pelny bufor; pomiar niekompletny.";
         }
         live.recentForceN.push_back(forceN);
         if (live.recentForceN.size() > 120) live.recentForceN.erase(live.recentForceN.begin());
@@ -775,7 +798,7 @@ int main(int argc, char** argv)
             if (active == static_cast<std::size_t>(tui::Screen::Patients) && !patientIds.isEmpty()) {
                 const bool connected = serial.isConnected();
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty()) break;
+                if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
                 selectedPatientIndex = selectedPatientIndex <= 0
                     ? patientIds.size() - 1 : selectedPatientIndex - 1;
                 live.selectedPatientId = patientIds.at(selectedPatientIndex);
@@ -787,7 +810,7 @@ int main(int argc, char** argv)
             if (active == static_cast<std::size_t>(tui::Screen::Patients) && !patientIds.isEmpty()) {
                 const bool connected = serial.isConnected();
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty()) break;
+                if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;
                 selectedPatientIndex = (selectedPatientIndex + 1) % patientIds.size();
                 live.selectedPatientId = patientIds.at(selectedPatientIndex);
             } else if (active == static_cast<std::size_t>(tui::Screen::Devices) && selectedPort + 1 < ports.size()) {
@@ -805,12 +828,20 @@ int main(int argc, char** argv)
         case 'C':
             if (active == static_cast<std::size_t>(tui::Screen::Devices) &&
                 !serial.isConnected() && selectedPort < ports.size()) {
+                {
+                    std::lock_guard<std::mutex> lock(live.mutex);
+                    if (!live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) {
+                        live.measurementMessage = "Najpierw zapisz poprzedni pomiar klawiszem D.";
+                        break;
+                    }
+                }
                 if (serial.connect(ports[selectedPort], sensor::protocol::DefaultBaudRate)) {
                     {
                         std::lock_guard<std::mutex> lock(live.mutex);
                         if (live.measurementSamples.isEmpty()) {
                             live.measurementStartedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
                             live.measurementPatientId = live.selectedPatientId;
+                            live.measurementMessage.clear();
                         }
                     }
                     serial.startAsyncReading();
@@ -819,8 +850,8 @@ int main(int argc, char** argv)
             break;
         case 'd':
         case 'D':
-            if (active == static_cast<std::size_t>(tui::Screen::Devices) && serial.isConnected()) {
-                serial.disconnect();
+            if (active == static_cast<std::size_t>(tui::Screen::Devices)) {
+                if (serial.isConnected()) serial.disconnect();
                 saveMeasurementSession(live, *apiClient);
             }
             break;

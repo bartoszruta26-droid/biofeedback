@@ -64,7 +64,7 @@ for context in ("measurement", "session"):
         raise SystemExit("TUI must preserve the initial patient binding for " + context)
 if "patientId = live.selectedPatientId;" in tui:
     raise SystemExit("TUI save must not rebind historical records to the current selection")
-if tui.count("if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty()) break;") != 2:
+if tui.count("if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;") != 2:
     raise SystemExit("Both TUI selection directions must reject a change while data is pending")
 
 # BF-179/180: failure must not clear, replace or redate unacknowledged samples.
@@ -75,5 +75,15 @@ if "measurementStartedAt.clear()" in save[:request] or "measurementSamples = " i
     raise SystemExit("TUI must retain the pending measurement context before acknowledgement")
 if not request < save.index("if (!saved)") < ack < save.index("measurementStartedAt.clear()"):
     raise SystemExit("TUI must acknowledge only a confirmed measurement prefix")
+
+# BF-183: a bounded buffer must not silently report a complete record after overflow.
+if "++live.measurementDroppedCount;" not in tui or '"dropped_sample_count"' not in save:
+    raise SystemExit("TUI must account for dropped samples in the persisted record")
+if 'droppedCount > 0 ? QStringLiteral("incomplete") : QStringLiteral("completed")' not in save:
+    raise SystemExit("TUI must mark an overflowed archive incomplete")
+if "live.measurementDroppedCount -= droppedCount;" not in save[ack:]:
+    raise SystemExit("TUI must retain loss counts not yet acknowledged")
+if "Najpierw zapisz poprzedni pomiar klawiszem D." not in tui:
+    raise SystemExit("TUI must not merge new acquisitions with an unsaved previous one")
 
 print("Patient routing and device timestamp integration regression passed")
