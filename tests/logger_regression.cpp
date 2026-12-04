@@ -35,6 +35,25 @@ int main() {
     moved.info("synthetic moved diagnostic");
     assert(moved.getStatistics().totalMessages.load()==initialMessages+3);
     moved.flush();
+    const auto movedPath=moved.getLogPath();
+    const auto movedCount=moved.getStatistics().totalMessages.load();
+    config.setValue("logging.file",directory.filePath("assignment.log").toStdString());
+    {
+        biofeedback::Logger assigned(config);
+        int inheritedCalls=0;
+        moved.registerCallback([&](auto,const auto&,const auto&) { ++inheritedCalls; },"inherited");
+        assigned=std::move(moved);
+        assert(!moved.isInitialized());
+        assert(assigned.isInitialized());
+        assert(assigned.getLogPath()==movedPath);
+        assert(assigned.getStatistics().totalMessages.load()==movedCount);
+        assigned.info("synthetic assigned diagnostic");
+        assert(inheritedCalls==1);
+        assert(assigned.getStatistics().totalMessages.load()==movedCount+1);
+        assigned.flush();
+        assert(assigned.isInitialized());
+        assert(assigned.unregisterCallback("inherited"));
+    }
     const auto successfulPath=directory.filePath("successful.log");
     config.setValue("logging.file",successfulPath.toStdString());
     config.setValue("logging.max_size_mb",1);
