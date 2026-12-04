@@ -33,6 +33,8 @@ class GameEngine : public QWidget
 
 public:
     explicit GameEngine(QWidget *parent = nullptr);
+    // Destruction cancels pending input silently. Call stop() explicitly to
+    // deliver the final result while the derived object is still alive.
     ~GameEngine() override;
 
     /**

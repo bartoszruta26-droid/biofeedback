@@ -49,10 +49,14 @@ GameEngine::GameEngine(QWidget *parent)
 
 GameEngine::~GameEngine()
 {
-    // Zatrzymanie gry jeśli jest aktywna
-    if (m_isRunning) {
-        stop();
-    }
+    // Derived members have already been destroyed. Do not emit gameEnded or
+    // invoke any application callback from this base destructor. Owners must
+    // stop explicitly while the full game object is still alive.
+    setSensorAdmission(false);
+    m_gameTimer->stop();
+    m_monotonicClock.invalidate();
+    m_isRunning = false;
+    m_isPaused = false;
 }
 
 void GameEngine::start()
