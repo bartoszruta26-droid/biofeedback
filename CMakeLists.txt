@@ -267,7 +267,7 @@ if(UNIX)
     )
     set_target_properties(serial_pty_regression PROPERTIES AUTOMOC ON)
     target_include_directories(serial_pty_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
-    target_link_libraries(serial_pty_regression PRIVATE biofeedback_measurement biofeedback_sensor_protocol Qt5::Core pthread)
+    target_link_libraries(serial_pty_regression PRIVATE biofeedback_measurement biofeedback_sensor_protocol Qt5::Core Threads::Threads)
     add_test(NAME serial_pty_regression COMMAND serial_pty_regression)
 endif()
 
@@ -580,7 +580,7 @@ if(Qt5_FOUND)
         biofeedback_data_repository
         Qt5::Core Qt5::Widgets Qt5::Charts
         ${LIBSERIALPORT_LIBRARIES}
-        OpenSSL::SSL OpenSSL::Crypto pthread
+        OpenSSL::SSL OpenSSL::Crypto Threads::Threads
     )
     add_test(NAME training_tab_process_restart_regression
         COMMAND training_tab_process_restart_regression

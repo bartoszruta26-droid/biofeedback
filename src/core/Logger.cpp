@@ -287,8 +287,7 @@ Logger::Logger(Logger&& other) noexcept
 
 Logger& Logger::operator=(Logger&& other) noexcept {
     if (this != &other) {
-        std::lock_guard<std::mutex> lock1(m_mutex);
-        std::lock_guard<std::mutex> lock2(other.m_mutex);
+        std::scoped_lock lock(m_mutex, other.m_mutex, m_callbackMutex, other.m_callbackMutex);
         
         if (m_logFile.is_open()) {
             m_logFile.close();
@@ -358,6 +357,12 @@ void Logger::flush() {
     if (m_logFile.is_open()) {
         try {
             m_logFile.flush();
+            if (!m_logFile) {
+                m_statistics.writeErrors.fetch_add(1);
+                m_initialized = false;
+                std::cerr << "[LOGGER] WARNING: Log flush failed" << std::endl;
+                return;
+            }
             m_statistics.flushOperations.fetch_add(1);
         } catch (...) {
             m_statistics.writeErrors.fetch_add(1);
@@ -401,7 +406,7 @@ bool Logger::unregisterCallback(const std::string& id) {
 
 bool Logger::isInitialized() const {
     std::lock_guard<std::mutex> lock(m_mutex);
-    return m_initialized && m_logFile.is_open();
+    return m_initialized && m_logFile.is_open() && m_logFile.good();
 }
 
 std::string Logger::getLogPath() const {
@@ -454,7 +459,13 @@ void Logger::log(LogLevel level, const std::string& message) {
         if (m_logFile.is_open()) {
             try {
                 m_logFile << logLine;
-                checkRotation();
+                if (!m_logFile) {
+                    m_statistics.writeErrors.fetch_add(1);
+                    m_initialized = false;
+                    std::cerr << "[LOGGER] WARNING: Log write failed" << std::endl;
+                } else {
+                    checkRotation();
+                }
             } catch (...) {
                 m_statistics.writeErrors.fetch_add(1);
                 std::cerr << "[LOGGER] WARNING: Failed to write to log file" << std::endl;
