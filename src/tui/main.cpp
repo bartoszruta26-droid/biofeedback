@@ -165,7 +165,12 @@ struct LiveData {
     bool sessionNeedsSave = false;
     bool sessionSaved = false;
     bool sessionSaveAttempted = false;
+    bool sessionReplayUnsafe = false;
     QString sessionStartedAt;
+    QString sessionFinishedAt;
+    QString sessionRequestId;
+    QString sessionResultRequestId;
+    QString sessionServerId;
     QString sessionPatientId;
     QString measurementStartedAt;
     QString measurementPatientId;
@@ -297,7 +302,7 @@ void saveMeasurementSession(LiveData& live, biofeedback::api::HttpApiClient& api
 void saveTrainingSession(LiveData& live, biofeedback::api::HttpApiClient& apiClient)
 {
     std::vector<LiveData::SessionRep> repetitions;
-    QString startedAt;
+    QString startedAt, finishedAt, sessionRequestId, resultRequestId, serverSessionId;
     QString exercise;
     double targetForce = 0.0;
     int targetSeries = 0;
@@ -308,10 +313,16 @@ void saveTrainingSession(LiveData& live, biofeedback::api::HttpApiClient& apiCli
     {
         std::lock_guard<std::mutex> lock(live.mutex);
         if (!live.sessionNeedsSave || live.sessionSaved || live.sessionSaveAttempted ||
-            live.sessionRepetitions.empty()) return;
+            live.sessionReplayUnsafe || live.sessionRepetitions.empty()) return;
         live.sessionSaveAttempted = true;
         repetitions = live.sessionRepetitions;
         startedAt = live.sessionStartedAt;
+        if (live.sessionFinishedAt.isEmpty())
+            live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        finishedAt = live.sessionFinishedAt;
+        sessionRequestId = live.sessionRequestId;
+        resultRequestId = live.sessionResultRequestId;
+        serverSessionId = live.sessionServerId;
         exercise = QString::fromStdString(live.exerciseName);
         targetForce = live.trainingTargetForceN;
         targetSeries = live.targetSeriesCount;
@@ -339,8 +350,9 @@ void saveTrainingSession(LiveData& live, biofeedback::api::HttpApiClient& apiCli
     }
 
     const QJsonObject payload{
+        {QStringLiteral("client_request_id"), sessionRequestId},
         {QStringLiteral("started_at"), startedAt},
-        {QStringLiteral("finished_at"), QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+        {QStringLiteral("finished_at"), finishedAt},
         {QStringLiteral("exercise_name"), exercise},
         {QStringLiteral("patient_id"), patientId},
 
@@ -353,41 +365,57 @@ void saveTrainingSession(LiveData& live, biofeedback::api::HttpApiClient& apiCli
         {QStringLiteral("source_client"), QStringLiteral("tui")}
     };
 
-    QJsonObject created;
     QString error;
-    const bool saved = apiClient.createResource(
-        QStringLiteral("training-sessions"), payload, created, &error);
-    QString resultWarning;
-    if (saved) {
-        const QJsonObject resultPayload{
-            {QStringLiteral("training_session_id"), created.value(QStringLiteral("id")).toString()},
-            {QStringLiteral("patient_id"), patientId},
-            {QStringLiteral("exercise_name"), exercise},
-            {QStringLiteral("completed_series"), completedSeries},
-            {QStringLiteral("completed_repetitions"), completedReps},
-            {QStringLiteral("target_force_n"), targetForce},
-            {QStringLiteral("repetitions"), repetitionRecords},
-            {QStringLiteral("source_client"), QStringLiteral("tui")}
-        };
-        QJsonObject storedResult;
-        if (!apiClient.createResource(QStringLiteral("training-results"),
-                                      resultPayload, storedResult, &resultWarning)) {
-            resultWarning = "Szczegoly wyniku nie zostaly zapisane: " + resultWarning;
-        }
-    }
-    {
+    if (!apiClient.supportsCreateReplay(&error)) {
         std::lock_guard<std::mutex> lock(live.mutex);
-        if (saved) {
-            live.sessionSaved = true;
-            live.sessionNeedsSave = false;
-            live.trainingMessage = "Sesja zapisana w serwerze danych: " +
-                created.value(QStringLiteral("id")).toString().toStdString();
-            if (!resultWarning.isEmpty())
-                live.trainingMessage += " (" + resultWarning.toStdString() + ")";
-        } else {
-            live.trainingMessage = "Blad zapisu sesji w serwerze: " + error.toStdString();
-        }
+        live.trainingMessage = "Zapis oczekuje; serwer bez potwierdzonego trybu ponowien. R - ponow.";
+        return;
     }
+    if (serverSessionId.isEmpty()) {
+        QJsonObject created;
+        if (!apiClient.createResource(QStringLiteral("training-sessions"), payload, created, &error)) {
+            std::lock_guard<std::mutex> lock(live.mutex);
+            live.trainingMessage = "Sesja niezapisana: " + error.toStdString() + " | R - ponow.";
+            return;
+        }
+        serverSessionId = created.value(QStringLiteral("id")).toString();
+        std::lock_guard<std::mutex> lock(live.mutex);
+        if (serverSessionId != sessionRequestId) {
+            live.sessionReplayUnsafe = true;
+            live.trainingMessage = "Niezgodny identyfikator sesji; wymagana weryfikacja serwera.";
+            return;
+        }
+        live.sessionServerId = serverSessionId;
+    }
+    const QJsonObject resultPayload{
+        {QStringLiteral("client_request_id"), resultRequestId},
+        {QStringLiteral("training_session_id"), serverSessionId},
+        {QStringLiteral("patient_id"), patientId},
+        {QStringLiteral("exercise_name"), exercise},
+        {QStringLiteral("completed_series"), completedSeries},
+        {QStringLiteral("completed_repetitions"), completedReps},
+        {QStringLiteral("target_force_n"), targetForce},
+        {QStringLiteral("repetitions"), repetitionRecords},
+        {QStringLiteral("source_client"), QStringLiteral("tui")}
+    };
+    QJsonObject storedResult;
+    const bool resultSaved = apiClient.createResource(QStringLiteral("training-results"),
+                                                       resultPayload, storedResult, &error);
+    std::lock_guard<std::mutex> lock(live.mutex);
+    if (!resultSaved) {
+        live.trainingMessage = "Zapis czesciowy: sesja potwierdzona, wynik oczekuje. R - ponow.";
+        return;
+    }
+    if (storedResult.value(QStringLiteral("id")).toString() != resultRequestId) {
+        live.sessionReplayUnsafe = true;
+        live.trainingMessage = "Niezgodny identyfikator wyniku; wymagana weryfikacja serwera.";
+        return;
+    }
+    // Both independent writes are confirmed. Keep the pending session locked
+    // until this point so a new exercise cannot replace its original data.
+    live.sessionSaved = true;
+    live.sessionNeedsSave = false;
+    live.trainingMessage = "Sesja i wynik zapisane: " + serverSessionId.toStdString();
 }
 
 void drawText(int y, int x, const std::string& value, int maxWidth = -1)
@@ -677,7 +705,7 @@ void draw(std::size_t selected,
     } else if (active == static_cast<std::size_t>(tui::Screen::Patients)) {
         drawText(LINES - 3, 2, "LEWO/PRAWO: pacjent   R: odswiez liste   Q: wyjscie");
     } else if (active == static_cast<std::size_t>(tui::Screen::Training)) {
-        drawText(LINES - 3, 2, "S: start/stop P: pauza E: cwiczenie +/-: cel [ ]: serie , .: powt. ;: odpoczynek - / apostrof +");
+        drawText(LINES - 3, 2, "S: start/stop P: pauza R: ponow zapis E: cwiczenie +/-: cel [ ]: serie , .: powt.");
     } else {
         drawText(LINES - 3, 2, "GORA/DOL: wybor   ENTER: otworz   HOME/END: skrajne   Q: wyjscie");
     }
@@ -785,6 +813,7 @@ int main(int argc, char** argv)
                 live.trainingActive = false;
                 live.trainingPaused = false;
                 live.trainingMessage = "Plan treningowy wykonany.";
+                live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
                 live.sessionNeedsSave = true;
             } else if (live.restSeconds > 0) {
                 live.trainingResting = true;
@@ -877,6 +906,10 @@ int main(int argc, char** argv)
                     selectedPatientIndex = patientIds.indexOf(live.selectedPatientId);
                     if (selectedPatientIndex < 0) live.selectedPatientId.clear();
                 }
+            } else if (active == static_cast<std::size_t>(tui::Screen::Training)) {
+                std::lock_guard<std::mutex> lock(live.mutex);
+                if (live.sessionNeedsSave && !live.sessionSaved && !live.sessionReplayUnsafe)
+                    live.sessionSaveAttempted = false;
             }
             break;
         case 'c':
@@ -919,7 +952,9 @@ int main(int argc, char** argv)
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
                 if (!live.trainingActive) {
-                    if (!serial.isConnected()) {
+                    if (live.sessionNeedsSave) {
+                        live.trainingMessage = "Najpierw potwierdz poprzednia sesje i wynik. R - ponow.";
+                    } else if (!serial.isConnected()) {
                         live.trainingMessage = "Najpierw polacz czujnik w module Urzadzenia.";
                     } else {
                         live.trainingActive = true;
@@ -928,7 +963,12 @@ int main(int argc, char** argv)
                         live.completedReps = 0;
                         live.currentSeries.clear();
                         live.sessionRepetitions.clear();
-                        live.sessionStartedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+                        live.sessionStartedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+                        live.sessionFinishedAt.clear();
+                        live.sessionRequestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                        live.sessionResultRequestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                        live.sessionServerId.clear();
+                        live.sessionReplayUnsafe = false;
                         live.sessionPatientId = live.selectedPatientId;
                         live.lastSeries = {};
                         live.trainingResting = false;
@@ -944,6 +984,7 @@ int main(int argc, char** argv)
                     live.trainingPaused = false;
                     live.trainingResting = false;
                     live.restRemaining = 0;
+                    live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
                     live.sessionNeedsSave = !live.sessionRepetitions.empty();
                     live.trainingMessage = "Sesja zatrzymana przez operatora.";
                     live.repetitionDetector.reset();
@@ -967,7 +1008,7 @@ int main(int argc, char** argv)
         case '=':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) {
+                if (!live.trainingActive && !live.sessionNeedsSave) {
                     live.trainingTargetForceN = std::min(500.0, live.trainingTargetForceN + 5.0);
                     live.repetitionDetector.setTargetForce(live.trainingTargetForceN);
                 }
@@ -977,7 +1018,7 @@ int main(int argc, char** argv)
         case '_':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) {
+                if (!live.trainingActive && !live.sessionNeedsSave) {
                     live.trainingTargetForceN = std::max(5.0, live.trainingTargetForceN - 5.0);
                     live.repetitionDetector.setTargetForce(live.trainingTargetForceN);
                 }
@@ -986,20 +1027,20 @@ int main(int argc, char** argv)
         case '[':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) live.targetSeriesCount = std::max(1, live.targetSeriesCount - 1);
+                if (!live.trainingActive && !live.sessionNeedsSave) live.targetSeriesCount = std::max(1, live.targetSeriesCount - 1);
             }
             break;
         case ']':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) live.targetSeriesCount = std::min(10, live.targetSeriesCount + 1);
+                if (!live.trainingActive && !live.sessionNeedsSave) live.targetSeriesCount = std::min(10, live.targetSeriesCount + 1);
             }
             break;
         case 'e':
         case 'E':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) {
+                if (!live.trainingActive && !live.sessionNeedsSave) {
                     static const char* names[] = {
                         "Uscisk dloni", "Zgiecie nadgarstka",
                         "Prostowanie nadgarstka", "Cwiczenie ogolne"
@@ -1012,25 +1053,25 @@ int main(int argc, char** argv)
         case ',':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) live.targetRepsPerSeries = std::max(1, live.targetRepsPerSeries - 1);
+                if (!live.trainingActive && !live.sessionNeedsSave) live.targetRepsPerSeries = std::max(1, live.targetRepsPerSeries - 1);
             }
             break;
         case '.':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) live.targetRepsPerSeries = std::min(50, live.targetRepsPerSeries + 1);
+                if (!live.trainingActive && !live.sessionNeedsSave) live.targetRepsPerSeries = std::min(50, live.targetRepsPerSeries + 1);
             }
             break;
         case ';':
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) live.restSeconds = std::max(0, live.restSeconds - 5);
+                if (!live.trainingActive && !live.sessionNeedsSave) live.restSeconds = std::max(0, live.restSeconds - 5);
             }
             break;
         case 39:
             if (active == static_cast<std::size_t>(tui::Screen::Training)) {
                 std::lock_guard<std::mutex> lock(live.mutex);
-                if (!live.trainingActive) live.restSeconds = std::min(600, live.restSeconds + 5);
+                if (!live.trainingActive && !live.sessionNeedsSave) live.restSeconds = std::min(600, live.restSeconds + 5);
             }
             break;
         case 'q':
@@ -1064,6 +1105,7 @@ int main(int argc, char** argv)
         if (live.trainingActive) {
             live.trainingActive = false;
             live.trainingPaused = false;
+            live.sessionFinishedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
             live.sessionNeedsSave = !live.sessionRepetitions.empty();
         }
     }

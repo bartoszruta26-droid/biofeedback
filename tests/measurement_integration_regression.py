@@ -109,4 +109,15 @@ if 'stored.value(QStringLiteral("id")) != payload.value(QStringLiteral("client_r
 if save.index("live.pendingMeasurementPayload = QJsonObject();") < ack:
     raise SystemExit("TUI must retain the replay key until acknowledgement")
 
+# BF-182/186: a successful first POST is not a completed archive.
+training_save = tui[tui.index("void saveTrainingSession("):tui.index("void drawText(")]
+if "live.sessionServerId = serverSessionId;" not in training_save:
+    raise SystemExit("TUI must preserve a confirmed session ID across result retries")
+if not training_save.index("if (!resultSaved)") < training_save.index("live.sessionSaved = true;"):
+    raise SystemExit("TUI must not mark a partial training archive complete")
+if "if (serverSessionId.isEmpty())" not in training_save or '"client_request_id"), resultRequestId' not in training_save:
+    raise SystemExit("TUI result retries must reuse stable record identities")
+if "if (!live.trainingActive && !live.sessionNeedsSave)" not in tui:
+    raise SystemExit("Pending training parameters must not be overwritten by a new plan")
+
 print("Patient routing and device timestamp integration regression passed")
