@@ -826,6 +826,13 @@ void TrainingTab::startTraining()
         return;
     }
     if (!m_stateMachine.start()) return;
+    {
+        std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        m_measurementQueue.clear();
+        m_droppedMeasurementSamples = 0;
+    }
+    m_sessionDroppedMeasurementSamples = 0;
+    m_sessionQueueLossKnown = true;
     m_sessionTime = 0;
     m_restTimeRemaining = 0;
     m_restDurationMs = 0;
@@ -876,6 +883,14 @@ void TrainingTab::stopTraining(bool completed)
     if (!m_stateMachine.running()) return;
 
     updateSessionClocks();
+    // Finalize already observed overflow loss even if the GUI drain event has
+    // not run yet. Intentionally discarded post-stop samples are not overflow.
+    {
+        std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        recordTrainingQueueLoss(m_droppedMeasurementSamples);
+        m_droppedMeasurementSamples = 0;
+        m_measurementQueue.clear();
+    }
     if (completed) m_stateMachine.complete();
     else m_stateMachine.interrupt();
     m_timer->stop();
@@ -889,6 +904,7 @@ void TrainingTab::stopTraining(bool completed)
     refreshAnalytics();
     if (m_analyticsWidget) {
         m_analyticsWidget->setSessionCompleted(completed);
+        m_analyticsWidget->setExecutionState(buildExecutionCheckpoint());
         if (!m_analyticsWidget->saveSessionAutomatically())
             addDebugMessage("Nie udało się automatycznie zapisać sesji treningowej; sesja pozostaje do ponownego zapisu.", "ERROR");
     }
@@ -1013,6 +1029,7 @@ void TrainingTab::setMeasurementEngine(
     }
     {
         std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        if (m_stateMachine.running()) recordTrainingQueueLoss(m_droppedMeasurementSamples);
         m_measurementQueue.clear();
         m_droppedMeasurementSamples = 0;
     }
@@ -1260,6 +1277,9 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         {QStringLiteral("plan"), plan},
         {QStringLiteral("exercise_results"), exerciseResults},
         {QStringLiteral("game_results"), gameRecords},
+        {QStringLiteral("training_queue_dropped_samples"),
+            QString::number(static_cast<qulonglong>(trainingQueueLossCount()))},
+        {QStringLiteral("training_queue_loss_known"), m_sessionQueueLossKnown},
         {QStringLiteral("source_client"), QStringLiteral("desktop")}
     };
 }
@@ -1550,6 +1570,7 @@ void TrainingTab::drainMeasurementSamples()
         }
     }
     if (dropped != 0) {
+        if (m_stateMachine.running()) recordTrainingQueueLoss(dropped);
         m_repetitionDetector.reset();
         addDebugMessage(QString("Przepełnienie kolejki treningowej: pominięto %1 próbek; detektor powtórzeń zresetowany.")
                             .arg(static_cast<qulonglong>(dropped)), "WARNING");
@@ -2064,10 +2085,29 @@ void TrainingTab::startRestTimer()
 }
 
 
+void TrainingTab::recordTrainingQueueLoss(std::size_t count) noexcept
+{
+    const auto remaining = std::numeric_limits<std::uint64_t>::max() - m_sessionDroppedMeasurementSamples;
+    m_sessionDroppedMeasurementSamples += std::min<std::uint64_t>(remaining, count);
+}
+
+std::uint64_t TrainingTab::trainingQueueLossCount() const
+{
+    std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+    const auto remaining = std::numeric_limits<std::uint64_t>::max() - m_sessionDroppedMeasurementSamples;
+    const auto pending = m_stateMachine.running()
+        ? std::min<std::uint64_t>(remaining, m_droppedMeasurementSamples) : 0;
+    return m_sessionDroppedMeasurementSamples + pending;
+}
+
 QJsonObject TrainingTab::buildExecutionCheckpoint() const
 {
     QJsonObject state;
     state.insert("format_version", 2);
+    // Decimal string preserves the exact uint64 count across JSON storage.
+    state.insert("training_queue_dropped_samples",
+                 QString::number(static_cast<qulonglong>(trainingQueueLossCount())));
+    state.insert("training_queue_loss_known", m_sessionQueueLossKnown);
     state.insert("state", static_cast<int>(m_stateMachine.state()));
     state.insert("resume_state", static_cast<int>(m_stateMachine.resumeState()));
     state.insert("current_exercise_index", m_currentExerciseIndex);
@@ -2154,6 +2194,26 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
         result = static_cast<std::uint32_t>(number);
         return true;
     };
+
+    // Legacy checkpoints lack this diagnostic. Never infer zero historical loss.
+    std::uint64_t stagedQueueLoss = 0;
+    bool stagedQueueLossKnown = false;
+    const auto lossValue = checkpoint.value("training_queue_dropped_samples");
+    const auto knownValue = checkpoint.value("training_queue_loss_known");
+    if (!lossValue.isUndefined() || !knownValue.isUndefined()) {
+        if (!lossValue.isString() || !knownValue.isBool())
+            return reject(QStringLiteral("queue-loss-type"));
+        const QString digits = lossValue.toString();
+        if (digits.isEmpty() || digits.size() > 20)
+            return reject(QStringLiteral("queue-loss-value"));
+        for (const QChar ch : digits)
+            if (ch < QLatin1Char('0') || ch > QLatin1Char('9'))
+                return reject(QStringLiteral("queue-loss-value"));
+        bool ok = false;
+        stagedQueueLoss = digits.toULongLong(&ok);
+        if (!ok) return reject(QStringLiteral("queue-loss-range"));
+        stagedQueueLossKnown = knownValue.toBool();
+    }
 
     QVector<TrainingExercise> stagedPlan;
     const QJsonArray planValues = checkpoint.value("exercise_plan").toArray();
@@ -2303,6 +2363,13 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     m_sessionTime = static_cast<int>(sessionMs / 1000);
     m_sessionClock.start();
     m_stateMachine = stagedStateMachine;
+    {
+        std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        m_measurementQueue.clear();
+        m_droppedMeasurementSamples = 0;
+    }
+    m_sessionDroppedMeasurementSamples = stagedQueueLoss;
+    m_sessionQueueLossKnown = stagedQueueLossKnown;
     m_repetitionDetector = stagedDetector;
     m_currentSeriesRepetitions = std::move(stagedSeriesRepetitions);
 
