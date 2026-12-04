@@ -71,3 +71,14 @@ if "sendForceReadout()" in continuous_body:
     raise SystemExit("Continuous stream must not append text FORCE lines to every binary sample")
 if "sendBinaryData()" not in continuous_body:
     raise SystemExit("Continuous stream must retain CRC-framed binary samples")
+
+# BF-066: transport activity and advancing valid frame observations are
+# distinct signals. Command traffic and malformed bytes cannot refresh
+# the sample diagnostic.
+assert "int getTimeSinceLastValidFrame() const;" in header
+assert "markValidFrame" in read_data
+async_body = source[source.index("void SerialCommunication::startAsyncReading()"):
+                    source.index("void SerialCommunication::stopAsyncReading()")]
+assert "markValidFrame" in async_body
+assert "resetFrameFreshness" in source
+assert "lastValidFrameTime" in source
