@@ -445,6 +445,21 @@ int main()
     assert(sessionResult.availabilityAt(57) == ParameterAvailability::Available);
     assert(sessionResult.availabilityAt(60) == ParameterAvailability::Available);
 
+    // BF-060: TAI compares the first and third series, even with more sets.
+    auto set4 = set1;
+    set4.seriesNumber = 4;
+    shiftAndScale(set4, 3000u, 0.5);
+    const auto fourSetSession = formulas.calculateSessionParams({set4, set2, set1, set3});
+    assert(fourSetSession.availabilityAt(55) == ParameterAvailability::Available);
+    assert(near(fourSetSession.TAI, sessionResult.TAI));
+    assert(!near(fourSetSession.FI_inter, sessionResult.FI_inter));
+    auto strongerFourth = set1;
+    strongerFourth.seriesNumber = 4;
+    shiftAndScale(strongerFourth, 3000u, 1.5);
+    const auto strongerSession = formulas.calculateSessionParams({set1, set2, set3, strongerFourth});
+    assert(strongerSession.availabilityAt(55) == ParameterAvailability::Available);
+    assert(near(strongerSession.TAI, sessionResult.TAI));
+
     // BF-059: no density/rest metric from ambiguous or overlapping intervals.
     auto invalidSet = set1;
     invalidSet.reps[0].startTime = invalidSet.startTime - 1u;
