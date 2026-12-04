@@ -39,6 +39,14 @@ int main() {
             return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
         };
         const std::string before = readBytes(kPatientFile);
+        expect(PatientData::fromJson(R"({"nested":{"id":"not-root"}})").id.empty(),"nested id is not a patient id");
+        expect(PatientData::fromJson(R"({"id":7,"firstName":"synthetic"})").id.empty(),"wrong patient id type");
+        expect(PatientData::fromJson(R"({"id":"synthetic","firstName":7})").id.empty(),"wrong field type");
+        expect(PatientData::fromJson(R"({"id":"synthetic")").id.empty(),"truncated JSON");
+        const auto unicode=PatientData::fromJson(R"({"id":"synthetic","firstName":"\u0141","medicalHistory":"a\u0001b"})");
+        expect(unicode.firstName=="Ł" && unicode.medicalHistory==std::string("a\x01" "b",3),"Unicode and control escape round-trip");
+        expect(!noKey.savePatientData(PatientData{},kPatientFile,false),"empty patient id must reject write");
+        expect(readBytes(kPatientFile)==before,"rejected patient write preserves existing record");
         expect(!noKey.setEncryptionEnabled(true), "enable must report a missing encryption key");
         expect(noKey.isEncryptionEnabled(), "requested encryption policy must remain active");
         expect(!noKey.savePatientData(developmentPatient, kPatientFile, false),

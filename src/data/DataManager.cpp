@@ -47,6 +47,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
 #include <QSaveFile>
 #include <chrono>
 #include <iomanip>
@@ -370,18 +373,28 @@ PatientData PatientData::fromJson(const std::string& json) {
     }
     
     try {
-        DataManager dm;
-        
-        patient.id = dm.extractStringValue(json, "id");
-        patient.firstName = dm.extractStringValue(json, "firstName");
-        patient.lastName = dm.extractStringValue(json, "lastName");
-        patient.pesel = dm.extractStringValue(json, "pesel");
-        patient.birthDate = dm.extractStringValue(json, "birthDate");
-        patient.gender = dm.extractStringValue(json, "gender");
-        patient.phoneNumber = dm.extractStringValue(json, "phoneNumber");
-        patient.email = dm.extractStringValue(json, "email");
-        patient.address = dm.extractStringValue(json, "address");
-        patient.medicalHistory = dm.extractStringValue(json, "medicalHistory");
+        QJsonParseError error;
+        const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+        if (error.error!=QJsonParseError::NoError || !document.isObject()) return {};
+        const auto object=document.object();
+        const auto id=object.value(QStringLiteral("id"));
+        if (!id.isString() || id.toString().trimmed().isEmpty()) return {};
+        const auto field=[&](const char* name) {
+            const auto value=object.value(QString::fromLatin1(name));
+            if (!value.isUndefined() && !value.isString())
+                throw std::invalid_argument("Invalid patient field type");
+            return value.toString().toStdString();
+        };
+        patient.id=field("id");
+        patient.firstName=field("firstName");
+        patient.lastName=field("lastName");
+        patient.pesel=field("pesel");
+        patient.birthDate=field("birthDate");
+        patient.gender=field("gender");
+        patient.phoneNumber=field("phoneNumber");
+        patient.email=field("email");
+        patient.address=field("address");
+        patient.medicalHistory=field("medicalHistory");
         
 #if DEBUG_DATA_MANAGER
         std::cout << "[" << getCurrentTimestamp() << "] [DATA_MANAGER] [DEBUG] PatientData parsed successfully" 
@@ -656,6 +669,7 @@ bool DataManager::savePatientData(const PatientData& patient, const std::string&
     if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return false; }
     try {
         const std::string serialized = patient.toJson();
+        if (PatientData::fromJson(serialized).id.empty()) { ++statistics.errors; return false; }
         const std::string payload = encryptionEnabled ? Encryption::encrypt(serialized, encryptionKey) : serialized;
         const bool ok = writeFile(filename, payload);
         if (ok) { ++statistics.filesWritten; if (encryptionEnabled) ++statistics.encryptionOps; ++statistics.jsonSerializeOps; }
