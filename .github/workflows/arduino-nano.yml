@@ -29,8 +29,8 @@ jobs:
       - name: Install Nano core and HX711 library
         run: |
           arduino-cli core update-index
-          arduino-cli core install arduino:avr
-          arduino-cli lib install HX711
+          arduino-cli core install arduino:avr@1.8.8
+          arduino-cli lib install HX711@0.6.6
       - name: Check calibration input policy
         run: python3 tests/hx711_calibration_protocol_regression.py
       - name: Compile supported CRC-framed firmware
