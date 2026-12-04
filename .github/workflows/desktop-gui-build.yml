@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install full desktop dependencies
         run: |
           set -euo pipefail
@@ -117,14 +117,14 @@ jobs:
           test ! -e "$TEST_HOME/.local/share/applications/biofeedback.desktop"
           tar -czf dist/biofeedback-linux-x86_64-ubuntu22.04.tar.gz -C dist biofeedback-linux
       - name: Upload Debian package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biofeedback-linux-deb
           path: dist/*.deb
           if-no-files-found: error
           retention-days: 14
       - name: Upload user-local Linux bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biofeedback-linux-x86_64-ubuntu22.04
           path: dist/biofeedback-linux-x86_64-ubuntu22.04.tar.gz

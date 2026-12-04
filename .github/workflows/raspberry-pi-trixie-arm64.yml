@@ -45,7 +45,7 @@ jobs:
             libserialport-dev nlohmann-json3-dev libssl-dev libncurses-dev \
             dpkg-dev file binutils
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Validate Linux packaging scripts
         run: bash -n packaging/linux/run.sh packaging/linux/install.sh packaging/linux/uninstall.sh
       - name: Verify native ARM64 Trixie environment
@@ -79,7 +79,7 @@ jobs:
           mv "$package" dist/biofeedback-raspberry-pi-arm64-trixie.deb
           sha256sum dist/biofeedback-raspberry-pi-arm64-trixie.deb > dist/SHA256SUMS
       - name: Upload Raspberry Pi Debian Trixie ARM64 package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biofeedback-raspberry-pi-arm64-trixie-deb
           path: |
