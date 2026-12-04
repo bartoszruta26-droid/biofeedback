@@ -449,3 +449,16 @@ if "minimumDurationMs{120}" not in detector_header or "maximumSampleGapMs{100}" 
     raise SystemExit("Repetition detector defaults must be tuned for the 80 SPS stream")
 if "fastRepetitions.size() == 3" not in detector_test:
     raise SystemExit("Repetition detector must be regression-tested with three 80 SPS tubing cycles")
+
+# BF-080: time coordinates come from the acquisition ingress clock, not the
+# index of coalesced GUI samples. Preserve the existing bounded trace.
+assert "m_progressWidget->setCurrentForce(force, m_lastForceSampleNs);" in training_source
+assert "std::deque<ForceTracePoint> m_forceHistory" in training_header
+assert "TraceWindowNs" in training_source
+assert "traceTimeFraction" in training_source
+assert "static_cast<double>(index) / denominator" not in training_source
+# BF-081: magnitude is explicit; polarity itself is a hardware contract.
+assert "Moduł siły" in training_source
+assert "Siła ze znakiem" in training_source
+assert 'state.insert("force_quantity", QStringLiteral("force_magnitude_n"));' in training_source
+assert 'QStringLiteral("force_magnitude_n")' in training_source
