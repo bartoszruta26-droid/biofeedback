@@ -77,6 +77,17 @@ test("malformed collection replaces the old label with an unavailable status", a
   assert.match(view.text("trainingSessions"), /Nie udało się odświeżyć tej listy/);
 });
 
+test("malformed history rows leave later collections available", async () => {
+  const view = page({
+    getTrainingSessions: async () => ({ items: [null] }),
+    getTrainingResults: withId("example-result"),
+    getGameSessions: empty, getGameResults: empty
+  });
+  await view.refresh();
+  assert.match(view.text("trainingSessions"), /Nie udało się odświeżyć tej listy/);
+  assert.match(view.text("trainingResults"), /example-result/);
+});
+
 test("older overlapping refresh cannot replace newer history", async () => {
   let calls = 0, releaseOld;
   const old = new Promise((resolve) => { releaseOld = resolve; });

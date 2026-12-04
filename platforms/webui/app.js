@@ -281,7 +281,8 @@
     responses.forEach((result, index) => {
       const [id, , titleFor, detailFor] = collections[index];
       const items = result.status === "fulfilled" ? result.value?.items : null;
-      if (Array.isArray(items)) {
+      if (Array.isArray(items) && items.every((item) =>
+        item && typeof item === "object" && !Array.isArray(item))) {
         renderSimpleCollection(id, items, titleFor, detailFor);
       } else {
         unavailable += 1;
