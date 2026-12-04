@@ -21,6 +21,33 @@ int main()
 {
     Formulas formulas(100.0, 70.0, 100.0);
 
+    // BF-043/044/045/046: retain the formula values and label their actual dimensions.
+    assert(std::string(BiomechanicalParams::parameterUnit(51)) == "N²");
+    assert(std::string(BiomechanicalParams::parameterUnit(54)) == "1/s");
+    assert(std::string(BiomechanicalParams::parameterUnit(56)) == "m/(N·s)");
+    assert(std::string(BiomechanicalParams::parameterUnit(61)) == "N/s");
+    assert(near(Formulas::calculateNML(10.0, 3.0, 6.0, 2), 90.0));
+    assert(near(Formulas::calculateIRI(10.0, 5.0, 2.0, 1.0), 4.0));
+    assert(near(Formulas::calculateMEI(20.0, 10.0, 2.0), 1.0));
+    assert(near(Formulas::calculateESI(20.0, 2.0), 10.0));
+
+    // BF-053: a bounded composite must not accept invalid weights or nonfinite inputs.
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0, 1.0, 0.0), 1.0));
+    assert(near(Formulas::calculateCTS(-100.0, 100.0, 0.0, 1.0, 0.0), 0.75));
+    assert(near(Formulas::calculateCTS(200.0, 100.0, -20.0, 2.0, -20.0), 1.0));
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0, 1.0, 0.0,
+                                      1.0, 1.0, 1.0, 1.0), 0.0));
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0, 1.0, 0.0,
+                                      -0.25, 0.75, 0.25, 0.25), 0.0));
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0,
+                  std::numeric_limits<double>::quiet_NaN(), 0.0), 0.0));
+    assert(near(Formulas::calculateCTS(100.0, std::numeric_limits<double>::infinity(),
+                                      0.0, 1.0, 0.0), 0.0));
+
+    // BF-054: these are signed indices; negative is not missing or a [0,1] score.
+    assert(near(Formulas::calculateMCI(2.0, 1.0), -1.0));
+    assert(near(Formulas::calculateLBI(0.0, 0.0, 30.0), -1.0));
+
     // BF-047: reject malformed entropy inputs before allocation/indexing.
     // Constant data intentionally exercises the old early-return path safely.
     const auto rejectsEntropy = [](const std::vector<double>& values, int bins) {
