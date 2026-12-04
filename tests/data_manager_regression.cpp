@@ -214,9 +214,19 @@ int main() {
         plan.patientId = "p-1";
         plan.name = "Rehabilitation plan";
         plan.description = "Encrypted plan";
+        plan.exercises=exercises;
         expect(dm.saveTrainingPlan(plan, kResultsFile, false), "szyfrowany plan treningowy");
         const auto loadedPlan = dm.loadTrainingPlan(kResultsFile, false);
         expect(loadedPlan.id == plan.id && loadedPlan.patientId == plan.patientId, "odszyfrowany plan treningowy");
+        expect(loadedPlan.exercises.size()==2 && loadedPlan.exercises[0].notes==exercises[0].notes &&
+               loadedPlan.exercises[1].weight==exercises[1].weight,"restore nested exercise array");
+        const auto planBytes=readBytes(kResultsFile);
+        auto invalidPlan=plan;
+        invalidPlan.exercises.back().sets=-1;
+        expect(!dm.saveTrainingPlan(invalidPlan,kResultsFile,false),"invalid nested exercise rejects plan write");
+        expect(readBytes(kResultsFile)==planBytes,"invalid plan preserves previous bytes");
+        expect(TrainingPlan::fromJson(R"({"id":"legacy-plan"})").id=="legacy-plan","legacy plan without array remains readable");
+        expect(TrainingPlan::fromJson(R"({"id":"broken","exercises":[7]})").id.empty(),"invalid nested array rejects plan");
 
         const std::string exportPayload = "protected-json-payload";
         expect(dm.exportToJson(exportPayload, kResultsFile), "szyfrowany eksport JSON");

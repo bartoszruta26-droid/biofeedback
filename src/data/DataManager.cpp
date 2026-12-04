@@ -560,19 +560,30 @@ std::string TrainingPlan::toJson() const {
 }
 
 TrainingPlan TrainingPlan::fromJson(const std::string& json) {
-    TrainingPlan plan;
-    DataManager dm;
-    
-    plan.id = dm.extractStringValue(json, "id");
-    plan.patientId = dm.extractStringValue(json, "patientId");
-    plan.name = dm.extractStringValue(json, "name");
-    plan.description = dm.extractStringValue(json, "description");
-    plan.startDate = dm.extractStringValue(json, "startDate");
-    plan.endDate = dm.extractStringValue(json, "endDate");
-    
-    // Uwaga: parsowanie tablicy ćwiczeń wymaga bardziej zaawansowanego parsera JSON
-    // W tej prostej implementacji pomijamy automatyczne parsowanie tablic
-    
+    QJsonParseError error;
+    const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+    if (error.error!=QJsonParseError::NoError || !document.isObject()) return {};
+    const auto object=document.object();
+    TrainingPlan plan{};
+    const auto field=[&](const char* key,std::string& value) {
+        const auto item=object.value(QString::fromLatin1(key));
+        if (item.isUndefined()) return true;
+        if (!item.isString()) return false;
+        value=item.toString().toStdString(); return true;
+    };
+    if (!field("id",plan.id) || plan.id.empty() ||
+        !field("patientId",plan.patientId) || !field("name",plan.name) ||
+        !field("description",plan.description) || !field("startDate",plan.startDate) ||
+        !field("endDate",plan.endDate)) return {};
+    const auto exercises=object.value(QStringLiteral("exercises"));
+    // Preserve compatibility with plans written before the exercise array existed.
+    if (exercises.isUndefined()) return plan;
+    if (!exercises.isArray()) return {};
+    for (const auto& entry : exercises.toArray()) {
+        Exercise exercise{};
+        if (!entry.isObject() || !parseExercise(entry.toObject(),exercise)) return {};
+        plan.exercises.push_back(std::move(exercise));
+    }
     return plan;
 }
 
@@ -853,7 +864,11 @@ std::vector<ExerciseResult> DataManager::loadExerciseResults(const std::string& 
 bool DataManager::saveTrainingPlan(const TrainingPlan& plan, const std::string& filename, bool encrypt) {
     (void)encrypt;
     if (encryptionEnabled && encryptionKey.empty()) return false;
-    try { const std::string serialized = plan.toJson(); return writeFile(filename, encryptionEnabled ? Encryption::encrypt(serialized, encryptionKey) : serialized); }
+    try {
+        const std::string serialized=plan.toJson();
+        if (TrainingPlan::fromJson(serialized).id.empty()) { ++statistics.errors; return false; }
+        return writeFile(filename,encryptionEnabled ? Encryption::encrypt(serialized,encryptionKey) : serialized);
+    }
     catch (...) { ++statistics.errors; return false; }
 }
 
@@ -866,7 +881,9 @@ TrainingPlan DataManager::loadTrainingPlan(const std::string& filename, bool dec
         const bool encryptedFile = encrypted.rfind("BFENC:v1:", 0) == 0;
         if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return TrainingPlan(); }
         const std::string plaintext = encryptedFile ? Encryption::decrypt(encrypted, encryptionKey) : encrypted;
-        return TrainingPlan::fromJson(plaintext);
+        auto plan=TrainingPlan::fromJson(plaintext);
+        if (plan.id.empty()) ++statistics.errors;
+        return plan;
     } catch (...) { ++statistics.errors; return TrainingPlan(); }
 }
 
