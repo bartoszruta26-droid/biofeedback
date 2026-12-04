@@ -151,6 +151,23 @@ private:
         assert(training.buildExecutionCheckpoint().value("training_queue_dropped_samples").toString()
                == QStringLiteral("64"));
 
+        // Legacy histories did not record queue loss. Do not invent a
+        // measured zero or allow malformed new counters to overwrite state.
+        auto legacyCheckpoint = checkpoint;
+        legacyCheckpoint.remove("training_queue_dropped_samples");
+        legacyCheckpoint.remove("training_queue_loss_known");
+        assert(training.restoreExecutionCheckpoint(legacyCheckpoint));
+        assert(!training.buildExecutionCheckpoint().value("training_queue_loss_known").toBool());
+        assert(training.restoreExecutionCheckpoint(checkpoint));
+        for (const auto& malformedCount : {QStringLiteral("-1"),
+                QStringLiteral("18446744073709551616"), QStringLiteral("12.5")}) {
+            auto malformed = checkpoint;
+            malformed.insert("training_queue_dropped_samples", malformedCount);
+            assert(!training.restoreExecutionCheckpoint(malformed));
+            assert(training.buildExecutionCheckpoint().value("training_queue_dropped_samples").toString()
+                   == QStringLiteral("64"));
+        }
+
         // Loss pending in the mailbox at stop must not disappear.
         for (std::uint64_t seq = 66; seq <= 130; ++seq) {
             sample.sequence = seq;
