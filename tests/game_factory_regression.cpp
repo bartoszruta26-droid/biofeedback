@@ -94,6 +94,37 @@ struct FunctionTrackGameTestAccess
     static bool stale(const FunctionTrackGame& game) { return game.inputStale(); }
 };
 
+struct MarioGameTestAccess
+{
+    static double spawnInterval(const MarioGame& game) { return game.m_obstacleSpawnInterval; }
+    static void levelUp(MarioGame& game) { game.increaseDifficulty(); }
+    static bool directInput(MarioGame& game, double force) { return game.handleInput(force); }
+    static double collectibleTravel(MarioGame& game)
+    {
+        game.m_collectibles.clear();
+        MarioGame::Collectible item{QRectF(game.width() - 60.0, 10.0, 20.0, 20.0),
+            MarioGame::Collectible::COIN, 0.0};
+        game.m_collectibles.append(item);
+        game.updateCollectibles(0.1);
+        return item.rect.x() - game.m_collectibles.first().rect.x();
+    }
+    static bool finalCollisionFreezesEnemies(MarioGame& game)
+    {
+        game.m_lives = 1;
+        game.m_invulnerabilityRemaining = 0.0;
+        game.m_obstacles.clear();
+        game.m_enemies.clear();
+        game.m_obstacles.append(MarioGame::Obstacle{game.m_player.body.adjusted(-20,-20,20,20),
+            MarioGame::Obstacle::PIPE, false});
+        const MarioGame::Enemy enemy{QRectF(game.width() - 60.0, 10.0, 20.0, 20.0),
+            MarioGame::Enemy::GOOMBA, 0.0, true};
+        game.m_enemies.append(enemy);
+        game.update(0.01);
+        return !game.isRunning() && game.m_enemies.size() == 1 &&
+            game.m_enemies.first().rect == enemy.rect && game.m_enemies.first().phase == 0.0;
+    }
+};
+
 struct PongGameTestAccess
 {
     static bool rejectsEarlyCornerBounce(PongGame& game)
@@ -411,6 +442,52 @@ int main(int argc, char **argv)
         REQUIRE(TrackAccess::elapsed(track) > elapsed);
         track.stop();
     }
+
+    // BF-117/118/119/120: preserve configuration, require neutral, and
+    // capture the force at the actual press edge rather than a later sample.
+    games::FlappyBirdGame flap;
+    flap.resize(640, 480);
+    flap.setDifficultyLevel(3);
+    flap.setGameSpeed(1.4f);
+    flap.start();
+    REQUIRE(flap.getDifficultyLevel() == 3);
+    REQUIRE(std::abs(flap.getGameSpeed() - 1.4f) < 1e-6f);
+    flap.handleSensorInput(100.0);
+    flap.update(0.01);
+    REQUIRE(flap.birdVerticalVelocity() > 0.0); // high at startup is not an edge
+    flap.handleSensorInput(0.0);
+    flap.handleSensorInput(100.0);
+    flap.handleSensorInput(0.0); // newer sample must not reduce latched impulse
+    flap.update(0.01);
+    REQUIRE(flap.birdVerticalVelocity() < -290.0);
+    flap.handleSensorInput(100.0);
+    flap.pause(); // cancel the pending impulse
+    flap.resume();
+    flap.handleSensorInput(100.0);
+    const double beforeFlap = flap.birdVerticalVelocity();
+    flap.update(0.01);
+    REQUIRE(flap.birdVerticalVelocity() > beforeFlap); // no phantom post-pause flap
+    flap.setScore(20);
+    flap.setDifficultyLevel(4);
+    REQUIRE(flap.getScore() == 20);
+    flap.stop();
+
+    // BF-122/123/124/126: phase boundaries, consistent scene scaling and
+    // progression, and no enemy motion after the fatal obstacle collision.
+    games::MarioGame arcadeMario;
+    arcadeMario.resize(640, 480);
+    REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
+    arcadeMario.start();
+    const double initialInterval = games::MarioGameTestAccess::spawnInterval(arcadeMario);
+    games::MarioGameTestAccess::levelUp(arcadeMario);
+    REQUIRE(games::MarioGameTestAccess::spawnInterval(arcadeMario) < initialInterval);
+    const double smallTravel = games::MarioGameTestAccess::collectibleTravel(arcadeMario);
+    arcadeMario.resize(1280, 480);
+    REQUIRE(std::abs(games::MarioGameTestAccess::collectibleTravel(arcadeMario) - 2.0 * smallTravel) < 1e-6);
+    arcadeMario.pause();
+    REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
+    arcadeMario.resume();
+    REQUIRE(games::MarioGameTestAccess::finalCollisionFreezesEnemies(arcadeMario));
 
     // Reaction Force: one HX711 channel, neutral arming, reaction timing,
     // target-force band, false-start handling, persistence and fail-closed timeout.

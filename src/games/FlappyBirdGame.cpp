@@ -35,6 +35,12 @@ FlappyBirdGame::FlappyBirdGame(QWidget *parent)
     , m_obstaclesPassed(0)
 {
     setFocusPolicy(Qt::NoFocus);
+    connect(this, &GameEngine::gamePaused, this, [this]() {
+        m_awaitingNeutral = true;
+        m_wasFlapping = false;
+        m_flapRequested = false;
+        m_requestedFlapForce = 0.0;
+    });
 }
 
 FlappyBirdGame::~FlappyBirdGame() {
@@ -46,11 +52,12 @@ QString FlappyBirdGame::gameName() const {
 }
 
 void FlappyBirdGame::initialize() {
-    setDifficultyLevel(1);
-    m_gameSpeed = 1.0f;
+    setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_wasFlapping = false;
+    m_awaitingNeutral = true;
     m_flapRequested = false;
+    m_requestedFlapForce = 0.0;
     m_obstaclesPassed = 0;
     
     // Zachowaj rozmiar logiczny także wtedy, gdy widget jest jeszcze ukryty.
@@ -121,8 +128,7 @@ void FlappyBirdGame::setDifficultyLevel(int level) {
     const double scaleY = height() > 0 ? height() / 480.0 : 1.0;
     m_minGapHeight = static_cast<float>(m_minGapHeight * scaleY);
     m_maxGapHeight = static_cast<float>(m_maxGapHeight * scaleY);
-    m_obstaclesPassed = 0;
-    setScore(0);
+    // Difficulty changes affect future gaps and physics, not earned score.
 }
 
 int FlappyBirdGame::getDifficultyLevel() const {
@@ -196,17 +202,24 @@ void FlappyBirdGame::normalizeForceValue(double rawValue) {
 }
 
 bool FlappyBirdGame::handleInput(double value) {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
     normalizeForceValue(value);
+    if (m_awaitingNeutral) {
+        if (m_currentForce <= 0.08) m_awaitingNeutral = false;
+        return true;
+    }
     // Hysteresis prevents noisy samples around the activation threshold from
     // generating repeated flaps. A new flap requires a real release first.
     const bool isPressing = m_wasFlapping
         ? m_currentForce > 0.08
         : m_currentForce >= 0.12;
-    if (isRunning() && isPressing && !m_wasFlapping)
+    if (isPressing && !m_wasFlapping && !m_flapRequested) {
+        // Latch the first accepted edge and its force until the physics tick.
+        m_requestedFlapForce = m_currentForce;
         m_flapRequested = true;
+    }
     m_wasFlapping = isPressing;
     return true;
 }
@@ -335,10 +348,11 @@ void FlappyBirdGame::updateBird(double deltaTime) {
     // Gravity is continuous; sensor, keyboard and pointer input request discrete
     // impulses. Holding a key or sensor force cannot pin the bird in the air.
     if (m_flapRequested) {
-        const float strength = static_cast<float>(qMax(0.55, m_currentForce));
+        const float strength = static_cast<float>(qMax(0.55, m_requestedFlapForce));
         const double scaleY = qMax(0.5, height() / 480.0);
         m_birdVelocity.setY(m_flapForce * strength * scaleY);
         m_flapRequested = false;
+        m_requestedFlapForce = 0.0;
     }
     const double scaleY = qMax(0.5, height() / 480.0);
     m_birdVelocity.setY(m_birdVelocity.y() + m_gravity * scaleY * deltaTime);
@@ -419,7 +433,7 @@ void FlappyBirdGame::checkCollisions() {
 }
 
 void FlappyBirdGame::update(double deltaTime) {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     const QSize currentSize(width(), height());
     if (currentSize != m_lastKnownSize) {

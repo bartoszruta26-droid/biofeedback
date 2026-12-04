@@ -50,6 +50,7 @@ public:
 
     /**
      * @brief Ustawia poziom trudności gry
+     * Zachowuje wynik i istniejące przeszkody; nowe luki użyją nowych parametrów.
      * @param level Poziom trudności (1-5, gdzie 1 najłatwiejszy)
      */
     void setDifficultyLevel(int level);
@@ -181,6 +182,8 @@ private:
     double m_currentForce;
     bool m_wasFlapping;
     bool m_flapRequested = false;
+    bool m_awaitingNeutral = true;
+    double m_requestedFlapForce = 0.0;
     
     // Licznik punktów za przeszkody
     int m_obstaclesPassed;
