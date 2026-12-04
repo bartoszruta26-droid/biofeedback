@@ -216,7 +216,7 @@ for required in (
     "Opóźnienie ingest→GUI treningu [ms]: p50=%1, p95=%2, p99=%3",
     "void TrainingTab::scheduleLiveUiRefresh()",
     "void TrainingTab::refreshLiveUi()",
-    "m_progressWidget->setCurrentForce(force)",
+    "m_progressWidget->setCurrentForce(force, m_lastForceSampleNs)",
     "m_lblCurrentForce->setText(QString(\"%1 N\").arg(force, 0, 'f', 2));",
     "m_currentGame->handleSensorInput(gameInput)",
 ):
@@ -369,11 +369,11 @@ if "path.lineTo(point);" not in source or "appendAt(time, interpolate(segment, t
     raise SystemExit("Measurement trace must render the interpolated 120 Hz points")
 if "m_forcePlot->addSample(forceValue, currentTime)" not in source:
     raise SystemExit("Measurement plot must receive every acquired sample")
-if "m_progressWidget->setCurrentForce(force);" not in training_source:
+if "m_progressWidget->setCurrentForce(force, m_lastForceSampleNs);" not in training_source:
     raise SystemExit("Training live force trace must receive the latest acquired sample")
 training_header = Path("include/tab/TrainingTab.hpp").read_text(encoding="utf-8")
-if "std::deque<double> m_forceHistory" not in training_header or "MaximumTraceSamples = 600" not in training_source:
-    raise SystemExit("Training live trace must retain a bounded six-second sample window")
+if "std::deque<ForceTracePoint> m_forceHistory" not in training_header or "MaximumTraceSamples = 600" not in training_source:
+    raise SystemExit("Training live trace must retain a bounded timestamped 7.5-second window")
 if "QPainterPath trace;" not in training_source or "Qt::RoundJoin" not in training_source:
     raise SystemExit("Training live trace must use antialiased rounded vector rendering")
 if "trace.cubicTo(control1, control2, p2);" not in training_source:
