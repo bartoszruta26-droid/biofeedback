@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QLockFile>
+#include <limits>
 #include <QTemporaryDir>
 
 #include <cassert>
@@ -400,6 +402,23 @@ int main(int argc, char** argv) {
                              collisionUpdate.value(QStringLiteral("version")).toInt(), &error));
     assert(!restarted.get(QStringLiteral("patients"), id, loaded, &error));
     assert(error == QStringLiteral("RESOURCE_NOT_FOUND"));
+
+    // BF-160: independent instances must share the same write transaction lock.
+    {
+        const QString lockRoot = directory.filePath(QStringLiteral("lock-store"));
+        biofeedback::data::JsonResourceRepository a(lockRoot), b(lockRoot);
+        QJsonObject item, changed;
+        assert(a.create(QStringLiteral("patients"),patientPayload,item,&error));
+        const QString itemId=item.value(QStringLiteral("id")).toString();
+        QLockFile lock(QDir(lockRoot).filePath(QStringLiteral(".resource-write.lock")));
+        assert(lock.tryLock(0));
+        assert(!b.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+        assert(error==QStringLiteral("STORAGE_BUSY"));
+        lock.unlock();
+        assert(b.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+        assert(!a.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+        assert(error==QStringLiteral("VERSION_CONFLICT"));
+    }
 
     // BF-247: normalized references must be stored consistently and protect
     // both new and pre-existing padded records from orphaning on deletion.

@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
+#include <QLockFile>
 #include <QUuid>
 
 #include <limits>
@@ -136,6 +137,9 @@ bool JsonResourceRepository::create(const QString& collection, const QJsonObject
     if (!isReady()) { setError(error, m_initializationError); return false; }
     if (!isSupportedCollection(collection)) { setError(error, QStringLiteral("UNSUPPORTED_COLLECTION")); return false; }
     if (payload.isEmpty()) { setError(error, QStringLiteral("EMPTY_RESOURCE")); return false; }
+    QLockFile transaction(QDir(m_rootPath).filePath(QStringLiteral(".resource-write.lock")));
+    transaction.setStaleLockTime(0); // Do not steal a live, slow transaction.
+    if (!transaction.tryLock(0)) { setError(error, QStringLiteral("STORAGE_BUSY")); return false; }
     QJsonObject record = normalizedReferences(payload);
     if (!validatePayload(collection, QString(), record, error)) return false;
     record.remove(QStringLiteral("id"));
@@ -165,6 +169,9 @@ bool JsonResourceRepository::update(const QString& collection, const QString& id
     if (!isReady()) { setError(error, m_initializationError); return false; }
     if (!isSupportedCollection(collection)) { setError(error, QStringLiteral("UNSUPPORTED_COLLECTION")); return false; }
     if (!validId(id) || expectedVersion < 1) { setError(error, QStringLiteral("INVALID_UPDATE")); return false; }
+    QLockFile transaction(QDir(m_rootPath).filePath(QStringLiteral(".resource-write.lock")));
+    transaction.setStaleLockTime(0); // Do not steal a live, slow transaction.
+    if (!transaction.tryLock(0)) { setError(error, QStringLiteral("STORAGE_BUSY")); return false; }
 
     QJsonObject current;
     if (!readRecord(collection, id, current, error)) return false;
@@ -196,6 +203,9 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
     if (!isReady()) { setError(error, m_initializationError); return false; }
     if (!isSupportedCollection(collection)) { setError(error, QStringLiteral("UNSUPPORTED_COLLECTION")); return false; }
     if (!validId(id) || expectedVersion < 1) { setError(error, QStringLiteral("INVALID_DELETE")); return false; }
+    QLockFile transaction(QDir(m_rootPath).filePath(QStringLiteral(".resource-write.lock")));
+    transaction.setStaleLockTime(0); // Do not steal a live, slow transaction.
+    if (!transaction.tryLock(0)) { setError(error, QStringLiteral("STORAGE_BUSY")); return false; }
 
     QJsonObject current;
     if (!readRecord(collection, id, current, error)) return false;
