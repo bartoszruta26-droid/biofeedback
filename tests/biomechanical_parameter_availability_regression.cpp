@@ -314,6 +314,9 @@ int main()
     assert(zeroResult.availabilityAt(63) == insufficient);
 
     RepetitionData gaps = first;
+    // Keep redundant metadata consistent while testing missing intervals.
+    gaps.startForce = gaps.endForce = 1.0;
+    gaps.peakForce = 2.0;
     gaps.samples = {SensorSample(0, 1.0), SensorSample(), SensorSample(100, 2.0),
                     SensorSample(), SensorSample(200, 1.0)};
     assert(formulas.calculateRepParams(gaps).availabilityAt(8) == insufficient);
