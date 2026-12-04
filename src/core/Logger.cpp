@@ -610,8 +610,13 @@ void Logger::rotate() {
                     if (stat(oldPath.c_str(), &buffer) == 0) {
                         const int renameResult = rename(oldPath.c_str(), newPath.c_str());
                         if (renameResult != 0) {
-                            std::cerr << "[LOGGER] WARNING: Failed to rename '" << oldPath 
-                                      << "' to '" << newPath << "': " << std::strerror(errno) << std::endl;
+                            // Continuing would overwrite the archive we could not move.
+                            std::cerr << "[LOGGER] WARNING: Failed to shift diagnostic archive" << std::endl;
+                            m_statistics.writeErrors.fetch_add(1);
+                            m_logFile.clear();
+                            m_logFile.open(m_logPath, std::ios::app);
+                            m_initialized = m_logFile.is_open() && m_logFile.good();
+                            return;
                         }
                     }
                 }

@@ -97,6 +97,30 @@ int main() {
     assert(rotating.getStatistics().writeErrors.load()>0);
     assert(rotating.getStatistics().rotationCount.load()==0);
     assert(QFileInfo(rotationPath+".1").isDir());
+
+    // A blocked older archive must not cause the existing .1 file to be
+    // replaced by the active log. Both generations must remain readable.
+    const auto blockedPath=directory.filePath("blocked-shift.log");
+    assert(QDir().mkpath(blockedPath+".2"));
+    {
+        QFile previous(blockedPath+".1");
+        assert(previous.open(QIODevice::WriteOnly));
+        assert(previous.write("synthetic previous generation")>0);
+    }
+    config.setValue("logging.file",blockedPath.toStdString());
+    config.setValue("logging.rotate_count",2);
+    biofeedback::Logger blocked(config);
+    blocked.info("synthetic current generation");
+    blocked.info(std::string(1024*1024,'x'));
+    blocked.flush();
+    QFile previous(blockedPath+".1");
+    assert(previous.open(QIODevice::ReadOnly));
+    assert(previous.readAll().contains("synthetic previous generation"));
+    QFile current(blockedPath);
+    assert(current.open(QIODevice::ReadOnly));
+    assert(current.readAll().contains("synthetic current generation"));
+    assert(blocked.getStatistics().writeErrors.load()>0);
+    assert(blocked.getStatistics().rotationCount.load()==0);
 #endif
     return 0;
 }
