@@ -32,6 +32,8 @@ protected:
  void renderInterpolated(QPainter& painter, double alpha) override;
 private:
  friend struct ArkanoidGameTestAccess;
+ QElapsedTimer m_inputClock;
+ bool hasFreshInput() const { return m_inputClock.isValid() && m_inputClock.elapsed() <= 350; }
  bool hasPlayableGeometry() const;
  void fitPaddle(double centerX, const QSize& viewport);
  struct Brick{QRectF rect;int hits{1};bool active{true};int row{0};};

@@ -361,6 +361,13 @@ struct RhythmForceGameTestAccess
 struct CarRaceGameTestAccess
 {
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
+    static double distance(const CarRaceGame& game) { return game.m_distance; }
+    static bool boostedDistance(CarRaceGame& game) {
+        game.m_distance=0.0; game.m_scoreDistanceAccumulator=0.0;
+        game.m_boostTimer=1.0; game.update(0.1);
+        return std::abs(game.m_distance-170.0*1.35*0.1)<1e-8 &&
+               std::abs(game.m_scoreDistanceAccumulator-game.m_distance)<1e-8;
+    }
 };
 
 struct ReactionForceGameTestAccess
@@ -520,6 +527,27 @@ int main(int argc, char **argv)
     REQUIRE(games::ArcherGameTestAccess::contactScore(staleArcher));
     REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
     staleArcher.stop(); staleArtillery.stop();
+
+    // BF-111/116/134/137: stall the real clock, not the simulation step.
+    games::ArkanoidGame staleArkanoid;
+    games::FlappyBirdGame staleFlappy;
+    games::CarRaceGame staleCar;
+    staleArkanoid.resize(640,480); staleFlappy.resize(640,480); staleCar.resize(640,480);
+    staleArkanoid.start(); staleFlappy.start(); staleCar.start();
+    staleArkanoid.handleSensorInput(100.0); staleFlappy.handleSensorInput(0.0);
+    staleFlappy.handleSensorInput(100.0); staleCar.handleSensorInput(50.0);
+    const auto paddleBefore=staleArkanoid.paddlePositionX();
+    const auto flappyBefore=staleFlappy.birdVerticalVelocity();
+    const auto carBefore=games::CarRaceGameTestAccess::distance(staleCar);
+    QThread::msleep(400);
+    games::ArkanoidGameTestAccess::step(staleArkanoid,0.1);
+    staleFlappy.update(0.1); games::CarRaceGameTestAccess::advance(staleCar,0.1);
+    REQUIRE(staleArkanoid.paddlePositionX()==paddleBefore);
+    REQUIRE(staleFlappy.birdVerticalVelocity()==flappyBefore);
+    REQUIRE(games::CarRaceGameTestAccess::distance(staleCar)==carBefore);
+    staleCar.handleSensorInput(50.0);
+    REQUIRE(games::CarRaceGameTestAccess::boostedDistance(staleCar));
+    staleArkanoid.stop(); staleFlappy.stop(); staleCar.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
     games::ArkanoidGame geometryArkanoid;
@@ -904,7 +932,7 @@ int main(int argc, char **argv)
     arkanoidGame->setDifficultyLevel(0);
     REQUIRE(arkanoidGame->getDifficultyLevel() == 1);
     arkanoidGame->start();
-    waitForEvents(1800);
+    for(int elapsed=0;elapsed<1800;elapsed+=100){arkanoidGame->handleSensorInput(50.0);waitForEvents(100);}
     REQUIRE(arkanoidGame->getScore() > 0); // Ball must hit at least one brick.
     arkanoidGame->resize(1920, 1080);
     REQUIRE(arkanoidGame->isRunning());
@@ -1277,8 +1305,10 @@ int main(int argc, char **argv)
     // Advance the simulation clock directly in fixed-size steps. Wall-clock
     // waits are unreliable on loaded CI runners because GameEngine deliberately
     // caps large frame deltas instead of simulating time that was not rendered.
-    for (int step = 0; step < 600 && carRaceGame->livesRemaining() == 3; ++step)
+    for (int step = 0; step < 600 && carRaceGame->livesRemaining() == 3; ++step) {
+        carRaceGame->handleSensorInput(50.0);
         games::CarRaceGameTestAccess::advance(*carRaceGame, 1.0 / 120.0);
+    }
     REQUIRE(carRaceGame->livesRemaining() < 3);
     REQUIRE(carRaceGame->isRunning());
     carRaceGame->resize(180, 120);
@@ -1304,23 +1334,27 @@ int main(int argc, char **argv)
     carRaceGameOverInstance->start();
     carRaceGameOverInstance->handleSensorInput(50.0); // First obstacle: middle lane.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(50.0);
         return carRaceGameOverInstance->livesRemaining() < 3 ||
                !carRaceGameOverInstance->isRunning();
     }, 5000));
     REQUIRE(carRaceGameOverInstance->livesRemaining() == 2);
     carRaceGameOverInstance->handleSensorInput(0.0); // Second obstacle: left lane.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(0.0);
         return carRaceGameOverInstance->livesRemaining() < 2 ||
                !carRaceGameOverInstance->isRunning();
     }, 5000));
     REQUIRE(carRaceGameOverInstance->livesRemaining() == 1);
     // Allow the collision-protection window to expire before exposing the next lane.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(0.0);
         return carRaceGameOverInstance->collisionProtectionRemaining() <= 0.0;
     }, 2500));
     carRaceGameOverInstance->handleSensorInput(90.0); // Third obstacle: right lane.
     carRaceGameOverInstance->handleSensorInput(90.0); // Cross the lane hysteresis from centre to right.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(90.0);
         return carRaceGameOverInstance->livesRemaining() == 0 ||
                !carRaceGameOverInstance->isRunning();
     }, 5000));

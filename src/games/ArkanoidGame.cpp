@@ -9,9 +9,10 @@
 #include <cmath>
 #include <utility>
 namespace games {
-ArkanoidGame::ArkanoidGame(QWidget *parent) : GameEngine(parent), m_currentForce(0.5), m_ballRadius(8.0), m_ballSpeed(245.0), m_paddleWidth(130.0), m_paddleHeight(14.0), m_difficultyLevel(1), m_level(1), m_lives(3) { setFocusPolicy(Qt::NoFocus); }
+ArkanoidGame::ArkanoidGame(QWidget *parent) : GameEngine(parent), m_currentForce(0.5), m_ballRadius(8.0), m_ballSpeed(245.0), m_paddleWidth(130.0), m_paddleHeight(14.0), m_difficultyLevel(1), m_level(1), m_lives(3) { setFocusPolicy(Qt::NoFocus); connect(this,&GameEngine::gamePaused,this,[this](){m_inputClock.invalidate();}); }
 QString ArkanoidGame::gameName() const { return QStringLiteral("Arkanoid Force Trainer"); }
 void ArkanoidGame::initialize() {
+ m_inputClock.invalidate();
  m_level=1; m_lives=3; m_currentForce=0.5; m_combo=0; m_comboRemaining=0.0; m_ballTrail.clear(); setDifficultyLevel(m_difficultyLevel);
  fitPaddle(width()/2.0,size());
  buildLevel(); resetBall();
@@ -34,7 +35,7 @@ int ArkanoidGame::comboCount() const{return m_combo;}
 void ArkanoidGame::setSerialConnection(std::shared_ptr<sensor::SerialCommunication> serial){m_serialPort=std::move(serial);}
 void ArkanoidGame::disconnectSerial(){m_serialPort.reset();}
 bool ArkanoidGame::isSerialConnected() const{return m_serialPort&&m_serialPort->isConnected();}
-bool ArkanoidGame::handleInput(double value){if(!std::isfinite(value))return false;m_currentForce=qBound(MIN_FORCE,value/MAX_FORCE,1.0);return true;}
+bool ArkanoidGame::handleInput(double value){if(!isRunning()||isPaused()||!std::isfinite(value))return false;m_currentForce=qBound(MIN_FORCE,value/MAX_FORCE,1.0);m_inputClock.start();return true;}
 bool ArkanoidGame::hasPlayableGeometry() const {
  // Below this engineering viewport limit there is insufficient space for
  // all brick rows and the paddle. Keep the existing level, lives and score.
@@ -96,6 +97,7 @@ bool ArkanoidGame::hasActiveBricks() const{return std::any_of(m_bricks.cbegin(),
 void ArkanoidGame::advanceLevel(){++m_level;m_ballSpeed=qMin(m_ballSpeed*1.025,560.0);m_combo=0;m_comboRemaining=0.0;addScore(100);buildLevel();resetBall();}
 void ArkanoidGame::update(double dt){
  if(!isRunning()||isPaused()||!std::isfinite(dt)||dt<=0.0||!hasPlayableGeometry())return;
+ if(!hasFreshInput()){m_previousBallPosition=m_ballPosition;m_previousPaddle=m_paddle;return;}
  if(m_bricks.empty()){buildLevel();resetBall();}
  dt=qMin(dt,0.1);constexpr double maxStep=1.0/240.0;const int steps=qBound(1,static_cast<int>(std::ceil(dt/maxStep)),24);const double step=dt/steps;
  for(int i=0;i<steps&&isRunning();++i)updatePhysicsStep(step);
@@ -148,7 +150,7 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
  // Use the remaining fraction of the fixed step to predict only the visual
  // ball position. The simulation state and collision handling stay untouched;
  // unlike previous/current interpolation this avoids a one-step visual lag.
- const double presentationLead=hasPlayableGeometry()&&isRunning()&&!isPaused()?alpha*kFixedSimulationStepSeconds:0.0;
+ const double presentationLead=hasPlayableGeometry()&&isRunning()&&!isPaused()&&hasFreshInput()?alpha*kFixedSimulationStepSeconds:0.0;
  m_ballPosition=currentBall+m_ballVelocity*presentationLead;
  m_ballPosition.setX(qBound(m_ballRadius,m_ballPosition.x(),
                             qMax(m_ballRadius,width()-m_ballRadius)));
@@ -175,6 +177,6 @@ void ArkanoidGame::render(QPainter& p){
  p.drawText(18,28,QStringLiteral("Wynik: %1").arg(getScore()));p.drawText(18,50,QStringLiteral("Poziom: %1").arg(m_level));p.drawText(width()-130,28,QStringLiteral("Życia: %1").arg(m_lives));
  if(m_combo>=2){p.setPen(QColor(255,220,100));p.drawText(width()/2-65,28,QStringLiteral("SERIA x%1").arg(qBound(1,1+(m_combo-1)/4,5)));}
  p.setPen(QColor(185,205,225));p.setFont(QFont(QStringLiteral("Arial"),9));p.drawText(18,height()-12,QStringLiteral("Tensometr: położenie paletki"));p.drawText(width()-150,height()-12,QStringLiteral("Trudność: %1").arg(m_difficultyLevel));
- if(m_serialPort&&!m_serialPort->isConnected()){p.setPen(Qt::red);p.setFont(QFont(QStringLiteral("Arial"),12,QFont::Bold));p.drawText(rect(),Qt::AlignTop|Qt::AlignHCenter,QStringLiteral("BRAK POŁĄCZENIA Z CZUJNIKIEM"));}
+ if(!hasFreshInput()||(m_serialPort&&!m_serialPort->isConnected())){p.setPen(Qt::red);p.setFont(QFont(QStringLiteral("Arial"),12,QFont::Bold));p.drawText(rect(),Qt::AlignTop|Qt::AlignHCenter,QStringLiteral("BRAK POŁĄCZENIA Z CZUJNIKIEM"));}
 }
 } // namespace games

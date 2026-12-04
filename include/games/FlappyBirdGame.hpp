@@ -183,6 +183,8 @@ private:
     bool m_wasFlapping;
     bool m_flapRequested = false;
     bool m_awaitingNeutral = true;
+    QElapsedTimer m_inputClock;
+    void cancelStaleFlap();
     double m_requestedFlapForce = 0.0;
     
     // Licznik punktów za przeszkody

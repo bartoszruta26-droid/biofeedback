@@ -35,12 +35,7 @@ FlappyBirdGame::FlappyBirdGame(QWidget *parent)
     , m_obstaclesPassed(0)
 {
     setFocusPolicy(Qt::NoFocus);
-    connect(this, &GameEngine::gamePaused, this, [this]() {
-        m_awaitingNeutral = true;
-        m_wasFlapping = false;
-        m_flapRequested = false;
-        m_requestedFlapForce = 0.0;
-    });
+    connect(this, &GameEngine::gamePaused, this, &FlappyBirdGame::cancelStaleFlap);
 }
 
 FlappyBirdGame::~FlappyBirdGame() {
@@ -52,6 +47,7 @@ QString FlappyBirdGame::gameName() const {
 }
 
 void FlappyBirdGame::initialize() {
+    m_inputClock.invalidate();
     setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_wasFlapping = false;
@@ -201,10 +197,20 @@ void FlappyBirdGame::normalizeForceValue(double rawValue) {
     m_currentForce = qBound(0.0, normalizedForce, 1.0);
 }
 
+void FlappyBirdGame::cancelStaleFlap() {
+    m_inputClock.invalidate();
+    m_awaitingNeutral = true;
+    m_wasFlapping = false;
+    m_flapRequested = false;
+    m_requestedFlapForce = 0.0;
+}
+
 bool FlappyBirdGame::handleInput(double value) {
     if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
+    if (m_inputClock.isValid() && m_inputClock.elapsed() > 350) cancelStaleFlap();
+    m_inputClock.start();
     normalizeForceValue(value);
     if (m_awaitingNeutral) {
         if (m_currentForce <= 0.08) m_awaitingNeutral = false;
@@ -442,6 +448,10 @@ void FlappyBirdGame::update(double deltaTime) {
     }
     m_previousBirdPos = m_birdPos;
     m_previousObstacles = m_obstacles;
+    if (!m_inputClock.isValid() || m_inputClock.elapsed() > 350) {
+        cancelStaleFlap();
+        return;
+    }
 
     // Ochrona wywołań bezpośrednich: nie wykonuj nieograniczonego skoku czasu.
     deltaTime = qMin(deltaTime, 0.1);

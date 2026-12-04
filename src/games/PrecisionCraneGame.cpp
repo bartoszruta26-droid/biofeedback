@@ -273,7 +273,7 @@ void PrecisionCraneGame::deliverOrDropLoad()
 
 void PrecisionCraneGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     m_previousCarriageX = m_carriageX;
     m_renderPreviousCarriageX = m_carriageX;
@@ -282,8 +282,6 @@ void PrecisionCraneGame::update(double deltaTime)
     m_previousObstacleClock = m_obstacleClock;
     const double dt = qMin(deltaTime, 0.1);
     const double h = static_cast<double>(height());
-    m_animationTime += dt;
-    m_obstacleClock += dt;
     m_inputAge += dt;
 
     if (m_inputAge > kSignalTimeoutSeconds) {
@@ -291,7 +289,11 @@ void PrecisionCraneGame::update(double deltaTime)
         m_gestureSeconds = 0.0;
         m_force = 0.0;
         m_status = QStringLiteral("Brak świeżego sygnału — ruch wstrzymany");
+        m_trolleyVelocity = 0.0;
+        return; // Freeze load, obstacles, collision processing and sway.
     }
+    m_animationTime += dt;
+    m_obstacleClock += dt;
     if (m_gestureActive && m_inputAge <= kSignalTimeoutSeconds)
         m_gestureSeconds += dt;
     processGesture();
