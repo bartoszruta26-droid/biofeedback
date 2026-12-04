@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <algorithm>
+#include <set>
 #include <QFile>
 #include <QFileDevice>
 #include <QFileInfo>
@@ -143,6 +144,48 @@ QJsonArray JsonResourceRepository::list(const QString& collection, QString* erro
         records.append(record);
     }
     return records;
+}
+
+QJsonArray JsonResourceRepository::listPage(const QString& collection, const QString& afterId,
+                                           int limit, QString& nextCursor, QString* error) const {
+    QMutexLocker lock(&m_mutex);
+    nextCursor.clear();
+    if (error) error->clear();
+    if (!isReady()) { setError(error,m_initializationError); return {}; }
+    if (!isSupportedCollection(collection)) { setError(error,QStringLiteral("UNSUPPORTED_COLLECTION")); return {}; }
+    if (limit < 1 || limit > 256 || (!afterId.isEmpty() && !validId(afterId))) {
+        setError(error,QStringLiteral("INVALID_RESOURCE_PAGE")); return {};
+    }
+    const QDir directory(collectionPath(collection));
+    if (!directory.exists()) return {};
+    if (!QFileInfo(directory.absolutePath()).isReadable()) {
+        setError(error,QStringLiteral("RESOURCE_READ_FAILED")); return {};
+    }
+    // Scan metadata with at most limit+1 retained identifiers.
+    std::set<QString> ids;
+    QDirIterator scan(directory.absolutePath(),QStringList{QStringLiteral("*.json")},QDir::Files|QDir::Hidden);
+    const QString cursor=afterId.toLower();
+    while (scan.hasNext()) {
+        scan.next();
+        const QString id=scan.fileInfo().completeBaseName();
+        if (!validId(id) || id != id.toLower() || id <= cursor) continue;
+        ids.insert(id);
+        if (ids.size() > static_cast<std::size_t>(limit+1)) ids.erase(std::prev(ids.end()));
+    }
+    QJsonArray result;
+    qint64 bytes=2;
+    QString lastId;
+    for (const QString& id : ids) {
+        if (result.size() >= limit) { nextCursor=lastId; break; }
+        QJsonObject record;
+        if (!readRecord(collection,id,record,error)) { nextCursor.clear(); return {}; }
+        const qint64 charge=QJsonDocument(record).toJson(QJsonDocument::Compact).size()+1;
+        if (charge > MaxListBytes-bytes) { nextCursor=lastId; break; }
+        bytes+=charge;
+        result.append(record);
+        lastId=id;
+    }
+    return result;
 }
 
 bool JsonResourceRepository::get(const QString& collection, const QString& id,

@@ -462,6 +462,28 @@ int main(int argc, char** argv) {
         assert(error==QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED"));
     }
 
+    // BF-159: cursor traversal is deterministic and does not duplicate records.
+    {
+        biofeedback::data::JsonResourceRepository pageRepo(directory.filePath(QStringLiteral("page-store")));
+        QStringList expected, actual;
+        for(int i=0;i<5;++i){
+            QJsonObject created;
+            assert(pageRepo.create(QStringLiteral("measurements"),QJsonObject{{"sample_count",i+1}},created,&error));
+            expected.append(created.value("id").toString());
+        }
+        expected.sort();
+        QString cursor,next;
+        do {
+            const auto page=pageRepo.listPage(QStringLiteral("measurements"),cursor,2,next,&error);
+            assert(error.isEmpty() && page.size()<=2);
+            for(const auto item:page) actual.append(item.toObject().value("id").toString());
+            cursor=next;
+        } while(!cursor.isEmpty());
+        assert(actual==expected);
+        assert(pageRepo.listPage(QStringLiteral("measurements"),QString(),0,next,&error).isEmpty());
+        assert(error==QStringLiteral("INVALID_RESOURCE_PAGE") && next.isEmpty());
+    }
+
     // BF-247: normalized references must be stored consistently and protect
     // both new and pre-existing padded records from orphaning on deletion.
     const QString relationRoot = directory.filePath(QStringLiteral("relation-store"));
