@@ -159,3 +159,6 @@ draw_path = tui[tui.index("void draw(std::size_t selected,"):tui.index("int main
 assert draw_path.index("if (LINES < kMinimumRows || COLS < kMinimumColumns)") < draw_path.index("drawModule(")
 assert "if (key != 'q' && key != 'Q' && key != 27) key = ERR;" in tui
 assert "constexpr int kMinimumRows = 25;" in tui
+
+start_path = tui[tui.index("case 's':"):tui.index("case 'p':")]
+assert start_path.index("else if (!currentForce(live, true))") < start_path.index("live.trainingActive = true;")

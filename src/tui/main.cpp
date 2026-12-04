@@ -479,14 +479,20 @@ void drawPanel(int y, int x, int height, int width, const char* title)
     attroff(A_BOLD | COLOR_PAIR(3));
 }
 
-std::string sampleValue(const LiveData& live, bool connected)
+// Caller holds live.mutex.
+std::optional<double> currentForce(const LiveData& live, bool connected)
 {
-    std::lock_guard<std::mutex> lock(live.mutex);
     const auto nowNs = static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());
-    if (!live.hasSample || !tui::isCurrentSample(live.latest, connected, nowNs)) return "-- N";
-    const auto forceN = tui::forceInNewtons(live.latest);
+    if (!live.hasSample || !tui::isCurrentSample(live.latest, connected, nowNs)) return std::nullopt;
+    return tui::forceInNewtons(live.latest);
+}
+
+std::string sampleValue(const LiveData& live, bool connected)
+{
+    std::lock_guard<std::mutex> lock(live.mutex);
+    const auto forceN = currentForce(live, connected);
     if (!forceN) return "-- N";
     std::ostringstream value;
     value << std::fixed << std::setprecision(2) << *forceN << " N";
@@ -1043,6 +1049,8 @@ int main(int argc, char** argv)
                         live.trainingMessage = "Najpierw potwierdz poprzednia sesje i wynik. R - ponow.";
                     } else if (!serial.isConnected()) {
                         live.trainingMessage = "Najpierw polacz czujnik w module Urzadzenia.";
+                    } else if (!currentForce(live, true)) {
+                        live.trainingMessage = "Poczekaj na aktualna poprawna probke skalibrowanego czujnika.";
                     } else {
                         live.trainingActive = true;
                         live.trainingPaused = false;
