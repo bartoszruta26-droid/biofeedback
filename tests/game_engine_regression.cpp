@@ -1,4 +1,8 @@
 #include "games/GameEngine.hpp"
+#if __has_include("games/GameSignalWatchdog.hpp")
+#include "games/GameSignalWatchdog.hpp"
+#define HAS_SIGNAL_WATCHDOG 1
+#endif
 #include <QApplication>
 #include <QEventLoop>
 #include <QTimer>
@@ -50,6 +54,36 @@ static void waitForEvents(int milliseconds)
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+#ifdef HAS_SIGNAL_WATCHDOG
+    // BF-082: deterministic boundaries, no wall-clock sleeps.
+    using Decision = games::GameSignalWatchdog::Decision;
+    games::GameSignalWatchdog watchdog;
+    constexpr std::uint64_t start = 1000000000ULL;
+    REQUIRE(watchdog.accept(start, start, true) == Decision::Ignore);
+    watchdog.begin(start);
+    REQUIRE(!watchdog.expired(start));
+    REQUIRE(watchdog.remainingMs(start) == 250);
+    REQUIRE(watchdog.accept(start - 1, start + 1, true) == Decision::Ignore);
+    REQUIRE(watchdog.accept(start + 100000000, start + 110000000, true) == Decision::Accept);
+    REQUIRE(watchdog.accept(start + 90000000, start + 120000000, false) == Decision::Ignore);
+    REQUIRE(!watchdog.expired(start + 349999999));
+    REQUIRE(watchdog.remainingMs(start + 349999999) == 1);
+    REQUIRE(watchdog.expired(start + 350000000));
+    // A new sample cannot silently reopen an already expired game.
+    REQUIRE(watchdog.accept(start + 350000001, start + 350000001, true) == Decision::Pause);
+    watchdog.begin(start);
+    REQUIRE(watchdog.accept(start + 100, start + 50, true) == Decision::Pause);
+    watchdog.begin(start);
+    REQUIRE(watchdog.accept(start + 100, start + 101, false) == Decision::Pause);
+    watchdog.clear();
+    REQUIRE(!watchdog.expired(start + 999999999));
+    watchdog.begin(start);
+    REQUIRE(watchdog.expired(start + 250000000));
+#else
+    std::fprintf(stderr, "BF-082: deterministic standalone signal watchdog unavailable\n");
+    return 1;
+#endif
+
     TestGame game;
     game.resize(320, 240);
 

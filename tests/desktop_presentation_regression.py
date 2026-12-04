@@ -60,7 +60,10 @@ games = [read(path) for path in (
 )]
 measurement_header = read("include/tab/MeasurementTab.hpp")
 
-assert "if (!sample.isValid() || sample.unit != \"N\"" in main
+assert 'const bool valid = sample.isValid() && sample.unit == "N" &&' in main
+assert "std::isfinite(sample.value)" in main
+assert "enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid)" in main
+assert "if (hasInvalid) forwardSensorToGame(0.0, invalidArrivalNs, false)" in main
 assert "std::abs(sample.value)" in main
 assert "m_gameWindow->showFullScreen();" in main
 assert "QShortcut(QKeySequence(Qt::Key_Escape), m_gameWindow)" in main

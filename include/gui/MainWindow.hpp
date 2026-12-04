@@ -27,6 +27,8 @@
 #include <QScrollBar>
 
 #include <mutex>
+#include <cstdint>
+#include "games/GameSignalWatchdog.hpp"
 
 #include "GraphWidget.hpp"
 #include "tab/OutlineTab.hpp"
@@ -139,12 +141,6 @@ public:
      */
     void stopGame();
 
-    /**
-     * @brief Przekazuje dane z sensora do aktywnej gry
-     * @param value Wartość z sensora
-     */
-    void forwardSensorToGame(double value);
-
 public slots:
     /**
      * @brief Rozpoczyna zbieranie danych
@@ -243,9 +239,11 @@ private:
     void createGameArea();
     void loadGame(const QString& gameId);
     void onGameFinished(int score);
-    void onSensorDataForGame(double value);
-    void enqueueGameSensorInput(double value);
+    void enqueueGameSensorInput(double value, std::uint64_t arrivalNs, bool valid);
     void drainGameSensorInputs();
+    void forwardSensorToGame(double value, std::uint64_t arrivalNs, bool valid);
+    void armGameSignalWatchdog();
+    void pauseGameForSignalLoss();
 
     // Widgety główne
     GraphWidget* m_graphWidget;
@@ -263,6 +261,9 @@ private:
     QStackedWidget* m_gameStack;
     games::GameEngine* m_currentGame;
     QDialog* m_gameWindow;
+    QLabel* m_gameSignalStatus{nullptr};
+    QTimer m_gameSignalTimer;
+    games::GameSignalWatchdog m_gameSignalWatchdog;
     
     // Elementy panelu sterowania
     QPushButton* m_startButton;
@@ -320,6 +321,11 @@ private:
     // value instead of replaying stale samples from a GUI backlog.
     std::mutex m_gameInputQueueMutex;
     double m_pendingGameSensorInput{0.0};
+    std::uint64_t m_pendingGameSensorArrivalNs{0};
+    bool m_pendingGameSensorValid{false};
+    // Invalid frames cannot disappear behind a newer valid value in the mailbox.
+    bool m_gameInvalidInputAvailable{false};
+    std::uint64_t m_pendingGameInvalidArrivalNs{0};
     bool m_gameSensorInputAvailable{false};
     bool m_gameInputDrainScheduled{false};
 };
