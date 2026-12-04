@@ -1396,9 +1396,20 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
             [](const BiomechanicalParams& p) {
                 return p.availabilityAt(22) == ParameterAvailability::Available;
             });
-        if (allPowerAvailable && result.FI_inter > 0.0) {
-            result.TAI = calculateTAI(setPowers[2], setPowers[0], result.FI_inter);
-            result.setAvailability(55, ParameterAvailability::Available);
+        // TAI uses the first and third series in both its numerator and
+        // fatigue term. FI_inter remains the first-to-last session metric.
+        const double firstPeak = setResults.front().F_set_peak;
+        const double thirdPeak = setResults[2].F_set_peak;
+        const double firstToThirdFatigue =
+            firstPeak > 0.0 ? calculateFatigueIndex(firstPeak, thirdPeak) : 0.0;
+        if (allPowerAvailable && setPowers[0] > 0.0 &&
+            std::isfinite(setPowers[0]) && std::isfinite(setPowers[2]) &&
+            std::isfinite(firstToThirdFatigue) && firstToThirdFatigue > 0.0) {
+            const double adaptation = calculateTAI(setPowers[2], setPowers[0], firstToThirdFatigue);
+            if (std::isfinite(adaptation)) {
+                result.TAI = adaptation;
+                result.setAvailability(55, ParameterAvailability::Available);
+            }
         } else if (!allPowerAvailable) {
             result.setAvailability(55, ParameterAvailability::RequiresCalibration);
         }
