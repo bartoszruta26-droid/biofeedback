@@ -19,6 +19,8 @@
 namespace biofeedback::data {
 namespace {
 constexpr qint64 MaxRecordBytes = 16 * 1024 * 1024;
+// BFENC:v1: prefix plus Base64 of 12-byte nonce, 16-byte tag and plaintext.
+constexpr qint64 MaxStoredRecordBytes = 9 + 4*((MaxRecordBytes+28+2)/3);
 // Bound the legacy unpaged response; never return a misleading partial list.
 constexpr qint64 MaxListBytes = 32 * 1024 * 1024;
 constexpr int MaxListRecords = 4096;
@@ -678,8 +680,9 @@ bool JsonResourceRepository::readRecord(const QString& collection, const QString
     QFile file(recordPath(collection, id));
     if (!file.exists()) { setError(error, QStringLiteral("RESOURCE_NOT_FOUND")); return false; }
     if (!file.open(QIODevice::ReadOnly)) { setError(error, QStringLiteral("RESOURCE_READ_FAILED")); return false; }
-    QByteArray bytes = file.read(MaxRecordBytes + 1);
-    if (file.error() != QFileDevice::NoError || bytes.size() > MaxRecordBytes) {
+    const qint64 limit = m_encryptionEnabled ? MaxStoredRecordBytes : MaxRecordBytes;
+    QByteArray bytes = file.read(limit + 1);
+    if (file.error() != QFileDevice::NoError || bytes.size() > limit) {
         setError(error, QStringLiteral("RESOURCE_READ_FAILED"));
         return false;
     }
@@ -691,6 +694,9 @@ bool JsonResourceRepository::readRecord(const QString& collection, const QString
     } else if (m_encryptionEnabled) {
         setError(error, QStringLiteral("UNENCRYPTED_RESOURCE_REJECTED"));
         return false;
+    }
+    if (jsonText.size() > static_cast<std::size_t>(MaxRecordBytes)) {
+        setError(error, QStringLiteral("RESOURCE_TOO_LARGE")); return false;
     }
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(QByteArray::fromStdString(jsonText), &parseError);

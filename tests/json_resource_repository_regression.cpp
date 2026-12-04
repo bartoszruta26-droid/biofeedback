@@ -438,6 +438,15 @@ int main(int argc, char** argv) {
         assert(changed.value(QStringLiteral("version")).toInt()==std::numeric_limits<int>::max());
     }
 
+    // Encrypted storage expands Base64: a valid 13 MiB plaintext record must remain readable.
+    {
+        biofeedback::data::JsonResourceRepository largeRepo(directory.filePath(QStringLiteral("large-encrypted")),key,true);
+        QJsonObject largePayload{{QStringLiteral("blob"),QString(13*1024*1024,QLatin1Char('x'))}},stored,loaded;
+        assert(largeRepo.create(QStringLiteral("measurements"),largePayload,stored,&error));
+        assert(largeRepo.get(QStringLiteral("measurements"),stored.value(QStringLiteral("id")).toString(),loaded,&error));
+        assert(loaded.value(QStringLiteral("blob")).toString().size()==13*1024*1024);
+    }
+
     // BF-159: the legacy list must fail explicitly instead of returning a partial collection.
     {
         const QString listRoot=directory.filePath(QStringLiteral("list-limit"));
