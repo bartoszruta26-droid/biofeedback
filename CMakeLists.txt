@@ -3,6 +3,13 @@
 cmake_minimum_required(VERSION 3.16)
 project(biofeedback VERSION 1.0.0 LANGUAGES CXX)
 
+# One build version for the package, GUI, CLI and API status.
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/core/Version.hpp.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/core/Version.hpp"
+    @ONLY)
+include_directories("${CMAKE_CURRENT_BINARY_DIR}/generated")
+
 find_package(Threads REQUIRED)
 
 # C++ Standard

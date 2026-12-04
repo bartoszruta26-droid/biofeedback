@@ -1,4 +1,5 @@
 #include "tui/TuiModel.hpp"
+#include "core/Version.hpp"
 #include "tui/MeasurementArchiveBuffer.hpp"
 #include "sensor/SerialCommunication.hpp"
 #include "sensor/MeasurementSerialAdapter.hpp"
@@ -737,16 +738,16 @@ void draw(std::size_t selected,
 int main(int argc, char** argv)
 {
     QCoreApplication::setOrganizationName("Biofeedback");
-    QCoreApplication::setOrganizationName("Biofeedback");
     QCoreApplication::setApplicationName("Biofeedback");
+    QCoreApplication::setApplicationVersion(QString::fromLatin1(BIOFEEDBACK_BUILD_VERSION));
     if (argc > 1) {
         const std::string option(argv[1]);
         if (option == "--version") {
-            std::puts("Biofeedback TUI 0.2.0");
+            std::puts("Biofeedback TUI " BIOFEEDBACK_BUILD_VERSION);
             return EXIT_SUCCESS;
         }
         if (option == "--help") {
-            std::puts("Biofeedback TUI 0.2.0");
+            std::puts("Biofeedback TUI " BIOFEEDBACK_BUILD_VERSION);
             std::puts("Usage: biofeedback_tui [--help|--version|--status|--list-ports]");
             return EXIT_SUCCESS;
         }

@@ -1,0 +1,4 @@
+#pragma once
+
+// Generated from CMake project metadata; do not maintain a second version.
+#define BIOFEEDBACK_BUILD_VERSION "@PROJECT_VERSION@"

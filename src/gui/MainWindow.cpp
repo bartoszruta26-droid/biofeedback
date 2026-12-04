@@ -1,4 +1,5 @@
 #include "gui/MainWindow.hpp"
+#include "core/Version.hpp"
 #include "gui/GraphWidget.hpp"
 #include "tab/PatientTab.hpp"
 #include "tab/MeasurementTab.hpp"
@@ -840,7 +841,7 @@ void MainWindow::showAbout()
 {
     QMessageBox::about(this, tr("O aplikacji"),
         tr("<h2>Biofeedback - Monitor Wagi</h2>"
-           "<p>Wersja 1.0.0</p>"
+           "<p>Wersja " BIOFEEDBACK_BUILD_VERSION "</p>"
            "<p>Aplikacja do monitorowania i wizualizacji danych z czujników siły.</p>"
            "<p>&copy; 2024 Biofeedback Team</p>"));
 }

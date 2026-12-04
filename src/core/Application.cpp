@@ -1,4 +1,5 @@
 #include "core/Application.hpp"
+#include "core/Version.hpp"
 #include "api/HttpApiServer.hpp"
 #include "core/ConfigManager.hpp"
 #include "core/Logger.hpp"
@@ -44,6 +45,7 @@ Application::Application(int& argc, char* argv[])
 {
     setOrganizationName("Biofeedback");
     setApplicationName("Biofeedback");
+    setApplicationVersion(QString::fromLatin1(BIOFEEDBACK_BUILD_VERSION));
     setOrganizationDomain("biofeedback.local");
 }
 

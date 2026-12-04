@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "core/Version.hpp"
 #include "application/AcquisitionService.hpp"
 #include "application/DeviceService.hpp"
 #include "application/MeasurementService.hpp"
@@ -281,6 +282,9 @@ int main(int argc, char** argv) {
     const QByteArray statusResponse = transact(
         port, "GET /api/v1/status HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     assert(statusCode(statusResponse) == 200);
+    const auto status = QJsonDocument::fromJson(responseBody(statusResponse)).object();
+    assert(status.value("version").toString() == QString::fromLatin1(BIOFEEDBACK_BUILD_VERSION));
+    assert(status.value("api_version").toString() == QStringLiteral("v1"));
 
     server.close();
     std::cout << "api_auth_regression: PASS\n";

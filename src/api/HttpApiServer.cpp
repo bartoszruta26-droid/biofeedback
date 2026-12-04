@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "core/Version.hpp"
 #include "core/Authentication.hpp"
 #include "core/RuntimePaths.hpp"
 
@@ -325,7 +326,8 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
             } else limitations.append(QStringLiteral("shared_resource_store_unavailable"));
             const QJsonObject status{
                 {"status", QStringLiteral("ready")},
-                {"version", QStringLiteral("0.3.0")},
+                {"version", QString::fromLatin1(BIOFEEDBACK_BUILD_VERSION)},
+                {"api_version", QStringLiteral("v1")},
                 {"mode", QStringLiteral("shared-data-api")},
                 {"timestamp", QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
                 {"shared_data_ready", sharedDataReady},
