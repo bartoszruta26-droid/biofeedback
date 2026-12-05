@@ -74,7 +74,11 @@
   // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
   const compactLayout = window.matchMedia?.("(max-width: 700px)");
   compactLayout?.addEventListener?.("change", (event) => {
-    if (!event.matches && sidebar.classList.contains("open")) setMobileMenuOpen(false);
+    const menuOpen = sidebar.classList.contains("open");
+    if (!event.matches && menuOpen) setMobileMenuOpen(false);
+    if (event.matches && !menuOpen && sidebar.contains(document.activeElement)) {
+      mobileMenu.focus();
+    }
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && sidebar.classList.contains("open")) {

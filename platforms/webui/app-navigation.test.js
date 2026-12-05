@@ -29,17 +29,20 @@ function loadMenu() {
       removeAttribute: name => attrs.delete(name),
       addEventListener: (name, fn) => { listeners[name] = fn; },
       click: () => listeners.click(),
-      focus: () => { focus = id; }
+      focus: () => { focus = id; },
+      contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements"),
     };
     elements.set(id, node);
     return node;
   }
   element("breadcrumb").textContent = "Pulpit";
+  element("mobileMenu").setAttribute("aria-expanded", "false");
   const dashboard = element("page-dashboard"), measurements = element("page-measurements");
   dashboard.classList.add("active");
   const nav = element("nav-measurements");
   nav.dataset.page = "measurements";
   const document = {
+    get activeElement() { return focus === null ? null : element(focus); },
     documentElement: element("document"),
     querySelectorAll: selector => selector === "[data-page]" ? [nav] : selector === ".page" ? [dashboard, measurements] : [],
     getElementById: element,
@@ -148,4 +151,22 @@ test("widening the viewport clears mobile overlay state without redirecting focu
 test("mobile navigation JavaScript observes the same breakpoint as CSS", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   assert.match(css, /@media\(max-width:700px\)\{[^\n]*\.sidebar\.open\{left:0\}/);
+});
+
+test("moving to compact layout relocates focus from the now hidden sidebar", () => {
+  const view = loadMenu();
+  view.viewport(false);
+  view.nav.focus();
+  view.viewport(true);
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
+test("moving to compact layout does not move focus outside the sidebar", () => {
+  const view = loadMenu();
+  view.viewport(false);
+  view.breadcrumb.focus();
+  view.viewport(true);
+  assert.equal(view.active(), "breadcrumb");
+  assert.equal(view.sidebar.classList.contains("open"), false);
 });
