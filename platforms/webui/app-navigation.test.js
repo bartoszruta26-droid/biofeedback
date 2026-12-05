@@ -410,3 +410,16 @@ test("closing the menu with its toggle does not steal focus from outside", () =>
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
   assert.equal(view.active(), "breadcrumb");
 });
+
+test("sidebar navigation names exclude decorative glyphs", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const sidebar = html.match(/<aside[^>]*id="sidebar"[^>]*>([\s\S]*?)<\/aside>/)?.[1];
+  assert.ok(sidebar);
+  const items = [...sidebar.matchAll(/<button[^>]*data-page="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  const labels = ["Pulpit", "Pomiary", "Pacjenci", "Trening", "Urządzenia", "Diagnostyka", "Ustawienia"];
+  assert.equal(items.length, labels.length);
+  for (const [index, [, page, contents]] of items.entries()) {
+    assert.match(contents, /^<span aria-hidden="true">[^<]+<\/span>/, page);
+    assert.equal(contents.replace(/^<span[^>]*>[^<]+<\/span>/, ""), labels[index]);
+  }
+});
