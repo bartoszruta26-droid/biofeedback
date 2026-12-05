@@ -130,7 +130,8 @@
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && sidebar.classList.contains("open")) {
+    if (!event.defaultPrevented && event.key === "Escape" && sidebar.classList.contains("open")) {
+      event.preventDefault();
       setMobileMenuOpen(false);
       mobileMenu.focus();
     }
