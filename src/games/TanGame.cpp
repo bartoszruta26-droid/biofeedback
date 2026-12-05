@@ -386,16 +386,24 @@ void TanGame::render(QPainter& painter)
     painter.setBrush(Qt::NoBrush);
     painter.drawPath(tangentPath);
 
-    // Target gate and its tolerance band.
+    // A visible gate is not proof of scoring eligibility: distinguish
+    // missing input and the existing asymptote exclusion.
+    const bool stale = inputStale();
+    const QColor band = stale ? QColor(150, 155, 170, 70)
+        : (m_nearAsymptote ? QColor(240, 175, 70, 95) : QColor(55, 215, 145, 95));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(band);
+    painter.drawRect(QRectF(gateX - 20.0, m_targetY - m_tolerance, 40.0, 2.0 * m_tolerance));
+    painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(230, 238, 248, 150), 1.5, Qt::DashLine));
     painter.drawLine(QPointF(gateX, 0), QPointF(gateX, heightD));
-    painter.setPen(QPen(QColor(90, 220, 160, 190), 1, Qt::DashLine));
+    painter.setPen(QPen(stale ? QColor(155, 160, 175) :
+        (m_nearAsymptote ? QColor(255, 190, 85) : QColor(125, 245, 190)), 1.5, Qt::DashLine));
     painter.drawLine(QPointF(gateX - 22, m_targetY - m_tolerance),
                      QPointF(gateX + 22, m_targetY - m_tolerance));
     painter.drawLine(QPointF(gateX - 22, m_targetY + m_tolerance),
                      QPointF(gateX + 22, m_targetY + m_tolerance));
 
-    const bool stale = inputStale();
     const QColor cursorColor = stale ? QColor(145, 155, 170)
         : (m_nearAsymptote ? QColor(255, 190, 85)
                            : (m_isHit ? QColor(75, 235, 155) : QColor(75, 205, 245)));

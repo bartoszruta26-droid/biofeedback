@@ -48,6 +48,26 @@ struct SinGameTestAccess
 struct TanGameTestAccess
 {
     static double coverage(const TanGame& game) { return game.m_validSignalSeconds / game.m_sessionSeconds; }
+    static bool gateStatesDistinct(TanGame& game)
+    {
+        game.m_targetY = 240.0;
+        game.m_cursorY = 100.0;
+        game.m_tolerance = 48.0;
+        auto sample = [&]() {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            { QPainter painter(&frame); game.render(painter); }
+            return frame.pixelColor(qRound(game.width() * 0.72) + 14, 260);
+        };
+        game.m_nearAsymptote = false;
+        game.m_lastValidInputClock.start();
+        const QColor fresh = sample();
+        game.m_nearAsymptote = true;
+        const QColor excluded = sample();
+        game.m_lastValidInputClock.invalidate();
+        const QColor stale = sample();
+        return fresh != excluded && fresh != stale && excluded != stale;
+    }
     static bool rendersShortArcAcrossWrap(TanGame& game)
     {
         constexpr double pi = 3.14159265358979323846;
@@ -97,6 +117,21 @@ struct FunctionTrackGameTestAccess
     static double phase(const FunctionTrackGame& game) { return game.m_phase; }
     static double tolerance(const FunctionTrackGame& game) { return game.toleranceFraction(); }
     static bool stale(const FunctionTrackGame& game) { return game.inputStale(); }
+    static bool gateStatesDistinct(FunctionTrackGame& game)
+    {
+        game.m_targetY = 240.0;
+        game.m_cursorY = 100.0;
+        auto sample = [&]() {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            { QPainter painter(&frame); game.render(painter); }
+            return frame.pixelColor(qRound(game.width() * 0.72) + 14, 260);
+        };
+        game.m_lastValidInputClock.start();
+        const QColor fresh = sample();
+        game.m_lastValidInputClock.invalidate();
+        return fresh != sample();
+    }
 };
 
 struct MarioGameTestAccess
@@ -671,6 +706,18 @@ int main(int argc, char **argv)
     // viewport at maximum amplitude and the common setter controls every wave.
     using Track = games::FunctionTrackGame;
     using TrackAccess = games::FunctionTrackGameTestAccess;
+    {
+        games::TanGame gateTan;
+        gateTan.resize(640, 480);
+        gateTan.start();
+        REQUIRE(games::TanGameTestAccess::gateStatesDistinct(gateTan));
+        gateTan.stop();
+        Track gateTrack(Track::Mode::Cotangent);
+        gateTrack.resize(640, 480);
+        gateTrack.start();
+        REQUIRE(TrackAccess::gateStatesDistinct(gateTrack));
+        gateTrack.stop();
+    }
     for (const auto mode : {Track::Mode::Cotangent, Track::Mode::Trapezoid, Track::Mode::Mixed}) {
         Track track(mode);
         track.resize(640, 480);
