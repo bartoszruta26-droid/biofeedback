@@ -105,3 +105,22 @@ test("Back to the initial URL restores the dashboard and active navigation", () 
   assert.equal(view.breadcrumb.textContent, "Pomiary");
   assert.equal(view.nav.getAttribute("aria-current"), "page");
 });
+
+test("browser Back closes an open mobile menu after switching pages", () => {
+  const view = loadMenu();
+  view.nav.click();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  view.restore("");
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("browser history does not redirect focus when the menu is closed", () => {
+  const view = loadMenu();
+  view.restore("#measurements");
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.equal(view.active(), null);
+});
