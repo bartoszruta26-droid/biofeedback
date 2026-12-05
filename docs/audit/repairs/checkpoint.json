@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "bce5552f1943b3c61505041ed98de91dd78ef4e2",
-  "checkpointRevision": 51,
+  "head": "3fcc9eb039a0dd26e314788b0867e0de4e2149bc",
+  "checkpointRevision": 52,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -1471,14 +1471,15 @@
     },
     {
       "id": "recovery-286-outline",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Full exact-head regression CI and merge of corrected cumulative follow-up",
         "Review parsing semantics and metadata; no automatic dosing"
       ],
       "evidence": [
-        "PR #391 ports optional typed metadata and atomic parsing. Regression passed for new exercise parser, but initial desktop static guard failed because it referenced old assignment. Corrected guard in PR #393 at 7d901ded179e187900c5d1eb962d65a48986d7fa. Combined final CI pending."
+        "PR #391 ports optional typed metadata and atomic parsing. Regression passed for new exercise parser, but initial desktop static guard failed because it referenced old assignment. Corrected guard in PR #393 at 7d901ded179e187900c5d1eb962d65a48986d7fa. Combined final CI pending.",
+        "Cumulative PR #393 exact tested head 7d901ded179e187900c5d1eb962d65a48986d7fa: 10/10 workflows green, CTest 38/38; merged a0bc31bd98b8fa4a75576f4a968bdea5b004fc01; #391 and #392 recorded merged. Software scope only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-outline",
       "commitSha": "5bea61c8c229a425f24f18dce93793910632488b",
@@ -1486,13 +1487,14 @@
     },
     {
       "id": "recovery-286-graph",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression and exact-head CI; verify presentation timing and data preservation"
       ],
       "evidence": [
-        "PR #392 adds single-shot 16 ms coalescing for sample-driven paint; synchronous sample buffer and clear semantics preserved. Tests added. Cumulative PR #393 pending CI."
+        "PR #392 adds single-shot 16 ms coalescing for sample-driven paint; synchronous sample buffer and clear semantics preserved. Tests added. Cumulative PR #393 pending CI.",
+        "Cumulative PR #393 exact tested head 7d901ded179e187900c5d1eb962d65a48986d7fa: 10/10 workflows green, CTest 38/38; merged a0bc31bd98b8fa4a75576f4a968bdea5b004fc01; #391 and #392 recorded merged. Software scope only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-graph",
       "commitSha": "8551a5870d05a4ea8c27ed7521191ee6d62a1792",
@@ -1500,13 +1502,14 @@
     },
     {
       "id": "recovery-276-286-audits",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Preserve historical audits with scope warning and merge"
       ],
       "evidence": [
-        "PR #392 archives two historical audit files without restoring outdated game behavior; cumulative PR #393 pending."
+        "PR #392 archives two historical audit files without restoring outdated game behavior; cumulative PR #393 pending.",
+        "Cumulative PR #393 exact tested head 7d901ded179e187900c5d1eb962d65a48986d7fa: 10/10 workflows green, CTest 38/38; merged a0bc31bd98b8fa4a75576f4a968bdea5b004fc01; #391 and #392 recorded merged. Software scope only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-276-286-audits",
       "commitSha": "ab117944aad3189fe5b7f6473927185476b24eca",
@@ -1514,13 +1517,14 @@
     },
     {
       "id": "recovery-286-game-telemetry",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Exact-head CI and merge; preserve current 240 Hz physics and sensor-safety contract"
       ],
       "evidence": [
-        "PR #393 adds telemetry and resets without changing simulation frequency; guard corrected on 7d901ded179e187900c5d1eb962d65a48986d7fa. Full CI pending."
+        "PR #393 adds telemetry and resets without changing simulation frequency; guard corrected on 7d901ded179e187900c5d1eb962d65a48986d7fa. Full CI pending.",
+        "Cumulative PR #393 exact tested head 7d901ded179e187900c5d1eb962d65a48986d7fa: 10/10 workflows green, CTest 38/38; merged a0bc31bd98b8fa4a75576f4a968bdea5b004fc01; #391 and #392 recorded merged. Software scope only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-game-telemetry",
       "commitSha": "a3b0f546d8c73e0e2bbc2e7ee1438100626423eb",
@@ -1534,10 +1538,26 @@
         "Review remaining overlapping gameplay changes against current safety and timing; port only demonstrated gaps"
       ],
       "evidence": [
-        "PR #286 diverges in 17 files relative to integration baseline. Do not merge stale gameplay implementation wholesale or change 240 Hz physics without separate tests."
+        "PR #286 diverges in 17 files relative to integration baseline. Do not merge stale gameplay implementation wholesale or change 240 Hz physics without separate tests.",
+        "Archer analytic ballistics gap isolated in PR #399, e9f1acd8053d63852dea0810352935b4495ac28f; current Scorched Earth analytic motion and tangent shortest phase already present. Do not restore legacy stale-sensor or timing behavior. Review of remaining differences is open."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-legacy-game-review",
       "commitSha": "25880bbc68feac02c5a3a5234f3f70e3e284387d",
+      "priority": 85
+    },
+    {
+      "id": "recovery-286-archer-ballistics",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head CI and deterministic constant-gravity step test pass",
+        "Preserve stale-sensor freeze and contact scoring; merge and source re-read"
+      ],
+      "evidence": [
+        "PR #399, e9f1acd8053d63852dea0810352935b4495ac28f: exact constant-gravity trajectory and curved-path sampling, deterministic regression; CI not yet complete. Moving-target sweep deliberately separate."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-archer-ballistics",
+      "commitSha": "e9f1acd8053d63852dea0810352935b4495ac28f",
       "priority": 85
     }
   ],
