@@ -91,6 +91,15 @@
 
   updateThemeButtons();
   themeButtons.forEach(button => button.addEventListener("click", toggleTheme));
+  window.addEventListener("storage", (event) => {
+    if (event.key !== "biofeedback-theme" ||
+        (event.newValue !== "light" && event.newValue !== "dark")) return;
+    let preferences;
+    try { preferences = window.localStorage; } catch (_) { return; }
+    if (event.storageArea !== preferences) return;
+    root.dataset.theme = event.newValue;
+    updateThemeButtons();
+  });
   mobileMenu.addEventListener("click", () => {
     const opening = !sidebar.classList.contains("open");
     setMobileMenuOpen(opening);

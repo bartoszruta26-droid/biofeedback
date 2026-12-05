@@ -76,6 +76,8 @@ function loadMenu(savedTheme) {
     nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: key => keys.keydown({ key }),
     focusIn: node => { node.focus(); keys.focusin?.({ target: node }); }, active: () => focus, breadcrumb: element("breadcrumb"), window,
+    receivePreference: (key, newValue, storageArea = window.localStorage) =>
+      events.storage?.({ key, newValue, storageArea }),
     viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
     restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
@@ -355,4 +357,20 @@ test("both theme controls announce and update the restored light preference", ()
   assert.equal(view.savedTheme(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
   assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+});
+
+test("a theme change in another tab updates both controls without saving it again", () => {
+  const view = loadMenu("dark");
+  view.receivePreference("biofeedback-theme", "light");
+  assert.equal(view.themeState(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.savedTheme(), "dark");
+  view.receivePreference("unrelated", "dark");
+  view.receivePreference("biofeedback-theme", "invalid");
+  view.receivePreference("biofeedback-theme", "dark", {});
+  assert.equal(view.themeState(), "light");
+  view.receivePreference("biofeedback-theme", "dark");
+  assert.equal(view.themeState(), "dark");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
 });
