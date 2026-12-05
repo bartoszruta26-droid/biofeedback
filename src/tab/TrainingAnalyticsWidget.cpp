@@ -19,6 +19,7 @@
 #include <QtCharts/QChart>
 #include <QtCharts/QChartView>
 #include <QtCharts/QLineSeries>
+#include <QtCharts/QScatterSeries>
 #include <QtCharts/QValueAxis>
 #include <algorithm>
 #include <cmath>
@@ -53,12 +54,14 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
     m_seriesTable->horizontalHeaderItem(8)->setToolTip(
         tr("Liczba rekordów wykluczonych z agregacji z powodu niespójnych danych."));
     m_repetitionTable = new QTableWidget(m_tabs);
-    m_repetitionTable->setColumnCount(8);
+    m_repetitionTable->setColumnCount(9);
     m_repetitionTable->setHorizontalHeaderLabels({
         tr("Ćwiczenie"), tr("Seria"), tr("Powt."), tr("Szczyt [N]"),
         tr("Średnia [N]"), tr("Czas [ms]"), tr("Do szczytu [ms]"),
-        tr("Próbki")
+        tr("Próbki"), tr("Jakość rekordu")
     });
+    m_repetitionTable->horizontalHeaderItem(8)->setToolTip(
+        tr("Rekordy niespójne pozostają w tabeli, lecz są wykluczone z agregacji i wykresów."));
     for (auto* table : {m_seriesTable, m_repetitionTable}) {
         table->setEditTriggers(QAbstractItemView::NoEditTriggers);
         table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -580,7 +583,9 @@ void TrainingAnalyticsWidget::rebuildRepetitionTable(const QVector<ExerciseStats
                 QString::number(rep.meanForceN, 'f', 2),
                 QString::number(rep.durationMs),
                 QString::number(rep.timeToPeakMs),
-                QString::number(rep.sampleCount)
+                QString::number(rep.sampleCount),
+                biofeedback::training::isValidRepetitionRecord(rep)
+                    ? tr("Prawidłowy") : tr("Wykluczony")
             };
             for (int column = 0; column < values.size(); ++column)
                 m_repetitionTable->setItem(row, column, new QTableWidgetItem(values[column]));
@@ -596,22 +601,29 @@ void TrainingAnalyticsWidget::rebuildPeakChart(const QVector<ExerciseStats>& sta
     double maximumForce = 0.0;
     for (const auto& exercise : stats) {
         if (exercise.repetitions.isEmpty()) continue;
-        auto* series = new QtCharts::QLineSeries(chart);
+        // A scatter plot preserves ordinal gaps without implying a measured
+        // trajectory through excluded repetitions.
+        auto* series = new QtCharts::QScatterSeries(chart);
         series->setName(exercise.exerciseName);
         for (int i = 0; i < exercise.repetitions.size(); ++i) {
-            const double force = exercise.repetitions[i].measurement.peakForceN;
+            const auto& rep = exercise.repetitions[i].measurement;
+            if (!biofeedback::training::isValidRepetitionRecord(rep)) continue;
+            const double force = rep.peakForceN;
             series->append(i + 1, force);
             maximumForce = std::max(maximumForce, force);
         }
         maximumRepetitions = std::max(maximumRepetitions, exercise.repetitions.size());
-        chart->addSeries(series);
+        if (series->count() > 0) chart->addSeries(series);
+        else delete series;
     }
     auto* axisX = new QtCharts::QValueAxis(chart);
     axisX->setTitleText(tr("Numer powtórzenia"));
     axisX->setRange(0, std::max(1, maximumRepetitions));
     auto* axisY = new QtCharts::QValueAxis(chart);
     axisY->setTitleText(tr("Siła [N]"));
-    axisY->setRange(0.0, maximumForce > 0.0 ? maximumForce * 1.1 : 1.0);
+    axisY->setRange(0.0, maximumForce > 0.0
+        ? (maximumForce <= std::numeric_limits<double>::max() / 1.1
+            ? maximumForce * 1.1 : maximumForce) : 1.0);
     chart->addAxis(axisX, Qt::AlignBottom);
     chart->addAxis(axisY, Qt::AlignLeft);
     for (auto* series : chart->series()) {
@@ -631,7 +643,8 @@ void TrainingAnalyticsWidget::rebuildForceTraceChart(const QVector<ExerciseStats
     for (const auto& exercise : stats) {
         for (const auto& item : exercise.repetitions) {
             const auto& repetition = item.measurement;
-            if (repetition.samples.size() < 2) continue;
+            if (repetition.samples.size() < 2 ||
+                !biofeedback::training::isValidRepetitionRecord(repetition)) continue;
             auto* series = new QtCharts::QLineSeries(chart);
             series->setName(QString("%1 · S%2 · P%3")
                 .arg(exercise.exerciseName).arg(item.seriesIndex).arg(item.repetitionIndex));
@@ -654,7 +667,9 @@ void TrainingAnalyticsWidget::rebuildForceTraceChart(const QVector<ExerciseStats
     axisX->setRange(0.0, maximumDuration > 0.0 ? maximumDuration : 1.0);
     auto* axisY = new QtCharts::QValueAxis(chart);
     axisY->setTitleText(tr("Siła [N]"));
-    axisY->setRange(0.0, maximumForce > 0.0 ? maximumForce * 1.1 : 1.0);
+    axisY->setRange(0.0, maximumForce > 0.0
+        ? (maximumForce <= std::numeric_limits<double>::max() / 1.1
+            ? maximumForce * 1.1 : maximumForce) : 1.0);
     chart->addAxis(axisX, Qt::AlignBottom);
     chart->addAxis(axisY, Qt::AlignLeft);
     for (auto* series : chart->series()) {
