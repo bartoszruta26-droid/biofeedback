@@ -177,3 +177,15 @@ assert "selectedPatientIndex = -1;" in anonymous
 assert "const auto previousPort = selectedPort < ports.size() ? ports[selectedPort]" in tui
 assert "selectedPort = found == ports.end() ? ports.size()" in tui
 assert "!serial.isConnected() && selectedPort < ports.size()" in tui
+
+# BF-030: a patient switch invalidates the GUI cache and rejects older queued
+# frames before they can feed preview, manual capture or the calibrated stream.
+measurement_source = Path("src/tab/MeasurementTab.cpp").read_text(encoding="utf-8")
+patient_switch = measurement_source.split("void MeasurementTab::setPatientId(", 1)[1].split("void MeasurementTab::onPatientChanged(", 1)[0]
+for token in ("m_patientSensorAdmissionNs = monotonicNowNs();", "m_lastSensorData = sensor::SensorData();", "m_lastSensorArrivalNs = 0;", "m_lastManualCaptureArrivalNs = 0;", "m_hasPreviewTimestampOrigin = false;"):
+    assert token in patient_switch, token
+frame_handler = measurement_source.split("void MeasurementTab::onSensorDataReceived(", 1)[1].split("void MeasurementTab::enqueueMeasurementSample(", 1)[0]
+assert frame_handler.index("arrivalNs < m_patientSensorAdmissionNs") < frame_handler.index("m_trainingMeasurementEngine->ingest(input)")
+assert "arrivalNs <= m_lastSensorArrivalNs" in frame_handler
+manual = measurement_source.split("void MeasurementTab::onReadSingleSample()", 1)[1].split("void MeasurementTab::onSelectionChanged()", 1)[0]
+assert manual.index("m_lastSensorArrivalNs <= m_lastManualCaptureArrivalNs") < manual.index("readSingleSample(value,") < manual.index("m_lastManualCaptureArrivalNs = m_lastSensorArrivalNs;")
