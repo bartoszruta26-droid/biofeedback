@@ -51,6 +51,8 @@ int main() {
     assert(!acquisition.ingest("other-device", input, sample));
     assert(acquisition.ingest("hx711-1", input, sample));
     assert(sample.isValid());
+    assert(!acquisition.ingest("other-device", input, sample));
+    assert(sample.sequence == 0 && !sample.isValid());
 
     assert(!acquisition.stopSession("wrong-session", error));
     assert(error == "ACTIVE_SESSION_NOT_FOUND");
