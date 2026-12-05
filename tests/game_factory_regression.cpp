@@ -194,6 +194,21 @@ struct ArcherGameTestAccess
                std::abs(arrow.position.y()-101.5) < 1e-8 &&
                std::abs(arrow.velocity.y()-20.0) < 1e-8;
     }
+    static bool movingTargetContact(ArcherGame& game) {
+        game.m_target = QRectF(290,190,20,20);
+        game.m_targetSpeed = 400.0;
+        game.m_targetDirection = 1.0;
+        game.m_gravity = 0.0;
+        game.m_fireCooldown = 10.0;
+        game.m_arrows.clear();
+        // Both pass through the moving target, but only one can hit this epoch.
+        game.m_arrows.push_back(ArcherGame::Arrow{QPointF(260,220), QPointF(800,0), true});
+        game.m_arrows.push_back(ArcherGame::Arrow{QPointF(260,220), QPointF(800,0), true});
+        const int before = game.getScore();
+        game.update(0.1);
+        return game.getScore() > before && game.getScore() <= before + 30 &&
+               game.m_arrows.size() == 1 && game.m_previousTarget == game.m_target;
+    }
     static bool contactScore(ArcherGame& game) {
         game.m_target = QRectF(290,190,20,20);
         game.m_targetSpeed = 0.0;
@@ -565,6 +580,7 @@ int main(int argc, char **argv)
     staleArcher.handleSensorInput(50.0); staleArtillery.handleSensorInput(40.0);
     REQUIRE(games::ArcherGameTestAccess::ballisticStep(staleArcher));
     REQUIRE(games::ArcherGameTestAccess::contactScore(staleArcher));
+    REQUIRE(games::ArcherGameTestAccess::movingTargetContact(staleArcher));
     REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
     staleArcher.stop(); staleArtillery.stop();
 

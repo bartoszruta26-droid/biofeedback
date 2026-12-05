@@ -164,6 +164,12 @@ void ArcherGame::update(double deltaTime)
         m_targetDirection = -1.0;
     }
 
+    // Sweep the target along the same step as the arrow. A relocated target
+    // starts a new collision epoch on the next step, not retroactively.
+    const QRectF targetStart = m_previousTarget;
+    const QRectF targetEnd = m_target;
+    const QPointF targetTravel = targetEnd.center() - targetStart.center();
+    bool targetRelocated = false;
     for (Arrow& arrow : m_arrows) {
         if (!arrow.active)
             continue;
@@ -178,28 +184,36 @@ void ArcherGame::update(double deltaTime)
         // Bound sample spacing along the curved path using its maximum speed.
         const double maxSpeed = qMax(std::hypot(initialVelocity.x(), initialVelocity.y()),
                                      std::hypot(arrow.velocity.x(), arrow.velocity.y()));
-        const int samples = qMax(1, static_cast<int>(std::ceil(maxSpeed * deltaTime / 6.0)));
+        const double relativeTravel = maxSpeed * deltaTime + std::hypot(targetTravel.x(), targetTravel.y());
+        const int samples = qMax(1, static_cast<int>(std::ceil(relativeTravel / 6.0)));
         bool hit = false;
         QPointF contact;
-        for (int sample = 1; sample <= samples; ++sample) {
-            const QPointF point = positionAt(deltaTime * static_cast<double>(sample) / samples);
-            const double rx = qMax(1.0, m_target.width() * 0.5);
-            const double ry = qMax(1.0, m_target.height() * 0.5);
-            const double nx = (point.x() - m_target.center().x()) / rx;
-            const double ny = (point.y() - m_target.center().y()) / ry;
-            if (nx * nx + ny * ny <= 1.0) { hit = true; contact = point; break; }
+        QPointF contactCenter;
+        for (int sample = 1; !targetRelocated && sample <= samples; ++sample) {
+            const double fraction = static_cast<double>(sample) / samples;
+            const QPointF point = positionAt(deltaTime * fraction);
+            const QPointF center = targetStart.center() + targetTravel * fraction;
+            const double rx = qMax(1.0, targetEnd.width() * 0.5);
+            const double ry = qMax(1.0, targetEnd.height() * 0.5);
+            const double nx = (point.x() - center.x()) / rx;
+            const double ny = (point.y() - center.y()) / ry;
+            if (nx * nx + ny * ny <= 1.0) {
+                hit = true; contact = point; contactCenter = center; break;
+            }
         }
         if (hit) {
             arrow.active = false;
             arrow.position = contact;
-            const double dx = (contact.x() - m_target.center().x()) / qMax(1.0, m_target.width() * 0.5);
-            const double dy = (contact.y() - m_target.center().y()) / qMax(1.0, m_target.height() * 0.5);
+            const double dx = (contact.x() - contactCenter.x()) / qMax(1.0, targetEnd.width() * 0.5);
+            const double dy = (contact.y() - contactCenter.y()) / qMax(1.0, targetEnd.height() * 0.5);
             const double radial = std::sqrt(dx * dx + dy * dy);
             addScore(radial <= 0.22 ? 30 : (radial <= 0.55 ? 20 : 10));
             ++m_successfulHits;
             const double targetScaleY = qMax(0.25, height() / 480.0);
             m_targetSpeed = qMin(150.0 * targetScaleY, m_targetSpeed + 4.0 * targetScaleY);
             repositionTarget();
+            m_previousTarget = m_target;
+            targetRelocated = true;
             continue;
         }
         if (arrow.position.x() > width() || arrow.position.y() > height() ||
