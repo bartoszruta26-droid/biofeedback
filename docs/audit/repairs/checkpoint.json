@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "aa32318f15ba38401f1db9975d2089b8ef3023c9",
-  "checkpointRevision": 49,
+  "head": "a0d022fccf1b3753c68e8209a664bd2ef77430b7",
+  "checkpointRevision": 50,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -1385,6 +1385,37 @@
       "operationKey": "bartoszruta26-droid/biofeedback:BF-068:repair",
       "commitSha": "7ab108922ca79733ae87f4ec053ba575998ec9c9",
       "priority": 80
+    },
+    {
+      "id": "BF-201-route-focus",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Exact-head WebUI and required security/privacy CI green",
+        "Independent browser keyboard-navigation review; merge/readback after integration"
+      ],
+      "evidence": [
+        "PR #390 on main a0d022fccf1b3753c68e8209a664bd2ef77430b7; two commits 3414e621650d3e30b738d016236f5b2bcb402a92 and 861a3f9f49b1144d84d707c63eda36a699705873; three files read back; five regression cases added.",
+        "Observed exact-head CI: WebUI API client 47487628614: success; patient-log-privacy-regression 47487628631: success; security-regression 47487628606: in_progress. Real browser validation and merge remain open."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:BF-201:route-focus",
+      "commitSha": "861a3f9f49b1144d84d707c63eda36a699705873",
+      "priority": 80
+    },
+    {
+      "id": "integration-382-reconcile",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Review cumulative candidate against latest main and preserve independently merged fixes",
+        "Re-run all applicable CI on combined exact SHA; no release or clinical qualification inferred"
+      ],
+      "evidence": [
+        "PR #382 head 5279f84a9302b6455b2eab955f851421220dcd74: 10/10 workflows green on that SHA; comparison to main a0d022fccf1b3753c68e8209a664bd2ef77430b7: 207 ahead, 12 behind, 141 changed files. Candidate includes preceding stack; do not merge blindly."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:integration-382:reconcile",
+      "commitSha": "5279f84a9302b6455b2eab955f851421220dcd74",
+      "priority": 95
     }
   ],
   "timeBudget": {
