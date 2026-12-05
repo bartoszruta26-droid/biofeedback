@@ -150,7 +150,7 @@ test("widening the viewport clears mobile overlay state without redirecting focu
 
 test("mobile navigation JavaScript observes the same breakpoint as CSS", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
-  assert.match(css, /@media\(max-width:700px\)\{[^\n]*\.sidebar\.open\{left:0\}/);
+  assert.match(css, /@media\(max-width:700px\)\{[^\n]*\.sidebar\.open\{left:0(?:;[^}]*)?\}/);
 });
 
 test("moving to compact layout relocates focus from the now hidden sidebar", () => {
@@ -169,4 +169,18 @@ test("moving to compact layout does not move focus outside the sidebar", () => {
   view.viewport(true);
   assert.equal(view.active(), "breadcrumb");
   assert.equal(view.sidebar.classList.contains("open"), false);
+});
+
+test("closed compact sidebar is hidden to keyboard navigation until opened", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.split(/@media\(max-width:700px\)\s*\{/)[1];
+  assert.ok(compact, "expected the compact layout");
+  const closed = compact.match(/\.sidebar\s*\{([^}]+)\}/)?.[1];
+  const open = compact.match(/\.sidebar\.open\s*\{([^}]+)\}/)?.[1];
+  assert.match(closed ?? "", /(?:^|;)\s*visibility\s*:\s*hidden\s*(?:;|$)/);
+  assert.match(open ?? "", /(?:^|;)\s*visibility\s*:\s*visible\s*(?:;|$)/);
+  assert.doesNotMatch(closed, /transition\s*:[^;]*\b(?:visibility|all)\b/);
+  const desktop = css.split(/@media\(max-width:700px\)/)[0];
+  const normal = desktop.match(/\.sidebar\s*\{([^}]+)\}/)?.[1];
+  assert.doesNotMatch(normal ?? "", /visibility\s*:\s*hidden/);
 });
