@@ -34,6 +34,12 @@ find_package(PkgConfig REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Network)
 
+# Optional outline prescription metadata parser (no automatic clinical dosing).
+add_executable(exercise_prescription_regression tests/exercise_prescription_regression.cpp)
+target_include_directories(exercise_prescription_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(exercise_prescription_regression PRIVATE Qt5::Core)
+add_test(NAME exercise_prescription_regression COMMAND exercise_prescription_regression)
+
 # Core library requires Qt5 Core but not GUI components.
 add_library(biofeedback_core STATIC
     src/core/Logger.cpp
