@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu(savedTheme) {
+function loadMenu(savedTheme, initialHash = "") {
   const elements = new Map(), keys = {};
   let focus = null;
   function element(id) {
@@ -60,7 +60,7 @@ function loadMenu(savedTheme) {
   };
   const events = {}, queries = {};
   const window = {
-    location: { hash: "" },
+    location: { hash: initialHash },
     localStorage: {
       getItem() { return savedTheme; },
       setItem(key, value) { savedTheme = value; },
@@ -72,7 +72,7 @@ function loadMenu(savedTheme) {
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
-    themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
+    title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: (key, defaultPrevented = false) => {
       const event = { key, defaultPrevented, preventDefault() { this.defaultPrevented = true; } };
@@ -439,4 +439,15 @@ test("page breadcrumb has a visible keyboard focus after navigation", () => {
   const rule = css.match(/#breadcrumb:focus-visible\s*\{([^}]+)\}/);
   assert.match(rule?.[1] ?? "", /outline:\s*2px solid currentColor\s*;/);
   assert.match(rule?.[1] ?? "", /outline-offset:\s*2px\s*;/);
+});
+
+test("browser title follows the selected page and Back/Forward", () => {
+  const view = loadMenu(undefined, "#measurements");
+  assert.equal(view.title(), "Pomiary | Biofeedback");
+  view.brand.click();
+  assert.equal(view.title(), "Pulpit | Biofeedback");
+  view.restore("#measurements");
+  assert.equal(view.title(), "Pomiary | Biofeedback");
+  view.restore("#unknown");
+  assert.equal(view.title(), "Pulpit | Biofeedback");
 });
