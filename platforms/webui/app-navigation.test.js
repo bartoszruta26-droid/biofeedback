@@ -28,7 +28,7 @@ function loadMenu() {
       getAttribute: name => attrs.get(name),
       removeAttribute: name => attrs.delete(name),
       addEventListener: (name, fn) => { listeners[name] = fn; },
-      click: () => listeners.click(),
+      click: () => listeners.click({ preventDefault() {} }),
       focus: () => { focus = id; },
       contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements"),
     };
@@ -41,10 +41,13 @@ function loadMenu() {
   dashboard.classList.add("active");
   const nav = element("nav-measurements");
   nav.dataset.page = "measurements";
+  const brand = element("brand"), module = element("module");
+  brand.dataset.open = "dashboard";
+  module.dataset.open = "measurements";
   const document = {
     get activeElement() { return focus === null ? null : element(focus); },
     documentElement: element("document"),
-    querySelectorAll: selector => selector === "[data-page]" ? [nav] : selector === ".page" ? [dashboard, measurements] : [],
+    querySelectorAll: selector => selector === "[data-page]" ? [nav] : selector === ".page" ? [dashboard, measurements] : selector === "[data-open]" ? [brand, module] : [],
     getElementById: element,
     addEventListener: (name, fn) => { keys[name] = fn; }
   };
@@ -57,7 +60,7 @@ function loadMenu() {
     },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
-  return { nav, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
+  return { nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: key => keys.keydown({ key }), active: () => focus, breadcrumb: element("breadcrumb"), window,
     viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
     restore: hash => { window.location.hash = hash; events.hashchange(); } };
@@ -226,4 +229,27 @@ test("an unknown history route closes the mobile overlay and restores focus", ()
   assert.equal(view.dashboard.classList.contains("active"), true);
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
   assert.equal(view.active(), "breadcrumb");
+});
+
+
+test("dashboard brand closes the menu even when the dashboard is already active", () => {
+  const view = loadMenu();
+  view.menu.click();
+  view.brand.click();
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("dashboard module transfers focus away from the hidden source page", () => {
+  const view = loadMenu();
+  view.module.focus();
+  view.module.click();
+  assert.equal(view.measurements.classList.contains("active"), true);
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("dashboard brand exposes an explicit route with a functional link fallback", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert.match(html, /<a class="brand" href="#dashboard" data-open="dashboard"/);
 });

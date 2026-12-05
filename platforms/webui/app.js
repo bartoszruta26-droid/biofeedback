@@ -38,7 +38,12 @@
 
   navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
   document.querySelectorAll("[data-open]").forEach((item) => {
-    item.addEventListener("click", () => openPage(item.dataset.open));
+    item.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (!isKnownPage(item.dataset.open)) return;
+      openPage(item.dataset.open);
+      breadcrumb.focus();
+    });
   });
 
   function restorePage(fromHistory = false) {
