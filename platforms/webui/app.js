@@ -37,7 +37,7 @@
     item.addEventListener("click", () => openPage(item.dataset.open));
   });
 
-  function restorePage() {
+  function restorePage(fromHistory = false) {
     const name = window.location.hash.replace(/^#/, "") || "dashboard";
     if (pageNames[name]) {
       pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
@@ -48,9 +48,13 @@
         else item.removeAttribute("aria-current");
       });
       breadcrumb.textContent = pageNames[name];
+      if (fromHistory && sidebar.classList.contains("open")) {
+        setMobileMenuOpen(false);
+        breadcrumb.focus();
+      }
     }
   }
-  window.addEventListener("hashchange", restorePage);
+  window.addEventListener("hashchange", () => restorePage(true));
   restorePage();
 
   const root = document.documentElement;
