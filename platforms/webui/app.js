@@ -85,7 +85,16 @@
 
   document.getElementById("themeToggle").addEventListener("click", toggleTheme);
   document.getElementById("themeToggleSettings").addEventListener("click", toggleTheme);
-  mobileMenu.addEventListener("click", () => setMobileMenuOpen(!sidebar.classList.contains("open")));
+  mobileMenu.addEventListener("click", () => {
+    const opening = !sidebar.classList.contains("open");
+    setMobileMenuOpen(opening);
+    // The sidebar precedes this button in DOM order. Move keyboard focus
+    // inside it so that the next Tab does not bypass the revealed controls.
+    if (opening && document.activeElement === mobileMenu) {
+      const navigationTarget = navItems.find((item) => item.getAttribute("aria-current") === "page") || navItems[0];
+      navigationTarget?.focus();
+    }
+  });
   // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
   const compactLayout = window.matchMedia?.("(max-width: 700px)");
   compactLayout?.addEventListener?.("change", (event) => {
