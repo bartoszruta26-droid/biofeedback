@@ -1902,7 +1902,8 @@ void TrainingTab::onRepetitionDetected(
     if (m_currentExerciseIndex < 0 || m_currentExerciseIndex >= m_exerciseStats.size())
         return;
 
-    m_peakForceInRep = repetition.peakForceN;
+    const bool recordValid = biofeedback::training::isValidRepetitionRecord(repetition);
+    m_peakForceInRep = recordValid ? repetition.peakForceN : 0.0;
     m_currentSeriesRepetitions.push_back(repetition);
 
     ExerciseStats& stats = m_exerciseStats[m_currentExerciseIndex];
@@ -1911,29 +1912,25 @@ void TrainingTab::onRepetitionDetected(
     record.repetitionIndex = m_currentRepIndex + 1;
     record.measurement = repetition;
     stats.repetitions.append(record);
-    stats.completedReps = stats.repetitions.size();
-    stats.maxPeakForce = qMax(stats.maxPeakForce, repetition.peakForceN);
-    stats.avgPeakForce = 0.0;
-    for (const auto& item : stats.repetitions)
-        stats.avgPeakForce += item.measurement.peakForceN;
-    stats.avgPeakForce /= static_cast<double>(stats.repetitions.size());
-    stats.avgReactionTime = 0.0;
-    for (const auto& item : stats.repetitions)
-        stats.avgReactionTime += item.measurement.timeToPeakMs / 1000.0;
-    stats.avgReactionTime /= static_cast<double>(stats.repetitions.size());
+    // Use the same validated subset during a live session and after exercise
+    // completion. The execution cursor below still tracks attempted repetitions.
+    calculateExerciseStats();
     refreshAnalytics();
 
     const auto seriesSummary = biofeedback::training::summarizeSeries(
         m_currentSeriesRepetitions, m_exercisePlan[m_currentExerciseIndex].targetForce);
-    m_statsSummaryLabel->setText(
-        QString("Powtórzenia: %1 | Serie ukończone: %2/%3\n"
-                "Ostatnie: szczyt %4 N, średnia %5 N, czas %6 ms, czas do szczytu %7 ms\n"
-                "Seria: średni szczyt %8 N, maksymalny %9 N")
-            .arg(stats.completedReps).arg(stats.completedSeries)
-            .arg(m_exercisePlan[m_currentExerciseIndex].seriesCount)
+    const QString lastResult = recordValid
+        ? tr("Ostatnie: szczyt %1 N, średnia %2 N, czas %3 ms, czas do szczytu %4 ms")
             .arg(repetition.peakForceN, 0, 'f', 2)
             .arg(repetition.meanForceN, 0, 'f', 2)
             .arg(repetition.durationMs).arg(repetition.timeToPeakMs)
+        : tr("Ostatni rekord niespójny — wykluczony z analizy.");
+    m_statsSummaryLabel->setText(
+        tr("Prawidłowe powtórzenia: %1/%2 | Serie ukończone: %3/%4\n"
+           "%5\nSeria: średni szczyt %6 N, maksymalny %7 N")
+            .arg(stats.completedReps).arg(stats.repetitions.size()).arg(stats.completedSeries)
+            .arg(m_exercisePlan[m_currentExerciseIndex].seriesCount)
+            .arg(lastResult)
             .arg(seriesSummary.averagePeakForceN, 0, 'f', 2)
             .arg(seriesSummary.maximumPeakForceN, 0, 'f', 2));
     emit repetitionCompleted(m_currentExerciseIndex, m_currentSeriesIndex, m_currentRepIndex);
@@ -1959,18 +1956,8 @@ void TrainingTab::finishCurrentSeries()
         m_currentSeriesRepetitions, exercise.targetForce);
     ExerciseStats& stats = m_exerciseStats[m_currentExerciseIndex];
     stats.series.append(summary);
-    stats.completedSeries = stats.series.size();
+    calculateExerciseStats();
     refreshAnalytics();
-    const double cv = biofeedback::training::summarizeSeries(
-        stats.repetitions.isEmpty()
-            ? std::vector<biofeedback::training::RepetitionRecord>{}
-            : [&stats]() {
-                std::vector<biofeedback::training::RepetitionRecord> all;
-                all.reserve(static_cast<std::size_t>(stats.repetitions.size()));
-                for (const auto& item : stats.repetitions) all.push_back(item.measurement);
-                return all;
-              }(), exercise.targetForce).peakForceCoefficientOfVariationPercent;
-    stats.consistencyScore = qMax(0.0, 100.0 - cv);
     m_statsSummaryLabel->setText(
         QString("Powtórzenia: %1 | Serie ukończone: %2/%3\n"
                 "Ostatnia seria: średni szczyt %4 N, maksymalny %5 N\n"

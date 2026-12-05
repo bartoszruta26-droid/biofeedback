@@ -287,7 +287,8 @@ private:
         using biofeedback::training::RepetitionRecord;
         const RepetitionRecord valid{0, 100, 100, 50, 60.0, 30.0, 3, {}};
         auto invalid = valid;
-        invalid.meanForceN = 70.0;
+        invalid.peakForceN = 1000000.0;
+        invalid.meanForceN = 1000001.0;
         TrainingRepetitionRecord first, second;
         first.seriesIndex = second.seriesIndex = 1;
         first.repetitionIndex = 1;
@@ -297,6 +298,11 @@ private:
         stats.repetitions.append(first);
         stats.repetitions.append(second);
         stats.series.append(biofeedback::training::summarizeSeries({valid, invalid}, 50.0));
+        training.m_currentExerciseIndex = 0;
+        training.calculateExerciseStats();
+        assert(stats.completedReps == 1 && stats.repetitions.size() == 2);
+        assert(stats.avgPeakForce == 60.0 && stats.maxPeakForce == 60.0);
+        assert(std::abs(stats.avgReactionTime - 0.05) < 1e-9);
 
         const auto csvPath = QDir(root).filePath(QStringLiteral("metric-interpretation.csv"));
         assert(training.exportResultsToCSV(csvPath));
