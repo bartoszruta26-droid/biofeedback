@@ -74,7 +74,11 @@ function loadMenu(savedTheme) {
   return { theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
-    key: key => keys.keydown({ key }),
+    key: (key, defaultPrevented = false) => {
+      const event = { key, defaultPrevented, preventDefault() { this.defaultPrevented = true; } };
+      keys.keydown(event);
+      return event;
+    },
     focusIn: node => { node.focus(); keys.focusin?.({ target: node }); }, active: () => focus, breadcrumb: element("breadcrumb"), window,
     receivePreference: (key, newValue, storageArea = window.localStorage) =>
       events.storage?.({ key, newValue, storageArea }),
@@ -373,4 +377,17 @@ test("a theme change in another tab updates both controls without saving it agai
   view.receivePreference("biofeedback-theme", "dark");
   assert.equal(view.themeState(), "dark");
   assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+});
+
+test("compact menu does not consume Escape already handled by a child control", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  view.key("Escape", true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "nav-measurements");
+  assert.equal(view.key("Escape").defaultPrevented, true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.key("Escape").defaultPrevented, false);
 });
