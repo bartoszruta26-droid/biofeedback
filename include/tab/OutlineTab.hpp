@@ -196,6 +196,7 @@ signals:
      * @param exerciseData Dane ćwiczenia kontekstowego
      */
     void requestGameStart(const QString& gameId, const ExerciseData& exerciseData);
+    void requestGameStop();
 
     /**
      * @brief Sygnał emitowany gdy gra została zakończona
@@ -392,6 +393,7 @@ private:
     // Stan sesji
     int m_completedExercises;
     QVector<int> m_exerciseScores;
+    QVector<bool> m_exerciseCompletionRecorded;
     qint64 m_sessionStartTime;
     qint64 m_exerciseStartTime;
     

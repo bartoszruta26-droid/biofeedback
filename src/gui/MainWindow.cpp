@@ -627,11 +627,11 @@ void MainWindow::createConnections()
     // Connect tabs to game system
     connect(m_outlineTab, &tab::OutlineTab::requestGameStart,
             this, [this](const QString& gameId, const tab::ExerciseData& exerciseData) {
-                startGame(gameId, exerciseData);
+                startGame(gameId, exerciseData, true);
             });
-    
-    connect(m_outlineTab, &tab::OutlineTab::gameFinished,
-            this, &MainWindow::onGameFinished);
+    connect(m_outlineTab, &tab::OutlineTab::requestGameStop, this, [this]() {
+        if (m_currentGameFromOutline) stopGame();
+    });
     
     // GraphWidget is now managed by MeasurementTab - no need for tab change handling here
 }
@@ -893,7 +893,7 @@ void MainWindow::onUpdateTimerTimeout()
     }
 }
 
-void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerciseData)
+void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerciseData, bool forOutline)
 {
     qDebug() << "Starting game:" << gameId << "for exercise:" << exerciseData.name;
 
@@ -955,10 +955,13 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     gameLayout->addWidget(selectedGame, 1);
 
     m_currentGame = selectedGame;
+    m_currentGameFromOutline = forOutline;
     connect(m_currentGame, &games::GameEngine::gameEnded,
-            this, [this](int score) { onGameFinished(score); });
-    connect(m_gameWindow, &QDialog::rejected, this, [this]() {
-        if (m_currentGame) stopGame();
+            this, [this, selectedGame](int score) {
+                if (m_currentGame == selectedGame) onGameFinished(score);
+            });
+    connect(m_gameWindow, &QDialog::rejected, this, [this, selectedGame]() {
+        if (m_currentGame == selectedGame) stopGame();
     });
 
     const QRect available = QGuiApplication::primaryScreen()
@@ -985,6 +988,7 @@ void MainWindow::stopGame()
         m_gameInvalidInputAvailable = false;
     }
     m_gameSignalStatus = nullptr;
+    m_currentGameFromOutline = false;
     if (!m_currentGame)
         return;
 
@@ -1120,17 +1124,21 @@ void MainWindow::pauseGameForSignalLoss()
 
 void MainWindow::onGameFinished(int score)
 {
+    if (!m_currentGame) return;
     qDebug() << "Game finished with score:" << score;
-    
-    // Notify outline tab
-    if (m_outlineTab) {
-        m_outlineTab->onGameFinished(score);
-    }
-    
-    // Stop and cleanup game
+    const bool fromOutline = m_currentGameFromOutline;
+
+    // Dispose of the old game before notifying the outline: that notification
+    // can synchronously start a different game. Never stop that replacement.
     stopGame();
-    
-    // Show result
+    if (fromOutline) {
+        if (m_outlineTab && m_outlineTab->isSessionActive())
+            m_outlineTab->onGameFinished(score);
+        statusBar()->showMessage(tr("Wynik gry: %1 punktów").arg(score), 5000);
+        return;
+    }
+
+    // Show result for standalone games only
     QMessageBox::information(this, tr("Koniec gry"), 
                             tr("Twój wynik: %1 punktów").arg(score));
 }

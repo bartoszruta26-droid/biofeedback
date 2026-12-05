@@ -307,4 +307,18 @@ assert 'root["injuryRiskIndicatorInterpretation"] = QStringLiteral("unvalidated_
 assert 'root["posturalStabilityInterpretation"] = QStringLiteral("requires_additional_sensor")' in measurement
 assert 'if (result && status == ParameterAvailability::Available)' in measurement
 assert 'case ParameterAvailability::RequiresAdditionalSensor:' in measurement
+# Outline game result delivery must be one-way. Stopping the old game first
+# prevents automatic exercise advancement from immediately deleting the new game.
+assert 'connect(m_outlineTab, &tab::OutlineTab::gameFinished' not in main
+game_finished = main[main.index('void MainWindow::onGameFinished(int score)'):]
+assert 'const bool fromOutline = m_currentGameFromOutline;' in game_finished
+assert game_finished.index('stopGame();') < game_finished.index('m_outlineTab->onGameFinished(score);')
+assert 'if (m_currentGame == selectedGame) onGameFinished(score);' in main
+assert 'connect(m_outlineTab, &tab::OutlineTab::requestGameStop' in main
+outline_finish = outline[outline.index('void OutlineTab::finishCurrentExercise()'):outline.index('void OutlineTab::moveToNextExercise()')]
+assert 'm_exerciseCompletionRecorded[m_currentExerciseIndex]' in outline_finish
+assert outline_finish.index('m_exerciseCompletionRecorded[m_currentExerciseIndex] = true;') < outline_finish.index('++m_completedExercises;')
+assert 'm_exerciseCompletionRecorded.fill(false, m_currentOutline.exercises.size());' in outline
+assert 'if (!m_isSessionActive || m_isPaused) return;' in outline
+
 print("desktop_presentation_regression: PASS")
