@@ -391,3 +391,22 @@ test("compact menu does not consume Escape already handled by a child control", 
   assert.equal(view.active(), "mobileMenu");
   assert.equal(view.key("Escape").defaultPrevented, false);
 });
+
+test("closing the menu with its toggle restores focus if pointer activation leaves focus inside", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "mobileMenu");
+});
+
+test("closing the menu with its toggle does not steal focus from outside", () => {
+  const view = loadMenu();
+  view.menu.click();
+  view.breadcrumb.focus();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+});

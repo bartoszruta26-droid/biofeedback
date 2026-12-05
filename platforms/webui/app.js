@@ -102,7 +102,10 @@
   });
   mobileMenu.addEventListener("click", () => {
     const opening = !sidebar.classList.contains("open");
+    // Pointer activation need not move DOM focus to the toggle before closing.
+    const restoreToggleFocus = !opening && sidebar.contains(document.activeElement);
     setMobileMenuOpen(opening);
+    if (restoreToggleFocus) mobileMenu.focus();
     // The sidebar precedes this button in DOM order. Move keyboard focus
     // inside it so that the next Tab does not bypass the revealed controls.
     if (opening && document.activeElement === mobileMenu) {
