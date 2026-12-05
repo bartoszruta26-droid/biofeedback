@@ -6,6 +6,11 @@
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QTableWidget>
+#include <QtCharts/QChartView>
+#include <QtCharts/QChart>
+#include <QtCharts/QXYSeries>
+#include <QtCharts/QValueAxis>
+#include <limits>
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -148,5 +153,60 @@ int main(int argc, char** argv)
                    .value("repetitions").toArray().size() == 2);
     }
 
+    // BF-096: rejected records remain inspectable, but never become plotted measurements.
+    {
+        TrainingAnalyticsWidget analytics;
+        analytics.setHistoryFilePath(temporary.filePath(QStringLiteral("quality.json")));
+        ExerciseStats stats;
+        stats.exerciseName = QStringLiteral("Quality");
+        TrainingRepetitionRecord good, bad, last;
+        good.seriesIndex = bad.seriesIndex = last.seriesIndex = 1;
+        good.repetitionIndex = 1; bad.repetitionIndex = 2; last.repetitionIndex = 3;
+        good.measurement = {100, 200, 100, 50, 60.0, 30.0, 3,
+                            {{100, 0.0}, {150, 60.0}, {200, 0.0}}};
+        bad.measurement = good.measurement;
+        bad.measurement.peakForceN = 1000000.0; // contradicts the recorded trace
+        last.measurement = good.measurement;
+        stats.repetitions = {good, bad, last};
+        stats.series.append(biofeedback::training::summarizeSeries(
+            {good.measurement, bad.measurement, last.measurement}, 50.0));
+        analytics.setStats({stats});
+        bool foundTable = false;
+        for (auto* table : analytics.findChildren<QTableWidget*>()) {
+            if (table->columnCount() != 9 || !table->horizontalHeaderItem(8) ||
+                table->horizontalHeaderItem(8)->text() != QStringLiteral("Jakość rekordu")) continue;
+            assert(table->rowCount() == 3);
+            assert(table->item(0, 8)->text() == QStringLiteral("Prawidłowy"));
+            assert(table->item(1, 8)->text() == QStringLiteral("Wykluczony"));
+            assert(table->item(2, 8)->text() == QStringLiteral("Prawidłowy"));
+            foundTable = true;
+        }
+        assert(foundTable);
+        int peakPoints = 0, traceCount = 0;
+        bool foundPeak = false, foundTrace = false;
+        for (auto* view : analytics.findChildren<QtCharts::QChartView*>()) {
+            const auto title = view->chart()->title();
+            if (title.startsWith(QStringLiteral("Siła szczytowa"))) {
+                foundPeak = true;
+                for (auto* abstractSeries : view->chart()->series()) {
+                    auto* xy = qobject_cast<QtCharts::QXYSeries*>(abstractSeries);
+                    assert(xy);
+                    for (const auto& point : xy->pointsVector()) {
+                        assert(point.x() == 1.0 || point.x() == 3.0);
+                        assert(point.y() == 60.0);
+                        ++peakPoints;
+                    }
+                }
+            } else if (title.startsWith(QStringLiteral("Przebieg siły"))) {
+                foundTrace = true;
+                traceCount = view->chart()->series().size();
+            }
+            for (auto* axis : view->chart()->axes(Qt::Vertical)) {
+                if (auto* valueAxis = qobject_cast<QtCharts::QValueAxis*>(axis))
+                    assert(valueAxis->max() < 1000.0);
+            }
+        }
+        assert(foundPeak && foundTrace && peakPoints == 2 && traceCount == 2);
+    }
     return 0;
 }
