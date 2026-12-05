@@ -15,6 +15,12 @@ int main(int argc, char** argv)
     graph.resize(800, 420);
     graph.setTimeRange(300);
 
+    QTimer* presentation = graph.findChild<QTimer*>(QStringLiteral("graphPresentationTimer"));
+    if (!presentation || !presentation->isSingleShot() || presentation->isActive()
+        || presentation->interval() != 16) {
+        std::cerr << "Graph presentation must coalesce samples without idle repainting\n";
+        return 4;
+    }
     const QDateTime start = QDateTime::currentDateTime();
     constexpr int sampleCount = 33050;
     for (int i = 0; i < sampleCount; ++i) {
@@ -24,6 +30,11 @@ int main(int argc, char** argv)
         const qint64 offsetMs = (i == 6500) ? -5000 : static_cast<qint64>(i) * 12;
         const double value = (i == 6499 || i == 6501) ? 95.0 : 20.0 + (i % 17);
         graph.addDataPoint(value, start.addMSecs(offsetMs));
+    }
+
+    if (!presentation->isActive()) {
+        std::cerr << "Sample-driven paint was not scheduled\\n";
+        return 5;
     }
 
     if (graph.dataPointCount() != 32000) {
@@ -53,5 +64,10 @@ int main(int argc, char** argv)
     std::cout << "GraphWidget regression passed: bounded buffer, out-of-order "
                  "timestamps and offscreen render ("
               << samples.size() << " points)\n";
+    graph.clear();
+    if (presentation->isActive() || graph.dataPointCount() != 0) {
+        std::cerr << "Clear must cancel pending sample repaint and empty the graph\\n";
+        return 6;
+    }
     return 0;
 }
