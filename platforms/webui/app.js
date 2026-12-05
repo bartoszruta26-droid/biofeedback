@@ -16,8 +16,12 @@
     settings: "Ustawienia"
   };
 
+  function isKnownPage(name) {
+    return Object.prototype.hasOwnProperty.call(pageNames, name);
+  }
+
   function openPage(name) {
-    if (!pageNames[name]) return;
+    if (!isKnownPage(name)) return;
     pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
     navItems.forEach((item) => {
       const active = item.dataset.page === name;
@@ -34,22 +38,31 @@
 
   navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
   document.querySelectorAll("[data-open]").forEach((item) => {
-    item.addEventListener("click", () => openPage(item.dataset.open));
+    item.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (!isKnownPage(item.dataset.open)) return;
+      openPage(item.dataset.open);
+      breadcrumb.focus();
+    });
   });
 
-  function restorePage() {
-    const name = window.location.hash.replace(/^#/, "");
-    if (pageNames[name]) {
-      pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
-      navItems.forEach((item) => {
-        const active = item.dataset.page === name;
-        item.classList.toggle("active", active);
-        if (active) item.setAttribute("aria-current", "page");
-      });
-      breadcrumb.textContent = pageNames[name];
+  function restorePage(fromHistory = false) {
+    const requested = window.location.hash.replace(/^#/, "");
+    const name = isKnownPage(requested) ? requested : "dashboard";
+    pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
+    navItems.forEach((item) => {
+      const active = item.dataset.page === name;
+      item.classList.toggle("active", active);
+      if (active) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
+    breadcrumb.textContent = pageNames[name];
+    if (fromHistory && sidebar.classList.contains("open")) {
+      setMobileMenuOpen(false);
+      breadcrumb.focus();
     }
   }
-  window.addEventListener("hashchange", restorePage);
+  window.addEventListener("hashchange", () => restorePage(true));
   restorePage();
 
   const root = document.documentElement;
@@ -66,6 +79,19 @@
   document.getElementById("themeToggle").addEventListener("click", toggleTheme);
   document.getElementById("themeToggleSettings").addEventListener("click", toggleTheme);
   mobileMenu.addEventListener("click", () => setMobileMenuOpen(!sidebar.classList.contains("open")));
+  // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
+  const compactLayout = window.matchMedia?.("(max-width: 700px)");
+  compactLayout?.addEventListener?.("change", (event) => {
+    const menuOpen = sidebar.classList.contains("open");
+    if (!event.matches) {
+      if (menuOpen) setMobileMenuOpen(false);
+      if (document.activeElement === mobileMenu) breadcrumb.focus();
+      return;
+    }
+    if (!menuOpen && sidebar.contains(document.activeElement)) {
+      mobileMenu.focus();
+    }
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && sidebar.classList.contains("open")) {
       setMobileMenuOpen(false);

@@ -28,24 +28,42 @@ function loadMenu() {
       getAttribute: name => attrs.get(name),
       removeAttribute: name => attrs.delete(name),
       addEventListener: (name, fn) => { listeners[name] = fn; },
-      click: () => listeners.click(),
-      focus: () => { focus = id; }
+      click: () => listeners.click({ preventDefault() {} }),
+      focus: () => { focus = id; },
+      contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements"),
     };
     elements.set(id, node);
     return node;
   }
+  element("breadcrumb").textContent = "Pulpit";
+  element("mobileMenu").setAttribute("aria-expanded", "false");
+  const dashboard = element("page-dashboard"), measurements = element("page-measurements");
+  dashboard.classList.add("active");
   const nav = element("nav-measurements");
   nav.dataset.page = "measurements";
+  const brand = element("brand"), module = element("module");
+  brand.dataset.open = "dashboard";
+  module.dataset.open = "measurements";
   const document = {
+    get activeElement() { return focus === null ? null : element(focus); },
     documentElement: element("document"),
-    querySelectorAll: selector => selector === "[data-page]" ? [nav] : [],
+    querySelectorAll: selector => selector === "[data-page]" ? [nav] : selector === ".page" ? [dashboard, measurements] : selector === "[data-open]" ? [brand, module] : [],
     getElementById: element,
     addEventListener: (name, fn) => { keys[name] = fn; }
   };
-  const window = { location: { hash: "" }, addEventListener() {} };
+  const events = {}, queries = {};
+  const window = {
+    location: { hash: "" },
+    addEventListener(name, fn) { events[name] = fn; },
+    matchMedia(query) {
+      return { matches: true, addEventListener(name, fn) { if (name === "change") queries[query] = fn; } };
+    },
+  };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
-  return { nav, menu: element("mobileMenu"), sidebar: element("sidebar"),
-    key: key => keys.keydown({ key }), active: () => focus, window };
+  return { nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
+    key: key => keys.keydown({ key }), active: () => focus, breadcrumb: element("breadcrumb"), window,
+    viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
+    restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
 
 test("menu button exposes state while opening and closing", () => {
@@ -83,4 +101,155 @@ test("collapsed navigation identifies the controlled sidebar", () => {
   assert.match(button, /aria-controls="sidebar"/);
   assert.match(button, /aria-expanded="false"/);
   assert.match(html, /id="breadcrumb"[^>]*tabindex="-1"/);
+});
+
+test("Back to the initial URL restores the dashboard and active navigation", () => {
+  const view = loadMenu();
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  view.nav.click();
+  assert.equal(view.nav.getAttribute("aria-current"), "page");
+  assert.equal(view.measurements.classList.contains("active"), true);
+  view.restore("");
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.nav.getAttribute("aria-current"), undefined);
+  view.restore("#measurements");
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.equal(view.nav.getAttribute("aria-current"), "page");
+});
+
+test("browser Back closes an open mobile menu after switching pages", () => {
+  const view = loadMenu();
+  view.nav.click();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  view.restore("");
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("browser history does not redirect focus when the menu is closed", () => {
+  const view = loadMenu();
+  view.restore("#measurements");
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.equal(view.active(), null);
+});
+
+test("widening the viewport clears mobile overlay state without redirecting focus", () => {
+  const view = loadMenu();
+  view.menu.click();
+  view.viewport(false);
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), null);
+  view.viewport(true);
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+});
+
+test("mobile navigation JavaScript observes the same breakpoint as CSS", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\(max-width:700px\)\{[^\n]*\.sidebar\.open\{left:0(?:;[^}]*)?\}/);
+});
+
+test("moving to compact layout relocates focus from the now hidden sidebar", () => {
+  const view = loadMenu();
+  view.viewport(false);
+  view.nav.focus();
+  view.viewport(true);
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
+test("moving to compact layout does not move focus outside the sidebar", () => {
+  const view = loadMenu();
+  view.viewport(false);
+  view.breadcrumb.focus();
+  view.viewport(true);
+  assert.equal(view.active(), "breadcrumb");
+  assert.equal(view.sidebar.classList.contains("open"), false);
+});
+
+test("closed compact sidebar is hidden to keyboard navigation until opened", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.split(/@media\(max-width:700px\)\s*\{/)[1];
+  assert.ok(compact, "expected the compact layout");
+  const closed = compact.match(/\.sidebar\s*\{([^}]+)\}/)?.[1];
+  const open = compact.match(/\.sidebar\.open\s*\{([^}]+)\}/)?.[1];
+  assert.match(closed ?? "", /(?:^|;)\s*visibility\s*:\s*hidden\s*(?:;|$)/);
+  assert.match(open ?? "", /(?:^|;)\s*visibility\s*:\s*visible\s*(?:;|$)/);
+  assert.doesNotMatch(closed, /transition\s*:[^;]*\b(?:visibility|all)\b/);
+  const desktop = css.split(/@media\(max-width:700px\)/)[0];
+  const normal = desktop.match(/\.sidebar\s*\{([^}]+)\}/)?.[1];
+  assert.doesNotMatch(normal ?? "", /visibility\s*:\s*hidden/);
+});
+
+test("widening relocates focus from the hidden mobile toggle, whether open or closed", () => {
+  for (const opened of [false, true]) {
+    const view = loadMenu();
+    if (opened) view.menu.click();
+    view.menu.focus();
+    view.viewport(false);
+    assert.equal(view.active(), "breadcrumb");
+    assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  }
+});
+
+test("widening preserves focus on a sidebar item that stays visible", () => {
+  const view = loadMenu();
+  view.menu.click();
+  view.nav.focus();
+  view.viewport(false);
+  assert.equal(view.active(), "nav-measurements");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
+
+test("unknown and inherited hash names restore a usable dashboard", () => {
+  const view = loadMenu();
+  for (const hash of ["#missing", "#constructor", "#__proto__", "#toString"]) {
+    view.nav.click();
+    view.restore(hash);
+    assert.equal(view.breadcrumb.textContent, "Pulpit");
+    assert.equal(view.dashboard.classList.contains("active"), true);
+    assert.equal(view.measurements.classList.contains("active"), false);
+    assert.equal(view.nav.getAttribute("aria-current"), undefined);
+  }
+});
+
+test("an unknown history route closes the mobile overlay and restores focus", () => {
+  const view = loadMenu();
+  view.nav.click();
+  view.menu.click();
+  view.restore("#missing");
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+});
+
+
+test("dashboard brand closes the menu even when the dashboard is already active", () => {
+  const view = loadMenu();
+  view.menu.click();
+  view.brand.click();
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("dashboard module transfers focus away from the hidden source page", () => {
+  const view = loadMenu();
+  view.module.focus();
+  view.module.click();
+  assert.equal(view.measurements.classList.contains("active"), true);
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("dashboard brand exposes an explicit route with a functional link fallback", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert.match(html, /<a class="brand" href="#dashboard" data-open="dashboard"/);
 });
