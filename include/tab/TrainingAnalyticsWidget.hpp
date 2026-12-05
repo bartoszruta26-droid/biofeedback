@@ -41,6 +41,7 @@ private slots:
     void onHistoryEntryActivated(int row, int column);
 
 private:
+    bool restoreHistoryEntry(int row);
     void loadHistory();
     void rebuildHistoryTable();
     void rebuildSummary(const QVector<ExerciseStats>& stats);

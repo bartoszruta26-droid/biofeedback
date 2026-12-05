@@ -27,6 +27,30 @@
 
 namespace tab {
 
+namespace {
+// JSON numbers are doubles in Qt 5. Reject missing, fractional, negative and
+// out-of-range values before conversion to an unsigned integral type.
+template<typename UInt>
+bool readUnsigned(const QJsonValue& value, UInt& output)
+{
+    static_assert(std::numeric_limits<UInt>::is_integer &&
+                  !std::numeric_limits<UInt>::is_signed, "unsigned integer required");
+    if (!value.isDouble()) return false;
+    const double n = value.toDouble();
+    if (!std::isfinite(n) || n < 0.0 || std::floor(n) != n ||
+        n >= std::ldexp(1.0, std::numeric_limits<UInt>::digits)) return false;
+    output = static_cast<UInt>(n);
+    return true;
+}
+
+bool readFinite(const QJsonValue& value, double& output)
+{
+    if (!value.isDouble() || !std::isfinite(value.toDouble())) return false;
+    output = value.toDouble();
+    return true;
+}
+} // namespace
+
 TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
     : QWidget(parent) {
     auto* layout = new QVBoxLayout(this);
@@ -142,7 +166,13 @@ bool TrainingAnalyticsWidget::recoverPendingSession(QJsonObject& recoveredEntry)
             if (item && item->data(Qt::UserRole).toInt() == index) { row = r; break; }
         }
         if (row < 0) continue;
-        onHistoryEntryActivated(row, 0);
+        if (!restoreHistoryEntry(row)) {
+            // Do not silently resume an older session or overwrite a malformed
+            // pending checkpoint. The original file remains available for repair.
+            m_historyReadable = false;
+            m_saveHistoryButton->setEnabled(false);
+            return false;
+        }
         m_activeSessionId = candidate.value("session_id").toString();
         m_activeSessionHistoryFilePath = m_historyFilePath;
         m_executionState = candidate.value("execution_state").toObject();
@@ -257,27 +287,38 @@ void TrainingAnalyticsWidget::rebuildHistoryTable() {
 }
 
 void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
+    restoreHistoryEntry(row);
+}
+
+bool TrainingAnalyticsWidget::restoreHistoryEntry(int row) {
     // Viewing a historical result must not replace the live unsaved session.
-    if (!m_historyReadable || (!m_activeSessionHistoryFilePath.isEmpty() && !m_sessionSaved)) return;
+    if (!m_historyReadable || (!m_activeSessionHistoryFilePath.isEmpty() && !m_sessionSaved)) return false;
     const QTableWidgetItem* item = m_historyTable->item(row, 0);
-    if (!item) return;
+    if (!item) return false;
     const int entryIndex = item->data(Qt::UserRole).toInt();
-    if (entryIndex < 0 || entryIndex >= m_historyEntries.size()) return;
+    if (entryIndex < 0 || entryIndex >= m_historyEntries.size()) return false;
 
     const QJsonValue value = m_historyEntries.at(entryIndex);
-    if (!value.isObject()) return;
+    if (!value.isObject()) return false;
     const QJsonObject entry = value.toObject();
     if (entry.value("schema_version").toInt() != 2 ||
         !entry.value("exercises").isArray()) {
         m_summaryLabel->setText(tr("Ten zapis ma starszy lub nieobsługiwany format. Zachowano go bez zmian."));
-        return;
+        return false;
     }
+    const auto invalid = [this]() {
+        m_summaryLabel->setText(tr("Nieprawidłowe dane sesji. Zachowano oryginalny zapis bez zmian."));
+        return false;
+    };
 
+    // Restore into temporary values; malformed records must not partly replace
+    // the currently displayed session or be converted into plausible zeros.
     QVector<ExerciseStats> restored;
     const QJsonArray exercises = entry.value("exercises").toArray();
     for (const QJsonValue& exerciseValue : exercises) {
-        if (!exerciseValue.isObject()) continue;
+        if (!exerciseValue.isObject()) return invalid();
         const QJsonObject object = exerciseValue.toObject();
+        if (!object.value("series").isArray() || !object.value("repetitions").isArray()) return invalid();
         ExerciseStats exercise;
         exercise.exerciseName = object.value("exercise_name").toString();
         exercise.completedSeries = object.value("completed_series").toInt();
@@ -291,17 +332,15 @@ void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
 
         const QJsonArray series = object.value("series").toArray();
         for (const QJsonValue& seriesValue : series) {
-            if (!seriesValue.isObject()) continue;
+            if (!seriesValue.isObject()) return invalid();
             const QJsonObject seriesObject = seriesValue.toObject();
             biofeedback::training::SeriesSummary summary;
-            summary.repetitionCount = static_cast<std::size_t>(seriesObject.value("repetition_count").toDouble());
-            // Legacy histories did not record exclusions. Only accept an integral,
-            // representable count from newer histories.
-            const double excluded = seriesObject.value("excluded_repetition_count").toDouble(-1.0);
-            if (std::isfinite(excluded) && excluded >= 0.0 && std::floor(excluded) == excluded &&
-                excluded < std::ldexp(1.0, std::numeric_limits<std::size_t>::digits)) {
-                summary.excludedRepetitionCount = static_cast<std::size_t>(excluded);
-            }
+            if (!readUnsigned(seriesObject.value("repetition_count"), summary.repetitionCount))
+                return invalid();
+            // The exclusion count is optional in pre-BF-096 history files.
+            if (seriesObject.contains("excluded_repetition_count") &&
+                !readUnsigned(seriesObject.value("excluded_repetition_count"), summary.excludedRepetitionCount))
+                return invalid();
             summary.averagePeakForceN = seriesObject.value("average_peak_force_n").toDouble();
             summary.maximumPeakForceN = seriesObject.value("maximum_peak_force_n").toDouble();
             summary.averageDurationMs = seriesObject.value("average_duration_ms").toDouble();
@@ -313,31 +352,26 @@ void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
 
         const QJsonArray repetitions = object.value("repetitions").toArray();
         for (const QJsonValue& repetitionValue : repetitions) {
-            if (!repetitionValue.isObject()) continue;
+            if (!repetitionValue.isObject()) return invalid();
             const QJsonObject repetitionObject = repetitionValue.toObject();
             TrainingRepetitionRecord record;
             record.seriesIndex = repetitionObject.value("series_index").toInt();
             record.repetitionIndex = repetitionObject.value("repetition_index").toInt();
-            record.measurement.startTimestampMs = static_cast<std::uint32_t>(
-                repetitionObject.value("start_timestamp_ms").toDouble());
-            record.measurement.endTimestampMs = static_cast<std::uint32_t>(
-                repetitionObject.value("end_timestamp_ms").toDouble());
-            record.measurement.durationMs = static_cast<std::uint32_t>(
-                repetitionObject.value("duration_ms").toDouble());
-            record.measurement.timeToPeakMs = static_cast<std::uint32_t>(
-                repetitionObject.value("time_to_peak_ms").toDouble());
-            record.measurement.peakForceN = repetitionObject.value("peak_force_n").toDouble();
-            record.measurement.meanForceN = repetitionObject.value("mean_force_n").toDouble();
-            record.measurement.sampleCount = static_cast<std::size_t>(
-                repetitionObject.value("sample_count").toDouble());
+            if (!readUnsigned(repetitionObject.value("start_timestamp_ms"), record.measurement.startTimestampMs) ||
+                !readUnsigned(repetitionObject.value("end_timestamp_ms"), record.measurement.endTimestampMs) ||
+                !readUnsigned(repetitionObject.value("duration_ms"), record.measurement.durationMs) ||
+                !readUnsigned(repetitionObject.value("time_to_peak_ms"), record.measurement.timeToPeakMs) ||
+                !readUnsigned(repetitionObject.value("sample_count"), record.measurement.sampleCount) ||
+                !readFinite(repetitionObject.value("peak_force_n"), record.measurement.peakForceN) ||
+                !readFinite(repetitionObject.value("mean_force_n"), record.measurement.meanForceN) ||
+                !repetitionObject.value("samples").isArray()) return invalid();
             const QJsonArray samples = repetitionObject.value("samples").toArray();
             for (const QJsonValue& sampleValue : samples) {
-                if (!sampleValue.isObject()) continue;
+                if (!sampleValue.isObject()) return invalid();
                 const QJsonObject sampleObject = sampleValue.toObject();
                 biofeedback::training::ForceSample sample;
-                sample.timestampMs = static_cast<std::uint32_t>(
-                    sampleObject.value("timestamp_ms").toDouble());
-                sample.forceN = sampleObject.value("force_n").toDouble();
+                if (!readUnsigned(sampleObject.value("timestamp_ms"), sample.timestampMs) ||
+                    !readFinite(sampleObject.value("force_n"), sample.forceN)) return invalid();
                 record.measurement.samples.push_back(sample);
             }
             exercise.repetitions.append(record);
@@ -362,6 +396,7 @@ void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
         .arg(entry.value("repetition_count").toInt())
         .arg(entry.value("average_peak_force_n").toDouble(), 0, 'f', 2)
         .arg(entry.value("maximum_peak_force_n").toDouble(), 0, 'f', 2));
+    return true;
 }
 
 void TrainingAnalyticsWidget::saveCurrentSession() {

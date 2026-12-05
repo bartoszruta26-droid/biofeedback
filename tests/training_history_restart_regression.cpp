@@ -212,6 +212,48 @@ int main(int argc, char** argv)
         assert(historyB.first().toObject().value("repetition_count").toInt() == 3);
     }
 
+    // Well-formed JSON can still contain invalid numeric representations.
+    // The entire pending session must be rejected transactionally, with its
+    // original bytes intact and no replacement checkpoint permitted.
+    {
+        QFile source(historyPath);
+        assert(source.open(QIODevice::ReadOnly));
+        const auto original = QJsonDocument::fromJson(source.readAll()).array();
+        assert(original.size() == 1);
+        const QJsonValue badValues[] = {QJsonValue(-1.0), QJsonValue(0.5),
+            QJsonValue(4294967296.0), QJsonValue(QStringLiteral("1000")),
+            QJsonValue(QJsonValue::Null), QJsonValue(QJsonValue::Undefined)};
+        int caseNumber = 0;
+        for (const auto& bad : badValues) {
+            auto entry = original.first().toObject();
+            auto exercises = entry.value("exercises").toArray();
+            auto exercise = exercises.first().toObject();
+            auto reps = exercise.value("repetitions").toArray();
+            auto rep = reps.first().toObject();
+            if (bad.isUndefined()) rep.remove("start_timestamp_ms");
+            else rep.insert("start_timestamp_ms", bad);
+            reps.replace(0, rep);
+            exercise.insert("repetitions", reps);
+            exercises.replace(0, exercise);
+            entry.insert("exercises", exercises);
+            const auto payload = QJsonDocument(QJsonArray{entry}).toJson();
+            const QString path = temporary.filePath(QStringLiteral("bad_numeric_%1.json").arg(caseNumber++));
+            QFile file(path);
+            assert(file.open(QIODevice::WriteOnly));
+            assert(file.write(payload) == payload.size());
+            file.close();
+            TrainingAnalyticsWidget analytics;
+            analytics.setHistoryFilePath(path);
+            QJsonObject recovered;
+            assert(!analytics.recoverPendingSession(recovered));
+            assert(recovered.isEmpty() && analytics.currentStats().isEmpty());
+            assert(!analytics.beginSession());
+            assert(!analytics.saveSessionCheckpoint());
+            assert(file.open(QIODevice::ReadOnly));
+            assert(file.readAll() == payload);
+        }
+    }
+
     // A corrupt new patient's history must never expose or recover the
     // previously loaded patient's in-progress session.
     {
