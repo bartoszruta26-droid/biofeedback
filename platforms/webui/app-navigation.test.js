@@ -28,7 +28,12 @@ function loadMenu() {
       getAttribute: name => attrs.get(name),
       removeAttribute: name => attrs.delete(name),
       addEventListener: (name, fn) => { listeners[name] = fn; },
-      click: () => listeners.click({ preventDefault() {} }),
+      click: (overrides = {}) => {
+        const event = { button: 0, defaultPrevented: false,
+          preventDefault() { this.defaultPrevented = true; }, ...overrides };
+        listeners.click(event);
+        return event;
+      },
       focus: () => { focus = id; },
       contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements") ||
         (id === "page-dashboard" && other?.id === "module"),
@@ -43,6 +48,7 @@ function loadMenu() {
   const nav = element("nav-measurements");
   nav.dataset.page = "measurements";
   const brand = element("brand"), module = element("module");
+  brand.tagName = "A";
   brand.dataset.open = "dashboard";
   module.dataset.open = "measurements";
   const document = {
@@ -272,4 +278,26 @@ test("restoring the same page or navigating from persistent sidebar preserves fo
   view.nav.focus();
   view.restore("#measurements");
   assert.equal(view.active(), "nav-measurements");
+});
+
+test("modified brand link clicks leave native browser navigation and focus alone", () => {
+  for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true },
+      { altKey: true }, { button: 1 }]) {
+    const view = loadMenu();
+    view.nav.click();
+    view.brand.focus();
+    const event = view.brand.click(modifiers);
+    assert.equal(event.defaultPrevented, false);
+    assert.equal(view.measurements.classList.contains("active"), true);
+    assert.equal(view.active(), "brand");
+  }
+});
+
+test("plain primary and keyboard-compatible brand clicks still open the dashboard", () => {
+  const view = loadMenu();
+  view.nav.click();
+  const event = view.brand.click({ button: 0, detail: 0 });
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.active(), "breadcrumb");
 });

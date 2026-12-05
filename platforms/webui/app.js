@@ -39,8 +39,11 @@
   navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
   document.querySelectorAll("[data-open]").forEach((item) => {
     item.addEventListener("click", (event) => {
-      event.preventDefault();
+      if (event.defaultPrevented) return;
+      if (item.tagName === "A" && (event.button !== 0 || event.ctrlKey ||
+          event.metaKey || event.shiftKey || event.altKey)) return;
       if (!isKnownPage(item.dataset.open)) return;
+      event.preventDefault();
       openPage(item.dataset.open);
       breadcrumb.focus();
     });
