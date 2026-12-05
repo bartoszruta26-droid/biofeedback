@@ -31,6 +31,7 @@
 #include <QKeyEvent>
 #include <QResizeEvent>
 #include <QStringList>
+#include <QSet>
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -485,6 +486,30 @@ int main(int argc, char **argv)
         QStringLiteral("balance_tower"),
         QStringLiteral("reaction_force")
     };
+
+    // Every visible catalog entry and every historical alias must construct
+    // the same game type; aliases are unique after canonicalization.
+    QSet<QString> catalogIds;
+    QSet<QString> allAliases;
+    for (const auto& entry : games::gameCatalog()) {
+        REQUIRE(!entry.id.isEmpty() && !entry.label.isEmpty());
+        REQUIRE(!catalogIds.contains(entry.id) && !allAliases.contains(entry.id));
+        catalogIds.insert(entry.id);
+        allAliases.insert(entry.id);
+        std::unique_ptr<games::GameEngine> canonical(games::createGame(entry.id));
+        REQUIRE(canonical != nullptr);
+        for (const QString& alias : entry.aliases) {
+            REQUIRE(!allAliases.contains(alias));
+            allAliases.insert(alias);
+            REQUIRE(games::canonicalGameId(alias) == entry.id);
+            std::unique_ptr<games::GameEngine> old(games::createGame(alias));
+            REQUIRE(old != nullptr && old->gameName() == canonical->gameName());
+        }
+    }
+    REQUIRE(catalogIds.size() == ids.size());
+    for (const auto& id : ids) REQUIRE(catalogIds.contains(games::canonicalGameId(id)));
+    REQUIRE(games::canonicalGameId(QStringLiteral("  SIN_GAME  ")) == QStringLiteral("sin"));
+    REQUIRE(games::canonicalGameId(QStringLiteral("unknown-game")).isEmpty());
 
     // BF-131/136: the same elapsed interval yields the same filter response.
     for (double gain : {0.45,0.65}) {

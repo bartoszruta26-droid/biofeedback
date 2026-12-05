@@ -333,4 +333,8 @@ assert 'm_gameInvalidInputAvailable = false;' in pause_owner
 loss_handler = main[main.index('void MainWindow::pauseGameForSignalLoss()'):main.index('void MainWindow::onGameFinished(int score)')]
 assert 'm_gameSignalLost = true;' in loss_handler
 assert 'm_outlineTab->pauseSession();' in loss_handler
+assert 'for (const auto& game : games::gameCatalog())' in training
+assert 'for (const auto& game : games::gameCatalog())' in outline
+assert 'unavailableIndexes' not in outline
+assert 'const QSignalBlocker blocker(m_gameCombo);' in outline
 print("desktop_presentation_regression: PASS")
