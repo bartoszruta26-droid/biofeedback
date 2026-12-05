@@ -477,3 +477,18 @@ test("skip control precedes the sidebar and page headings accept focus", () => {
   assert.equal(headings.length, 7);
   assert.ok(headings.every(([tag]) => tag.includes('tabindex="-1"')));
 });
+
+test("removing the persisted theme in another tab restores the default in both controls", () => {
+  for (const key of ["biofeedback-theme", null]) {
+    const view = loadMenu("light");
+    view.receivePreference(key, null, {});
+    assert.equal(view.themeState(), "light");
+    view.receivePreference("unrelated", null);
+    assert.equal(view.themeState(), "light");
+    view.receivePreference(key, null);
+    assert.equal(view.themeState(), undefined);
+    assert.equal(view.theme.getAttribute("aria-pressed"), "false");
+    assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+    assert.equal(view.savedTheme(), "light");
+  }
+});
