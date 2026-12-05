@@ -277,6 +277,7 @@ private:
     void scheduleLiveUiRefresh();
     void refreshLiveUi();
     void invalidateLiveForce();
+    void armInitialForceDeadline();
     void pauseGameOnSignalLoss();
     void expireLiveForceIfStale();
     void setupUI();
@@ -398,6 +399,7 @@ private:
     QTimer* m_liveUiTimer{nullptr};
     QTimer* m_forceExpiryTimer{nullptr};
     std::uint64_t m_lastForceSampleNs{0};
+    std::uint64_t m_forceWaitStartedNs{0};
     QVector<double> m_uiDispatchLatencyWindowMs;
     qint64 m_lastDispatchLatencyReportMs{0};
     quint64 m_pendingUiSamples{0};
