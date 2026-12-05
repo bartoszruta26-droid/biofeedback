@@ -262,7 +262,13 @@ assert "m_resourceRepository->create(QStringLiteral(\"rehabilitation-assessments
 assert "if (!m_resourceRepository->get(QStringLiteral(\"patients\"), m_currentPatientUuid," in outline
 assert "Ocena nie została zapisana" in outline
 
-assert 'outline.clinicalProtocolHtml = root["clinicalProtocolHtml"].toString();' in outline
+# Preserve the protocol through the transactional loader, including the final commit.
+outline_parser = outline[outline.index("bool OutlineTab::parseOutlineFile("):outline.index("bool OutlineTab::loadOutlineFromFile(")]
+assert 'parsedOutline.clinicalProtocolHtml = root.value(QStringLiteral("clinicalProtocolHtml")).toString();' in outline_parser
+assert 'ExercisePrescription::fromJson(exerciseObj, exercise.prescription,' in outline_parser
+assert 'outline = parsedOutline;' in outline_parser
+assert outline_parser.index('ExercisePrescription::fromJson(') < outline_parser.index('outline = parsedOutline;')
+assert 'outline.clinicalProtocolHtml =' not in outline_parser
 # Both clinical outlines must be valid, non-empty, executable JSON plans.
 import json
 for outline_path in (

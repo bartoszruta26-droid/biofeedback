@@ -25,6 +25,7 @@
 #include <QSignalBlocker>
 #include <QListWidget>
 #include "data/JsonResourceRepository.hpp"
+#include "tab/ExercisePrescription.hpp"
 #include <memory>
 #include "sensor/SerialCommunication.hpp"
 #include "measurement/MeasurementEngine.hpp"
@@ -51,6 +52,7 @@ struct ExerciseData {
     int targetRepetitions;      // Docelowa liczba powtórzeń
     QString difficulty;         // Poziom trudności (easy/medium/hard)
     
+    ExercisePrescription prescription; // Optional metadata; not an automatic dosing command.
     ExerciseData() : durationSeconds(0), targetRepetitions(0) {}
 };
 
@@ -234,7 +236,7 @@ private:
     void createConnections();
     
     void loadOutlineFiles(const QString& directory);
-    bool parseOutlineFile(const QString& filename, OutlineData& outline);
+    bool parseOutlineFile(const QString& filename, OutlineData& outline, QString* error = nullptr);
     void populateOutlineCombo();
     void populateGameCombo();
     void updateProgressIndicators();

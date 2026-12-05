@@ -44,6 +44,14 @@ GraphWidget::GraphWidget(QWidget *parent)
     QTimer* pruneTimer = new QTimer(this);
     connect(pruneTimer, &QTimer::timeout, this, &GraphWidget::pruneOldData);
     pruneTimer->start(50);
+
+    // Coalesce sample-driven paints without running a periodic idle repaint loop.
+    m_presentationTimer = new QTimer(this);
+    m_presentationTimer->setObjectName(QStringLiteral("graphPresentationTimer"));
+    m_presentationTimer->setTimerType(Qt::PreciseTimer);
+    m_presentationTimer->setSingleShot(true);
+    m_presentationTimer->setInterval(16);
+    connect(m_presentationTimer, &QTimer::timeout, this, QOverload<>::of(&QWidget::update));
     
     // Debug logging for initialization
     core::DebugManager::instance().sendDebugMessage(
@@ -96,7 +104,8 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
         }
         
         m_cacheValid = false;
-        update();
+        if (!m_presentationTimer->isActive())
+            m_presentationTimer->start();
     } catch (const std::exception& e) {
         m_errorCount++;
         core::DebugManager::instance().sendDebugMessage(
@@ -116,6 +125,7 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
 
 void GraphWidget::clear()
 {
+    m_presentationTimer->stop();
     m_dataPoints.clear();
     m_samplesSinceAutoScale = 0;
     m_timestampsMonotonic = true;

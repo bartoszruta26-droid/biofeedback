@@ -220,6 +220,13 @@ protected:
     double m_renderInterpolationAlpha;
     
     quint64 m_frameCount;
+    quint64 m_renderFrameCount{0};
+    quint64 m_timerPumpCount{0};
+    quint64 m_discardedCatchupSteps{0};
+    qint64 m_renderTotalNs{0};
+    qint64 m_renderMaxNs{0};
+    qint64 m_simulationTotalNs{0};
+    qint64 m_simulationMaxNs{0};
     // Sum of wall time deliberately excluded by the fixed-step stall cap.
     double m_clampedSeconds{0.0};
     quint64 m_invalidInputCount;

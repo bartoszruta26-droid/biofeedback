@@ -218,6 +218,7 @@ private:
     // Dane wykresu
     QVector<DataPoint> m_dataPoints;
     int m_samplesSinceAutoScale{0};
+    QTimer* m_presentationTimer{nullptr};
     mutable QDateTime m_renderNow;
     bool m_timestampsMonotonic{true};
     
