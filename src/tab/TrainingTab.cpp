@@ -1007,6 +1007,7 @@ void TrainingTab::resumeTraining()
     if (m_currentGame && m_currentGame->isPaused()) {
         m_currentGame->resume();
     }
+    if (!m_stateMachine.resting()) armInitialForceDeadline();
     
     m_btnPauseResume->setText("Pauza");
     
@@ -1627,6 +1628,7 @@ void TrainingTab::invalidateLiveForce()
 {
     if (m_forceExpiryTimer) m_forceExpiryTimer->stop();
     if (m_liveUiTimer) m_liveUiTimer->stop();
+    m_forceWaitStartedNs = 0;
     if (m_lastForceSampleNs == 0 && m_pendingUiSamples == 0) return;
     m_lastForceSampleNs = 0;
     m_pendingUiSamples = 0;
@@ -1639,13 +1641,21 @@ void TrainingTab::invalidateLiveForce()
     m_forceBar->setFormat(QStringLiteral("—"));
 }
 
+void TrainingTab::armInitialForceDeadline()
+{
+    invalidateLiveForce();
+    if (!m_stateMachine.running() || m_stateMachine.paused() || m_stateMachine.resting())
+        return;
+    m_forceWaitStartedNs = monotonicNowNs();
+    expireLiveForceIfStale();
+}
+
 void TrainingTab::pauseGameOnSignalLoss()
 {
-    // Do not turn missing data into a zero-force command. Stop the active
-    // sensor-driven simulation and require the existing explicit resume gate.
+    // The active training session, with or without a game, requires a valid
+    // signal. Never turn missing data into a zero-force command.
     if (!m_stateMachine.running() || m_stateMachine.paused() ||
-        m_stateMachine.resting() || !m_currentGame ||
-        !m_currentGame->isRunning() || m_currentGame->isPaused()) return;
+        m_stateMachine.resting()) return;
     m_repetitionDetector.reset();
     addDebugMessage(tr("Trening wstrzymany: utrata aktualnego, prawidłowego sygnału siły."), "WARNING");
     pauseTraining();
@@ -1653,15 +1663,17 @@ void TrainingTab::pauseGameOnSignalLoss()
 
 void TrainingTab::expireLiveForceIfStale()
 {
-    if (m_lastForceSampleNs == 0) return;
+    const auto referenceNs = m_lastForceSampleNs != 0
+        ? m_lastForceSampleNs : m_forceWaitStartedNs;
+    if (referenceNs == 0) return;
     const auto nowNs = monotonicNowNs();
     if (!m_stateMachine.running() || m_stateMachine.paused() || m_stateMachine.resting() ||
-        !m_sensorCalibrationReady || !freshLiveForce(m_lastForceSampleNs, nowNs)) {
+        !m_sensorCalibrationReady || !freshLiveForce(referenceNs, nowNs)) {
         invalidateLiveForce();
         pauseGameOnSignalLoss();
         return;
     }
-    const auto remaining = MaximumLiveForceAgeNs - (nowNs - m_lastForceSampleNs);
+    const auto remaining = MaximumLiveForceAgeNs - (nowNs - referenceNs);
     m_forceExpiryTimer->start(static_cast<int>((remaining + 999999ULL) / 1000000ULL));
 }
 
@@ -1738,6 +1750,13 @@ void TrainingTab::onMeasurementSample(
         }
     }
 
+    // A queued sample from a previous admission interval cannot start or
+    // refresh the current interval. Ingest timestamps are host-monotonic.
+    const auto lowerBound = m_lastForceSampleNs != 0
+        ? m_lastForceSampleNs : m_forceWaitStartedNs;
+    if (lowerBound != 0 && sample.ingestMonotonicNs != 0 &&
+        sample.ingestMonotonicNs < lowerBound) return;
+
     // Training consumes only the calibrated SI force stream published by
     // MeasurementTab. Raw ADC counts are never treated as force values.
     if (m_stateMachine.paused() || m_stateMachine.resting() || !m_sensorCalibrationReady ||
@@ -1763,6 +1782,7 @@ void TrainingTab::onMeasurementSample(
     m_currentForce = force;
     m_currentSignedForceN = sample.value;
     m_lastForceSampleNs = sample.ingestMonotonicNs;
+    m_forceWaitStartedNs = 0;
     if (m_pendingUiSamples < std::numeric_limits<quint64>::max())
         ++m_pendingUiSamples;
     expireLiveForceIfStale();
@@ -1898,6 +1918,7 @@ void TrainingTab::loadNextSeries()
         m_currentGame->start();
         showGameWindow();
     }
+    armInitialForceDeadline();
     updateProgressWidgets();
     saveExecutionCheckpoint();
 }

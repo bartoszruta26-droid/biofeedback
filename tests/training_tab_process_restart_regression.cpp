@@ -118,6 +118,35 @@ private:
                 return 1;
             training.stopTraining(false);
         }
+
+        // Initial no-input deadline also applies to ordinary exercises with
+        // no game. A game must pause through the same session owner.
+        for (const bool withGame : {false, true}) {
+            tab::TrainingTab training;
+            training.addExercise(plan()[0]);
+            training.m_analyticsWidget->setHistoryFilePath(QDir(root).filePath(
+                withGame ? QStringLiteral("initial-game.json") : QStringLiteral("initial-exercise.json")));
+            assert(training.m_analyticsWidget->beginSession());
+            using biofeedback::training::SessionState;
+            assert(training.m_stateMachine.restore(SessionState::Active));
+            training.m_sessionClock.start();
+            training.m_currentExerciseIndex = 0;
+            training.setSensorCalibrationReady(true);
+            SignalLossGame* game = nullptr;
+            if (withGame) {
+                game = new SignalLossGame(&training);
+                training.m_currentGame = game;
+                game->start();
+            }
+            training.armInitialForceDeadline();
+            assert(training.m_forceWaitStartedNs != 0 && training.m_forceExpiryTimer->isActive());
+            assert(training.m_lastForceSampleNs == 0);
+            QThread::msleep(350);
+            training.expireLiveForceIfStale();
+            assert(training.isTrainingPaused() && training.m_forceWaitStartedNs == 0);
+            if (game) assert(game->isPaused() && game->delivered == 0);
+            training.stopTraining(false);
+        }
         return 0;
     }
 
@@ -550,14 +579,25 @@ private:
         // Missing data must never be shown as a measured force of zero.
         assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
         assert(training.m_forceBar->value() <= 0);
+        assert(training.isTrainingPaused());
 
         input.deviceTimestampMs += 100;
         input.sensorValid = true;
         training.onMeasurementSample(engine.ingest(input));
         training.refreshLiveUi();
+        assert(training.isTrainingPaused());
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
+        // Test the next expiry interval independently; the public resume gate
+        // (connected, calibrated and fresh sample) is covered in validateSensorResume.
+        assert(training.m_stateMachine.resume());
+        training.armInitialForceDeadline();
+        input.deviceTimestampMs += 100;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
         assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
         QThread::msleep(350);
         training.onTimerTick();
+        assert(training.isTrainingPaused());
         assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
         assert(training.m_forceBar->value() <= 0);
         training.stopTraining(false);
