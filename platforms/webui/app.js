@@ -71,6 +71,11 @@
   document.getElementById("themeToggle").addEventListener("click", toggleTheme);
   document.getElementById("themeToggleSettings").addEventListener("click", toggleTheme);
   mobileMenu.addEventListener("click", () => setMobileMenuOpen(!sidebar.classList.contains("open")));
+  // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
+  const compactLayout = window.matchMedia?.("(max-width: 700px)");
+  compactLayout?.addEventListener?.("change", (event) => {
+    if (!event.matches && sidebar.classList.contains("open")) setMobileMenuOpen(false);
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && sidebar.classList.contains("open")) {
       setMobileMenuOpen(false);

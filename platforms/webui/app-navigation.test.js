@@ -45,11 +45,18 @@ function loadMenu() {
     getElementById: element,
     addEventListener: (name, fn) => { keys[name] = fn; }
   };
-  const events = {};
-  const window = { location: { hash: "" }, addEventListener(name, fn) { events[name] = fn; } };
+  const events = {}, queries = {};
+  const window = {
+    location: { hash: "" },
+    addEventListener(name, fn) { events[name] = fn; },
+    matchMedia(query) {
+      return { matches: true, addEventListener(name, fn) { if (name === "change") queries[query] = fn; } };
+    },
+  };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { nav, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: key => keys.keydown({ key }), active: () => focus, breadcrumb: element("breadcrumb"), window,
+    viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
     restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
 
@@ -123,4 +130,22 @@ test("browser history does not redirect focus when the menu is closed", () => {
   view.restore("#measurements");
   assert.equal(view.breadcrumb.textContent, "Pomiary");
   assert.equal(view.active(), null);
+});
+
+test("widening the viewport clears mobile overlay state without redirecting focus", () => {
+  const view = loadMenu();
+  view.menu.click();
+  view.viewport(false);
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), null);
+  view.viewport(true);
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+});
+
+test("mobile navigation JavaScript observes the same breakpoint as CSS", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\(max-width:700px\)\{[^\n]*\.sidebar\.open\{left:0\}/);
 });
