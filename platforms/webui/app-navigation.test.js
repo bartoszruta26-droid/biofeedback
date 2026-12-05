@@ -204,3 +204,26 @@ test("widening preserves focus on a sidebar item that stays visible", () => {
   assert.equal(view.active(), "nav-measurements");
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
 });
+
+
+test("unknown and inherited hash names restore a usable dashboard", () => {
+  const view = loadMenu();
+  for (const hash of ["#missing", "#constructor", "#__proto__", "#toString"]) {
+    view.nav.click();
+    view.restore(hash);
+    assert.equal(view.breadcrumb.textContent, "Pulpit");
+    assert.equal(view.dashboard.classList.contains("active"), true);
+    assert.equal(view.measurements.classList.contains("active"), false);
+    assert.equal(view.nav.getAttribute("aria-current"), undefined);
+  }
+});
+
+test("an unknown history route closes the mobile overlay and restores focus", () => {
+  const view = loadMenu();
+  view.nav.click();
+  view.menu.click();
+  view.restore("#missing");
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+});

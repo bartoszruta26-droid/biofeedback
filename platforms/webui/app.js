@@ -16,8 +16,12 @@
     settings: "Ustawienia"
   };
 
+  function isKnownPage(name) {
+    return Object.prototype.hasOwnProperty.call(pageNames, name);
+  }
+
   function openPage(name) {
-    if (!pageNames[name]) return;
+    if (!isKnownPage(name)) return;
     pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
     navItems.forEach((item) => {
       const active = item.dataset.page === name;
@@ -38,20 +42,19 @@
   });
 
   function restorePage(fromHistory = false) {
-    const name = window.location.hash.replace(/^#/, "") || "dashboard";
-    if (pageNames[name]) {
-      pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
-      navItems.forEach((item) => {
-        const active = item.dataset.page === name;
-        item.classList.toggle("active", active);
-        if (active) item.setAttribute("aria-current", "page");
-        else item.removeAttribute("aria-current");
-      });
-      breadcrumb.textContent = pageNames[name];
-      if (fromHistory && sidebar.classList.contains("open")) {
-        setMobileMenuOpen(false);
-        breadcrumb.focus();
-      }
+    const requested = window.location.hash.replace(/^#/, "");
+    const name = isKnownPage(requested) ? requested : "dashboard";
+    pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
+    navItems.forEach((item) => {
+      const active = item.dataset.page === name;
+      item.classList.toggle("active", active);
+      if (active) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
+    breadcrumb.textContent = pageNames[name];
+    if (fromHistory && sidebar.classList.contains("open")) {
+      setMobileMenuOpen(false);
+      breadcrumb.focus();
     }
   }
   window.addEventListener("hashchange", () => restorePage(true));
