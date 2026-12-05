@@ -75,8 +75,12 @@
   const compactLayout = window.matchMedia?.("(max-width: 700px)");
   compactLayout?.addEventListener?.("change", (event) => {
     const menuOpen = sidebar.classList.contains("open");
-    if (!event.matches && menuOpen) setMobileMenuOpen(false);
-    if (event.matches && !menuOpen && sidebar.contains(document.activeElement)) {
+    if (!event.matches) {
+      if (menuOpen) setMobileMenuOpen(false);
+      if (document.activeElement === mobileMenu) breadcrumb.focus();
+      return;
+    }
+    if (!menuOpen && sidebar.contains(document.activeElement)) {
       mobileMenu.focus();
     }
   });

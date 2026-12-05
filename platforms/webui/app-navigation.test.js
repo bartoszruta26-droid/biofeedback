@@ -184,3 +184,23 @@ test("closed compact sidebar is hidden to keyboard navigation until opened", () 
   const normal = desktop.match(/\.sidebar\s*\{([^}]+)\}/)?.[1];
   assert.doesNotMatch(normal ?? "", /visibility\s*:\s*hidden/);
 });
+
+test("widening relocates focus from the hidden mobile toggle, whether open or closed", () => {
+  for (const opened of [false, true]) {
+    const view = loadMenu();
+    if (opened) view.menu.click();
+    view.menu.focus();
+    view.viewport(false);
+    assert.equal(view.active(), "breadcrumb");
+    assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  }
+});
+
+test("widening preserves focus on a sidebar item that stays visible", () => {
+  const view = loadMenu();
+  view.menu.click();
+  view.nav.focus();
+  view.viewport(false);
+  assert.equal(view.active(), "nav-measurements");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
