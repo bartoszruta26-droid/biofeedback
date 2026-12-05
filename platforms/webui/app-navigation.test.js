@@ -430,3 +430,13 @@ test("sidebar and mobile toggle retain an explicit keyboard focus indicator", ()
   assert.match(rule?.[1] ?? "", /outline:\s*2px solid currentColor\s*;/);
   assert.match(rule?.[1] ?? "", /outline-offset:\s*2px\s*;/);
 });
+
+
+test("page breadcrumb has a visible keyboard focus after navigation", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(html, /<strong id="breadcrumb" tabindex="-1">/);
+  const rule = css.match(/#breadcrumb:focus-visible\s*\{([^}]+)\}/);
+  assert.match(rule?.[1] ?? "", /outline:\s*2px solid currentColor\s*;/);
+  assert.match(rule?.[1] ?? "", /outline-offset:\s*2px\s*;/);
+});
