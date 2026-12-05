@@ -426,7 +426,7 @@ void ReactionForceGame::paintEvent(QPaintEvent* event)
     Q_UNUSED(event);
     QPainter painter(this);
     if (isRunning())
-        renderInterpolated(painter, renderInterpolationAlpha());
+        renderMeasured(painter, renderInterpolationAlpha());
     else
         render(painter);
 }

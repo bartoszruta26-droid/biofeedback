@@ -54,6 +54,10 @@ for token in required_engine_tokens:
     if token not in engine:
         raise SystemExit(f"GameEngine is missing the shared arcade profile requirement: {token}")
 
+if ("renderMeasured(painter, renderInterpolationAlpha());" not in engine or
+        "renderInterpolated(painter, alpha);" not in engine):
+    raise SystemExit("GameEngine must measure the shared interpolated rendering path.")
+
 if "return m_renderInterpolationAlpha;" not in engine_header:
     raise SystemExit("GameEngine must expose the standard accumulator interpolation fraction.")
 if "static constexpr double kFixedSimulationStepSeconds = 1.0 / 240.0;" not in engine_header:
@@ -76,7 +80,7 @@ for path in GAME_SOURCES:
     source = path.read_text(encoding="utf-8")
     if (
         "paintEvent(" in source
-        and "renderInterpolated(painter, renderInterpolationAlpha())" not in source
+        and "renderMeasured(painter, renderInterpolationAlpha())" not in source
         and "GameEngine::paintEvent(event)" not in source
     ):
         raise SystemExit(f"Custom paintEvent must use the shared interpolation fraction: {path.relative_to(ROOT)}")

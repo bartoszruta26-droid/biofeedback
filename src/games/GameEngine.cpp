@@ -390,6 +390,17 @@ void GameEngine::renderInterpolated(QPainter& painter, double alpha)
     render(painter);
 }
 
+void GameEngine::renderMeasured(QPainter& painter, double alpha)
+{
+    QElapsedTimer renderTimer;
+    renderTimer.start();
+    renderInterpolated(painter, alpha);
+    const qint64 renderNs = renderTimer.nsecsElapsed();
+    ++m_renderFrameCount;
+    m_renderTotalNs += renderNs;
+    m_renderMaxNs = qMax(m_renderMaxNs, renderNs);
+}
+
 void GameEngine::paintEvent(QPaintEvent* event)
 {
     Q_UNUSED(event);
@@ -405,13 +416,7 @@ void GameEngine::paintEvent(QPaintEvent* event)
     // Running games render an opaque background themselves. Avoid a second
     // full-window fill on every presentation frame (up to 120 Hz requested).
     if (m_isRunning) {
-        QElapsedTimer renderTimer;
-        renderTimer.start();
-        renderInterpolated(painter, renderInterpolationAlpha());
-        const qint64 renderNs = renderTimer.nsecsElapsed();
-        ++m_renderFrameCount;
-        m_renderTotalNs += renderNs;
-        m_renderMaxNs = qMax(m_renderMaxNs, renderNs);
+        renderMeasured(painter, renderInterpolationAlpha());
     } else {
         painter.fillRect(rect(), Qt::black);
         // Ekran startowy/końcowy
