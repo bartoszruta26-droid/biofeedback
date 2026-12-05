@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "3fcc9eb039a0dd26e314788b0867e0de4e2149bc",
-  "checkpointRevision": 52,
+  "head": "3dca2f2ace28e0867009caebe5c434330f8057d5",
+  "checkpointRevision": 53,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -1539,7 +1539,8 @@
       ],
       "evidence": [
         "PR #286 diverges in 17 files relative to integration baseline. Do not merge stale gameplay implementation wholesale or change 240 Hz physics without separate tests.",
-        "Archer analytic ballistics gap isolated in PR #399, e9f1acd8053d63852dea0810352935b4495ac28f; current Scorched Earth analytic motion and tangent shortest phase already present. Do not restore legacy stale-sensor or timing behavior. Review of remaining differences is open."
+        "Archer analytic ballistics gap isolated in PR #399, e9f1acd8053d63852dea0810352935b4495ac28f; current Scorched Earth analytic motion and tangent shortest phase already present. Do not restore legacy stale-sensor or timing behavior. Review of remaining differences is open.",
+        "Recovered moving-target sweep, functional-game tolerance and outline session ownership in #409–412. Archived #276 content already present. Do not restore legacy stale-input behavior or 120 Hz physics."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-legacy-game-review",
       "commitSha": "25880bbc68feac02c5a3a5234f3f70e3e284387d",
@@ -1547,23 +1548,108 @@
     },
     {
       "id": "recovery-286-archer-ballistics",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Exact-head CI and deterministic constant-gravity step test pass",
         "Preserve stale-sensor freeze and contact scoring; merge and source re-read"
       ],
       "evidence": [
-        "PR #399, e9f1acd8053d63852dea0810352935b4495ac28f: exact constant-gravity trajectory and curved-path sampling, deterministic regression; CI not yet complete. Moving-target sweep deliberately separate."
+        "PR #399, e9f1acd8053d63852dea0810352935b4495ac28f: exact constant-gravity trajectory and curved-path sampling, deterministic regression; CI not yet complete. Moving-target sweep deliberately separate.",
+        "PR #399 exact-head 4/4 CI green, merged 8e24e48d6b35f252607e7ccefc1c44851d26a001. Software scope only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-archer-ballistics",
       "commitSha": "e9f1acd8053d63852dea0810352935b4495ac28f",
       "priority": 85
+    },
+    {
+      "id": "archer-moving-target",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Relative collision sweep and one target hit per step"
+      ],
+      "evidence": [
+        "PR #409: 4/4 CI green; merged a3f3f367079ddd96cdff5c0106b14fb1f9d745d7. No physical sensor validation."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:archer-moving-target",
+      "commitSha": "4e43b9b4c8f160f46970335c9951acacff4dba83",
+      "priority": 85
+    },
+    {
+      "id": "functional-game-tolerance",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Visible gate and stale/asymptote feedback without scoring changes"
+      ],
+      "evidence": [
+        "PR #410: 4/4 CI green; merged fda60e19f3be95e542fb8edec3d263c4887020b6. No physical sensor validation."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:functional-game-tolerance",
+      "commitSha": "4bdd5b9086f471f9347c96f01ce9ad58e38ad854",
+      "priority": 85
+    },
+    {
+      "id": "outline-session-owner",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Prevent recursive completion and double count; preserve newly launched game"
+      ],
+      "evidence": [
+        "PR #411: 4/4 CI green; merged c40526972f2018ce68d72869da8507fe75f0c093. No physical sensor validation."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:outline-session-owner",
+      "commitSha": "bbbda9a76236e7b6af137e0111af7dea4106b338",
+      "priority": 85
+    },
+    {
+      "id": "outline-watchdog-pause",
+      "state": "DONE",
+      "dependsOn": [],
+      "acceptance": [
+        "Owner pause/resume; signal-loss restart latch"
+      ],
+      "evidence": [
+        "PR #412: 4/4 CI green; merged 3dca2f2ace28e0867009caebe5c434330f8057d5. No physical sensor validation."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:outline-watchdog-pause",
+      "commitSha": "9db1b8fa9e1d368be04f86416373e6baf02a5ab7",
+      "priority": 85
+    },
+    {
+      "id": "shared-game-catalog",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "18 canonical games and 30 aliases; exact-head CI and merge"
+      ],
+      "evidence": [
+        "PR #413: 2/4 CI green at 16:14; remaining build workflows pending. No physical sensor validation."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:shared-game-catalog",
+      "commitSha": "f564f142437fc4e440d686ff530dc213b4820931",
+      "priority": 85
+    },
+    {
+      "id": "outline-session-regression",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Offscreen session integration test; exact-head CI and merge"
+      ],
+      "evidence": [
+        "PR #414: 1/4 CI green at 16:14; test/build workflows pending. No physical sensor validation."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:outline-session-regression",
+      "commitSha": "43c9769b549dbb01fd63f23e2ddeeaad8b20e4c6",
+      "priority": 85
     }
   ],
   "timeBudget": {
-    "startedAt": "2026-12-04T08:56:00Z",
-    "deadlineAt": "2026-12-04T09:26:00Z",
-    "lastObservedAt": "2026-12-04T09:22:27Z"
+    "startedAt": "2026-12-05T14:50:00Z",
+    "deadlineAt": "2026-12-05T15:22:00Z",
+    "lastObservedAt": "2026-12-05T15:14:19Z"
   }
 }
