@@ -180,6 +180,20 @@ struct ArcherGameTestAccess
 {
     static QRectF target(const ArcherGame& game) { return game.m_target; }
     static void step(ArcherGame& game) { game.update(0.1); }
+    static bool ballisticStep(ArcherGame& game) {
+        game.m_target = QRectF(500,190,20,20);
+        game.m_targetSpeed = 0.0;
+        game.m_fireCooldown = 10.0;
+        game.m_gravity = 100.0;
+        game.m_arrows.clear();
+        game.m_arrows.push_back(ArcherGame::Arrow{QPointF(100,100), QPointF(200,10), true});
+        game.update(0.1);
+        if (game.m_arrows.size() != 1) return false;
+        const auto& arrow = game.m_arrows.front();
+        return std::abs(arrow.position.x()-120.0) < 1e-8 &&
+               std::abs(arrow.position.y()-101.5) < 1e-8 &&
+               std::abs(arrow.velocity.y()-20.0) < 1e-8;
+    }
     static bool contactScore(ArcherGame& game) {
         game.m_target = QRectF(290,190,20,20);
         game.m_targetSpeed = 0.0;
@@ -549,6 +563,7 @@ int main(int argc, char **argv)
     REQUIRE(games::ArcherGameTestAccess::target(staleArcher)==archerTarget);
     REQUIRE(games::ScorchedEarthGameTestAccess::delay(staleArtillery)==artilleryDelay);
     staleArcher.handleSensorInput(50.0); staleArtillery.handleSensorInput(40.0);
+    REQUIRE(games::ArcherGameTestAccess::ballisticStep(staleArcher));
     REQUIRE(games::ArcherGameTestAccess::contactScore(staleArcher));
     REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
     staleArcher.stop(); staleArtillery.stop();
