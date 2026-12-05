@@ -11,6 +11,7 @@ function element() {
   return {
     children: [], textContent: "", dataset: {},
     classList: { toggle() {}, remove() {}, add() {} },
+    setAttribute() {},
     addEventListener(name, fn) { handlers[name] = fn; },
     invoke(name) { return handlers[name](); },
     replaceChildren(...nodes) { this.children = nodes; },

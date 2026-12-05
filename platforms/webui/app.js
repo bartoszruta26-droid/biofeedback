@@ -73,9 +73,15 @@
   restorePage();
 
   const root = document.documentElement;
+  const themeButtons = ["themeToggle", "themeToggleSettings"].map(id => document.getElementById(id));
+  function updateThemeButtons() {
+    const pressed = String(root.dataset.theme === "light");
+    themeButtons.forEach(button => button.setAttribute("aria-pressed", pressed));
+  }
   function toggleTheme() {
     const next = root.dataset.theme === "light" ? "dark" : "light";
     root.dataset.theme = next;
+    updateThemeButtons();
     try { window.localStorage.setItem("biofeedback-theme", next); } catch (_) { /* storage is optional */ }
   }
   try {
@@ -83,8 +89,8 @@
     if (saved === "light" || saved === "dark") root.dataset.theme = saved;
   } catch (_) { /* storage is optional */ }
 
-  document.getElementById("themeToggle").addEventListener("click", toggleTheme);
-  document.getElementById("themeToggleSettings").addEventListener("click", toggleTheme);
+  updateThemeButtons();
+  themeButtons.forEach(button => button.addEventListener("click", toggleTheme));
   mobileMenu.addEventListener("click", () => {
     const opening = !sidebar.classList.contains("open");
     setMobileMenuOpen(opening);
