@@ -244,6 +244,7 @@ private:
     void forwardSensorToGame(double value, std::uint64_t arrivalNs, bool valid);
     void armGameSignalWatchdog();
     void pauseGameForSignalLoss();
+    void setOutlineGamePaused(bool paused);
 
     // Widgety główne
     GraphWidget* m_graphWidget;
@@ -261,6 +262,7 @@ private:
     QStackedWidget* m_gameStack;
     games::GameEngine* m_currentGame;
     bool m_currentGameFromOutline{false};
+    bool m_gameSignalLost{false};
     QDialog* m_gameWindow;
     QLabel* m_gameSignalStatus{nullptr};
     QTimer m_gameSignalTimer;

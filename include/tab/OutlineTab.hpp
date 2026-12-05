@@ -197,6 +197,7 @@ signals:
      */
     void requestGameStart(const QString& gameId, const ExerciseData& exerciseData);
     void requestGameStop();
+    void requestGamePause(bool paused);
 
     /**
      * @brief Sygnał emitowany gdy gra została zakończona
@@ -400,8 +401,7 @@ private:
     // Domyślny katalog z konspektami
     QString m_outlinesDirectory;
     
-    // Aktualnie uruchomiona gra
-    games::GameEngine* m_currentGame;
+    // The MainWindow owns game instances; this tab sends lifecycle requests.
     
     // Komunikacja szeregowa z Arduino Nano HX711
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;
