@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu() {
+function loadMenu(savedTheme) {
   const elements = new Map(), keys = {};
   let focus = null;
   function element(id) {
@@ -61,13 +61,19 @@ function loadMenu() {
   const events = {}, queries = {};
   const window = {
     location: { hash: "" },
+    localStorage: {
+      getItem() { return savedTheme; },
+      setItem(key, value) { savedTheme = value; },
+    },
     addEventListener(name, fn) { events[name] = fn; },
     matchMedia(query) {
       return { matches: true, addEventListener(name, fn) { if (name === "change") queries[query] = fn; } };
     },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
-  return { nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
+  return { theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
+    themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
+    nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: key => keys.keydown({ key }),
     focusIn: node => { node.focus(); keys.focusin?.({ target: node }); }, active: () => focus, breadcrumb: element("breadcrumb"), window,
     viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
@@ -333,4 +339,20 @@ test("compact sidebar avoids sliding when reduced motion is requested", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const reduced = css.match(/@media\s*\(max-width:\s*700px\)\s+and\s+\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.sidebar\s*\{([^}]+)\}/);
   assert.match(reduced?.[1] ?? "", /(?:^|;)\s*transition\s*:\s*none\s*(?:;|$)/);
+});
+
+
+test("both theme controls announce and update the restored light preference", () => {
+  const view = loadMenu("light");
+  assert.equal(view.themeState(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  view.theme.click();
+  assert.equal(view.savedTheme(), "dark");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+  view.settingsTheme.click();
+  assert.equal(view.savedTheme(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
 });
