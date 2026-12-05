@@ -29,9 +29,21 @@ checks = {
     "session clock restore is monotonic": "void restore(std::int64_t sessionMs, std::int64_t activeMs)" in clock,
     "recovery record is updated in place": "replacedActiveSession" in analytics,
     "restart recovery activates and deserializes the persisted history entry": (
-        "onHistoryEntryActivated(row, 0);" in analytics and
+        "if (!restoreHistoryEntry(row))" in analytics and
         "m_currentStats = restored;" in analytics and
-        "m_executionState = candidate.value(\"execution_state\").toObject();" in analytics
+        "m_executionState = candidate.value(\"execution_state\").toObject();" in analytics and
+        analytics.index("if (!restoreHistoryEntry(row))") <
+        analytics.index("m_activeSessionId = candidate.value(")
+    ),
+    "invalid recovery preserves original history and does not acquire session ownership": (
+        "m_historyReadable = false;" in analytics[
+            analytics.index("if (!restoreHistoryEntry(row))"):
+            analytics.index("m_activeSessionId = candidate.value(")] and
+        "return false;" in analytics[
+            analytics.index("if (!restoreHistoryEntry(row))"):
+            analytics.index("m_activeSessionId = candidate.value(")] and
+        "assert(!analytics.recoverPendingSession(recovered));" in restart_test and
+        "assert(file.readAll() == payload);" in restart_test
     ),
     "history reload restores every repetition sample": (
         "const QJsonArray repetitions = object.value(\"repetitions\").toArray();" in analytics and

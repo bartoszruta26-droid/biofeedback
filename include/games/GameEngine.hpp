@@ -165,6 +165,8 @@ protected:
     // Called by the presentation layer with the fraction remaining between
     // fixed simulation states. Games opt in by interpolating their own state.
     virtual void renderInterpolated(QPainter& painter, double alpha);
+    // Shared instrumentation for base and custom running-game paint events.
+    void renderMeasured(QPainter& painter, double alpha);
 
     static constexpr double kFixedSimulationStepSeconds = 1.0 / 240.0;
     // Standard accumulator interpolation blends adjacent 240 Hz simulation
@@ -245,6 +247,8 @@ private:
     std::mutex m_sensorMailboxMutex;
     bool m_acceptSensorInput{false};
     void setSensorAdmission(bool enabled);
+    // GUI-thread delivery does not invalidate newer worker samples.
+    void deliverSensorInput(double value);
 
 protected:
 

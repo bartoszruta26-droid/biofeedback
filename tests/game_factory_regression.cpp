@@ -595,7 +595,36 @@ int main(int argc, char **argv)
             game->resize(testSize);
             waitForEvents(8);
             REQUIRE(game->isRunning());
+
+            // Render actual widget output, not merely resize the hidden widget.
+            // Sample the frame at a bounded cost even at 2560x1440. A running
+            // arcade widget paints an opaque scene rather than a blank image.
+            QImage frame(testSize, QImage::Format_ARGB32_Premultiplied);
+            REQUIRE(!frame.isNull());
+            frame.fill(Qt::transparent);
+            game->QWidget::render(&frame);
+            bool opaquePixel = false;
+            bool variedPixel = false;
+            const QRgb first = frame.pixel(0, 0);
+            for (int y = 0; y < frame.height(); y += 16) {
+                for (int x = 0; x < frame.width(); x += 16) {
+                    const QRgb pixel = frame.pixel(x, y);
+                    opaquePixel |= qAlpha(pixel) == 255;
+                    variedPixel |= pixel != first;
+                }
+            }
+            if (!opaquePixel || !variedPixel) {
+                std::fprintf(stderr, "Empty or uniform game frame: %s (%dx%d)\n",
+                             qPrintable(id), testSize.width(), testSize.height());
+            }
+            REQUIRE(opaquePixel && variedPixel);
         }
+        // Render instrumentation must count the explicit offscreen frames.
+        const auto stats = game->getGameStats();
+        bool rendersOk = false;
+        const auto renders = stats.section(QStringLiteral("render_frames="), 1, 1)
+            .section(';', 0, 0).toULongLong(&rendersOk);
+        REQUIRE(rendersOk && renders >= sizeof(motionTestSizes) / sizeof(motionTestSizes[0]));
 
         game->handleSensorInput(25.0);
         waitForEvents(35);
