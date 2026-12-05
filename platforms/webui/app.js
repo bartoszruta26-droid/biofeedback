@@ -20,6 +20,12 @@
     return Object.prototype.hasOwnProperty.call(pageNames, name);
   }
 
+  function updatePageLabel(name) {
+    const title = pageNames[name];
+    breadcrumb.textContent = title;
+    document.title = title + " | Biofeedback";
+  }
+
   function openPage(name) {
     if (!isKnownPage(name)) return;
     pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
@@ -29,7 +35,7 @@
       if (active) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
     });
-    breadcrumb.textContent = pageNames[name];
+    updatePageLabel(name);
     const menuWasOpen = sidebar.classList.contains("open");
     setMobileMenuOpen(false);
     window.location.hash = name;
@@ -64,7 +70,7 @@
       if (active) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
     });
-    breadcrumb.textContent = pageNames[name];
+    updatePageLabel(name);
     const closesOverlay = fromHistory && sidebar.classList.contains("open");
     if (closesOverlay) setMobileMenuOpen(false);
     if (closesOverlay || hidesFocusedPage) breadcrumb.focus();
