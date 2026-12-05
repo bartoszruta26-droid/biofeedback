@@ -254,11 +254,18 @@ void FunctionTrackGame::render(QPainter& painter)
 
     const double gateX = w * 0.72;
     const double tolerance = h * toleranceFraction();
-    painter.setPen(QPen(QColor(100, 220, 170, 75), 1, Qt::DashLine));
-    painter.drawLine(QPointF(gateX, m_targetY - tolerance), QPointF(gateX, m_targetY + tolerance));
+    const bool stale = inputStale();
+    // Only the gate is scored; its filled band matches the current tolerance.
+    const QColor band = stale ? QColor(150, 155, 170, 70) : QColor(55, 215, 145, 95);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(band);
+    painter.drawRect(QRectF(gateX - 20.0, m_targetY - tolerance, 40.0, 2.0 * tolerance));
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(stale ? QColor(155, 160, 175) : QColor(125, 245, 190), 1.5, Qt::DashLine));
+    painter.drawLine(QPointF(gateX - 20.0, m_targetY - tolerance), QPointF(gateX + 20.0, m_targetY - tolerance));
+    painter.drawLine(QPointF(gateX - 20.0, m_targetY + tolerance), QPointF(gateX + 20.0, m_targetY + tolerance));
     painter.setPen(QPen(QColor(235, 240, 250, 150), 1.5, Qt::DashLine));
     painter.drawLine(QPointF(gateX, 0), QPointF(gateX, h));
-    const bool stale = inputStale();
     const QColor cursor = stale ? QColor(145,155,170) :
         (std::abs(m_cursorY - m_targetY) <= tolerance ? QColor(75,235,155) : QColor(75,205,245));
     painter.setPen(QPen(QColor(cursor.red(), cursor.green(), cursor.blue(), 100), 1));
