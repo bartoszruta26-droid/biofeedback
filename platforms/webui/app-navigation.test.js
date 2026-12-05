@@ -68,7 +68,8 @@ function loadMenu() {
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
-    key: key => keys.keydown({ key }), active: () => focus, breadcrumb: element("breadcrumb"), window,
+    key: key => keys.keydown({ key }),
+    focusIn: node => { node.focus(); keys.focusin?.({ target: node }); }, active: () => focus, breadcrumb: element("breadcrumb"), window,
     viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
     restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
@@ -311,4 +312,19 @@ test("opening the compact menu from its focused button enters navigation", () =>
   view.key("Escape");
   assert.equal(view.active(), "mobileMenu");
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
+
+test("leaving the open compact menu by focus closes it without changing destination", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  view.focusIn(view.nav);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  view.focusIn(view.menu);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  view.focusIn(view.module);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.equal(view.active(), "module");
 });
