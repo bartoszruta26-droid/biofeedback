@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <numeric>
 #include <stdexcept>
+#include <limits>
 
 // ============================================================================
 // BiomechanicalParams - Implementacja
@@ -50,9 +51,29 @@ void BiomechanicalParams::reset() {
 const char* BiomechanicalParams::parameterUnit(std::size_t index) noexcept
 {
     static constexpr const char* units[ParameterCount] = {
-        "N", "N", "N", "N", "N", "N", "J", "J", "N·s", "N·s", "s", "s", "s", "—", "s", "s", "s", "s", "m/s", "Hz", "W", "W", "W", "J", "W/kg", "N/s", "N/s", "N/s", "J", "%", "N", "%", "%", "%", "—", "—", "s²", "N/s²", "bit", "—", "N", "N·s", "N²", "%", "powt./s", "m/s", "%", "%", "s", "s", "—", "—", "—", "—", "—", "—", "—", "—", "%", "—", "—", "—", "—", "—", "%"
+        "N", "N", "N", "N", "N", "N", "J", "J", "N·s", "N·s", "s", "s", "s", "—", "s", "s", "s", "s", "m/s", "Hz", "W", "W", "W", "J", "W/kg", "N/s", "N/s", "N/s", "J", "%", "N", "%", "%", "%", "—", "—", "s²", "N/s²", "bit", "—", "N", "N·s", "N²", "%", "powt./s", "m/s", "%", "%", "s", "s", "—", "N²", "—", "—", "1/s", "—", "m/(N·s)", "—", "%", "—", "—", "N/s", "—", "—", "%"
     };
     return index < ParameterCount ? units[index] : "";
+}
+
+bool BiomechanicalParams::isElasticModelDerived(std::size_t index) noexcept {
+    switch (index) {
+        case 6: case 7: case 18: case 20: case 21: case 22: case 23:
+        case 24: case 28: case 45: case 55: case 56: case 57:
+            return true;
+        default: return false;
+    }
+}
+
+const char* BiomechanicalParams::parameterDefinition(std::size_t index) noexcept {
+    switch (index) {
+        case 1: return "Średnia ważona czasem dla poprawnych sąsiednich próbek; przy braku odcinka średnia próbek.";
+        case 4: return "Średnia arytmetyczna średnich poszczególnych powtórzeń.";
+        case 40: return "Średnia średnich serii ważona liczbą powtórzeń, a nie czasem trwania.";
+        case 52: return "Ocena stabilności postawy wymaga dodatkowego czujnika; przebieg siły nie jest pomiarem postawy.";
+        case 54: return "Niewalidowany klinicznie wskaźnik heurystyczny siły i czasu; nie jest prawdopodobieństwem urazu.";
+        default: return "";
+    }
 }
 
 std::array<double, BiomechanicalParams::ParameterCount> BiomechanicalParams::values() const noexcept
@@ -262,6 +283,42 @@ double Formulas::calculateAvgWorkPerRep(double totalWork, int numReps) {
     return (numReps > 0) ? totalWork / numReps : 0.0;
 }
 
+namespace {
+std::uint32_t usableForceIntervalMs(const SensorSample& a, const SensorSample& b) noexcept {
+    if (!a.isValid || !b.isValid || !std::isfinite(a.force) || !std::isfinite(b.force))
+        return 0;
+    const std::uint32_t dt = b.timestamp - a.timestamp;
+    return dt > 0 && dt <= Formulas::MaximumIntegratedSampleGapMs ? dt : 0;
+}
+
+bool completeForceTrace(const RepetitionData& rep) noexcept {
+    const auto durationMs = rep.endTime - rep.startTime;
+    return durationMs > 0 && durationMs < 0x80000000u && rep.samples.size() >= 2 &&
+        rep.samples.front().timestamp == rep.startTime &&
+        rep.samples.back().timestamp == rep.endTime &&
+        Formulas::calculateForceIntervalCoverage(rep.samples) == 1.0;
+}
+} // namespace
+
+double Formulas::calculateForceIntervalCoverage(const std::vector<SensorSample>& samples) noexcept {
+    if (samples.size() < 2) return 0.0;
+    const auto span = samples.back().timestamp - samples.front().timestamp;
+    if (span == 0 || span >= 0x80000000u) return 0.0;
+    std::uint64_t observed = 0;
+    std::uint32_t previousEnd = 0;
+    for (std::size_t i = 1; i < samples.size(); ++i) {
+        const auto dt = usableForceIntervalMs(samples[i - 1], samples[i]);
+        if (dt == 0) continue;
+        const auto start = samples[i - 1].timestamp - samples.front().timestamp;
+        const auto end = samples[i].timestamp - samples.front().timestamp;
+        // Never double-count overlapping or ambiguous modular intervals.
+        if (start < previousEnd || start >= end || end > span) return 0.0;
+        observed += dt;
+        previousEnd = end;
+    }
+    return static_cast<double>(observed) / static_cast<double>(span);
+}
+
 double Formulas::calculateImpulse(const std::vector<SensorSample>& samples) const {
     if (samples.size() < 2) return 0.0;
 
@@ -272,17 +329,10 @@ double Formulas::calculateImpulse(const std::vector<SensorSample>& samples) cons
     for (std::size_t i = 0; i + 1 < samples.size(); ++i) {
         const auto& current = samples[i];
         const auto& next = samples[i + 1];
-        if (!current.isValid || !next.isValid ||
-            !std::isfinite(current.force) || !std::isfinite(next.force))
-            continue;
-
-        // Unsigned subtraction handles a single uint32 device-clock wrap.
-        const std::uint32_t deltaMs = next.timestamp - current.timestamp;
-        if (deltaMs == 0 || deltaMs >= 0x80000000u)
-            continue;
-
+        const auto deltaMs = usableForceIntervalMs(current, next);
+        if (deltaMs == 0) continue;
         const double dt = static_cast<double>(deltaMs) / 1000.0;
-        impulse += 0.5 * (current.force + next.force) * dt;
+        impulse += (0.5 * current.force + 0.5 * next.force) * dt;
     }
     return impulse;
 }
@@ -558,65 +608,54 @@ double Formulas::calculateISI(double secondSetPeak, double firstSetPeak) {
     return (firstSetPeak > 0) ? ((secondSetPeak - firstSetPeak) / firstSetPeak) * 100.0 : 0.0;
 }
 
+namespace {
+// Return whether there is an observed interval, even if measured TUT is zero.
+bool observedTensionSeconds(const std::vector<SensorSample>& samples,
+                            double thresholdFactor, double& seconds) noexcept {
+    seconds = 0.0;
+    if (!std::isfinite(thresholdFactor) || thresholdFactor < 0.0 || thresholdFactor > 1.0)
+        return false;
+    double peak = 0.0;
+    for (const auto& sample : samples)
+        if (sample.isValid && std::isfinite(sample.force))
+            peak = std::max(peak, sample.force);
+    if (peak <= 0.0) return false;
+    const double threshold = peak * thresholdFactor;
+    bool observed = false;
+    for (std::size_t i = 1; i < samples.size(); ++i) {
+        const auto& a = samples[i - 1];
+        const auto& b = samples[i];
+        const auto dt = usableForceIntervalMs(a, b);
+        if (dt == 0) continue;
+        observed = true;
+        if (a.force > threshold && b.force > threshold)
+            seconds += static_cast<double>(dt) / 1000.0;
+    }
+    return observed;
+}
+} // namespace
+
 double Formulas::calculateAvgTUT(const std::vector<std::vector<SensorSample>>& repSamples,
                                   double thresholdFactor) const {
-    if (repSamples.empty()) return 0.0;
-    
-    double totalTUT = 0.0;
-    std::size_t validRepetitions = 0;
-    for (const auto& reps : repSamples) {
-        if (reps.size() < 2) continue;
-
-        double maxF = 0.0;
-        for (const auto& sample : reps) {
-            if (sample.isValid && std::isfinite(sample.force))
-                maxF = std::max(maxF, sample.force);
-        }
-        if (maxF <= 0.0) continue;
-        const double threshold = maxF * thresholdFactor;
-
-        double tut = 0.0;
-        for (size_t i = 1; i < reps.size(); ++i) {
-            if (!reps[i - 1].isValid || !reps[i].isValid ||
-                reps[i - 1].force <= threshold || reps[i].force <= threshold)
-                continue;
-            const std::uint32_t deltaMs = reps[i].timestamp - reps[i - 1].timestamp;
-            if (deltaMs == 0 || deltaMs >= 0x80000000u) continue;
-            tut += static_cast<double>(deltaMs) / 1000.0;
-        }
-        totalTUT += tut;
-        ++validRepetitions;
+    double total = 0.0;
+    std::size_t observedRepetitions = 0;
+    for (const auto& samples : repSamples) {
+        double seconds = 0.0;
+        if (!observedTensionSeconds(samples, thresholdFactor, seconds)) continue;
+        total += seconds;
+        ++observedRepetitions;
     }
-
-    return validRepetitions > 0
-        ? totalTUT / static_cast<double>(validRepetitions) : 0.0;
+    return observedRepetitions != 0 ? total / observedRepetitions : 0.0;
 }
 
 double Formulas::calculateTotalTUT(const std::vector<std::vector<SensorSample>>& repSamples,
                                     double thresholdFactor) const {
-    double totalTUT = 0.0;
-    for (const auto& reps : repSamples) {
-        if (reps.empty()) continue;
-        
-        double maxF = 0.0;
-        for (const auto& sample : reps) {
-            if (sample.isValid && std::isfinite(sample.force))
-                maxF = std::max(maxF, sample.force);
-        }
-        if (maxF <= 0.0) continue;
-        const double threshold = maxF * thresholdFactor;
-
-        for (size_t i = 1; i < reps.size(); ++i) {
-            if (!reps[i - 1].isValid || !reps[i].isValid ||
-                reps[i - 1].force <= threshold || reps[i].force <= threshold)
-                continue;
-            const std::uint32_t deltaMs = reps[i].timestamp - reps[i - 1].timestamp;
-            if (deltaMs == 0 || deltaMs >= 0x80000000u) continue;
-            totalTUT += static_cast<double>(deltaMs) / 1000.0;
-        }
+    double total = 0.0;
+    for (const auto& samples : repSamples) {
+        double seconds = 0.0;
+        if (observedTensionSeconds(samples, thresholdFactor, seconds)) total += seconds;
     }
-    
-    return totalTUT;
+    return total;
 }
 
 // ==================== Kategoria 6: Parametry Zaawansowane ====================
@@ -631,17 +670,30 @@ double Formulas::calculateNML(double maxRFD, double forceStdDev, double setTime,
 }
 
 double Formulas::calculatePSE(const std::vector<SensorSample>& samples) const {
-    if (samples.size() < 2) return 0.0;
-    
+    // A centered derivative needs three valid observations. Endpoints and
+    // invalid triples are missing data, not measurements of zero slope.
     std::vector<double> derivatives;
-    for (size_t i = 1; i < samples.size(); ++i) {
-        derivatives.push_back(std::abs(calculateDerivative(samples, i)));
+    for (std::size_t i = 1; i + 1 < samples.size(); ++i) {
+        const auto& a = samples[i - 1];
+        const auto& b = samples[i];
+        const auto& c = samples[i + 1];
+        if (!a.isValid || !b.isValid || !c.isValid ||
+            !std::isfinite(a.force) || !std::isfinite(b.force) || !std::isfinite(c.force))
+            continue;
+        const std::uint32_t left = b.timestamp - a.timestamp;
+        const std::uint32_t right = c.timestamp - b.timestamp;
+        if (left == 0 || right == 0 ||
+            static_cast<std::uint64_t>(left) + right >= 0x80000000u)
+            continue;
+        const double derivative = std::abs(calculateDerivative(samples, i));
+        if (std::isfinite(derivative)) derivatives.push_back(derivative);
     }
-    
-    double meanDeriv = calculateMeanForce(derivatives);
-    double stdDevDeriv = calculateStdDev(derivatives);
-    
-    return (meanDeriv > 0) ? 1.0 / (1.0 + (stdDevDeriv / meanDeriv)) : 0.0;
+    // A variance estimate needs at least two observed derivatives.
+    if (derivatives.size() < 2) return 0.0;
+    const double mean = calculateMeanForce(derivatives);
+    const double sd = calculateStdDev(derivatives);
+    if (!std::isfinite(mean) || mean <= 0.0 || !std::isfinite(sd)) return 0.0;
+    return 1.0 / (1.0 + sd / mean);
 }
 
 // ==================== Kategoria 6: Parametry Zaawansowane (54-60) ====================
@@ -684,26 +736,23 @@ double Formulas::calculateFRI(double peakForce, double maxSensorForce) {
 double Formulas::calculateCTS(double grandMeanForce, double refForce, double cvForce,
                               double mci, double interSetFatigue,
                               double w1, double w2, double w3, double w4) {
-    if (refForce <= 0) return 0.0;
-    
-    // Normalizacja składników do [0, 1]
-    double forceComponent = grandMeanForce / refForce;
-    if (forceComponent > 1.0) forceComponent = 1.0;
-    
-    double consistencyComponent = 1.0 - (cvForce / 100.0);
-    if (consistencyComponent < 0) consistencyComponent = 0;
-    if (consistencyComponent > 1.0) consistencyComponent = 1.0;
-    
-    double mciComponent = mci;
-    if (mciComponent < 0) mciComponent = 0;
-    if (mciComponent > 1.0) mciComponent = 1.0;
-    
-    double fatigueComponent = 1.0 - (interSetFatigue / 100.0);
-    if (fatigueComponent < 0) fatigueComponent = 0;
-    if (fatigueComponent > 1.0) fatigueComponent = 1.0;
-    
-    return w1 * forceComponent + w2 * consistencyComponent + 
-           w3 * mciComponent + w4 * fatigueComponent;
+    // All four weights must be finite, nonnegative and normalized.
+    // The legacy scalar API returns zero for invalid input; callers requiring
+    // clinical availability must validate their context independently.
+    if (!std::isfinite(grandMeanForce) || !std::isfinite(refForce) || refForce <= 0.0 ||
+        !std::isfinite(cvForce) || !std::isfinite(mci) || !std::isfinite(interSetFatigue))
+        return 0.0;
+    for (double weight : {w1, w2, w3, w4})
+        if (!std::isfinite(weight) || weight < 0.0 || weight > 1.0) return 0.0;
+    const double weightSum = w1 + w2 + w3 + w4;
+    if (std::abs(weightSum - 1.0) > 1e-12) return 0.0;
+
+    const double forceComponent = std::clamp(grandMeanForce / refForce, 0.0, 1.0);
+    const double consistencyComponent = std::clamp(1.0 - cvForce / 100.0, 0.0, 1.0);
+    const double mciComponent = std::clamp(mci, 0.0, 1.0);
+    const double fatigueComponent = std::clamp(1.0 - interSetFatigue / 100.0, 0.0, 1.0);
+    return std::clamp(w1 * forceComponent + w2 * consistencyComponent +
+                      w3 * mciComponent + w4 * fatigueComponent, 0.0, 1.0);
 }
 
 // ==================== Kategoria 7: Parametry Dodatkowe (61-65) ====================
@@ -762,11 +811,46 @@ double Formulas::calculateLPT(double currentCTS, double previousCTS) {
     return ((currentCTS - previousCTS) / previousCTS) * 100.0;
 }
 
+namespace {
+// Redundant metadata must agree with the trace, within numeric round-trip
+// tolerance. An equal-height plateau may have several legitimate peak times.
+bool repetitionMetadataMatchesTrace(const RepetitionData& rep) {
+    const auto duration = rep.endTime - rep.startTime;
+    if (duration == 0 || duration >= 0x80000000u ||
+        rep.peakTime - rep.startTime > duration ||
+        !std::isfinite(rep.startForce) || !std::isfinite(rep.peakForce) ||
+        !std::isfinite(rep.endForce))
+        return false;
+    const auto equalForce = [](double a, double b) {
+        return std::abs(a - b) <= 1e-9 * std::max({1.0, std::abs(a), std::abs(b)});
+    };
+    bool startMatches = false, peakMatches = false, endMatches = false;
+    double maximum = -std::numeric_limits<double>::infinity();
+    for (const auto& sample : rep.samples) {
+        if (!sample.isValid || !std::isfinite(sample.force)) continue;
+        if (sample.timestamp - rep.startTime > duration) return false;
+        maximum = std::max(maximum, sample.force);
+        if (sample.timestamp == rep.startTime)
+            startMatches = equalForce(sample.force, rep.startForce);
+        if (sample.timestamp == rep.peakTime)
+            peakMatches = equalForce(sample.force, rep.peakForce);
+        if (sample.timestamp == rep.endTime)
+            endMatches = equalForce(sample.force, rep.endForce);
+    }
+    return startMatches && peakMatches && endMatches &&
+           std::isfinite(maximum) && equalForce(maximum, rep.peakForce);
+}
+} // namespace
+
 BiomechanicalParams Formulas::calculateRepParams(const RepetitionData& rep) {
     BiomechanicalParams params;
     
     std::vector<double> forces = extractForces(rep.samples);
     if (forces.size() < 3) return params;
+    if (!repetitionMetadataMatchesTrace(rep)) {
+        params.availability.fill(ParameterAvailability::InvalidInput);
+        return params;
+    }
     bool hasPreviousTimestamp = false;
     std::uint32_t previousTimestamp = 0;
     for (const auto& sample : rep.samples) {
@@ -848,7 +932,7 @@ BiomechanicalParams Formulas::calculateRepParams(const RepetitionData& rep) {
     // require calibrated mechanics or additional context remain unavailable.
     for (std::size_t index : {0u, 1u, 2u, 3u, 10u, 11u, 12u, 37u, 38u})
         params.setAvailability(index, ParameterAvailability::Available);
-    if (validDurationSeconds > 0.0 && std::isfinite(params.I_impulse))
+    if (completeForceTrace(rep) && std::isfinite(params.I_impulse))
         params.setAvailability(8, ParameterAvailability::Available);
     if (params.T_ecc > 0.0 && std::isfinite(params.R_CE) && std::isfinite(params.PSI)) {
         params.setAvailability(13, ParameterAvailability::Available);
@@ -875,7 +959,18 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
         params.availability.fill(ParameterAvailability::InvalidInput);
         return params;
     }
+    // Validate every repetition in the same bounded modular time domain.
+    // The vector order is the acquisition order; touching boundaries are valid.
+    std::uint32_t previousRepEndOffset = 0;
     for (const auto& rep : series.reps) {
+        const std::uint32_t startOffset = rep.startTime - series.startTime;
+        const std::uint32_t endOffset = rep.endTime - series.startTime;
+        if (startOffset < previousRepEndOffset || startOffset >= endOffset ||
+            endOffset > setDurationMs) {
+            params.availability.fill(ParameterAvailability::InvalidInput);
+            return params;
+        }
+        previousRepEndOffset = endOffset;
         const std::uint32_t durationMs = rep.endTime - rep.startTime;
         const std::uint32_t concentricMs = rep.peakTime - rep.startTime;
         const std::uint32_t eccentricMs = rep.endTime - rep.peakTime;
@@ -900,7 +995,8 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
             hasPreviousTimestamp = true;
         }
         if (validSamples < 3 || durationMs == 0 || durationMs >= 0x80000000u ||
-            concentricMs > durationMs || eccentricMs > durationMs || !timestampsValid) {
+            concentricMs > durationMs || eccentricMs > durationMs || !timestampsValid ||
+            !repetitionMetadataMatchesTrace(rep)) {
             params.availability.fill(ParameterAvailability::InvalidInput);
             return params;
         }
@@ -1118,8 +1214,12 @@ BiomechanicalParams Formulas::calculateAllParams(const SeriesData& series) {
     // Explicitly mark only metrics backed by this set's inputs. A value left
     // at its reset value is not evidence that the measured quantity was zero.
     for (std::size_t index : {4u, 5u, 11u, 12u, 15u, 17u, 19u,
-                              30u, 32u, 34u, 36u, 37u, 38u, 48u, 49u})
+                              30u, 32u, 34u, 36u, 37u, 38u})
         params.setAvailability(index, ParameterAvailability::Available);
+    if (allImpulsesAvailable && std::isfinite(params.TUT_avg) && std::isfinite(params.TUT_total)) {
+        params.setAvailability(48, ParameterAvailability::Available);
+        params.setAvailability(49, ParameterAvailability::Available);
+    }
     if (allImpulsesAvailable && std::isfinite(params.I_set_avg)) {
         params.setAvailability(8, ParameterAvailability::Available);
         params.setAvailability(9, ParameterAvailability::Available);
@@ -1228,6 +1328,17 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
 
     for (std::size_t setIndex = 0; setIndex < ordered.size(); ++setIndex) {
         const SeriesData& set = *ordered[setIndex];
+        const std::uint32_t startOffset = set.startTime - firstStart;
+        const std::uint32_t endOffset = set.endTime - firstStart;
+        // A session must occupy one unambiguous half-range of the device
+        // clock. Distinct series IDs and non-overlap are prerequisites for density.
+        if (startOffset >= endOffset || endOffset >= 0x80000000u ||
+            (setIndex > 0 &&
+             (set.seriesNumber == ordered[setIndex - 1]->seriesNumber ||
+              startOffset < previousEnd - firstStart))) {
+            result.availability.fill(ParameterAvailability::InvalidInput);
+            return result;
+        }
         const BiomechanicalParams setParams = calculateAllParams(set);
         for (std::size_t metric = 0; metric < BiomechanicalParams::ParameterCount; ++metric) {
             if (setParams.availabilityAt(metric) == ParameterAvailability::InvalidInput) {
@@ -1324,9 +1435,20 @@ BiomechanicalParams Formulas::calculateSessionParams(const std::vector<SeriesDat
             [](const BiomechanicalParams& p) {
                 return p.availabilityAt(22) == ParameterAvailability::Available;
             });
-        if (allPowerAvailable && result.FI_inter > 0.0) {
-            result.TAI = calculateTAI(setPowers[2], setPowers[0], result.FI_inter);
-            result.setAvailability(55, ParameterAvailability::Available);
+        // TAI uses the first and third series in both its numerator and
+        // fatigue term. FI_inter remains the first-to-last session metric.
+        const double firstPeak = setResults.front().F_set_peak;
+        const double thirdPeak = setResults[2].F_set_peak;
+        const double firstToThirdFatigue =
+            firstPeak > 0.0 ? calculateFatigueIndex(firstPeak, thirdPeak) : 0.0;
+        if (allPowerAvailable && setPowers[0] > 0.0 &&
+            std::isfinite(setPowers[0]) && std::isfinite(setPowers[2]) &&
+            std::isfinite(firstToThirdFatigue) && firstToThirdFatigue > 0.0) {
+            const double adaptation = calculateTAI(setPowers[2], setPowers[0], firstToThirdFatigue);
+            if (std::isfinite(adaptation)) {
+                result.TAI = adaptation;
+                result.setAvailability(55, ParameterAvailability::Available);
+            }
         } else if (!allPowerAvailable) {
             result.setAvailability(55, ParameterAvailability::RequiresCalibration);
         }

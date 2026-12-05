@@ -22,6 +22,7 @@
 #include <QSpinBox>
 #include <QTextEdit>
 #include <memory>
+#include <cstdint>
 #include <deque>
 #include <mutex>
 #include <vector>
@@ -49,7 +50,7 @@ public:
     void setCurrentSeries(int current, int total);
     void setCurrentRep(int current, int total);
     void setTargetForce(double force);
-    void setCurrentForce(double force);
+    void setCurrentForce(double force, std::uint64_t ingressNs);
     void clearForceHistory();
     void setSessionTime(int seconds);
     
@@ -66,7 +67,10 @@ private:
     double m_targetForce;
     double m_currentForce;
     bool m_forceAvailable{false};
-    std::deque<double> m_forceHistory;
+    struct ForceTracePoint { double force; std::uint64_t ingressNs; };
+    std::deque<ForceTracePoint> m_forceHistory;
+    static double traceTimeFraction(std::uint64_t pointNs, std::uint64_t latestNs) noexcept;
+    friend class TrainingTabProcessRestartRegression;
     int m_sessionTime;
     
     static QColor getForceColorStatic(double current, double target);
@@ -273,6 +277,7 @@ private:
     void scheduleLiveUiRefresh();
     void refreshLiveUi();
     void invalidateLiveForce();
+    void pauseGameOnSignalLoss();
     void expireLiveForceIfStale();
     void setupUI();
     void updateDisplay();
@@ -375,15 +380,21 @@ private:
     std::vector<biofeedback::training::RepetitionRecord> m_currentSeriesRepetitions;
 
     double m_currentForce;
+    double m_currentSignedForceN{0.0};
     double m_peakForceInRep;
     
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;
     std::shared_ptr<biofeedback::measurement::MeasurementEngine> m_measurementEngine;
     biofeedback::measurement::MeasurementEngine::CallbackToken m_measurementCallbackToken = 0;
-    std::mutex m_measurementQueueMutex;
+    mutable std::mutex m_measurementQueueMutex;
     std::deque<biofeedback::measurement::MeasurementSample> m_measurementQueue;
     bool m_measurementDrainScheduled{false};
     std::size_t m_droppedMeasurementSamples{0};
+    // GUI-owned session aggregate. The worker mailbox counter is drained separately.
+    std::uint64_t m_sessionDroppedMeasurementSamples{0};
+    bool m_sessionQueueLossKnown{true};
+    void recordTrainingQueueLoss(std::size_t count) noexcept;
+    std::uint64_t trainingQueueLossCount() const;
     QTimer* m_liveUiTimer{nullptr};
     QTimer* m_forceExpiryTimer{nullptr};
     std::uint64_t m_lastForceSampleNs{0};

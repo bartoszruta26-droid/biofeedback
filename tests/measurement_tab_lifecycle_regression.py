@@ -112,7 +112,10 @@ for required in (
     "std::thread(&SampleJournalWriter::run, this)",
     "m_queue.size() >= m_capacity",
     "m_queue.push_back(std::move(pending))",
-    "pending.jsonObject = record",
+    "pending.jsonObject = boundedRecord.toObject()",
+    "m_pendingBytes += charge",
+    "m_pendingBytes -= record.byteCharge",
+    "boundedCopy(QJsonValue(record)",
     "pending.isJsonObject = true",
     "m_changed.wait(lock",
     "file.write(line)",
@@ -166,7 +169,7 @@ for required in (
     "m_gameSensorInputAvailable = true",
     "const bool queued = QMetaObject::invokeMethod",
     "m_gameInputDrainScheduled = false",
-    "forwardSensorToGame(latestValue)",
+    "forwardSensorToGame(latestValue, latestArrivalNs, latestValid)",
 ):
     if required not in game_source:
         raise SystemExit(f"Missing low-latency game input invariant: {required}")
@@ -213,7 +216,7 @@ for required in (
     "Opóźnienie ingest→GUI treningu [ms]: p50=%1, p95=%2, p99=%3",
     "void TrainingTab::scheduleLiveUiRefresh()",
     "void TrainingTab::refreshLiveUi()",
-    "m_progressWidget->setCurrentForce(force)",
+    "m_progressWidget->setCurrentForce(force, m_lastForceSampleNs)",
     "m_lblCurrentForce->setText(QString(\"%1 N\").arg(force, 0, 'f', 2));",
     "m_currentGame->handleSensorInput(gameInput)",
 ):
@@ -366,17 +369,26 @@ if "path.lineTo(point);" not in source or "appendAt(time, interpolate(segment, t
     raise SystemExit("Measurement trace must render the interpolated 120 Hz points")
 if "m_forcePlot->addSample(forceValue, currentTime)" not in source:
     raise SystemExit("Measurement plot must receive every acquired sample")
-if "m_progressWidget->setCurrentForce(force);" not in training_source:
+if "m_progressWidget->setCurrentForce(force, m_lastForceSampleNs);" not in training_source:
     raise SystemExit("Training live force trace must receive the latest acquired sample")
 training_header = Path("include/tab/TrainingTab.hpp").read_text(encoding="utf-8")
-if "std::deque<double> m_forceHistory" not in training_header or "MaximumTraceSamples = 600" not in training_source:
-    raise SystemExit("Training live trace must retain a bounded six-second sample window")
+if "std::deque<ForceTracePoint> m_forceHistory" not in training_header or "MaximumTraceSamples = 600" not in training_source:
+    raise SystemExit("Training live trace must retain a bounded timestamped 7.5-second window")
 if "QPainterPath trace;" not in training_source or "Qt::RoundJoin" not in training_source:
     raise SystemExit("Training live trace must use antialiased rounded vector rendering")
 if "trace.cubicTo(control1, control2, p2);" not in training_source:
     raise SystemExit("Training live trace must use shape-preserving cubic interpolation")
 if "LiveUiIntervalMs" in training_source:
     raise SystemExit("Training must not drop real sensor samples using a host-clock UI throttle")
+
+# BF-079: one timer tick may persist at most one checkpoint.
+tick_start = training_source.index("void TrainingTab::onTimerTick()")
+tick_end = training_source.index("void TrainingTab::updateSessionClocks()", tick_start)
+tick = training_source[tick_start:tick_end]
+if tick.count("saveExecutionCheckpoint()") != 1:
+    raise SystemExit("BF-079: periodic training tick contains duplicate checkpoint writes")
+if "m_sessionTime % 5 == 0" not in tick or "!m_stateMachine.paused()" not in tick:
+    raise SystemExit("Active and paused periodic checkpoint policies must both remain represented")
 
 print("Measurement, training and game realtime dispatch regression passed")
 
@@ -437,3 +449,16 @@ if "minimumDurationMs{120}" not in detector_header or "maximumSampleGapMs{100}" 
     raise SystemExit("Repetition detector defaults must be tuned for the 80 SPS stream")
 if "fastRepetitions.size() == 3" not in detector_test:
     raise SystemExit("Repetition detector must be regression-tested with three 80 SPS tubing cycles")
+
+# BF-080: time coordinates come from the acquisition ingress clock, not the
+# index of coalesced GUI samples. Preserve the existing bounded trace.
+assert "m_progressWidget->setCurrentForce(force, m_lastForceSampleNs);" in training_source
+assert "std::deque<ForceTracePoint> m_forceHistory" in training_header
+assert "TraceWindowNs" in training_source
+assert "traceTimeFraction" in training_source
+assert "static_cast<double>(index) / denominator" not in training_source
+# BF-081: magnitude is explicit; polarity itself is a hardware contract.
+assert "Moduł siły" in training_source
+assert "Siła ze znakiem" in training_source
+assert 'state.insert("force_quantity", QStringLiteral("force_magnitude_n"));' in training_source
+assert 'QStringLiteral("force_magnitude_n")' in training_source

@@ -40,7 +40,13 @@ assert "*end_ptr == '\\t'" in firmware, "calibration parser must use a single es
 assert "*end_ptr == '\\0'" in firmware, "calibration parser must use a single escaped NUL terminator"
 
 assert "hasCalibratedValue" in header
-assert "samples.front().hasCalibratedValue = calibrationConfirmed;" in serial
+# BF-064/065: the production PTY regression exercises exact field parsing
+# and multi-frame correlation; keep a structural guard against front() assignment.
+assert "matched->hasCalibratedValue = calibrationConfirmed;" in serial
+assert "sample.timestamp == fallback.timestamp && sample.value == fallback.value" in serial
+assert "samples.front().hasCalibratedValue = calibrationConfirmed;" not in serial
+assert "parsedTs.ptr == token.data() + token.size()" in serial
+assert "parsedRaw.ptr == rawToken.data() + rawToken.size()" in serial
 assert "protocol::Crc8InitialValue" in parser
 assert "protocol::Crc8Polynomial" in parser
 assert "protocol::MeasurementPayloadSize" in parser

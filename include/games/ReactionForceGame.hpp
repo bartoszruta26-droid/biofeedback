@@ -28,12 +28,13 @@ public:
     int combo() const { return m_combo; }
     int bestCombo() const { return m_bestCombo; }
     int perfectHits() const { return m_perfectHits; }
+    // Game simulation timing; not a validated psychomotor measurement.
     double lastReactionMs() const { return m_lastReactionMs; }
     double targetForcePercent() const;
     double targetLowerPercent() const;
     double targetUpperPercent() const;
     double currentForcePercent() const { return m_lastForce; }
-    double inputAgeSeconds() const { return m_inputAge; }
+    double inputAgeSeconds() const { return m_inputClock.isValid() ? m_inputClock.nsecsElapsed()/1.0e9 : kSignalTimeout + 1.0; }
     bool hasFreshSignal() const;
     bool awaitingNeutral() const { return m_awaitingNeutral; }
     bool stimulusActive() const { return m_phase == Go; }
@@ -89,6 +90,8 @@ private:
     int m_personalBestCombo;
     double m_personalBestReactionMs;
     double m_inputAge;
+    QElapsedTimer m_inputClock;
+    void invalidateInput();
     double m_phaseTime;
     double m_pulseElapsed;
     double m_reactionAtOnset;

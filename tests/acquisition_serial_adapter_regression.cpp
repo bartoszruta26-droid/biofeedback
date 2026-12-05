@@ -4,6 +4,8 @@
 #include "sensor/AcquisitionSerialDeviceAdapter.hpp"
 
 #include <cassert>
+#include <cmath>
+#include <iostream>
 #include <memory>
 
 int main() {
@@ -47,10 +49,38 @@ int main() {
     assert(output.source == "hx711");
     assert(measurements->history().size() == 1);
 
+    // BF-035: the server adapter shares the same grams-to-SI contract.
+    const auto verifyUnit = [&](const std::string& requested, const std::string& canonical,
+                                double expected, bool calibrated) {
+        sensor::AcquisitionSerialDeviceAdapter configured(
+            acquisition, "nano-hx711-1", config, "hx711-unit-test", requested);
+        data.hasCalibratedValue = calibrated;
+        data.calibratedValue = 1000.0;
+        biofeedback::measurement::MeasurementSample converted;
+        return configured.processSample(data, converted) && converted.isValid() &&
+            converted.unit == canonical && converted.rawValue == 4567 &&
+            std::abs(converted.value - expected) < 1e-9;
+    };
+    bool unitsOk = verifyUnit("g", "kg", 1.0, true) &&
+        verifyUnit("kg", "kg", 1.0, true) &&
+        verifyUnit("N", "N", 9.80665, true) &&
+        verifyUnit("raw", "count", 4567.0, false);
+    sensor::AcquisitionSerialDeviceAdapter incompatible(
+        acquisition, "nano-hx711-1", config, "hx711-unit-test", "m");
+    data.hasCalibratedValue = true;
+    const auto beforeIncompatible = measurements->history().size();
+    unitsOk = unitsOk && !incompatible.processSample(data, output) &&
+        measurements->history().size() == beforeIncompatible;
+    if (!unitsOk) {
+        std::cerr << "BF-035: HX711 server unit conversion or dimension validation failed\n";
+        return 1;
+    }
+    const auto beforeStop = measurements->history().size();
+
     // Closing the session closes the ingest gate.
     assert(acquisition->stopSession("session-2", error));
     assert(!adapter->processSample(data, output));
-    assert(measurements->history().size() == 1);
+    assert(measurements->history().size() == beforeStop);
 
     adapter->disconnect();
     return 0;

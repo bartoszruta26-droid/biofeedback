@@ -24,7 +24,9 @@ namespace tab {
  */
 class SampleJournalWriter {
 public:
-    explicit SampleJournalWriter(std::size_t capacity = 8192);
+    explicit SampleJournalWriter(std::size_t capacity = 8192,
+                                 std::size_t recordByteLimit = 64 * 1024,
+                                 std::size_t pendingByteLimit = 16 * 1024 * 1024);
     ~SampleJournalWriter();
 
     SampleJournalWriter(const SampleJournalWriter&) = delete;
@@ -35,7 +37,7 @@ public:
               QString* error = nullptr);
     // Non-blocking bounded enqueue. false means the journal is no longer accepting.
     bool append(const QByteArray& line);
-    // Enqueues an implicitly-shared JSON object; compact serialization runs on the writer thread.
+    // Enqueues a bounded independent JSON copy; compact serialization runs on the writer thread.
     bool appendJson(const QJsonObject& record);
     // Durable variant for callers that require an fsync acknowledgement.
     bool appendJsonDurably(const QJsonObject& record);
@@ -53,9 +55,11 @@ private:
         bool durable{false};
         QJsonObject jsonObject;
         bool isJsonObject{false};
+        std::size_t byteCharge{0};
     };
     bool enqueue(const QByteArray& line, bool durable);
     bool enqueueJson(const QJsonObject& record, bool durable);
+    bool rejectBudgetLocked();
     void run();
     static bool writeDurably(QFile& file, const QByteArray& bytes,
                              QString& error);
@@ -63,6 +67,10 @@ private:
     static bool syncParentDirectory(const QString& path, QString& error);
 
     const std::size_t m_capacity;
+    const std::size_t m_recordByteLimit;
+    const std::size_t m_pendingByteLimit;
+    // Includes the record currently being written, not just queued records.
+    std::size_t m_pendingBytes{0};
     mutable std::mutex m_mutex;
     std::condition_variable m_changed;
     std::condition_variable m_openCompleted;

@@ -50,6 +50,7 @@ constexpr int MaximumPlanExercises = 256;
 constexpr double MaximumRestMs = MaximumRestSeconds * 1000.0;
 // Software display freshness policy, not a clinically validated limit.
 constexpr std::uint64_t MaximumLiveForceAgeNs = 250000000ULL;
+constexpr std::uint64_t TraceWindowNs = 7500000000ULL;
 std::uint64_t monotonicNowNs() {
     return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -136,15 +137,26 @@ void TrainingProgressWidget::setTargetForce(double force)
     update();
 }
 
-void TrainingProgressWidget::setCurrentForce(double force)
+double TrainingProgressWidget::traceTimeFraction(std::uint64_t pointNs, std::uint64_t latestNs) noexcept
 {
-    if (!std::isfinite(force))
-        return;
+    if (pointNs >= latestNs) return 1.0;
+    return std::max(0.0, 1.0 - static_cast<double>(latestNs - pointNs) /
+                                      static_cast<double>(TraceWindowNs));
+}
+
+void TrainingProgressWidget::setCurrentForce(double force, std::uint64_t ingressNs)
+{
+    if (!std::isfinite(force) || force < 0.0 || ingressNs == 0) return;
+    if (!m_forceHistory.empty() && ingressNs < m_forceHistory.back().ingressNs) return;
     m_currentForce = force;
     m_forceAvailable = true;
-    constexpr std::size_t MaximumTraceSamples = 600; // 7.5 s at 80 SPS
-    m_forceHistory.push_back(force);
-    while (m_forceHistory.size() > MaximumTraceSamples)
+    constexpr std::size_t MaximumTraceSamples = 600;
+    if (!m_forceHistory.empty() && ingressNs == m_forceHistory.back().ingressNs)
+        m_forceHistory.back().force = force;
+    else
+        m_forceHistory.push_back({force, ingressNs});
+    while (m_forceHistory.size() > MaximumTraceSamples ||
+           ingressNs - m_forceHistory.front().ingressNs > TraceWindowNs)
         m_forceHistory.pop_front();
     update();
 }
@@ -203,16 +215,16 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
     painter.drawText(repRect, Qt::AlignTop | Qt::AlignHCenter,
                     progressLabel(QStringLiteral("Powtórzenie"), m_currentRep, m_totalReps));
     
-    // Live force trace: bounded six-second window, updated on every sensor
-    // sample and painted at the display cadence with sub-pixel coordinates.
+    // Live force magnitude trace: bounded 7.5-second monotonic ingress window.
+    // Coalesced GUI observations retain their actual host arrival times.
     const int barHeight = 20;
     const int barY = height() - barHeight - margin;
     const int barWidth = width() - 2 * margin;
     const QRectF traceRect(margin, 42, barWidth, qMax(8, barY - 50));
     if (m_forceHistory.size() >= 2 && traceRect.width() > 1.0 && traceRect.height() > 1.0) {
         double scaleMax = qMax(1.0, m_targetForce * 1.2);
-        for (double value : m_forceHistory)
-            scaleMax = qMax(scaleMax, value * 1.05);
+        for (const auto& point : m_forceHistory)
+            scaleMax = qMax(scaleMax, point.force * 1.05);
 
         painter.save();
         painter.setClipRect(traceRect);
@@ -224,12 +236,12 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
 
         QVector<QPointF> tracePoints;
         tracePoints.reserve(static_cast<int>(m_forceHistory.size()));
-        const double denominator = static_cast<double>(m_forceHistory.size() - 1);
-        for (std::size_t index = 0; index < m_forceHistory.size(); ++index) {
+        const auto latestNs = m_forceHistory.back().ingressNs;
+        for (const auto& point : m_forceHistory) {
             const qreal x = traceRect.left() +
-                traceRect.width() * static_cast<double>(index) / denominator;
+                traceRect.width() * traceTimeFraction(point.ingressNs, latestNs);
             const qreal y = traceRect.bottom() -
-                qBound(0.0, m_forceHistory[index] / scaleMax, 1.0) * traceRect.height();
+                qBound(0.0, point.force / scaleMax, 1.0) * traceRect.height();
             tracePoints.append(QPointF(x, y));
         }
 
@@ -238,6 +250,13 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
         for (int index = 0; index + 1 < tracePoints.size(); ++index) {
             const QPointF& p1 = tracePoints[index];
             const QPointF& p2 = tracePoints[index + 1];
+            // Do not interpolate across an interval already beyond the live
+            // signal freshness bound. Leave a visible gap instead.
+            if (m_forceHistory[index + 1].ingressNs - m_forceHistory[index].ingressNs
+                >= MaximumLiveForceAgeNs) {
+                trace.moveTo(p2);
+                continue;
+            }
             const QPointF& p0 = tracePoints[qMax(0, index - 1)];
             const QPointF& p3 = tracePoints[qMin(index + 2, tracePoints.size() - 1)];
             const qreal lowY = qMin(p1.y(), p2.y());
@@ -246,6 +265,8 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
             QPointF control2 = p2 - (p3 - p1) / 6.0;
             control1.setY(qBound(lowY, control1.y(), highY));
             control2.setY(qBound(lowY, control2.y(), highY));
+            control1.setX(qBound(p1.x(), control1.x(), p2.x()));
+            control2.setX(qBound(control1.x(), control2.x(), p2.x()));
             trace.cubicTo(control1, control2, p2);
         }
         painter.setBrush(Qt::NoBrush);
@@ -253,6 +274,12 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
                             Qt::RoundCap, Qt::RoundJoin));
         painter.drawPath(trace);
         painter.restore();
+        painter.setPen(QColor(160, 175, 190));
+        painter.setFont(QFont("Arial", 8));
+        painter.drawText(traceRect.adjusted(3, 0, -3, -2),
+                         Qt::AlignBottom | Qt::AlignLeft, tr("−7,5 s"));
+        painter.drawText(traceRect.adjusted(3, 0, -3, -2),
+                         Qt::AlignBottom | Qt::AlignRight, tr("0 s (odbiór)"));
     }
 
     // Pasek siły
@@ -641,6 +668,7 @@ void TrainingTab::setupUI()
     forceLayout->addWidget(new QLabel("Aktualna siła:", this));
     
     m_lblCurrentForce = new QLabel(QStringLiteral("—"), this);
+    m_lblCurrentForce->setToolTip(tr("Moduł siły [N]. Siła ze znakiem zależy od kalibracji i polaryzacji czujnika."));
     m_lblCurrentForce->setFont(QFont("Arial", 8, QFont::Bold));
     forceLayout->addWidget(m_lblCurrentForce);
     
@@ -826,6 +854,13 @@ void TrainingTab::startTraining()
         return;
     }
     if (!m_stateMachine.start()) return;
+    {
+        std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        m_measurementQueue.clear();
+        m_droppedMeasurementSamples = 0;
+    }
+    m_sessionDroppedMeasurementSamples = 0;
+    m_sessionQueueLossKnown = true;
     m_sessionTime = 0;
     m_restTimeRemaining = 0;
     m_restDurationMs = 0;
@@ -876,6 +911,14 @@ void TrainingTab::stopTraining(bool completed)
     if (!m_stateMachine.running()) return;
 
     updateSessionClocks();
+    // Finalize already observed overflow loss even if the GUI drain event has
+    // not run yet. Intentionally discarded post-stop samples are not overflow.
+    {
+        std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        recordTrainingQueueLoss(m_droppedMeasurementSamples);
+        m_droppedMeasurementSamples = 0;
+        m_measurementQueue.clear();
+    }
     if (completed) m_stateMachine.complete();
     else m_stateMachine.interrupt();
     m_timer->stop();
@@ -889,6 +932,7 @@ void TrainingTab::stopTraining(bool completed)
     refreshAnalytics();
     if (m_analyticsWidget) {
         m_analyticsWidget->setSessionCompleted(completed);
+        m_analyticsWidget->setExecutionState(buildExecutionCheckpoint());
         if (!m_analyticsWidget->saveSessionAutomatically())
             addDebugMessage("Nie udało się automatycznie zapisać sesji treningowej; sesja pozostaje do ponownego zapisu.", "ERROR");
     }
@@ -1013,6 +1057,7 @@ void TrainingTab::setMeasurementEngine(
     }
     {
         std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        if (m_stateMachine.running()) recordTrainingQueueLoss(m_droppedMeasurementSamples);
         m_measurementQueue.clear();
         m_droppedMeasurementSamples = 0;
     }
@@ -1208,12 +1253,14 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         for (const biofeedback::training::SeriesSummary& summary : stats.series) {
             series.append(QJsonObject{
                 {QStringLiteral("repetition_count"), static_cast<qint64>(summary.repetitionCount)},
+                {QStringLiteral("excluded_repetition_count"), static_cast<double>(summary.excludedRepetitionCount)},
                 {QStringLiteral("average_peak_force_n"), summary.averagePeakForceN},
                 {QStringLiteral("maximum_peak_force_n"), summary.maximumPeakForceN},
                 {QStringLiteral("average_duration_ms"), summary.averageDurationMs},
                 {QStringLiteral("average_time_to_peak_ms"), summary.averageTimeToPeakMs},
                 {QStringLiteral("peak_force_cv_percent"), summary.peakForceCoefficientOfVariationPercent},
-                {QStringLiteral("target_achievement_percent"), summary.targetAchievementPercent}
+                {QStringLiteral("target_achievement_percent"), summary.targetAchievementPercent},
+                {QStringLiteral("target_metric"), QStringLiteral("peak_at_or_above_target")}
             });
         }
 
@@ -1258,6 +1305,10 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         {QStringLiteral("plan"), plan},
         {QStringLiteral("exercise_results"), exerciseResults},
         {QStringLiteral("game_results"), gameRecords},
+        {QStringLiteral("training_queue_dropped_samples"),
+            QString::number(static_cast<qulonglong>(trainingQueueLossCount()))},
+        {QStringLiteral("training_queue_loss_known"), m_sessionQueueLossKnown},
+        {QStringLiteral("force_quantity"), QStringLiteral("force_magnitude_n")},
         {QStringLiteral("source_client"), QStringLiteral("desktop")}
     };
 }
@@ -1276,9 +1327,11 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
 
     QTextStream out(&file);
-    out << "Ćwiczenie,Seria,Powtórzenie,Czas_trwania_ms,Czas_do_szczytu_ms,"
+    out.setCodec("UTF-8");
+    out << QStringLiteral("Ćwiczenie,Seria,Powtórzenie,Czas_trwania_ms,Czas_do_szczytu_ms,"
            "Siła_średnia_N,Siła_szczytowa_N,Próbki,Cel_osiągnięty,"
-           "Średni_szczyt_serii_N,Maks_szczyt_serii_N,Cel_serii_pct,CV_serii_pct,Punkty_gry\n";
+           "Średni_szczyt_serii_N,Maks_szczyt_serii_N,Cel_serii_pct,CV_serii_pct,Punkty_gry,"
+           "Interpretacja_celu,Wykluczone_serii,Rekord_prawidłowy\n");
 
     for (int exerciseIndex = 0; exerciseIndex < m_exerciseStats.size(); ++exerciseIndex) {
         const auto& stats = m_exerciseStats[exerciseIndex];
@@ -1288,7 +1341,10 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
         escapedName.replace("\"", "\"\"");
         for (const auto& item : stats.repetitions) {
             const auto& rep = item.measurement;
-            const bool targetReached = targetForce > 0.0 && rep.peakForceN >= targetForce;
+            const bool recordValid = biofeedback::training::isValidRepetitionRecord(rep);
+            const bool targetDefined = std::isfinite(targetForce) && targetForce > 0.0;
+            const char* targetResult = (!recordValid || !targetDefined) ? "n/d"
+                : (rep.peakForceN >= targetForce ? "tak" : "nie");
             const int seriesOffset = item.seriesIndex - 1;
             const bool hasSeriesSummary = seriesOffset >= 0 && seriesOffset < stats.series.size();
             const auto seriesSummary = hasSeriesSummary
@@ -1298,12 +1354,14 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
                 << rep.durationMs << "," << rep.timeToPeakMs << ","
                 << QString::number(rep.meanForceN, 'f', 4) << ","
                 << QString::number(rep.peakForceN, 'f', 4) << ","
-                << rep.sampleCount << "," << (targetReached ? "tak" : "nie") << ","
+                << rep.sampleCount << "," << targetResult << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.averagePeakForceN, 'f', 4) : QString()) << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.maximumPeakForceN, 'f', 4) : QString()) << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.targetAchievementPercent, 'f', 2) : QString()) << ","
                 << (hasSeriesSummary ? QString::number(seriesSummary.peakForceCoefficientOfVariationPercent, 'f', 2) : QString()) << ","
-                << stats.gameScore << "\n";
+                << stats.gameScore << ",peak_at_or_above_target,"
+                << (hasSeriesSummary ? QString::number(static_cast<qulonglong>(seriesSummary.excludedRepetitionCount)) : QString()) << ","
+                << (recordValid ? "tak" : "nie") << "\n";
         }
     }
 
@@ -1467,16 +1525,17 @@ void TrainingTab::onTimerTick()
                         .arg(activeMinutes, 2, 10, QChar('0'))
                         .arg(activeRemainder, 2, 10, QChar('0')));
     updateProgressWidgets();
-    // Atomically keep a recent snapshot of current progress, including rest
-    // milliseconds and the in-flight repetition detector.
-    if (m_stateMachine.running() && !m_stateMachine.paused() &&
-        !saveExecutionCheckpoint()) {
-        addDebugMessage("Nie udało się zapisać bieżącego punktu kontrolnego.", "ERROR");
-    }
-    if (m_sessionTime > 0 && m_sessionTime % 5 == 0 && m_sessionTime != m_lastCheckpointSeconds) {
-        m_lastCheckpointSeconds = m_sessionTime;
-        if (!saveExecutionCheckpoint())
-            addDebugMessage("Nie udało się zapisać okresowego punktu kontrolnego.", "ERROR");
+    // At most one durable write per tick. Active sessions retain the 1 Hz
+    // checkpoint; paused sessions retain the existing five-second cadence.
+    const bool checkpointDue = m_stateMachine.running() &&
+        (!m_stateMachine.paused() ||
+         (m_sessionTime > 0 && m_sessionTime % 5 == 0 &&
+          m_sessionTime != m_lastCheckpointSeconds));
+    if (checkpointDue) {
+        if (saveExecutionCheckpoint())
+            m_lastCheckpointSeconds = m_sessionTime;
+        else
+            addDebugMessage("Nie udało się zapisać bieżącego punktu kontrolnego.", "ERROR");
     }
 }
 
@@ -1496,7 +1555,8 @@ void TrainingTab::enqueueMeasurementSample(
         std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
         constexpr std::size_t MaximumQueuedSamples = 64;
         if (m_measurementQueue.size() >= MaximumQueuedSamples) {
-            m_droppedMeasurementSamples += m_measurementQueue.size() + 1;
+            // The incoming sample is retained below; count only discarded entries.
+            m_droppedMeasurementSamples += m_measurementQueue.size();
             m_measurementQueue.clear();
         }
         m_measurementQueue.push_back(sample);
@@ -1540,6 +1600,7 @@ void TrainingTab::drainMeasurementSamples()
         }
     }
     if (dropped != 0) {
+        if (m_stateMachine.running()) recordTrainingQueueLoss(dropped);
         m_repetitionDetector.reset();
         addDebugMessage(QString("Przepełnienie kolejki treningowej: pominięto %1 próbek; detektor powtórzeń zresetowany.")
                             .arg(static_cast<qulonglong>(dropped)), "WARNING");
@@ -1573,10 +1634,24 @@ void TrainingTab::invalidateLiveForce()
     m_lastForceSampleNs = 0;
     m_pendingUiSamples = 0;
     m_currentForce = 0.0; // internal placeholder only; never presented as a measurement
+    m_currentSignedForceN = 0.0;
+    m_lblCurrentForce->setToolTip(tr("Moduł siły [N] — brak aktualnego pomiaru."));
     m_progressWidget->clearForceHistory();
     m_lblCurrentForce->setText(QStringLiteral("—"));
     m_forceBar->setValue(0);
     m_forceBar->setFormat(QStringLiteral("—"));
+}
+
+void TrainingTab::pauseGameOnSignalLoss()
+{
+    // Do not turn missing data into a zero-force command. Stop the active
+    // sensor-driven simulation and require the existing explicit resume gate.
+    if (!m_stateMachine.running() || m_stateMachine.paused() ||
+        m_stateMachine.resting() || !m_currentGame ||
+        !m_currentGame->isRunning() || m_currentGame->isPaused()) return;
+    m_repetitionDetector.reset();
+    addDebugMessage(tr("Trening wstrzymany: utrata aktualnego, prawidłowego sygnału siły."), "WARNING");
+    pauseTraining();
 }
 
 void TrainingTab::expireLiveForceIfStale()
@@ -1586,6 +1661,7 @@ void TrainingTab::expireLiveForceIfStale()
     if (!m_stateMachine.running() || m_stateMachine.paused() || m_stateMachine.resting() ||
         !m_sensorCalibrationReady || !freshLiveForce(m_lastForceSampleNs, nowNs)) {
         invalidateLiveForce();
+        pauseGameOnSignalLoss();
         return;
     }
     const auto remaining = MaximumLiveForceAgeNs - (nowNs - m_lastForceSampleNs);
@@ -1606,7 +1682,9 @@ void TrainingTab::refreshLiveUi()
 
     // A GUI frame consumes the newest state only. The repetition detector
     // still receives every acquired sample in onMeasurementSample().
-    m_progressWidget->setCurrentForce(force);
+    m_progressWidget->setCurrentForce(force, m_lastForceSampleNs);
+    m_lblCurrentForce->setToolTip(tr("Moduł siły [N]. Siła ze znakiem: %1 N. "
+        "Kierunek zależy od kalibracji i polaryzacji czujnika.").arg(m_currentSignedForceN, 0, 'f', 2));
     m_lblCurrentForce->setText(QString("%1 N").arg(force, 0, 'f', 2));
     const int barValue = targetForce > 0.0
         ? static_cast<int>(qBound(0.0, (force / targetForce) * 100.0, 100.0)) : 0;
@@ -1671,6 +1749,7 @@ void TrainingTab::onMeasurementSample(
         invalidateLiveForce();
         biofeedback::training::RepetitionRecord discarded;
         m_repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);
+        pauseGameOnSignalLoss();
         return;
     }
 
@@ -1679,15 +1758,18 @@ void TrainingTab::onMeasurementSample(
         invalidateLiveForce();
         biofeedback::training::RepetitionRecord discarded;
         m_repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);
+        pauseGameOnSignalLoss();
         return;
     }
     // Preserve every sample for analysis; coalesce only presentation and
     // game-control work onto a 60 Hz newest-value refresh.
     m_currentForce = force;
+    m_currentSignedForceN = sample.value;
     m_lastForceSampleNs = sample.ingestMonotonicNs;
     if (m_pendingUiSamples < std::numeric_limits<quint64>::max())
         ++m_pendingUiSamples;
     expireLiveForceIfStale();
+    if (m_stateMachine.paused() || m_lastForceSampleNs == 0) return;
     scheduleLiveUiRefresh();
 
     biofeedback::training::RepetitionRecord repetition;
@@ -1909,7 +1991,7 @@ void TrainingTab::finishCurrentSeries()
         QString("Powtórzenia: %1 | Serie ukończone: %2/%3\n"
                 "Ostatnia seria: średni szczyt %4 N, maksymalny %5 N\n"
                 "Czas powtórzenia: %6 ms | czas do szczytu: %7 ms\n"
-                "Trafienia w cel: %8% | zmienność szczytu (CV): %9%")
+                "Szczyt ≥ próg: %8% | zmienność szczytu (CV): %9% | wykluczone: %10")
             .arg(stats.completedReps).arg(stats.completedSeries)
             .arg(exercise.seriesCount)
             .arg(summary.averagePeakForceN, 0, 'f', 2)
@@ -1917,7 +1999,8 @@ void TrainingTab::finishCurrentSeries()
             .arg(summary.averageDurationMs, 0, 'f', 0)
             .arg(summary.averageTimeToPeakMs, 0, 'f', 0)
             .arg(summary.targetAchievementPercent, 0, 'f', 0)
-            .arg(summary.peakForceCoefficientOfVariationPercent, 0, 'f', 1));
+            .arg(summary.peakForceCoefficientOfVariationPercent, 0, 'f', 1)
+            .arg(static_cast<qulonglong>(summary.excludedRepetitionCount)));
     emit seriesCompleted(m_currentExerciseIndex, completedSeriesIndex);
 
     if (m_currentGame && m_currentGame->isRunning()) m_currentGame->stop();
@@ -2037,10 +2120,30 @@ void TrainingTab::startRestTimer()
 }
 
 
+void TrainingTab::recordTrainingQueueLoss(std::size_t count) noexcept
+{
+    const auto remaining = std::numeric_limits<std::uint64_t>::max() - m_sessionDroppedMeasurementSamples;
+    m_sessionDroppedMeasurementSamples += std::min<std::uint64_t>(remaining, count);
+}
+
+std::uint64_t TrainingTab::trainingQueueLossCount() const
+{
+    std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+    const auto remaining = std::numeric_limits<std::uint64_t>::max() - m_sessionDroppedMeasurementSamples;
+    const auto pending = m_stateMachine.running()
+        ? std::min<std::uint64_t>(remaining, m_droppedMeasurementSamples) : 0;
+    return m_sessionDroppedMeasurementSamples + pending;
+}
+
 QJsonObject TrainingTab::buildExecutionCheckpoint() const
 {
     QJsonObject state;
     state.insert("format_version", 2);
+    // Decimal string preserves the exact uint64 count across JSON storage.
+    state.insert("training_queue_dropped_samples",
+                 QString::number(static_cast<qulonglong>(trainingQueueLossCount())));
+    state.insert("training_queue_loss_known", m_sessionQueueLossKnown);
+    state.insert("force_quantity", QStringLiteral("force_magnitude_n"));
     state.insert("state", static_cast<int>(m_stateMachine.state()));
     state.insert("resume_state", static_cast<int>(m_stateMachine.resumeState()));
     state.insert("current_exercise_index", m_currentExerciseIndex);
@@ -2127,6 +2230,29 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
         result = static_cast<std::uint32_t>(number);
         return true;
     };
+
+    // Legacy checkpoints lack this diagnostic. Never infer zero historical loss.
+    std::uint64_t stagedQueueLoss = 0;
+    bool stagedQueueLossKnown = false;
+    const auto quantity = checkpoint.value("force_quantity");
+    if (!quantity.isUndefined() && quantity.toString() != QStringLiteral("force_magnitude_n"))
+        return reject(QStringLiteral("force-quantity"));
+    const auto lossValue = checkpoint.value("training_queue_dropped_samples");
+    const auto knownValue = checkpoint.value("training_queue_loss_known");
+    if (!lossValue.isUndefined() || !knownValue.isUndefined()) {
+        if (!lossValue.isString() || !knownValue.isBool())
+            return reject(QStringLiteral("queue-loss-type"));
+        const QString digits = lossValue.toString();
+        if (digits.isEmpty() || digits.size() > 20)
+            return reject(QStringLiteral("queue-loss-value"));
+        for (const QChar ch : digits)
+            if (ch < QLatin1Char('0') || ch > QLatin1Char('9'))
+                return reject(QStringLiteral("queue-loss-value"));
+        bool ok = false;
+        stagedQueueLoss = digits.toULongLong(&ok);
+        if (!ok) return reject(QStringLiteral("queue-loss-range"));
+        stagedQueueLossKnown = knownValue.toBool();
+    }
 
     QVector<TrainingExercise> stagedPlan;
     const QJsonArray planValues = checkpoint.value("exercise_plan").toArray();
@@ -2276,6 +2402,13 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     m_sessionTime = static_cast<int>(sessionMs / 1000);
     m_sessionClock.start();
     m_stateMachine = stagedStateMachine;
+    {
+        std::lock_guard<std::mutex> lock(m_measurementQueueMutex);
+        m_measurementQueue.clear();
+        m_droppedMeasurementSamples = 0;
+    }
+    m_sessionDroppedMeasurementSamples = stagedQueueLoss;
+    m_sessionQueueLossKnown = stagedQueueLossKnown;
     m_repetitionDetector = stagedDetector;
     m_currentSeriesRepetitions = std::move(stagedSeriesRepetitions);
 

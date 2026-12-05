@@ -18,6 +18,9 @@ public:
     QString initializationError() const;
 
     QJsonArray list(const QString& collection, QString* error = nullptr) const;
+    // Lexical UUID cursor; empty nextCursor marks end. Not a snapshot across calls.
+    QJsonArray listPage(const QString& collection, const QString& afterId, int limit,
+                        QString& nextCursor, QString* error = nullptr) const;
     bool get(const QString& collection, const QString& id, QJsonObject& record,
              QString* error = nullptr) const;
     bool create(const QString& collection, const QJsonObject& payload,

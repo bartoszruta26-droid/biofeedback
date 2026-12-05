@@ -67,6 +67,7 @@ private:
     double m_previousStability{1.0};
     double m_previousVisualTime{0.0};
     double m_inputAge{1.0};
+    QElapsedTimer m_inputClock;
     double m_gestureDuration{0.0};
     double m_visualTime{0.0};
     double m_stability{1.0};

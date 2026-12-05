@@ -43,10 +43,14 @@
 #include <stdexcept>
 #include <cstring>
 #include <limits>
+#include <cmath>
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
 #include <QSaveFile>
 #include <chrono>
 #include <iomanip>
@@ -370,18 +374,28 @@ PatientData PatientData::fromJson(const std::string& json) {
     }
     
     try {
-        DataManager dm;
-        
-        patient.id = dm.extractStringValue(json, "id");
-        patient.firstName = dm.extractStringValue(json, "firstName");
-        patient.lastName = dm.extractStringValue(json, "lastName");
-        patient.pesel = dm.extractStringValue(json, "pesel");
-        patient.birthDate = dm.extractStringValue(json, "birthDate");
-        patient.gender = dm.extractStringValue(json, "gender");
-        patient.phoneNumber = dm.extractStringValue(json, "phoneNumber");
-        patient.email = dm.extractStringValue(json, "email");
-        patient.address = dm.extractStringValue(json, "address");
-        patient.medicalHistory = dm.extractStringValue(json, "medicalHistory");
+        QJsonParseError error;
+        const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+        if (error.error!=QJsonParseError::NoError || !document.isObject()) return {};
+        const auto object=document.object();
+        const auto id=object.value(QStringLiteral("id"));
+        if (!id.isString() || id.toString().trimmed().isEmpty()) return {};
+        const auto field=[&](const char* name) {
+            const auto value=object.value(QString::fromLatin1(name));
+            if (!value.isUndefined() && !value.isString())
+                throw std::invalid_argument("Invalid patient field type");
+            return value.toString().toStdString();
+        };
+        patient.id=field("id");
+        patient.firstName=field("firstName");
+        patient.lastName=field("lastName");
+        patient.pesel=field("pesel");
+        patient.birthDate=field("birthDate");
+        patient.gender=field("gender");
+        patient.phoneNumber=field("phoneNumber");
+        patient.email=field("email");
+        patient.address=field("address");
+        patient.medicalHistory=field("medicalHistory");
         
 #if DEBUG_DATA_MANAGER
         std::cout << "[" << getCurrentTimestamp() << "] [DATA_MANAGER] [DEBUG] PatientData parsed successfully" 
@@ -419,20 +433,43 @@ std::string Exercise::toJson() const {
     return json.str();
 }
 
+namespace {
+bool parseExercise(const QJsonObject& object, Exercise& result) {
+    Exercise candidate{};
+    const auto textField=[&](const char* key,std::string& value) {
+        const auto field=object.value(QString::fromLatin1(key));
+        if (field.isUndefined()) return true;
+        if (!field.isString()) return false;
+        value=field.toString().toStdString();
+        return true;
+    };
+    const auto intField=[&](const char* key,int& value) {
+        const auto field=object.value(QString::fromLatin1(key));
+        if (field.isUndefined()) return true;
+        const double number=field.toDouble(-1);
+        if (!field.isDouble() || !std::isfinite(number) || number<0 ||
+            number>std::numeric_limits<int>::max() || std::floor(number)!=number) return false;
+        value=static_cast<int>(number); return true;
+    };
+    const auto weight=object.value(QStringLiteral("weight"));
+    if (!textField("id",candidate.id) || !textField("name",candidate.name) ||
+        (candidate.id.empty() && candidate.name.empty()) ||
+        !textField("description",candidate.description) || !textField("category",candidate.category) ||
+        !textField("notes",candidate.notes) || !intField("sets",candidate.sets) ||
+        !intField("reps",candidate.reps) ||
+        (!weight.isUndefined() && (!weight.isDouble() || !std::isfinite(weight.toDouble())))) return false;
+    candidate.weight=weight.toDouble();
+    result=std::move(candidate); return true;
+}
+}
+
 Exercise Exercise::fromJson(const std::string& json) {
-    Exercise exercise;
-    DataManager dm;
-    
-    exercise.id = dm.extractStringValue(json, "id");
-    exercise.name = dm.extractStringValue(json, "name");
-    exercise.description = dm.extractStringValue(json, "description");
-    exercise.category = dm.extractStringValue(json, "category");
-    exercise.sets = dm.extractIntValue(json, "sets");
-    exercise.reps = dm.extractIntValue(json, "reps");
-    exercise.weight = dm.extractDoubleValue(json, "weight");
-    exercise.notes = dm.extractStringValue(json, "notes");
-    
-    return exercise;
+    QJsonParseError error;
+    const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+    Exercise result{};
+    if (error.error==QJsonParseError::NoError && document.isObject())
+        (void)parseExercise(document.object(),result);
+    return result;
 }
 
 // ==================== Implementacja ExerciseResult ====================
@@ -453,20 +490,46 @@ std::string ExerciseResult::toJson() const {
     return json.str();
 }
 
+namespace {
+bool parseExerciseResult(const QJsonObject& object, ExerciseResult& result) {
+    ExerciseResult candidate{};
+    const auto textField=[&](const char* key, std::string& value, bool required) {
+        const auto field=object.value(QString::fromLatin1(key));
+        if (field.isUndefined() && !required) return true;
+        if (!field.isString() || (required && field.toString().trimmed().isEmpty())) return false;
+        value=field.toString().toStdString();
+        return true;
+    };
+    const auto intField=[&](const char* key,int& value) {
+        const auto field=object.value(QString::fromLatin1(key));
+        const double number=field.toDouble(-1.0);
+        if (!field.isDouble() || !std::isfinite(number) || number<0 ||
+            number>std::numeric_limits<int>::max() || std::floor(number)!=number) return false;
+        value=static_cast<int>(number);
+        return true;
+    };
+    const auto weight=object.value(QStringLiteral("actualWeight"));
+    if (!textField("id",candidate.id,true) ||
+        !textField("patientId",candidate.patientId,true) ||
+        !textField("exerciseId",candidate.exerciseId,true) ||
+        !textField("date",candidate.date,false) ||
+        !textField("rating",candidate.rating,false) ||
+        !textField("notes",candidate.notes,false) ||
+        !intField("completedSets",candidate.completedSets) ||
+        !intField("completedReps",candidate.completedReps) ||
+        !weight.isDouble() || !std::isfinite(weight.toDouble())) return false;
+    candidate.actualWeight=weight.toDouble();
+    result=std::move(candidate);
+    return true;
+}
+}
+
 ExerciseResult ExerciseResult::fromJson(const std::string& json) {
-    ExerciseResult result;
-    DataManager dm;
-    
-    result.id = dm.extractStringValue(json, "id");
-    result.patientId = dm.extractStringValue(json, "patientId");
-    result.exerciseId = dm.extractStringValue(json, "exerciseId");
-    result.date = dm.extractStringValue(json, "date");
-    result.completedSets = dm.extractIntValue(json, "completedSets");
-    result.completedReps = dm.extractIntValue(json, "completedReps");
-    result.actualWeight = dm.extractDoubleValue(json, "actualWeight");
-    result.rating = dm.extractStringValue(json, "rating");
-    result.notes = dm.extractStringValue(json, "notes");
-    
+    QJsonParseError error;
+    const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+    ExerciseResult result{};
+    if (error.error==QJsonParseError::NoError && document.isObject())
+        (void)parseExerciseResult(document.object(),result);
     return result;
 }
 
@@ -497,19 +560,30 @@ std::string TrainingPlan::toJson() const {
 }
 
 TrainingPlan TrainingPlan::fromJson(const std::string& json) {
-    TrainingPlan plan;
-    DataManager dm;
-    
-    plan.id = dm.extractStringValue(json, "id");
-    plan.patientId = dm.extractStringValue(json, "patientId");
-    plan.name = dm.extractStringValue(json, "name");
-    plan.description = dm.extractStringValue(json, "description");
-    plan.startDate = dm.extractStringValue(json, "startDate");
-    plan.endDate = dm.extractStringValue(json, "endDate");
-    
-    // Uwaga: parsowanie tablicy ćwiczeń wymaga bardziej zaawansowanego parsera JSON
-    // W tej prostej implementacji pomijamy automatyczne parsowanie tablic
-    
+    QJsonParseError error;
+    const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(json),&error);
+    if (error.error!=QJsonParseError::NoError || !document.isObject()) return {};
+    const auto object=document.object();
+    TrainingPlan plan{};
+    const auto field=[&](const char* key,std::string& value) {
+        const auto item=object.value(QString::fromLatin1(key));
+        if (item.isUndefined()) return true;
+        if (!item.isString()) return false;
+        value=item.toString().toStdString(); return true;
+    };
+    if (!field("id",plan.id) || plan.id.empty() ||
+        !field("patientId",plan.patientId) || !field("name",plan.name) ||
+        !field("description",plan.description) || !field("startDate",plan.startDate) ||
+        !field("endDate",plan.endDate)) return {};
+    const auto exercises=object.value(QStringLiteral("exercises"));
+    // Preserve compatibility with plans written before the exercise array existed.
+    if (exercises.isUndefined()) return plan;
+    if (!exercises.isArray()) return {};
+    for (const auto& entry : exercises.toArray()) {
+        Exercise exercise{};
+        if (!entry.isObject() || !parseExercise(entry.toObject(),exercise)) return {};
+        plan.exercises.push_back(std::move(exercise));
+    }
     return plan;
 }
 
@@ -656,6 +730,7 @@ bool DataManager::savePatientData(const PatientData& patient, const std::string&
     if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return false; }
     try {
         const std::string serialized = patient.toJson();
+        if (PatientData::fromJson(serialized).id.empty()) { ++statistics.errors; return false; }
         const std::string payload = encryptionEnabled ? Encryption::encrypt(serialized, encryptionKey) : serialized;
         const bool ok = writeFile(filename, payload);
         if (ok) { ++statistics.filesWritten; if (encryptionEnabled) ++statistics.encryptionOps; ++statistics.jsonSerializeOps; }
@@ -666,18 +741,36 @@ bool DataManager::savePatientData(const PatientData& patient, const std::string&
 
 PatientData DataManager::loadPatientData(const std::string& filename, bool decrypt) {
     (void)decrypt;
-    if (encryptionEnabled && encryptionKey.empty()) { ++statistics.errors; return PatientData(); }
+    PatientData patient;
+    (void)readPatientData(filename,patient);
+    return patient;
+}
+
+DataManager::PatientReadStatus DataManager::readPatientData(const std::string& filename, PatientData& patient) {
+    using Status=PatientReadStatus;
+    const auto fail=[this](Status status) { ++statistics.errors; return status; };
+    if (encryptionEnabled && encryptionKey.empty()) return fail(Status::EncryptionRequired);
     try {
-        const std::string stored = readFile(filename);
-        if (stored.empty()) return PatientData();
-        const bool encryptedFile = stored.rfind("BFENC:v1:", 0) == 0;
-        if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return PatientData(); }
-        const std::string plaintext = encryptedFile ? Encryption::decrypt(stored, encryptionKey) : stored;
-        PatientData patient = PatientData::fromJson(plaintext);
-        if (patient.id.empty()) { ++statistics.errors; return PatientData(); }
-        ++statistics.filesRead; if (stored.rfind("BFENC:v1:", 0) == 0) ++statistics.decryptionOps; ++statistics.jsonParseOps;
-        return patient;
-    } catch (...) { ++statistics.errors; return PatientData(); }
+        const QFileInfo info(QString::fromStdString(filename));
+        if (!info.exists()) return Status::NotFound;
+        if (!info.isFile() || info.size()<0 ||
+            static_cast<quint64>(info.size())>MAX_FILE_SIZE_BYTES) return fail(Status::ReadFailed);
+        if (info.size()==0) return fail(Status::InvalidRecord);
+        const std::string stored=readFile(filename);
+        if (stored.empty()) return fail(Status::ReadFailed);
+        const bool encryptedFile=stored.rfind("BFENC:v1:",0)==0;
+        if (encryptionEnabled && !encryptedFile) return fail(Status::EncryptionRequired);
+        std::string plaintext;
+        try { plaintext=encryptedFile ? Encryption::decrypt(stored,encryptionKey) : stored; }
+        catch (...) { return fail(Status::DecryptionFailed); }
+        auto candidate=PatientData::fromJson(plaintext);
+        if (candidate.id.empty()) return fail(Status::InvalidRecord);
+        patient=std::move(candidate);
+        ++statistics.filesRead;
+        if (encryptedFile) ++statistics.decryptionOps;
+        ++statistics.jsonParseOps;
+        return Status::Ok;
+    } catch (...) { return fail(Status::ReadFailed); }
 }
 
 bool DataManager::saveExercises(const std::vector<Exercise>& exercises, const std::string& filename, bool encrypt) {
@@ -687,7 +780,10 @@ bool DataManager::saveExercises(const std::vector<Exercise>& exercises, const st
         std::ostringstream json;
         json << "[\n";
         for (std::size_t i = 0; i < exercises.size(); ++i) {
-            json << "  " << exercises[i].toJson();
+            const auto serialized=exercises[i].toJson();
+            const auto checked=Exercise::fromJson(serialized);
+            if (checked.id.empty() && checked.name.empty()) { ++statistics.errors; return false; }
+            json << "  " << serialized;
             if (i + 1 < exercises.size()) json << ",";
             json << "\n";
         }
@@ -707,9 +803,15 @@ std::vector<Exercise> DataManager::loadExercises(const std::string& filename, bo
         const bool encryptedFile = stored.rfind("BFENC:v1:", 0) == 0;
         if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return exercises; }
         const std::string content = encryptedFile ? Encryption::decrypt(stored, encryptionKey) : stored;
-        for (const auto& objectJson : splitJsonObjectsFromArray(content)) {
-            Exercise exercise = Exercise::fromJson(objectJson);
-            if (!exercise.id.empty() || !exercise.name.empty()) exercises.push_back(exercise);
+        QJsonParseError error;
+        const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(content),&error);
+        if (error.error!=QJsonParseError::NoError || !document.isArray()) { ++statistics.errors; return {}; }
+        for (const auto& entry : document.array()) {
+            Exercise exercise{};
+            if (!entry.isObject() || !parseExercise(entry.toObject(),exercise)) {
+                ++statistics.errors; return {};
+            }
+            exercises.push_back(std::move(exercise));
         }
     } catch (...) { ++statistics.errors; exercises.clear(); }
     return exercises;
@@ -721,7 +823,9 @@ bool DataManager::saveExerciseResults(const std::vector<ExerciseResult>& results
     try {
         std::ostringstream json; json << "[\n";
         for (std::size_t i=0;i<results.size();++i) {
-            json << "  " << results[i].toJson();
+            const auto serialized=results[i].toJson();
+            if (ExerciseResult::fromJson(serialized).id.empty()) { ++statistics.errors; return false; }
+            json << "  " << serialized;
             if (i+1<results.size()) json << ",";
             json << "\n";
         }
@@ -741,9 +845,17 @@ std::vector<ExerciseResult> DataManager::loadExerciseResults(const std::string& 
         const bool encryptedFile = encrypted.rfind("BFENC:v1:", 0) == 0;
         if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return results; }
         const std::string content = encryptedFile ? Encryption::decrypt(encrypted, encryptionKey) : encrypted;
-        for (const auto& objectJson : splitJsonObjectsFromArray(content)) {
-            ExerciseResult result=ExerciseResult::fromJson(objectJson);
-            if(!result.id.empty()||!result.exerciseId.empty()||!result.patientId.empty())results.push_back(result);
+        QJsonParseError error;
+        const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(content),&error);
+        if (error.error!=QJsonParseError::NoError || !document.isArray()) {
+            ++statistics.errors; return {};
+        }
+        for (const auto& entry : document.array()) {
+            ExerciseResult result{};
+            if (!entry.isObject() || !parseExerciseResult(entry.toObject(),result)) {
+                ++statistics.errors; return {};
+            }
+            results.push_back(std::move(result));
         }
     } catch (...) { ++statistics.errors; results.clear(); }
     return results;
@@ -752,7 +864,11 @@ std::vector<ExerciseResult> DataManager::loadExerciseResults(const std::string& 
 bool DataManager::saveTrainingPlan(const TrainingPlan& plan, const std::string& filename, bool encrypt) {
     (void)encrypt;
     if (encryptionEnabled && encryptionKey.empty()) return false;
-    try { const std::string serialized = plan.toJson(); return writeFile(filename, encryptionEnabled ? Encryption::encrypt(serialized, encryptionKey) : serialized); }
+    try {
+        const std::string serialized=plan.toJson();
+        if (TrainingPlan::fromJson(serialized).id.empty()) { ++statistics.errors; return false; }
+        return writeFile(filename,encryptionEnabled ? Encryption::encrypt(serialized,encryptionKey) : serialized);
+    }
     catch (...) { ++statistics.errors; return false; }
 }
 
@@ -765,7 +881,9 @@ TrainingPlan DataManager::loadTrainingPlan(const std::string& filename, bool dec
         const bool encryptedFile = encrypted.rfind("BFENC:v1:", 0) == 0;
         if (encryptionEnabled && !encryptedFile) { ++statistics.errors; return TrainingPlan(); }
         const std::string plaintext = encryptedFile ? Encryption::decrypt(encrypted, encryptionKey) : encrypted;
-        return TrainingPlan::fromJson(plaintext);
+        auto plan=TrainingPlan::fromJson(plaintext);
+        if (plan.id.empty()) ++statistics.errors;
+        return plan;
     } catch (...) { ++statistics.errors; return TrainingPlan(); }
 }
 
@@ -809,7 +927,7 @@ std::string DataManager::readFile(const std::string& filename) const {
     try {
 #if DEBUG_FILE_IO
         logMessage(DataManagerLogLevel::DEBUG, 
-                   "Reading file: " + filename, 
+                   "Reading file", 
                    "DataManager::readFile");
 #endif
         
@@ -819,7 +937,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         if (!info.exists() || !info.isFile() || info.size() < 0 ||
             static_cast<quint64>(info.size()) > MAX_FILE_SIZE_BYTES) {
             logMessage(DataManagerLogLevel::WARNING,
-                       "File is missing, not regular, or too large: " + filename,
+                       "File is missing, not regular, or too large",
                        "DataManager::readFile");
             return "";
         }
@@ -827,7 +945,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {
             logMessage(DataManagerLogLevel::WARNING,
-                       "Cannot open file for reading: " + filename,
+                       "Cannot open file for reading",
                        "DataManager::readFile");
             return "";
         }
@@ -836,7 +954,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         if (file.error() != QFileDevice::NoError ||
             static_cast<size_t>(bytes.size()) > MAX_FILE_SIZE_BYTES) {
             logMessage(DataManagerLogLevel::ERROR,
-                       "Error or size limit exceeded while reading file: " + filename,
+                       "Error or size limit exceeded while reading file",
                        "DataManager::readFile");
             return "";
         }
@@ -844,8 +962,7 @@ std::string DataManager::readFile(const std::string& filename) const {
         
 #if DEBUG_FILE_IO
         logMessage(DataManagerLogLevel::VERBOSE, 
-                   "File read successfully: " + filename + 
-                   " (" + std::to_string(content.str().length()) + " bytes)", 
+                   "File read successfully (" + std::to_string(content.size()) + " bytes)", 
                    "DataManager::readFile");
 #endif
         
@@ -853,12 +970,12 @@ std::string DataManager::readFile(const std::string& filename) const {
         
     } catch (const std::exception& e) {
         logMessage(DataManagerLogLevel::ERROR, 
-                   "Exception reading file " + filename + ": " + e.what(), 
+                   "Exception reading file", 
                    "DataManager::readFile");
         return "";
     } catch (...) {
         logMessage(DataManagerLogLevel::CRITICAL, 
-                   "Unknown exception reading file: " + filename, 
+                   "Unknown exception reading file", 
                    "DataManager::readFile");
         return "";
     }

@@ -17,6 +17,8 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'resources/**'
+      - 'config/**'
+      - 'data/**'
       - 'packaging/**'
       - 'docs/**'
       - '.github/workflows/desktop-gui-build.yml'
@@ -31,7 +33,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install full desktop dependencies
         run: |
           set -euo pipefail
@@ -48,12 +50,18 @@ jobs:
           exit 1
       - name: Validate Linux packaging scripts
         run: bash -n packaging/linux/run.sh packaging/linux/install.sh packaging/linux/uninstall.sh
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Configure Release package
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBIOFEEDBACK_REQUIRE_GUI=ON
       - name: Build complete desktop application and test targets
         run: cmake --build build --parallel 2
-      - name: Run registered regression tests
-        run: ctest --test-dir build --output-on-failure
+      - name: Run registered Release regression tests
+        run: ctest --test-dir build --output-on-failure --timeout 120
+      - name: Configure Debug coverage
+        run: cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug -DBIOFEEDBACK_REQUIRE_GUI=ON
+      - name: Build Debug application and regressions
+        run: cmake --build build-debug --parallel 2
+      - name: Run Debug regression tests
+        run: ctest --test-dir build-debug --output-on-failure --timeout 120
       - name: Verify desktop executable
         run: test -x build/biofeedback
       - name: Check runtime dependencies
@@ -115,14 +123,14 @@ jobs:
           test ! -e "$TEST_HOME/.local/share/applications/biofeedback.desktop"
           tar -czf dist/biofeedback-linux-x86_64-ubuntu22.04.tar.gz -C dist biofeedback-linux
       - name: Upload Debian package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biofeedback-linux-deb
           path: dist/*.deb
           if-no-files-found: error
           retention-days: 14
       - name: Upload user-local Linux bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biofeedback-linux-x86_64-ubuntu22.04
           path: dist/biofeedback-linux-x86_64-ubuntu22.04.tar.gz

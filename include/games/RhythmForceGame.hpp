@@ -86,6 +86,8 @@ private:
     double m_previousSongTime{0.0};
     double m_previousVisualTime{0.0};
     double m_inputAge;
+    QElapsedTimer m_inputClock;
+    void invalidateInput();
     double m_pulseElapsed;
     double m_pulseStartedAt;
     double m_pulsePeakForce;
@@ -97,6 +99,7 @@ private:
     bool m_hasSensorSample;
     bool m_awaitingNeutral;
     bool m_pulseActive;
+    bool m_pulseNeedsRelease{false};
     bool m_roundCompleted;
     HitGrade m_lastGrade;
     QString m_status;

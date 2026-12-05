@@ -62,6 +62,8 @@ private:
     double m_previousVisualLane{0.0};
     double m_force;
     double m_inputAge;
+    QElapsedTimer m_inputClock;
+    void invalidateSignal();
     double m_spawnTimer;
     double m_spawnInterval;
     double m_roadSpeed;

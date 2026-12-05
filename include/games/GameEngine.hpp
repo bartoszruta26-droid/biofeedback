@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QString>
 #include <atomic>
+#include <mutex>
 #include "core/DebugManager.hpp"
 
 namespace games {
@@ -32,6 +33,8 @@ class GameEngine : public QWidget
 
 public:
     explicit GameEngine(QWidget *parent = nullptr);
+    // Destruction cancels pending input silently. Call stop() explicitly to
+    // deliver the final result while the derived object is still alive.
     ~GameEngine() override;
 
     /**
@@ -217,7 +220,10 @@ protected:
     double m_renderInterpolationAlpha;
     
     quint64 m_frameCount;
+    // Sum of wall time deliberately excluded by the fixed-step stall cap.
+    double m_clampedSeconds{0.0};
     quint64 m_invalidInputCount;
+    quint64 m_rejectedInputCount{0};
     std::atomic<quint64> m_pendingInvalidInputCount{0};
 
     // Coalesce high-rate worker-thread sensor callbacks into one GUI dispatch.
@@ -226,6 +232,14 @@ protected:
     std::atomic_bool m_pendingSensorValueAvailable{false};
     std::atomic_bool m_sensorDispatchQueued{false};
     std::atomic<quint64> m_sensorDispatchGeneration{0};
+
+private:
+    // Protect admission and generation changes as a single transaction.
+    std::mutex m_sensorMailboxMutex;
+    bool m_acceptSensorInput{false};
+    void setSensorAdmission(bool enabled);
+
+protected:
 
     // Wartość wejściowa z sensora
     double m_sensorValue;

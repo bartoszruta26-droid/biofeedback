@@ -49,6 +49,7 @@ private:
     std::shared_ptr<biofeedback::application::AcquisitionService> m_acquisition;
     std::shared_ptr<biofeedback::application::DeviceService> m_devices;
     QString m_authenticationEncryptionKey;
+    int m_activeConnections{0};
     QTcpServer m_server;
 };
 }

@@ -145,6 +145,7 @@ public:
      * @param maxAttempts Maksymalna liczba prób na portach
      * @return true jeśli znaleziono i połączono z Arduino
      */
+    // Finite scan budget; nonpositive values are rejected without touching ports.
     bool autoConnect(int maxAttempts = 10);
     
     /**
@@ -246,6 +247,9 @@ public:
      * @return Czas w milisekundach
      */
     int getTimeSinceLastActivity() const;
+    // Age of the last progressing, valid device timestamp; -1 before any
+    // observation in the current connection. Transport diagnostic only.
+    int getTimeSinceLastValidFrame() const;
 
     // ==================== Kalibracja ====================
     
@@ -354,6 +358,7 @@ private:
     std::unique_ptr<Impl> m_impl;
     
     // Metody pomocnicze
+    std::string sendCommandWithTimeout(const std::string& command, bool waitForResponse, int timeoutMs);
     bool openPort(const std::string& portName, int baudRate);
     void closePort();
     int readFromPort(uint8_t* buffer, size_t maxLength, int timeout);

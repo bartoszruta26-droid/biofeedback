@@ -1,4 +1,5 @@
 #include "games/CarRaceGame.hpp"
+#include "games/ForceInputSmoothing.hpp"
 #include <QResizeEvent>
 #include <QPainter>
 #include <QPolygonF>
@@ -39,6 +40,7 @@ CarRaceGame::CarRaceGame(QWidget *parent)
     , m_boostGestureActive(false)
 {
     setFocusPolicy(Qt::NoFocus);
+    connect(this, &GameEngine::gamePaused, this, &CarRaceGame::invalidateSignal);
 }
 
 QString CarRaceGame::gameName() const
@@ -51,6 +53,7 @@ void CarRaceGame::initialize()
     m_obstacles.clear();
     m_force = 0.5;
     m_inputAge = 1.0;
+    m_inputClock.invalidate();
     m_spawnTimer = 0.0;
     m_spawnInterval = 1.25;
     m_roadSpeed = 220.0;
@@ -127,12 +130,26 @@ void CarRaceGame::setLane(int lane)
     m_player.moveLeft(laneRect(m_lane, m_player.top(), playerWidth, playerHeight).left());
 }
 
+void CarRaceGame::invalidateSignal()
+{
+    m_inputClock.invalidate();
+    if (m_boostGestureActive) {
+        m_boostGestureActive = false;
+        m_boostGestureSeconds = 0.0;
+        setLane(m_boostGestureLane);
+    }
+}
+
 bool CarRaceGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
 
     const double force = qBound(0.0, value, 100.0);
+    if (m_inputClock.isValid() && m_inputClock.elapsed() > 350) invalidateSignal();
+    const double sampleInterval = m_inputClock.isValid()
+        ? m_inputClock.nsecsElapsed()/1.0e9 : nominalForceSampleSeconds();
+    m_inputClock.start();
     m_inputAge = 0.0;
     // A short high-force hold followed by neutral release activates the boost.
     // The car stays in its current lane throughout the gesture.
@@ -156,7 +173,7 @@ bool CarRaceGame::handleInput(double value)
     }
     const double target = force / 100.0;
     // Low-pass filtering removes sensor jitter without making steering sluggish.
-    m_force += (target - m_force) * 0.65;
+    m_force += (target - m_force) * forceSmoothingGain(0.65, sampleInterval);
 
     // Hysteresis keeps the car in its lane when the signal fluctuates near a boundary.
     if (m_lane == 0 && m_force > 0.38)
@@ -217,7 +234,7 @@ void CarRaceGame::loseLife()
 
 void CarRaceGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     deltaTime = qMin(deltaTime, 0.1);
 
@@ -226,17 +243,10 @@ void CarRaceGame::update(double deltaTime)
     m_previousDistance = m_distance;
     m_previousVisualLane = m_visualLane;
 
+    m_inputAge = m_inputClock.isValid() ? m_inputClock.nsecsElapsed() / 1.0e9 : 1.0;
+    if (m_inputAge > 0.35) { invalidateSignal(); return; }
     m_animationTime += deltaTime;
-    m_inputAge += deltaTime;
-    if (m_boostGestureActive) {
-        if (m_inputAge > 0.35) {
-            m_boostGestureActive = false;
-            m_boostGestureSeconds = 0.0;
-            setLane(m_boostGestureLane);
-        } else {
-            m_boostGestureSeconds += deltaTime;
-        }
-    }
+    if (m_boostGestureActive) m_boostGestureSeconds += deltaTime;
     m_visualLane += (static_cast<double>(m_lane) - m_visualLane) * qMin(1.0, deltaTime * 11.0);
     m_cameraShakeTimer = qMax(0.0, m_cameraShakeTimer - deltaTime);
     m_boostTimer = qMax(0.0, m_boostTimer - deltaTime);
@@ -245,8 +255,9 @@ void CarRaceGame::update(double deltaTime)
 
     const double scaleY = qMax(0.5, height() / 480.0);
     const double baseLogicalSpeed = qMin(360.0, 170.0 + m_distance * 0.009);
-    m_roadSpeed = baseLogicalSpeed * scaleY * (m_boostTimer > 0.0 ? 1.35 : 1.0);
-    m_distance += baseLogicalSpeed * deltaTime;
+    const double logicalSpeed = baseLogicalSpeed * (m_boostTimer > 0.0 ? 1.35 : 1.0);
+    m_roadSpeed = logicalSpeed * scaleY;
+    m_distance += logicalSpeed * deltaTime;
     m_spawnInterval = qMax(0.95, 1.55 - m_distance / 20000.0);
     m_spawnTimer += deltaTime;
     if (m_spawnTimer >= m_spawnInterval) {
@@ -254,7 +265,7 @@ void CarRaceGame::update(double deltaTime)
         spawnObstacle();
     }
 
-    m_scoreDistanceAccumulator += baseLogicalSpeed * deltaTime;
+    m_scoreDistanceAccumulator += logicalSpeed * deltaTime;
     while (m_scoreDistanceAccumulator >= 250.0) {
         m_scoreDistanceAccumulator -= 250.0;
         addScore(1);

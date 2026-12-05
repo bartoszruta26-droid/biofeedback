@@ -1,7 +1,16 @@
 #include "rehabilitation/ProgressionRules.hpp"
 
-#include <cassert>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
+
+// Always active, including Release/NDEBUG builds.
+#define REQUIRE(condition) do { \
+    if (!(condition)) { \
+        std::fprintf(stderr, "Progression regression failed at line %d: %s\n", __LINE__, #condition); \
+        std::abort(); \
+    } \
+} while (false)
 using namespace biofeedback::rehabilitation;
 
 int main() {
@@ -18,68 +27,103 @@ int main() {
     good.movementQualityAcceptable = true;
 
     auto first = ProgressionRules::evaluate(good, 0, policy);
-    assert(first.decision == ProgressionDecision::Hold);
-    assert(!ProgressionRules::clinicianMayApprove(first, true, true));
+    REQUIRE(first.decision == ProgressionDecision::Hold);
+    REQUIRE(!ProgressionRules::clinicianMayApprove(first, true, true));
 
     auto ready = ProgressionRules::evaluate(good, 1, policy);
-    assert(ready.decision == ProgressionDecision::SuggestProgress);
-    assert(!ProgressionRules::clinicianMayApprove(ready, false, true));
-    assert(!ProgressionRules::clinicianMayApprove(ready, true, false));
-    assert(ProgressionRules::clinicianMayApprove(ready, true, true));
+    REQUIRE(ready.decision == ProgressionDecision::SuggestProgress);
+    REQUIRE(!ProgressionRules::clinicianMayApprove(ready, false, true));
+    REQUIRE(!ProgressionRules::clinicianMayApprove(ready, true, false));
+    REQUIRE(ProgressionRules::clinicianMayApprove(ready, true, true));
 
     auto missing = good;
     missing.painAt24Hours = -1;
-    assert(ProgressionRules::evaluate(missing, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(missing, 5, policy).decision ==
            ProgressionDecision::NotEvaluable);
 
     auto painWorse = good;
     painWorse.painAt24Hours = 5;
-    assert(ProgressionRules::evaluate(painWorse, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(painWorse, 5, policy).decision ==
            ProgressionDecision::RegressionReview);
 
     auto lowDose = good;
     lowDose.completedDoseRatio = 0.5;
-    assert(ProgressionRules::evaluate(lowDose, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(lowDose, 5, policy).decision ==
            ProgressionDecision::Hold);
 
     auto poorQuality = good;
     poorQuality.movementQualityAcceptable = false;
-    assert(ProgressionRules::evaluate(poorQuality, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(poorQuality, 5, policy).decision ==
            ProgressionDecision::Hold);
 
     auto redFlag = good;
     redFlag.redFlag = true;
-    assert(ProgressionRules::evaluate(redFlag, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(redFlag, 5, policy).decision ==
            ProgressionDecision::Review);
 
     auto restriction = good;
     restriction.postOperativeRestrictionConflict = true;
-    assert(ProgressionRules::evaluate(restriction, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(restriction, 5, policy).decision ==
            ProgressionDecision::Review);
 
     auto calibratedPolicy = policy;
     calibratedPolicy.requireCalibratedMeasurement = true;
-    assert(ProgressionRules::evaluate(good, 5, calibratedPolicy).decision ==
+    REQUIRE(ProgressionRules::evaluate(good, 5, calibratedPolicy).decision ==
            ProgressionDecision::NotEvaluable);
     good.calibratedMeasurementValid = true;
-    assert(ProgressionRules::evaluate(good, 5, calibratedPolicy).decision ==
+    REQUIRE(ProgressionRules::evaluate(good, 5, calibratedPolicy).decision ==
            ProgressionDecision::SuggestProgress);
 
     auto invalidPolicy = policy;
     invalidPolicy.minimumCompletedDoseRatio = 2.0;
-    assert(ProgressionRules::evaluate(good, 5, invalidPolicy).decision ==
+    REQUIRE(ProgressionRules::evaluate(good, 5, invalidPolicy).decision ==
            ProgressionDecision::NotEvaluable);
     invalidPolicy.minimumCompletedDoseRatio = std::numeric_limits<double>::quiet_NaN();
-    assert(ProgressionRules::evaluate(good, 5, invalidPolicy).decision ==
+    REQUIRE(ProgressionRules::evaluate(good, 5, invalidPolicy).decision ==
            ProgressionDecision::NotEvaluable);
 
+    // BF-152: explicit review flags remain visible despite invalid configuration/history.
+    const auto flagWithBadPolicy = ProgressionRules::evaluate(redFlag, -1, invalidPolicy);
+    REQUIRE(flagWithBadPolicy.decision == ProgressionDecision::Review);
+    REQUIRE(flagWithBadPolicy.reason == "RED_FLAG_REQUIRES_CLINICAL_REVIEW");
+    REQUIRE(!ProgressionRules::clinicianMayApprove(flagWithBadPolicy, true, true));
+    auto adverse = good;
+    adverse.adverseEvent = true;
+    REQUIRE(ProgressionRules::evaluate(adverse, -1, invalidPolicy).reason ==
+            "ADVERSE_EVENT_REQUIRES_REVIEW");
+    REQUIRE(ProgressionRules::evaluate(restriction, -1, invalidPolicy).reason ==
+            "POST_OPERATIVE_RESTRICTION_CONFLICT");
+
+    // BF-153: poor movement quality must not mask adverse symptom response.
+    painWorse.movementQualityAcceptable = false;
+    REQUIRE(ProgressionRules::evaluate(painWorse, 5, policy).decision ==
+            ProgressionDecision::RegressionReview);
+    // BF-154: high baseline pain blocks a suggestion under the configured policy.
+    auto highBaseline = good;
+    highBaseline.painBefore = policy.maximumPermittedPain + 1;
+    const auto baselineAssessment = ProgressionRules::evaluate(highBaseline, 5, policy);
+    REQUIRE(baselineAssessment.decision == ProgressionDecision::Review);
+    REQUIRE(baselineAssessment.reason == "BASELINE_PAIN_EXCEEDS_CONFIGURED_POLICY");
+    REQUIRE(!ProgressionRules::clinicianMayApprove(baselineAssessment, true, true));
+    highBaseline.painBefore = policy.maximumPermittedPain;
+    REQUIRE(ProgressionRules::evaluate(highBaseline, 5, policy).decision ==
+            ProgressionDecision::SuggestProgress);
+    // BF-155: the maximum representable count is valid and must not overflow.
+    auto largePolicy = policy;
+    largePolicy.minimumQualifyingSessions = std::numeric_limits<int>::max();
+    REQUIRE(ProgressionRules::evaluate(good, std::numeric_limits<int>::max(), largePolicy).decision ==
+            ProgressionDecision::SuggestProgress);
+    REQUIRE(ProgressionRules::evaluate(good, std::numeric_limits<int>::max() - 1, largePolicy).decision ==
+            ProgressionDecision::SuggestProgress);
+    REQUIRE(ProgressionRules::evaluate(good, std::numeric_limits<int>::max() - 2, largePolicy).decision ==
+            ProgressionDecision::Hold);
     auto invalidEvidence = good;
     invalidEvidence.completedDoseRatio = std::numeric_limits<double>::quiet_NaN();
-    assert(ProgressionRules::evaluate(invalidEvidence, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(invalidEvidence, 5, policy).decision ==
            ProgressionDecision::NotEvaluable);
     invalidEvidence = good;
     invalidEvidence.painAfter = -2;
-    assert(ProgressionRules::evaluate(invalidEvidence, 5, policy).decision ==
+    REQUIRE(ProgressionRules::evaluate(invalidEvidence, 5, policy).decision ==
            ProgressionDecision::NotEvaluable);
     return 0;
 }

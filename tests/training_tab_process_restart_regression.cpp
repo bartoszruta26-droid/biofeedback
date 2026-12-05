@@ -12,6 +12,7 @@
 #include <QProgressBar>
 #include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QTextStream>
 
 #ifdef NDEBUG
@@ -36,7 +37,11 @@ public:
         const QString root = QString::fromLocal8Bit(argv[2]);
         if (!QDir().mkpath(root)) return 91;
 
+        if (mode == "--validate-queue-quality") return validateQueueQuality(root);
+        if (mode == "--validate-queue-loss") return validateQueueLoss();
+        if (mode == "--validate-csv-metric") return validateCsvMetric(root);
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
+        if (mode == "--validate-game-signal-loss") return validateGameSignalLoss(root);
         if (mode == "--validate-force-freshness") return validateForceFreshness(root);
         if (mode == "--validate-sensor-resume") return validateSensorResume(root);
         if (mode == "--seed-active") return seedActive(root);
@@ -47,6 +52,174 @@ public:
     }
 
 private:
+    class SignalLossGame final : public games::GameEngine {
+    public:
+        using GameEngine::GameEngine;
+        QString gameName() const override { return QStringLiteral("SignalLossRegression"); }
+        int delivered{0};
+    protected:
+        void initialize() override {}
+        void update(double) override {}
+        void render(QPainter&) override {}
+        bool handleInput(double) override { ++delivered; return true; }
+    };
+
+    static int validateGameSignalLoss(const QString& root)
+    {
+        for (const bool invalidFrame : {false, true}) {
+            tab::TrainingTab training;
+            training.addExercise(plan()[0]);
+            training.m_analyticsWidget->setHistoryFilePath(QDir(root).filePath(
+                invalidFrame ? QStringLiteral("invalid-game-force.json")
+                             : QStringLiteral("expired-game-force.json")));
+            assert(training.m_analyticsWidget->beginSession());
+            using biofeedback::training::SessionState;
+            assert(training.m_stateMachine.restore(SessionState::Active));
+            training.m_sessionClock.start();
+            training.m_currentExerciseIndex = 0;
+            training.setSensorCalibrationReady(true);
+            auto* game = new SignalLossGame(&training);
+            training.m_currentGame = game;
+            game->start();
+
+            biofeedback::measurement::MeasurementEngine engine;
+            biofeedback::measurement::MeasurementInput input;
+            input.hasTimestamp = input.sensorValid = true;
+            input.unit = "N";
+            input.source = "synthetic-game-signal";
+            input.value = 25.0;
+            input.deviceTimestampMs = 100;
+            training.onMeasurementSample(engine.ingest(input));
+            training.refreshLiveUi();
+            if (game->delivered != 1 || game->isPaused()) return 1;
+
+            if (invalidFrame) {
+                input.sensorValid = false;
+                input.deviceTimestampMs += 12;
+                training.onMeasurementSample(engine.ingest(input));
+            } else {
+                // Use the existing 250 ms host freshness policy.
+                QThread::msleep(350);
+                training.expireLiveForceIfStale();
+            }
+            if (!game->isPaused() || !training.isTrainingPaused() ||
+                training.m_lblCurrentForce->text() != QStringLiteral("—") ||
+                training.m_repetitionDetector.isActive()) {
+                qCritical() << "BF-082: game or training continued after loss of valid force";
+                training.stopTraining(false);
+                return 1;
+            }
+            input.sensorValid = true;
+            input.deviceTimestampMs += 12;
+            training.onMeasurementSample(engine.ingest(input));
+            training.refreshLiveUi();
+            if (!game->isPaused() || game->delivered != 1 || !training.isTrainingPaused())
+                return 1;
+            training.stopTraining(false);
+        }
+        return 0;
+    }
+
+    static int validateQueueQuality(const QString& root)
+    {
+        tab::TrainingTab training;
+        for (const auto& exercise : plan()) training.addExercise(exercise);
+        const auto historyPath = QDir(root).filePath(QStringLiteral("queue-quality.json"));
+        training.m_analyticsWidget->setHistoryFilePath(historyPath);
+        assert(training.m_analyticsWidget->beginSession());
+        training.m_analyticsWidget->setStats(emptyStats(), 12, 9);
+        assert(training.m_stateMachine.restore(biofeedback::training::SessionState::Paused,
+            biofeedback::training::SessionState::Active));
+        training.m_sessionClock.start();
+        training.m_currentExerciseIndex = 0;
+        training.m_currentSeriesIndex = 0;
+        training.m_currentRepIndex = 0;
+
+        biofeedback::measurement::MeasurementSample sample;
+        for (std::uint64_t seq = 1; seq <= 65; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        training.drainMeasurementSamples();
+        auto checkpoint = training.buildExecutionCheckpoint();
+        if (checkpoint.value("training_queue_dropped_samples").toString() != QStringLiteral("64")) {
+            qCritical() << "BF-078: queue loss not retained in session checkpoint";
+            return 1;
+        }
+        assert(training.saveExecutionCheckpoint());
+        assert(training.restoreExecutionCheckpoint(checkpoint));
+        assert(training.buildExecutionCheckpoint().value("training_queue_dropped_samples").toString()
+               == QStringLiteral("64"));
+
+        // Legacy histories did not record queue loss. Do not invent a
+        // measured zero or allow malformed new counters to overwrite state.
+        auto legacyCheckpoint = checkpoint;
+        legacyCheckpoint.remove("training_queue_dropped_samples");
+        legacyCheckpoint.remove("training_queue_loss_known");
+        assert(training.restoreExecutionCheckpoint(legacyCheckpoint));
+        assert(!training.buildExecutionCheckpoint().value("training_queue_loss_known").toBool());
+        assert(training.restoreExecutionCheckpoint(checkpoint));
+        for (const auto& malformedCount : {QStringLiteral("-1"),
+                QStringLiteral("18446744073709551616"), QStringLiteral("12.5")}) {
+            auto malformed = checkpoint;
+            malformed.insert("training_queue_dropped_samples", malformedCount);
+            assert(!training.restoreExecutionCheckpoint(malformed));
+            assert(training.buildExecutionCheckpoint().value("training_queue_dropped_samples").toString()
+                   == QStringLiteral("64"));
+        }
+
+        // Loss pending in the mailbox at stop must not disappear.
+        for (std::uint64_t seq = 66; seq <= 130; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        training.stopTraining(false);
+        QFile file(historyPath);
+        assert(file.open(QIODevice::ReadOnly));
+        const auto entry = QJsonDocument::fromJson(file.readAll()).array().last().toObject();
+        assert(entry.value("execution_state").toObject()
+                   .value("training_queue_dropped_samples").toString() == QStringLiteral("128"));
+        assert(entry.value("execution_state").toObject()
+                   .value("training_queue_loss_known").toBool());
+        return 0;
+    }
+
+    static int validateQueueLoss()
+    {
+        tab::TrainingTab training;
+        biofeedback::measurement::MeasurementSample sample;
+        // Do not process the queued GUI event until checking the mailbox.
+        for (std::uint64_t seq = 1; seq <= 64; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        if (training.m_measurementQueue.size() != 64 || training.m_droppedMeasurementSamples != 0)
+            return 1;
+        sample.sequence = 65;
+        training.enqueueMeasurementSample(sample);
+        if (training.m_measurementQueue.size() != 1 ||
+            training.m_measurementQueue.front().sequence != 65 ||
+            training.m_droppedMeasurementSamples != 64) {
+            qCritical() << "BF-077: retained sample counted as dropped";
+            return 1;
+        }
+        for (std::uint64_t seq = 66; seq <= 129; ++seq) {
+            sample.sequence = seq;
+            training.enqueueMeasurementSample(sample);
+        }
+        if (training.m_measurementQueue.size() != 1 ||
+            training.m_measurementQueue.front().sequence != 129 ||
+            training.m_droppedMeasurementSamples != 128) {
+            qCritical() << "BF-077: repeated overflow loss accounting mismatch";
+            return 1;
+        }
+        training.drainMeasurementSamples();
+        if (!training.m_measurementQueue.empty() || training.m_droppedMeasurementSamples != 0 ||
+            training.m_measurementDrainScheduled)
+            return 1;
+        return 0;
+    }
+
     static QVector<tab::ExerciseStats> emptyStats()
     {
         QVector<tab::ExerciseStats> stats(2);
@@ -103,6 +276,48 @@ private:
             timer->deleteLater();
         });
         timer->start(10);
+    }
+
+    static int validateCsvMetric(const QString& root)
+    {
+        tab::TrainingTab training;
+        training.addExercise(plan()[0]);
+        training.m_exerciseStats = emptyStats();
+        auto& stats = training.m_exerciseStats[0];
+        using biofeedback::training::RepetitionRecord;
+        const RepetitionRecord valid{0, 100, 100, 50, 60.0, 30.0, 3, {}};
+        auto invalid = valid;
+        invalid.meanForceN = 70.0;
+        TrainingRepetitionRecord first, second;
+        first.seriesIndex = second.seriesIndex = 1;
+        first.repetitionIndex = 1;
+        second.repetitionIndex = 2;
+        first.measurement = valid;
+        second.measurement = invalid;
+        stats.repetitions.append(first);
+        stats.repetitions.append(second);
+        stats.series.append(biofeedback::training::summarizeSeries({valid, invalid}, 50.0));
+
+        const auto csvPath = QDir(root).filePath(QStringLiteral("metric-interpretation.csv"));
+        assert(training.exportResultsToCSV(csvPath));
+        QFile csv(csvPath);
+        assert(csv.open(QIODevice::ReadOnly | QIODevice::Text));
+        QTextStream in(&csv);
+        in.setCodec("UTF-8");
+        const auto header = in.readLine().split(',');
+        const auto row1 = in.readLine().split(',');
+        const auto row2 = in.readLine().split(',');
+        assert(header.size() == 17 && row1.size() == 17 && row2.size() == 17);
+        assert(header[14] == QStringLiteral("Interpretacja_celu"));
+        assert(header[15] == QStringLiteral("Wykluczone_serii"));
+        assert(header[16] == QStringLiteral("Rekord_prawidłowy"));
+        assert(row1[8] == QStringLiteral("tak"));
+        assert(row2[8] == QStringLiteral("n/d"));
+        assert(row1[14] == QStringLiteral("peak_at_or_above_target"));
+        assert(row2[14] == row1[14]);
+        assert(row1[15] == QStringLiteral("1") && row2[15] == row1[15]);
+        assert(row1[16] == QStringLiteral("tak") && row2[16] == QStringLiteral("nie"));
+        return 0;
     }
 
     static int validatePlanLimits(const QString& root)
@@ -255,6 +470,30 @@ private:
         training.refreshLiveUi();
         assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
         assert(training.m_forceBar->value() == 50);
+        // BF-080/081: unequal time steps are represented at unequal x steps;
+        // the signed force is retained as a live diagnostic, not used as magnitude.
+        TrainingProgressWidget trace;
+        trace.setCurrentForce(10.0, 1000000000ULL);
+        trace.setCurrentForce(20.0, 1100000000ULL);
+        trace.setCurrentForce(30.0, 1400000000ULL);
+        assert(trace.m_forceHistory.size() == 3);
+        const auto x0 = trace.traceTimeFraction(1000000000ULL, 1400000000ULL);
+        const auto x1 = trace.traceTimeFraction(1100000000ULL, 1400000000ULL);
+        assert(std::abs((1.0 - x1) / (x1 - x0) - 3.0) < 1e-8);
+        trace.setCurrentForce(40.0, 1400000000ULL);
+        assert(trace.m_forceHistory.size() == 3 && trace.m_forceHistory.back().force == 40.0);
+        trace.setCurrentForce(99.0, 1300000000ULL);
+        assert(trace.m_forceHistory.back().force == 40.0);
+        trace.setCurrentForce(5.0, 10000000000ULL);
+        assert(trace.m_forceHistory.size() == 1);
+        input.deviceTimestampMs += 100;
+        input.value = -25.0;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
+        assert(training.m_lblCurrentForce->toolTip().contains(QStringLiteral("-25.00 N")));
+        assert(training.buildExecutionCheckpoint().value("force_quantity").toString() ==
+               QStringLiteral("force_magnitude_n"));
 
         // BF-074: a saturated bar must distinguish above-target force from
         // exact target attainment. A training target is not a safety limit.
@@ -318,6 +557,7 @@ private:
         training.m_sessionClock.start();
         training.m_repetitionDetector.setTargetForce(50.0);
         biofeedback::training::RepetitionRecord completed;
+        assert(!training.m_repetitionDetector.process(900, 0.0, true, completed));
         assert(!training.m_repetitionDetector.process(1000, 15.0, true, completed));
         assert(!training.m_repetitionDetector.process(1100, 30.0, true, completed));
         assert(training.m_repetitionDetector.isActive());
@@ -434,8 +674,12 @@ int main(int argc, char** argv)
     const QString executable = QCoreApplication::applicationFilePath();
 
     const QStringList stages = {
+        QStringLiteral("--validate-queue-quality"),
+        QStringLiteral("--validate-queue-loss"),
+        QStringLiteral("--validate-csv-metric"),
         QStringLiteral("--validate-plan-limits"),
         QStringLiteral("--validate-force-freshness"),
+        QStringLiteral("--validate-game-signal-loss"),
         QStringLiteral("--validate-sensor-resume"),
         QStringLiteral("--seed-active"),
         QStringLiteral("--verify-active"),

@@ -1,4 +1,8 @@
 #include "games/GameEngine.hpp"
+#if __has_include("games/GameSignalWatchdog.hpp")
+#include "games/GameSignalWatchdog.hpp"
+#define HAS_SIGNAL_WATCHDOG 1
+#endif
 #include <QApplication>
 #include <QEventLoop>
 #include <QTimer>
@@ -7,6 +11,11 @@
 #include <cmath>
 #include <limits>
 #include <thread>
+#include <atomic>
+#include <future>
+#include <chrono>
+#include <QCoreApplication>
+#include <QEvent>
 
 #define REQUIRE(condition) do { \
     if (!(condition)) { \
@@ -28,7 +37,7 @@ protected:
     void initialize() override { m_lastDelta = 0.0; ++m_initializeCount; }
     void update(double deltaTime) override { m_lastDelta = deltaTime; }
     void render(QPainter&) override {}
-    bool handleInput(double) override { ++m_inputCount; return true; }
+    bool handleInput(double value) override { ++m_inputCount; return value != -123.0; }
 private:
     double m_lastDelta = 0.0;
     int m_inputCount = 0;
@@ -45,6 +54,36 @@ static void waitForEvents(int milliseconds)
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+#ifdef HAS_SIGNAL_WATCHDOG
+    // BF-082: deterministic boundaries, no wall-clock sleeps.
+    using Decision = games::GameSignalWatchdog::Decision;
+    games::GameSignalWatchdog watchdog;
+    constexpr std::uint64_t start = 1000000000ULL;
+    REQUIRE(watchdog.accept(start, start, true) == Decision::Ignore);
+    watchdog.begin(start);
+    REQUIRE(!watchdog.expired(start));
+    REQUIRE(watchdog.remainingMs(start) == 250);
+    REQUIRE(watchdog.accept(start - 1, start + 1, true) == Decision::Ignore);
+    REQUIRE(watchdog.accept(start + 100000000, start + 110000000, true) == Decision::Accept);
+    REQUIRE(watchdog.accept(start + 90000000, start + 120000000, false) == Decision::Ignore);
+    REQUIRE(!watchdog.expired(start + 349999999));
+    REQUIRE(watchdog.remainingMs(start + 349999999) == 1);
+    REQUIRE(watchdog.expired(start + 350000000));
+    // A new sample cannot silently reopen an already expired game.
+    REQUIRE(watchdog.accept(start + 350000001, start + 350000001, true) == Decision::Pause);
+    watchdog.begin(start);
+    REQUIRE(watchdog.accept(start + 100, start + 50, true) == Decision::Pause);
+    watchdog.begin(start);
+    REQUIRE(watchdog.accept(start + 100, start + 101, false) == Decision::Pause);
+    watchdog.clear();
+    REQUIRE(!watchdog.expired(start + 999999999));
+    watchdog.begin(start);
+    REQUIRE(watchdog.expired(start + 250000000));
+#else
+    std::fprintf(stderr, "BF-082: deterministic standalone signal watchdog unavailable\n");
+    return 1;
+#endif
+
     TestGame game;
     game.resize(320, 240);
 
@@ -76,7 +115,25 @@ int main(int argc, char **argv)
     waitForEvents(40);
     REQUIRE(std::abs(game.lastDelta() - pausedDelta) < 1e-12);
     REQUIRE(game.isPaused());
+    // BF-083: direct and queued samples must not mutate paused games.
+    const int pausedInputs = game.inputCount();
+    const double pausedValue = game.lastInput();
+    game.handleSensorInput(17.0);
+    std::thread pausedWorker([&game]() { game.handleSensorInput(18.0); });
+    pausedWorker.join();
+    waitForEvents(10);
+    REQUIRE(game.inputCount() == pausedInputs);
+    REQUIRE(game.lastInput() == pausedValue);
     game.resume();
+
+    // Input admitted before pause must not cross the pause/resume boundary.
+    const int beforePauseBoundary = game.inputCount();
+    std::thread boundaryWorker([&game]() { game.handleSensorInput(19.0); });
+    boundaryWorker.join();
+    game.pause();
+    game.resume();
+    waitForEvents(10);
+    REQUIRE(game.inputCount() == beforePauseBoundary);
 
     const int inputsBeforeBurst = game.inputCount();
     std::thread worker([&game]() {
@@ -132,17 +189,162 @@ int main(int argc, char **argv)
     REQUIRE(game.inputCount() == inputsBeforeInvalid);
     REQUIRE(game.getGameStats().contains(QStringLiteral("invalid_inputs=2")));
 
+    // BF-086: a finite sample declined by the derived game is distinct
+    // from a nonfinite value rejected at the base-class boundary.
+    game.handleSensorInput(-123.0);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=1")));
+    REQUIRE(game.getGameStats().contains(QStringLiteral("invalid_inputs=2")));
+    std::thread rejectedWorker([&game]() { game.handleSensorInput(-123.0); });
+    rejectedWorker.join();
+    waitForEvents(10);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
+    game.handleSensorInput(5.0);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
+    // Rejected inputs are counted only when actually delivered to an active game.
+    game.pause();
+    game.handleSensorInput(-123.0);
+    std::thread pausedRejection([&game]() { game.handleSensorInput(-123.0); });
+    pausedRejection.join();
+    waitForEvents(10);
+    REQUIRE(game.getGameStats().contains(QStringLiteral("rejected_inputs=2")));
+    game.resume();
+
     game.award(std::numeric_limits<int>::max());
     game.award(1);
     REQUIRE(game.getScore() == std::numeric_limits<int>::max());
 
     game.stop();
     REQUIRE(!game.isRunning() && !game.isPaused());
+    const int stoppedInputs = game.inputCount();
+    const double stoppedValue = game.lastInput();
+    game.handleSensorInput(21.0);
+    std::thread stoppedWorker([&game]() { game.handleSensorInput(22.0); });
+    stoppedWorker.join();
+    waitForEvents(10);
+    REQUIRE(game.inputCount() == stoppedInputs);
+    REQUIRE(game.lastInput() == stoppedValue);
     game.resetGameStats();
     const QString stats = game.getGameStats();
     REQUIRE(stats.contains(QStringLiteral("elapsed_ms=0")));
     REQUIRE(stats.contains(QStringLiteral("frames=0")));
     REQUIRE(stats.contains(QStringLiteral("invalid_inputs=0")));
+    REQUIRE(stats.contains(QStringLiteral("rejected_inputs=0")));
     REQUIRE(game.getScore() == 0);
+    // BF-087: the score observer must see a reset, once, only after reset state.
+    TestGame scoreGame;
+    scoreGame.start();
+    scoreGame.award(17);
+    int resetSignals = 0;
+    bool resetStateObserved = false;
+    QObject::connect(&scoreGame, &games::GameEngine::scoreChanged, &scoreGame, [&](int score) {
+        if (score == 0) {
+            ++resetSignals;
+            resetStateObserved = !scoreGame.isRunning() && !scoreGame.isPaused() &&
+                scoreGame.getScore() == 0 && scoreGame.initializeCount() == 2;
+        }
+    });
+    scoreGame.reset();
+    REQUIRE(resetSignals == 1 && resetStateObserved);
+    scoreGame.reset();
+    REQUIRE(resetSignals == 1);
+
+    // BF-085: wall time is not simulation time when a GUI stall is capped.
+    TestGame clockGame;
+    clockGame.start();
+    std::this_thread::sleep_for(std::chrono::milliseconds(350));
+    clockGame.gameLoop();
+    clockGame.pause();
+    const auto clockStats = clockGame.getGameStats();
+    const auto readStat = [](const QString& stats, const QString& name) -> qint64 {
+        for (const auto& field : stats.split(QStringLiteral("; "))) {
+            if (field.startsWith(name + QStringLiteral("="))) {
+                bool ok = false;
+                const auto value = field.mid(name.size() + 1).toLongLong(&ok);
+                return ok ? value : -1;
+            }
+        }
+        return -1;
+    };
+    REQUIRE(readStat(clockStats, QStringLiteral("elapsed_ms")) >= 300);
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) >= 90);
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) <= 100);
+    REQUIRE(readStat(clockStats, QStringLiteral("clamped_ms")) >= 200);
+    clockGame.resetGameStats();
+    REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("simulation_ms")) == 0);
+    REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("clamped_ms")) == 0);
+    clockGame.stop();
+
+    // BF-088: explicit stop is the result-delivery boundary. A base destructor
+    // must not invoke application callbacks after derived state is destroyed.
+    int endedCount = 0;
+    int endedScore = -1;
+    auto* explicitStop = new TestGame;
+    QObject::connect(explicitStop, &games::GameEngine::gameEnded, &app, [&](int score) {
+        ++endedCount;
+        endedScore = score;
+    });
+    explicitStop->start();
+    explicitStop->award(7);
+    explicitStop->stop();
+    delete explicitStop;
+    REQUIRE(endedCount == 1 && endedScore == 7);
+
+    auto* implicitDestroy = new TestGame;
+    QObject::connect(implicitDestroy, &games::GameEngine::gameEnded, &app, [&](int) {
+        ++endedCount;
+    });
+    implicitDestroy->start();
+    // Caller owns the producer lifetime; no producer accesses a freed widget.
+    std::thread finalProducer([&]() { implicitDestroy->handleSensorInput(11.0); });
+    finalProducer.join();
+    delete implicitDestroy;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+    REQUIRE(endedCount == 1);
+
+    // BF-084: stress producer admission across GUI transitions. The producer
+    // remains alive during the transition but is joined before opening the
+    // new epoch. Calls begun by an external producer AFTER a new admission
+    // epoch opens cannot be identified as stale without an external token.
+    TestGame stressGame;
+    stressGame.resize(320, 240);
+    stressGame.start();
+    for (int cycle = 0; cycle < 48; ++cycle) {
+        const double oldValue = -10000.0 - cycle;
+        const double newValue = 10000.0 + cycle;
+        std::promise<void> initialBurst;
+        auto initialBurstReady = initialBurst.get_future();
+        std::atomic<bool> stopProducer{false};
+        std::thread producer([&]() {
+            stressGame.handleSensorInput(oldValue);
+            initialBurst.set_value();
+            while (!stopProducer.load(std::memory_order_acquire)) {
+                stressGame.handleSensorInput(oldValue);
+                stressGame.handleSensorInput(std::numeric_limits<double>::quiet_NaN());
+                std::this_thread::yield();
+            }
+        });
+        if (initialBurstReady.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+            std::abort();
+        const int before = stressGame.inputCount();
+        if (cycle % 3 == 0) stressGame.pause();
+        else if (cycle % 3 == 1) stressGame.stop();
+        else stressGame.reset();
+
+        stopProducer.store(true, std::memory_order_release);
+        producer.join(); // caller owns producer lifetime; no access after destruction
+        if (cycle % 3 == 0) stressGame.resume();
+        else stressGame.start();
+        QCoreApplication::sendPostedEvents(&stressGame, QEvent::MetaCall);
+        REQUIRE(stressGame.inputCount() == before);
+        REQUIRE(stressGame.lastInput() != oldValue);
+
+        std::thread freshProducer([&]() { stressGame.handleSensorInput(newValue); });
+        freshProducer.join();
+        QCoreApplication::sendPostedEvents(&stressGame, QEvent::MetaCall);
+        REQUIRE(stressGame.inputCount() == before + 1);
+        REQUIRE(stressGame.lastInput() == newValue);
+        REQUIRE(stressGame.getGameStats().contains(QStringLiteral("invalid_inputs=0")));
+    }
+    stressGame.stop();
     return 0;
 }

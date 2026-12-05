@@ -110,9 +110,9 @@ struct Exercise {
     std::string name;
     std::string description;
     std::string category;
-    int sets;
-    int reps;
-    double weight;
+    int sets{0};
+    int reps{0};
+    double weight{0.0};
     std::string notes;
     
     // Konwersja do JSON
@@ -127,9 +127,9 @@ struct ExerciseResult {
     std::string patientId;
     std::string exerciseId;
     std::string date;
-    int completedSets;
-    int completedReps;
-    double actualWeight;
+    int completedSets{0};
+    int completedReps{0};
+    double actualWeight{0.0};
     std::string rating; // np. "łatwe", "średnie", "trudne"
     std::string notes;
     
@@ -252,6 +252,11 @@ public:
      * @return Dane pacjenta (puste jeśli błąd)
      */
     PatientData loadPatientData(const std::string& filename, bool decrypt = false);
+    enum class PatientReadStatus { Ok, NotFound, ReadFailed, EncryptionRequired,
+                                  DecryptionFailed, InvalidRecord };
+    // Checked read: output is modified only on success. Legacy callers may
+    // retain the default-empty wrapper, but migrations should use this result.
+    PatientReadStatus readPatientData(const std::string& filename, PatientData& patient);
     
     // ==================== Zapis i odczyt listy ćwiczeń ====================
     /**

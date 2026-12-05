@@ -12,6 +12,19 @@ on:
       - 'tests/**'
       - 'resources/**'
       - 'config/**'
+      - 'data/**'
+      - 'packaging/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/raspberry-pi-trixie-arm64.yml'
+      - 'CMakeLists.txt'
+      - 'include/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'resources/**'
+      - 'config/**'
+      - 'data/**'
       - 'packaging/**'
   workflow_dispatch:
 
@@ -22,7 +35,7 @@ jobs:
   raspberry-pi-trixie-arm64:
     runs-on: ubuntu-24.04-arm
     container:
-      image: debian:trixie
+      image: debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     timeout-minutes: 60
     steps:
       - name: Install Debian Trixie ARM64 build dependencies
@@ -34,7 +47,7 @@ jobs:
             libserialport-dev nlohmann-json3-dev libssl-dev libncurses-dev \
             dpkg-dev file binutils
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Validate Linux packaging scripts
         run: bash -n packaging/linux/run.sh packaging/linux/install.sh packaging/linux/uninstall.sh
       - name: Verify native ARM64 Trixie environment
@@ -45,11 +58,17 @@ jobs:
           test "$VERSION_CODENAME" = trixie
           ldd --version | head -n 1
       - name: Configure Release build
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBIOFEEDBACK_REQUIRE_GUI=ON
       - name: Build application and regression targets
         run: cmake --build build --parallel 2
-      - name: Run regression tests with per-test timeout
-        run: ctest --test-dir build --output-on-failure --timeout 60
+      - name: Run Release regression tests with per-test timeout
+        run: ctest --test-dir build --output-on-failure --timeout 120
+      - name: Configure Debug coverage
+        run: cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug -DBIOFEEDBACK_REQUIRE_GUI=ON
+      - name: Build Debug application and regressions
+        run: cmake --build build-debug --parallel 2
+      - name: Run Debug regression tests
+        run: ctest --test-dir build-debug --output-on-failure --timeout 120
       - name: Verify ARM64 executable
         run: |
           test -x build/biofeedback
@@ -68,7 +87,7 @@ jobs:
           mv "$package" dist/biofeedback-raspberry-pi-arm64-trixie.deb
           sha256sum dist/biofeedback-raspberry-pi-arm64-trixie.deb > dist/SHA256SUMS
       - name: Upload Raspberry Pi Debian Trixie ARM64 package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biofeedback-raspberry-pi-arm64-trixie-deb
           path: |

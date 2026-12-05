@@ -69,7 +69,7 @@ Dane z czujnika przechodzą przez warstwę komunikacji szeregowej, walidację ra
 
 ## 🎮 Gry biofeedbackowe — pełna lista
 
-W kodzie projektu znajduje się dziesięć pozycji gier rozpoznawanych przez GameFactory i uwzględnionych w konfiguracji budowania. Poniższa tabela przedstawia nazwy i opisane w projekcie koncepcje rozgrywki.
+GameFactory rozpoznaje **18 trybów rozgrywki**, implementowanych przez **16 klas konkretnych gier** i uwzględnionych w konfiguracji budowania Desktop. Trzy tryby FunctionTrackGame współdzielą jedną klasę; alternatywne identyfikatory nie są odrębnymi grami.
 
 | Lp. | Gra | Identyfikator / klasa | Zasada rozgrywki |
 |---:|---|---|---|
@@ -83,6 +83,14 @@ W kodzie projektu znajduje się dziesięć pozycji gier rozpoznawanych przez Gam
 | 8 | 🏹 **Archer** | archer, archer_force, ArcherGame | Strzelanie z łuku do ruchomych celów, z regulacją kąta i punktacją. |
 | 9 | 🏎️ **Car Race** | car_race, carrace, CarRaceGame | Wyścig z przeszkodami i sterowaniem pozycją pojazdu na pasach. |
 | 10 | 💥 **Scorched Earth** | scorched_earth, scorched-earth, ScorchedEarthGame | Turowa gra artyleryjska z kątem i siłą strzału, grawitacją, wiatrem oraz ukształtowaniem terenu. |
+| 11 | **Kotangens** | cot, cotangent, kotangens, FunctionTrackGame::Mode::Cotangent | Śledzenie ciągłego toru siły o przebiegu kotangensoidalnym. |
+| 12 | **Trapez** | trapezoid, trapez, FunctionTrackGame::Mode::Trapezoid | Śledzenie trapezowego toru siły. |
+| 13 | **Funkcje mieszane** | mixed_functions, funkcje_mieszane, FunctionTrackGame::Mode::Mixed | Śledzenie toru o zmiennym przebiegu funkcji. |
+| 14 | **Precision Crane — Precyzyjny dźwig** | precision_crane, PrecisionCraneGame | Precyzyjne sterowanie dźwigiem sygnałem siły. |
+| 15 | **Rhythm Force — Rytm siły** | rhythm_force, RhythmForceGame | Dopasowywanie kontroli siły do rytmu. |
+| 16 | **Force Maze — Labirynt siły** | force_maze, ForceMazeGame | Sterowanie ruchem w labiryncie sygnałem siły. |
+| 17 | **Balance Tower — Wieża równowagi** | balance_tower, BalanceTowerGame | Kontrola równowagi wieży sygnałem siły. |
+| 18 | **Reaction Force — Refleks siły** | reaction_force, ReactionForceGame | Reakcja na bodźce za pomocą kontrolowanego sygnału siły. |
 
 ### ℹ️ Ważne informacje o grach
 

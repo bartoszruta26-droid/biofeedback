@@ -36,6 +36,9 @@
 #include <system_error>
 #include <filesystem>
 #include <set>
+#include <charconv>
+#include <locale>
+#include <string_view>
 
 // ============================================================================
 // DEBUG FLAGS AND CONFIGURATION
@@ -177,6 +180,9 @@ public:
     std::string portName;
     int watchdogTimeoutMs = WATCHDOG_DEFAULT_TIMEOUT_MS;
     std::chrono::steady_clock::time_point lastActivityTime;
+    std::chrono::steady_clock::time_point lastValidFrameTime;
+    bool hasValidFrameTimestamp{false};
+    std::uint32_t lastValidFrameTimestamp{0};
     double zeroOffset = 0.0;
     double scaleFactor = 1.0;
     bool isCalibrated = false;
@@ -211,6 +217,22 @@ public:
     void markActivity() {
         std::lock_guard<std::mutex> lock(watchdogMutex);
         lastActivityTime = std::chrono::steady_clock::now();
+    }
+    void resetFrameFreshness() {
+        std::lock_guard<std::mutex> lock(watchdogMutex);
+        hasValidFrameTimestamp = false;
+        lastValidFrameTimestamp = 0;
+    }
+    void markValidFrame(std::uint32_t timestamp) {
+        std::lock_guard<std::mutex> lock(watchdogMutex);
+        if (!isConnected.load(std::memory_order_acquire)) return;
+        const std::uint32_t delta = timestamp - lastValidFrameTimestamp;
+        // A duplicate, backwards frame or ambiguous half-range jump is not
+        // new evidence of an advancing acquisition clock. Reconnect resets it.
+        if (hasValidFrameTimestamp && (delta == 0 || delta >= 0x80000000u)) return;
+        hasValidFrameTimestamp = true;
+        lastValidFrameTimestamp = timestamp;
+        lastValidFrameTime = std::chrono::steady_clock::now();
     }
     void setLastError(std::string error) {
         std::lock_guard<std::mutex> lock(errorMutex);
@@ -400,6 +422,7 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
             if (m_impl->portHandle >= 0) close(static_cast<int>(m_impl->portHandle));
 #endif
             m_impl->isConnected.store(false, std::memory_order_release);
+            m_impl->resetFrameFreshness();
             m_impl->portHandle = -1;
             { std::lock_guard<std::mutex> stateLock(m_impl->stateMutex); m_impl->portName.clear(); }
         }
@@ -513,6 +536,12 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
         }
         newPortHandle = fd;
 #endif
+        // Opening an Arduino Nano USB-UART port commonly toggles DTR and
+        // resets the MCU. Its bootloader can consume the first command sent
+        // too early; 500 ms was insufficient on some Nano/USB-serial setups.
+        // Wait for bootloader + firmware setup before startAsyncReading sends CONT.
+        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+        // Keep the new handle private until the boot grace period has elapsed.
         // Publish the native handle and connected state atomically with respect
         // to disconnect/read/write. A disconnect between handle creation and
         // publication must not leave an unowned open descriptor behind.
@@ -524,16 +553,25 @@ bool SerialCommunication::openPort(const std::string& portName, int baudRate) {
                 m_impl->portName = portName;
                 m_impl->baudRate = baudRate;
             }
+            m_impl->resetFrameFreshness();
             m_impl->isConnected.store(true, std::memory_order_release);
         }
         m_impl->markActivity();
         connectionLock.unlock();
         notifyConnectionCallbacks(true, std::string("Connected to ") + portName);
-        // Opening an Arduino Nano USB-UART port commonly toggles DTR and
-        // resets the MCU. Its bootloader can consume the first command sent
-        // too early; 500 ms was insufficient on some Nano/USB-serial setups.
-        // Wait for bootloader + firmware setup before startAsyncReading sends CONT.
-        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+        // A synchronous callback may close or replace this endpoint. Do not
+        // report success for a connection that is no longer available.
+        connectionLock.lock();
+        {
+            std::lock_guard<std::mutex> stateLock(m_impl->stateMutex);
+            if (!m_impl->isConnected.load(std::memory_order_acquire) ||
+                m_impl->portName != portName || m_impl->baudRate != baudRate) {
+                m_impl->setLastError("Connection closed or changed during readiness notification");
+                return false;
+            }
+        }
+        connectionLock.unlock();
+
         
 #if DEBUG_CONNECTION
         core::DebugManager::instance().sendDebugMessage(
@@ -583,6 +621,7 @@ void SerialCommunication::disconnect() {
         if (m_impl->portHandle >= 0) close(static_cast<int>(m_impl->portHandle));
 #endif
         m_impl->isConnected.store(false, std::memory_order_release);
+            m_impl->resetFrameFreshness();
         m_impl->portHandle = -1;
         { std::lock_guard<std::mutex> stateLock(m_impl->stateMutex); m_impl->portName.clear(); }
     }
@@ -792,7 +831,7 @@ int SerialCommunication::getBaudRate() const {
 ArduinoInfo SerialCommunication::identifyArduino(int timeout) {
     ArduinoInfo info;
     if (!m_impl->isConnected) return info;
-    std::string resp = sendCommand("ID", true);
+    std::string resp = sendCommandWithTimeout("ID", true, timeout);
     if (resp.find("DEVICE:") != std::string::npos) {
         std::istringstream iss(resp); std::string line;
         while (std::getline(iss, line)) {
@@ -807,8 +846,12 @@ ArduinoInfo SerialCommunication::identifyArduino(int timeout) {
 }
 
 bool SerialCommunication::autoConnect(int maxAttempts) {
+    if (maxAttempts <= 0) {
+        m_impl->setLastError("Automatic connection requires a positive attempt count");
+        return false;
+    }
     int attempt = 0;
-    while (maxAttempts <= 0 || attempt < maxAttempts) {
+    while (attempt < maxAttempts) {
         for (const auto& p : scanAvailablePorts()) {
             std::cout << "[SerialComm] Trying " << p << std::endl;
             if (connect(p, protocol::DefaultBaudRate)) {
@@ -821,8 +864,10 @@ bool SerialCommunication::autoConnect(int maxAttempts) {
             }
         }
         attempt++;
-        std::cout << "[SerialComm] Arduino not found. Retry " << attempt << std::endl;
-        std::this_thread::sleep_for(std::chrono::seconds(2));
+        if (attempt < maxAttempts) {
+            std::cout << "[SerialComm] Arduino not found. Retry " << attempt << std::endl;
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+        }
     }
     std::cerr << "[SerialComm] ERROR: Arduino not found after " << maxAttempts << " attempts." << std::endl;
     return false;
@@ -880,6 +925,7 @@ std::vector<SensorData> SerialCommunication::readDataBatch(int timeout) {
             sample.crc = frame->crc;
             sample.isValid = true;
             sample.hasFrame = true;
+            m_impl->markValidFrame(sample.timestamp);
             samples.push_back(sample);
         }
 
@@ -889,61 +935,99 @@ std::vector<SensorData> SerialCommunication::readDataBatch(int timeout) {
         }
     }
 
-    // FORCE text describes the DATA transaction, not each extra continuous frame.
+    // A FORCE record describes exactly one DATA sample. Never attach it to
+    // an unrelated binary frame or borrow fields from another text line.
     const std::string response(rawData.begin(), rawData.end());
     const std::size_t forcePos = response.find("FORCE:");
     if (forcePos != std::string::npos) {
-        const std::size_t gramsEnd = response.find("g,", forcePos);
-        bool calibrationConfirmed = false;
-        const std::size_t calibrationPos = response.find("CAL:", forcePos);
-        if (calibrationPos != std::string::npos) {
-            try {
-                calibrationConfirmed = std::stoi(response.substr(calibrationPos + 4)) == 1;
-            } catch (...) {}
-        }
-        // A text-only response still carries its raw value and device timestamp.
-        // Parse those fields before creating the calibrated sample; otherwise
-        // emplacing the sample for FORCE would skip the fallback RAW/TS parser.
         SensorData fallback;
-        const std::size_t rawPos = response.find("RAW:", forcePos);
-        if (rawPos != std::string::npos) {
-            const std::size_t rawEnd = response.find(",", rawPos + 4);
-            if (rawEnd != std::string::npos) {
-                try {
-                    fallback.value = std::stoi(
-                        response.substr(rawPos + 4, rawEnd - rawPos - 4));
-                } catch (...) {}
-            }
-            const std::size_t timestampPos = response.find("TS:", rawPos);
-            if (timestampPos != std::string::npos) {
-                const std::size_t timestampEnd = response.find("ms", timestampPos);
-                if (timestampEnd != std::string::npos) {
-                    try {
-                        fallback.timestamp = static_cast<uint32_t>(std::stoul(
-                            response.substr(timestampPos + 3,
-                                timestampEnd - timestampPos - 3)));
-                        fallback.hasTimestamp = true;
-                    } catch (...) {}
+        fallback.hasFrame = true;
+        const auto lineEnd = response.find_first_of("\r\n", forcePos);
+        bool rawValid = false;
+        bool forceValid = false;
+        bool timestampSeen = false;
+        bool calibrationSeen = false;
+        bool fieldsValid = true;
+        bool calibrationConfirmed = false;
+        double grams = 0.0;
+
+        if (lineEnd != std::string::npos) {
+            const std::string_view line(response.data() + forcePos, lineEnd - forcePos);
+            const auto rawMarker = line.find("g,RAW:");
+            if (rawMarker != std::string_view::npos && rawMarker >= 6) {
+                const auto forceToken = line.substr(6, rawMarker - 6);
+                std::istringstream forceStream{std::string(forceToken)};
+                forceStream.imbue(std::locale::classic());
+                forceStream >> std::noskipws >> grams;
+                forceValid = !forceStream.fail() && forceStream.eof() && std::isfinite(grams);
+
+                const auto rawStart = rawMarker + 6;
+                auto comma = line.find(',', rawStart);
+                const auto rawToken = line.substr(rawStart, comma == std::string_view::npos
+                    ? std::string_view::npos : comma - rawStart);
+                const auto parsedRaw = std::from_chars(rawToken.data(),
+                    rawToken.data() + rawToken.size(), fallback.value);
+                rawValid = !rawToken.empty() && parsedRaw.ec == std::errc{} &&
+                    parsedRaw.ptr == rawToken.data() + rawToken.size();
+
+                while (comma != std::string_view::npos) {
+                    const auto fieldStart = comma + 1;
+                    comma = line.find(',', fieldStart);
+                    const auto field = line.substr(fieldStart, comma == std::string_view::npos
+                        ? std::string_view::npos : comma - fieldStart);
+                    if (field.substr(0, 3) == "TS:") {
+                        if (timestampSeen) { fieldsValid = false; continue; }
+                        timestampSeen = true;
+                        if (field.size() > 5 && field.substr(field.size() - 2) == "ms") {
+                            const auto token = field.substr(3, field.size() - 5);
+                            const auto parsedTs = std::from_chars(token.data(),
+                                token.data() + token.size(), fallback.timestamp);
+                            if (parsedTs.ec == std::errc{} &&
+                                parsedTs.ptr == token.data() + token.size()) {
+                                fallback.hasTimestamp = true;
+                            }
+                        }
+                        if (!fallback.hasTimestamp) {
+                            fallback.timestamp = 0;
+                            fieldsValid = false;
+                        }
+                    } else if (field.substr(0, 4) == "CAL:") {
+                        if (calibrationSeen) { fieldsValid = false; continue; }
+                        calibrationSeen = true;
+                        calibrationConfirmed = field == "CAL:1";
+                        if (field != "CAL:0" && field != "CAL:1") fieldsValid = false;
+                    } else {
+                        fieldsValid = false;
+                    }
                 }
             }
         }
 
+        // Raw diagnostics may exist without a timestamp; the measurement
+        // engine rejects them for quantitative analysis (BF-029).
+        fallback.isValid = rawValid && forceValid;
+        if (!fieldsValid) calibrationConfirmed = false;
+        if (fallback.isValid) {
+            fallback.calibratedValue = grams;
+            fallback.hasCalibratedValue = calibrationConfirmed;
+        }
         if (samples.empty()) {
-            fallback.hasFrame = !rawData.empty();
+            if (fallback.isValid && fallback.hasTimestamp && fieldsValid && calibrationSeen)
+                m_impl->markValidFrame(fallback.timestamp);
             samples.push_back(fallback);
-        }
-
-        if (gramsEnd != std::string::npos) {
-            try {
-                const double grams = std::stod(
-                    response.substr(forcePos + 6, gramsEnd - forcePos - 6));
-                if (std::isfinite(grams)) {
-                    samples.front().calibratedValue = grams;
-                    samples.front().hasCalibratedValue = calibrationConfirmed;
-                    samples.front().hasFrame = !rawData.empty();
-                    samples.front().isValid = true;
+        } else if (fallback.isValid && fallback.hasTimestamp && fieldsValid) {
+            SensorData* matched = nullptr;
+            for (auto& sample : samples) {
+                if (sample.timestamp == fallback.timestamp && sample.value == fallback.value) {
+                    // Duplicate matching frames are ambiguous; fail closed.
+                    if (matched) { matched = nullptr; break; }
+                    matched = &sample;
                 }
-            } catch (...) {}
+            }
+            if (matched) {
+                matched->calibratedValue = grams;
+                matched->hasCalibratedValue = calibrationConfirmed;
+            }
         }
     } else if (samples.empty() && !rawData.empty()) {
         SensorData responseOnly;
@@ -1096,6 +1180,7 @@ void SerialCommunication::startAsyncReading() {
                         sample.crc = frame->crc;
                         sample.isValid = true;
                         sample.hasFrame = true;
+                        m_impl->markValidFrame(sample.timestamp);
                         notifyDataCallbacks(sample);
                     }
                 } else if (bytesRead < 0) {
@@ -1153,6 +1238,14 @@ int SerialCommunication::getTimeSinceLastActivity() const {
     std::lock_guard<std::mutex> lock(m_impl->watchdogMutex);
     return static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - m_impl->lastActivityTime).count());
+}
+int SerialCommunication::getTimeSinceLastValidFrame() const {
+    std::lock_guard<std::mutex> lock(m_impl->watchdogMutex);
+    if (!m_impl->hasValidFrameTimestamp ||
+        !m_impl->isConnected.load(std::memory_order_acquire)) return -1;
+    const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - m_impl->lastValidFrameTime).count();
+    return static_cast<int>(std::min<std::int64_t>(age, std::numeric_limits<int>::max()));
 }
 double SerialCommunication::tare(int samples) {
     (void)samples;
@@ -1221,6 +1314,15 @@ int32_t SerialCommunication::getTimestampOffset() const {
 }
 
 std::string SerialCommunication::sendCommand(const std::string& cmd, bool waitForResponse) {
+    return sendCommandWithTimeout(cmd, waitForResponse, 2000);
+}
+
+std::string SerialCommunication::sendCommandWithTimeout(
+    const std::string& cmd, bool waitForResponse, int timeoutMs) {
+    if (timeoutMs < 0) {
+        m_impl->setLastError("Serial command rejected: negative response timeout");
+        return "";
+    }
     // The wire protocol is line-oriented. Never allow a caller to append
     // another command or inject control bytes into the serial stream.
     constexpr std::size_t MaxCommandLength = 128;
@@ -1273,7 +1375,8 @@ std::string SerialCommunication::sendCommand(const std::string& cmd, bool waitFo
         std::string response;
         response.reserve(512);
         uint8_t buffer[256];
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(timeoutMs);
         while (response.size() < MaxResponseBytes &&
                std::chrono::steady_clock::now() < deadline) {
             const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(

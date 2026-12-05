@@ -60,7 +60,10 @@ games = [read(path) for path in (
 )]
 measurement_header = read("include/tab/MeasurementTab.hpp")
 
-assert "if (!sample.isValid() || sample.unit != \"N\"" in main
+assert 'const bool valid = sample.isValid() && sample.unit == "N" &&' in main
+assert "std::isfinite(sample.value)" in main
+assert "enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid)" in main
+assert "if (hasInvalid) forwardSensorToGame(0.0, invalidArrivalNs, false)" in main
 assert "std::abs(sample.value)" in main
 assert "m_gameWindow->showFullScreen();" in main
 assert "QShortcut(QKeySequence(Qt::Key_Escape), m_gameWindow)" in main
@@ -277,4 +280,25 @@ assert "visualLayout->addWidget(m_statsBox, 3);" in training
 assert "QVBoxLayout* configLayout = new QVBoxLayout(m_configBox);" in training
 assert "if (!rawToNewtons(raw, forceNewtons))" in measurement
 assert "rawToNewtons(raw, forceNewtons) || forceNewtons < 0.0" not in measurement
+# BF-052/058: show model estimates and the actual averaging definitions,
+# and preserve the same metadata in saved measurement records.
+assert 'BiomechanicalParams::isElasticModelDerived(i)' in measurement
+assert 'Oszacowano (model Hooke' in measurement
+assert 'Nie jest to bezpośredni pomiar ruchu kończyny' in measurement
+assert 'BiomechanicalParams::parameterDefinition(i)' in measurement
+assert 'root["biomechanicalModel"] = QStringLiteral("hooke_linear_elastic_estimate")' in measurement
+assert 'root["elasticStiffnessProvenance"] = QStringLiteral("operator_supplied_unverified")' in measurement
+for definition in (
+    "time_weighted_observed_intervals_or_sample_mean_fallback",
+    "arithmetic_mean_of_repetition_means",
+    "repetition_count_weighted_set_means",
+):
+    assert definition in measurement
+assert 'Wprowadź zmierzoną sztywność układu sprężystego' in measurement
+# BF-062/063: force-only heuristic is not a validated injury probability,
+# and unsupported postural stability must not be presented as a measurement.
+assert 'root["injuryRiskIndicatorInterpretation"] = QStringLiteral("unvalidated_force_time_heuristic")' in measurement
+assert 'root["posturalStabilityInterpretation"] = QStringLiteral("requires_additional_sensor")' in measurement
+assert 'if (result && status == ParameterAvailability::Available)' in measurement
+assert 'case ParameterAvailability::RequiresAdditionalSensor:' in measurement
 print("desktop_presentation_regression: PASS")

@@ -17,6 +17,7 @@ ArcherGame::ArcherGame(QWidget *parent)
     , m_fireCooldown(2.4)
 {
     setFocusPolicy(Qt::NoFocus);
+    connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; });
 }
 
 QString ArcherGame::gameName() const
@@ -101,7 +102,7 @@ void ArcherGame::repositionTarget()
 
 bool ArcherGame::handleInput(double value)
 {
-    if (!std::isfinite(value))
+    if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
     m_force = qBound(0.0, value / 100.0, 1.0);
     m_sensorClock.restart();
@@ -137,7 +138,7 @@ void ArcherGame::fireArrow()
 
 void ArcherGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
     deltaTime = qMin(deltaTime, 0.1);
     m_previousTarget = m_target;
@@ -148,13 +149,10 @@ void ArcherGame::update(double deltaTime)
 
     const bool sensorFresh = m_hasSensorSample && m_sensorClock.isValid() &&
                               m_sensorClock.elapsed() <= 350;
-    if (sensorFresh) {
-        m_fireCooldown -= deltaTime;
-        if (m_fireCooldown <= 0.0) {
-            fireArrow();
-            m_fireCooldown = m_autoFireInterval;
-        }
-    } else {
+    if (!sensorFresh) return;
+    m_fireCooldown -= deltaTime;
+    if (m_fireCooldown <= 0.0) {
+        fireArrow();
         m_fireCooldown = m_autoFireInterval;
     }
     m_target.translate(0.0, m_targetDirection * m_targetSpeed * deltaTime);
@@ -178,18 +176,20 @@ void ArcherGame::update(double deltaTime)
         const int samples = qMax(1, static_cast<int>(std::ceil(
             std::hypot(segment.x(), segment.y()) / 6.0)));
         bool hit = false;
+        QPointF contact;
         for (int sample = 1; sample <= samples; ++sample) {
             const QPointF point = previous + segment * (static_cast<double>(sample) / samples);
             const double rx = qMax(1.0, m_target.width() * 0.5);
             const double ry = qMax(1.0, m_target.height() * 0.5);
             const double nx = (point.x() - m_target.center().x()) / rx;
             const double ny = (point.y() - m_target.center().y()) / ry;
-            if (nx * nx + ny * ny <= 1.0) { hit = true; break; }
+            if (nx * nx + ny * ny <= 1.0) { hit = true; contact = point; break; }
         }
         if (hit) {
             arrow.active = false;
-            const double dx = (arrow.position.x() - m_target.center().x()) / qMax(1.0, m_target.width() * 0.5);
-            const double dy = (arrow.position.y() - m_target.center().y()) / qMax(1.0, m_target.height() * 0.5);
+            arrow.position = contact;
+            const double dx = (contact.x() - m_target.center().x()) / qMax(1.0, m_target.width() * 0.5);
+            const double dy = (contact.y() - m_target.center().y()) / qMax(1.0, m_target.height() * 0.5);
             const double radial = std::sqrt(dx * dx + dy * dy);
             addScore(radial <= 0.22 ? 30 : (radial <= 0.55 ? 20 : 10));
             ++m_successfulHits;

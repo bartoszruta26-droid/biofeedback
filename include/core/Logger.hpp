@@ -326,7 +326,9 @@ public:
      * Thread-safe operation.
      * 
      * @note Callbacks are executed synchronously within the log() method.
-     *       Keep callback execution fast to avoid blocking logging.
+     *       Keep callback execution fast to avoid blocking logging. Callbacks run
+     *       without internal locks and may execute concurrently on caller threads.
+     *       Unregistering prevents future snapshots, not callbacks already copied.
      */
     void registerCallback(const LogCallback& callback, const std::string& id);
     

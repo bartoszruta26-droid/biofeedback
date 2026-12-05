@@ -39,6 +39,28 @@ int main() {
             return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
         };
         const std::string before = readBytes(kPatientFile);
+        expect(PatientData::fromJson(R"({"nested":{"id":"not-root"}})").id.empty(),"nested id is not a patient id");
+        expect(PatientData::fromJson(R"({"id":7,"firstName":"synthetic"})").id.empty(),"wrong patient id type");
+        expect(PatientData::fromJson(R"({"id":"synthetic","firstName":7})").id.empty(),"wrong field type");
+        expect(PatientData::fromJson(R"({"id":"synthetic")").id.empty(),"truncated JSON");
+        const auto unicode=PatientData::fromJson(R"({"id":"synthetic","firstName":"\u0141","medicalHistory":"a\u0001b"})");
+        expect(unicode.firstName=="Ł" && unicode.medicalHistory==std::string("a\x01" "b",3),"Unicode and control escape round-trip");
+        expect(!noKey.savePatientData(PatientData{},kPatientFile,false),"empty patient id must reject write");
+        expect(readBytes(kPatientFile)==before,"rejected patient write preserves existing record");
+        {
+            using Status=DataManager::PatientReadStatus;
+            PatientData checked; checked.id="sentinel";
+            expect(noKey.readPatientData(kPatientFile,checked)==Status::Ok && checked.id=="development","checked patient read");
+            const std::string badPath=std::string(kPatientFile)+".invalid";
+            std::remove(badPath.c_str());
+            expect(noKey.readPatientData(badPath,checked)==Status::NotFound,"missing checked record");
+            { std::ofstream out(badPath); out << "{invalid"; }
+            expect(noKey.readPatientData(badPath,checked)==Status::InvalidRecord,"malformed checked record");
+            { std::ofstream out(badPath); out << "BFENC:v1:invalid"; }
+            expect(noKey.readPatientData(badPath,checked)==Status::DecryptionFailed,"invalid encrypted checked record");
+            expect(checked.id=="development","failed checked read preserves output");
+            std::remove(badPath.c_str());
+        }
         expect(!noKey.setEncryptionEnabled(true), "enable must report a missing encryption key");
         expect(noKey.isEncryptionEnabled(), "requested encryption policy must remain active");
         expect(!noKey.savePatientData(developmentPatient, kPatientFile, false),
@@ -118,6 +140,15 @@ int main() {
         expect(loadedExercises[0].id == "ex-1", "exercise[0].id");
         expect(loadedExercises[0].name == "Bracing \"A\"", "exercise[0].name z escapowaniem");
         expect(loadedExercises[1].name == "Glute bridge", "exercise[1].name");
+        expect(Exercise::fromJson(R"({"id":"synthetic","sets":1.5})").id.empty(),"fractional exercise count rejected");
+        const auto exerciseBytes=readBytes(kExercisesFile);
+        auto invalidExercises=exercises;
+        invalidExercises.back().id.clear();invalidExercises.back().name.clear();
+        expect(!dm.saveExercises(invalidExercises,kExercisesFile,false),"invalid catalog write rejected");
+        expect(readBytes(kExercisesFile)==exerciseBytes,"invalid catalog preserves previous bytes");
+        expect(dm.exportToJson("["+exercises.front().toJson()+",17]",kExercisesFile),"synthetic malformed catalog");
+        expect(dm.loadExercises(kExercisesFile,false).empty(),"malformed catalog must not return subset");
+        expect(dm.saveExercises(exercises,kExercisesFile,false),"restore synthetic catalog");
 
         std::vector<ExerciseResult> results;
         ExerciseResult r1;
@@ -151,6 +182,14 @@ int main() {
         expect(loadedResults.size() == 2, "loadExerciseResults powinno zwrócić 2 elementy");
         expect(loadedResults[0].patientId == "p-1", "result[0].patientId");
         expect(loadedResults[1].exerciseId == "ex-2", "result[1].exerciseId");
+        const auto resultBytes=readBytes(kResultsFile);
+        auto incomplete=results;
+        incomplete.back().patientId.clear();
+        expect(!dm.saveExerciseResults(incomplete,kResultsFile,false),"incomplete linked result must reject write");
+        expect(readBytes(kResultsFile)==resultBytes,"failed result write preserves existing archive");
+        expect(dm.exportToJson("["+results.front().toJson()+",{\"id\":\"incomplete\"}]",kResultsFile),"synthetic malformed archive fixture");
+        expect(dm.loadExerciseResults(kResultsFile,false).empty(),"malformed archive must not return a misleading subset");
+        expect(dm.saveExerciseResults(results,kResultsFile,false),"restore synthetic results fixture");
 
         PatientData patient;
         patient.id = "p-1";
@@ -175,9 +214,19 @@ int main() {
         plan.patientId = "p-1";
         plan.name = "Rehabilitation plan";
         plan.description = "Encrypted plan";
+        plan.exercises=exercises;
         expect(dm.saveTrainingPlan(plan, kResultsFile, false), "szyfrowany plan treningowy");
         const auto loadedPlan = dm.loadTrainingPlan(kResultsFile, false);
         expect(loadedPlan.id == plan.id && loadedPlan.patientId == plan.patientId, "odszyfrowany plan treningowy");
+        expect(loadedPlan.exercises.size()==2 && loadedPlan.exercises[0].notes==exercises[0].notes &&
+               loadedPlan.exercises[1].weight==exercises[1].weight,"restore nested exercise array");
+        const auto planBytes=readBytes(kResultsFile);
+        auto invalidPlan=plan;
+        invalidPlan.exercises.back().sets=-1;
+        expect(!dm.saveTrainingPlan(invalidPlan,kResultsFile,false),"invalid nested exercise rejects plan write");
+        expect(readBytes(kResultsFile)==planBytes,"invalid plan preserves previous bytes");
+        expect(TrainingPlan::fromJson(R"({"id":"legacy-plan"})").id=="legacy-plan","legacy plan without array remains readable");
+        expect(TrainingPlan::fromJson(R"({"id":"broken","exercises":[7]})").id.empty(),"invalid nested array rejects plan");
 
         const std::string exportPayload = "protected-json-payload";
         expect(dm.exportToJson(exportPayload, kResultsFile), "szyfrowany eksport JSON");

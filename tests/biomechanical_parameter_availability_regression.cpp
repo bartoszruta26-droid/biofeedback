@@ -21,6 +21,59 @@ int main()
 {
     Formulas formulas(100.0, 70.0, 100.0);
 
+    // BF-043/044/045/046: retain the formula values and label their actual dimensions.
+    assert(std::string(BiomechanicalParams::parameterUnit(51)) == "N²");
+    assert(std::string(BiomechanicalParams::parameterUnit(54)) == "1/s");
+    assert(std::string(BiomechanicalParams::parameterUnit(56)) == "m/(N·s)");
+    assert(std::string(BiomechanicalParams::parameterUnit(61)) == "N/s");
+    assert(near(Formulas::calculateNML(10.0, 3.0, 6.0, 2), 90.0));
+    assert(near(Formulas::calculateIRI(10.0, 5.0, 2.0, 1.0), 4.0));
+    assert(near(Formulas::calculateMEI(20.0, 10.0, 2.0), 1.0));
+    assert(near(Formulas::calculateESI(20.0, 2.0), 10.0));
+
+    // BF-053: a bounded composite must not accept invalid weights or nonfinite inputs.
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0, 1.0, 0.0), 1.0));
+    assert(near(Formulas::calculateCTS(-100.0, 100.0, 0.0, 1.0, 0.0), 0.75));
+    assert(near(Formulas::calculateCTS(200.0, 100.0, -20.0, 2.0, -20.0), 1.0));
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0, 1.0, 0.0,
+                                      1.0, 1.0, 1.0, 1.0), 0.0));
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0, 1.0, 0.0,
+                                      -0.25, 0.75, 0.25, 0.25), 0.0));
+    assert(near(Formulas::calculateCTS(100.0, 100.0, 0.0,
+                  std::numeric_limits<double>::quiet_NaN(), 0.0), 0.0));
+    assert(near(Formulas::calculateCTS(100.0, std::numeric_limits<double>::infinity(),
+                                      0.0, 1.0, 0.0), 0.0));
+
+    // BF-054: these are signed indices; negative is not missing or a [0,1] score.
+    assert(near(Formulas::calculateMCI(2.0, 1.0), -1.0));
+    assert(near(Formulas::calculateLBI(0.0, 0.0, 30.0), -1.0));
+
+    // BF-050: missing derivatives are not measured zero derivatives.
+    const std::vector<SensorSample> linear{
+        SensorSample(0, 0), SensorSample(100, 10),
+        SensorSample(200, 20), SensorSample(300, 30)};
+    assert(near(formulas.calculatePSE(linear), 1.0));
+    const std::vector<SensorSample> separated{
+        SensorSample(0, 0), SensorSample(100, 10), SensorSample(200, 20),
+        SensorSample(), SensorSample(400, 40), SensorSample(500, 50),
+        SensorSample(600, 60)};
+    assert(near(formulas.calculatePSE(separated), 1.0));
+    auto nanCenter = linear;
+    nanCenter[1].force = std::numeric_limits<double>::quiet_NaN();
+    assert(near(formulas.calculatePSE(nanCenter), 0.0));
+    const std::vector<SensorSample> actualZero{
+        SensorSample(0, 0), SensorSample(100, 0),
+        SensorSample(200, 0), SensorSample(300, 10)};
+    assert(near(formulas.calculatePSE(actualZero), 1.0 / (1.0 + std::sqrt(2.0))));
+    const std::vector<SensorSample> oneDerivative{
+        SensorSample(0, 0), SensorSample(100, 10), SensorSample(200, 20)};
+    assert(near(formulas.calculatePSE(oneDerivative), 0.0));
+
+    // BF-062/063: definitions explicitly distinguish the nonclinical proxy
+    // and the requirement for an independent posture sensor.
+    assert(std::string(BiomechanicalParams::parameterDefinition(54)).find("heurystyczny") != std::string::npos);
+    assert(std::string(BiomechanicalParams::parameterDefinition(52)).find("dodatkowego czujnika") != std::string::npos);
+
     // BF-047: reject malformed entropy inputs before allocation/indexing.
     // Constant data intentionally exercises the old early-return path safely.
     const auto rejectsEntropy = [](const std::vector<double>& values, int bins) {
@@ -212,6 +265,22 @@ int main()
     assert(repetitionResult.availabilityAt(35) == available);
     assert(near(repetitionResult.PSI, 0.0));
 
+    // BF-061: inconsistent redundant metadata must not advertise phase metrics.
+    for (int field = 0; field < 4; ++field) {
+        auto malformed = first;
+        if (field == 0) malformed.startForce = 99.0;
+        if (field == 1) malformed.peakForce = 99.0;
+        if (field == 2) malformed.peakTime = 50;
+        if (field == 3) malformed.endForce = std::numeric_limits<double>::quiet_NaN();
+        const auto invalidRep = formulas.calculateRepParams(malformed);
+        assert(invalidRep.availabilityAt(25) == ParameterAvailability::InvalidInput);
+        auto malformedSet = series;
+        malformedSet.reps = {malformed, second};
+        const auto invalidSet = formulas.calculateAllParams(malformedSet);
+        for (std::size_t index : {25u, 54u, 61u, 63u})
+            assert(invalidSet.availabilityAt(index) == ParameterAvailability::InvalidInput);
+    }
+
     RepetitionData noEcc = first;
     noEcc.peakTime = noEcc.endTime;
     noEcc.endForce = 20.0;
@@ -250,6 +319,9 @@ int main()
     assert(zeroResult.availabilityAt(63) == insufficient);
 
     RepetitionData gaps = first;
+    // Keep redundant metadata consistent while testing missing intervals.
+    gaps.startForce = gaps.endForce = 1.0;
+    gaps.peakForce = 2.0;
     gaps.samples = {SensorSample(0, 1.0), SensorSample(), SensorSample(100, 2.0),
                     SensorSample(), SensorSample(200, 1.0)};
     assert(formulas.calculateRepParams(gaps).availabilityAt(8) == insufficient);
@@ -258,6 +330,46 @@ int main()
     const auto gapsResult = formulas.calculateAllParams(gapsSet);
     assert(gapsResult.availabilityAt(8) == insufficient);
     assert(gapsResult.availabilityAt(9) == insufficient);
+
+    // BF-048/051: use the explicit 500 ms offline analysis bound,
+    // not the live detector's 100 ms default or a clinical threshold.
+    const std::vector<SensorSample> interrupted{
+        SensorSample(0, 10.0), SensorSample(100, 10.0),
+        SensorSample(10000, 10.0), SensorSample(10100, 10.0)};
+    assert(near(formulas.calculateImpulse(interrupted), 2.0));
+    assert(near(Formulas::calculateForceIntervalCoverage(interrupted), 200.0 / 10100.0));
+    assert(near(Formulas::calculateForceIntervalCoverage(wrapped), 1.0));
+    assert(near(formulas.calculateTotalTUT({interrupted}, 0.5), 0.2));
+    assert(near(formulas.calculateAvgTUT({interrupted}, 0.5), 0.2));
+    auto nanTrace = interrupted;
+    nanTrace[1].force = std::numeric_limits<double>::quiet_NaN();
+    assert(near(formulas.calculateTotalTUT({nanTrace}, 0.5), 0.1));
+    assert(near(formulas.calculateAvgTUT({nanTrace}, 0.5), 0.1));
+    for (double invalidThreshold : {-0.1, 1.1, std::numeric_limits<double>::quiet_NaN(),
+                                    std::numeric_limits<double>::infinity()}) {
+        assert(near(formulas.calculateAvgTUT({interrupted}, invalidThreshold), 0.0));
+        assert(near(formulas.calculateTotalTUT({interrupted}, invalidThreshold), 0.0));
+    }
+    const std::vector<SensorSample> noInterval{
+        SensorSample(0, 10.0), SensorSample(1000, 10.0)};
+    assert(near(formulas.calculateAvgTUT({interrupted, noInterval}, 0.5), 0.2));
+    RepetitionData interruptedRep = first;
+    interruptedRep.samples = interrupted;
+    interruptedRep.startTime = 0;
+    interruptedRep.peakTime = 100;
+    interruptedRep.endTime = 10100;
+    interruptedRep.startForce = interruptedRep.peakForce = interruptedRep.endForce = 10.0;
+    auto partialResult = formulas.calculateRepParams(interruptedRep);
+    assert(partialResult.availabilityAt(8) == ParameterAvailability::InsufficientData);
+    assert(near(partialResult.I_impulse, 2.0));
+    SeriesData interruptedSet = series;
+    interruptedSet.startTime = 0;
+    interruptedSet.endTime = 10100;
+    interruptedSet.reps = {interruptedRep};
+    auto partialSetResult = formulas.calculateAllParams(interruptedSet);
+    assert(partialSetResult.availabilityAt(8) == ParameterAvailability::InsufficientData);
+    assert(partialSetResult.availabilityAt(48) == ParameterAvailability::InsufficientData);
+    assert(partialSetResult.availabilityAt(49) == ParameterAvailability::InsufficientData);
 
     series.reps = {first, second};
     const BiomechanicalParams result = formulas.calculateAllParams(series);
@@ -356,6 +468,53 @@ int main()
     assert(sessionResult.availabilityAt(55) == ParameterAvailability::Available);
     assert(sessionResult.availabilityAt(57) == ParameterAvailability::Available);
     assert(sessionResult.availabilityAt(60) == ParameterAvailability::Available);
+
+    // BF-060: TAI compares the first and third series, even with more sets.
+    auto set4 = set1;
+    set4.seriesNumber = 4;
+    shiftAndScale(set4, 3000u, 0.5);
+    const auto fourSetSession = formulas.calculateSessionParams({set4, set2, set1, set3});
+    assert(fourSetSession.availabilityAt(55) == ParameterAvailability::Available);
+    assert(near(fourSetSession.TAI, sessionResult.TAI));
+    assert(!near(fourSetSession.FI_inter, sessionResult.FI_inter));
+    auto strongerFourth = set1;
+    strongerFourth.seriesNumber = 4;
+    shiftAndScale(strongerFourth, 3000u, 1.5);
+    const auto strongerSession = formulas.calculateSessionParams({set1, set2, set3, strongerFourth});
+    assert(strongerSession.availabilityAt(55) == ParameterAvailability::Available);
+    assert(near(strongerSession.TAI, sessionResult.TAI));
+
+    // BF-059: no density/rest metric from ambiguous or overlapping intervals.
+    auto invalidSet = set1;
+    invalidSet.reps[0].startTime = invalidSet.startTime - 1u;
+    assert(formulas.calculateAllParams(invalidSet).availabilityAt(0) == ParameterAvailability::InvalidInput);
+    invalidSet = set1;
+    invalidSet.reps[1].endTime = invalidSet.endTime + 1u;
+    assert(formulas.calculateAllParams(invalidSet).availabilityAt(0) == ParameterAvailability::InvalidInput);
+    invalidSet = set1;
+    invalidSet.reps[1].startTime = invalidSet.reps[0].endTime - 1u;
+    assert(formulas.calculateAllParams(invalidSet).availabilityAt(0) == ParameterAvailability::InvalidInput);
+    invalidSet = set2;
+    shiftAndScale(invalidSet, static_cast<std::uint32_t>(-800), 1.0);
+    assert(formulas.calculateSessionParams({set1, invalidSet}).availabilityAt(44) ==
+           ParameterAvailability::InvalidInput);
+    invalidSet = set2;
+    invalidSet.seriesNumber = set1.seriesNumber;
+    assert(formulas.calculateSessionParams({set1, invalidSet}).availabilityAt(44) ==
+           ParameterAvailability::InvalidInput);
+    // Exact boundary contact and rollover remain legitimate.
+    auto touchingSet = set2;
+    shiftAndScale(touchingSet, set1.endTime - touchingSet.startTime, 1.0);
+    auto touchingResult = formulas.calculateSessionParams({set1, touchingSet});
+    assert(touchingResult.availabilityAt(44) == ParameterAvailability::Available);
+    assert(touchingResult.availabilityAt(16) == ParameterAvailability::Available);
+    assert(near(touchingResult.T_rest_set, 0.0));
+    auto wrapSet1 = set1;
+    auto wrapSet2 = set2;
+    shiftAndScale(wrapSet1, 0xffffff00u, 1.0);
+    shiftAndScale(wrapSet2, 0xffffff00u, 1.0);
+    assert(formulas.calculateSessionParams({wrapSet2, wrapSet1}).availabilityAt(44) ==
+           ParameterAvailability::Available);
 
     const BiomechanicalParams oneSetSession = formulas.calculateSessionParams({set1});
     assert(oneSetSession.availabilityAt(33) == ParameterAvailability::InsufficientData);

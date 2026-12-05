@@ -309,6 +309,8 @@ public:
      * 
      * @threadsafe Tak
      */
+    // Synchronous diagnostic callback, independent of console enablement.
+    // Do not reenter a calling storage service or retain sensitive material.
     static void setErrorCallback(std::function<void(const std::string&)> callback);
     
     /**

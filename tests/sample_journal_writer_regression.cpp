@@ -5,9 +5,15 @@
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFileInfo>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#include <sys/stat.h>
+#endif
 
 #include <cstdlib>
 #include <iostream>
+#include <type_traits>
 
 namespace {
 void require(bool condition, const char* message)
@@ -15,6 +21,25 @@ void require(bool condition, const char* message)
     if (!condition) {
         std::cerr << message << std::endl;
         std::exit(1);
+    }
+}
+template <typename Writer>
+void checkPendingBudget(const QString& path, const QByteArray& header)
+{
+    if constexpr (std::is_constructible_v<Writer, std::size_t, std::size_t, std::size_t>) {
+        // This payload fits the per-record budget but not the aggregate budget.
+        // No scheduling race is necessary to exercise the second gate.
+        Writer writer(8192, 1024, 256);
+        require(writer.open(path, header), "pending-byte journal open failed");
+        require(!writer.append(QByteArray(512, 'x') + '\n'),
+                "BF-042: aggregate byte budget not enforced");
+        require(!writer.isAccepting() && !writer.finish(),
+                "BF-042: aggregate overflow not propagated");
+        QFile original(path);
+        require(original.open(QIODevice::ReadOnly), "pending-byte journal reopen failed");
+        require(original.readAll() == header, "BF-042: aggregate-rejected record reached disk");
+    } else {
+        require(false, "BF-042: configurable pending byte budget unavailable");
     }
 }
 }
@@ -75,6 +100,58 @@ int main()
             "reopening duplicated the header or lost the final record");
     file.close();
 
+    // BF-041: an existing journal must be a private regular file with a valid
+    // bounded header and complete newline-delimited records. Failed admission
+    // must not rewrite the existing data.
+    const auto writeFixture = [&](const QString& name, const QByteArray& bytes) {
+        const QString fixture = directory.filePath(name);
+        QFile output(fixture);
+        require(output.open(QIODevice::WriteOnly | QIODevice::Truncate), "fixture open failed");
+        require(output.write(bytes) == bytes.size(), "fixture write failed");
+        output.close();
+        require(QFile::setPermissions(fixture, QFileDevice::ReadOwner | QFileDevice::WriteOwner),
+                "fixture permissions failed");
+        return fixture;
+    };
+    const auto rejectUnchanged = [&](const QString& fixture, const QByteArray& before) {
+        tab::SampleJournalWriter writer;
+        require(!writer.open(fixture, QByteArray{}), "BF-041: unsafe existing journal accepted");
+        require(!writer.isAccepting(), "BF-041: rejected journal is accepting");
+        QFile original(fixture);
+        require(original.open(QIODevice::ReadOnly), "fixture reopen failed");
+        require(original.readAll() == before, "BF-041: rejected journal was modified");
+    };
+    const QByteArray malformed = "not-a-json-header\n";
+    rejectUnchanged(writeFixture("bad-header.jsonl", malformed), malformed);
+    const QByteArray wrongSchema = "{\"recordType\":\"header\",\"schemaVersion\":2,\"firstSequence\":1}\n";
+    rejectUnchanged(writeFixture("wrong-schema.jsonl", wrongSchema), wrongSchema);
+    const QByteArray wrongSequence = "{\"recordType\":\"header\",\"schemaVersion\":1,\"firstSequence\":0}\n";
+    rejectUnchanged(writeFixture("wrong-sequence.jsonl", wrongSequence), wrongSequence);
+    const QByteArray tornTail = header + "{\"sequence\":1";
+    rejectUnchanged(writeFixture("torn-tail.jsonl", tornTail), tornTail);
+    const QByteArray longHeader = QByteArray(65537, 'x') + '\n';
+    rejectUnchanged(writeFixture("long-header.jsonl", longHeader), longHeader);
+
+#ifdef Q_OS_UNIX
+    const auto exposed = writeFixture("exposed.jsonl", header);
+    require(::chmod(QFile::encodeName(exposed).constData(), 0644) == 0, "fixture chmod failed");
+    rejectUnchanged(exposed, header);
+    const auto symlinkTarget = writeFixture("link-target.jsonl", header);
+    const auto symlinkPath = directory.filePath("link.jsonl");
+    require(::symlink(QFile::encodeName(symlinkTarget).constData(),
+                      QFile::encodeName(symlinkPath).constData()) == 0, "fixture symlink failed");
+    rejectUnchanged(symlinkPath, header);
+#endif
+
+    // A real resumed session passes an empty expected header for an existing
+    // file. The validated original header must remain intact.
+    const auto validResume = writeFixture("valid-resume.jsonl", header);
+    {
+        tab::SampleJournalWriter writer;
+        require(writer.open(validResume, QByteArray{}), "BF-041: valid existing journal rejected");
+        require(writer.finish(), "BF-041: valid existing journal did not finish");
+    }
+
     // The durable commit hook runs before subscribers. Even if the GUI
     // subscriber intentionally discards every update, the archive remains complete.
     const QString committedPath = directory.filePath(QStringLiteral("committed.jsonl"));
@@ -126,6 +203,44 @@ int main()
                 "commit hook did not preserve sequence order");
     }
     committedFile.close();
+
+    // BF-042: queue admission must enforce a byte budget, not just record count.
+    // Already accepted records must still drain; the rejected oversized record
+    // must not reach disk or leave acquisition silently accepting.
+    for (const bool jsonRecord : {false, true}) {
+        const auto boundedPath = directory.filePath(jsonRecord ?
+            QStringLiteral("bounded-json.jsonl") : QStringLiteral("bounded-raw.jsonl"));
+        tab::SampleJournalWriter boundedWriter;
+        require(boundedWriter.open(boundedPath, header), "bounded journal open failed");
+        const QByteArray small = "{\"sequence\":1}\n";
+        require(boundedWriter.append(small), "small record rejected unexpectedly");
+        const bool accepted = jsonRecord
+            ? boundedWriter.appendJson(QJsonObject{{QStringLiteral("payload"),
+                  QString(65537, QLatin1Char('x'))}})
+            : boundedWriter.append(QByteArray(65537, 'x') + '\n');
+        require(!accepted, "BF-042: oversized record accepted by journal");
+        require(!boundedWriter.isAccepting(), "BF-042: journal still accepting after byte overflow");
+        require(!boundedWriter.finish(), "BF-042: byte overflow not reported by finish");
+        QFile boundedFile(boundedPath);
+        require(boundedFile.open(QIODevice::ReadOnly), "bounded journal reopen failed");
+        require(boundedFile.readAll() == header + small,
+                "BF-042: rejected oversized record reached disk or accepted record was lost");
+    }
+
+    checkPendingBudget<tab::SampleJournalWriter>(
+        directory.filePath(QStringLiteral("pending-byte-limit.jsonl")), header);
+
+    // Reject pathological nesting even when the serialized payload is small.
+    QJsonObject nested{{QStringLiteral("leaf"), 1}};
+    for (int level = 0; level < 40; ++level)
+        nested = QJsonObject{{QStringLiteral("nested"), nested}};
+    {
+        tab::SampleJournalWriter writer;
+        const auto nestedPath = directory.filePath(QStringLiteral("nested-limit.jsonl"));
+        require(writer.open(nestedPath, header), "nested journal open failed");
+        require(!writer.appendJson(nested), "BF-042: excessive JSON nesting accepted");
+        require(!writer.finish(), "BF-042: nesting failure not reported");
+    }
 
     tab::SampleJournalWriter failedWriter;
     require(!failedWriter.open(directory.filePath("missing/subdir/journal.jsonl"),

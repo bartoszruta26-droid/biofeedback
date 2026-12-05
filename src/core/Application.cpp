@@ -1,4 +1,5 @@
 #include "core/Application.hpp"
+#include "core/Version.hpp"
 #include "api/HttpApiServer.hpp"
 #include "core/ConfigManager.hpp"
 #include "core/Logger.hpp"
@@ -44,6 +45,7 @@ Application::Application(int& argc, char* argv[])
 {
     setOrganizationName("Biofeedback");
     setApplicationName("Biofeedback");
+    setApplicationVersion(QString::fromLatin1(BIOFEEDBACK_BUILD_VERSION));
     setOrganizationDomain("biofeedback.local");
 }
 
@@ -783,8 +785,17 @@ void Application::setupConnections()
         const QString legacyFile = QDir(legacyRoot.filePath(directoryName))
             .filePath(QStringLiteral("patient.json"));
         if (!QFile::exists(legacyFile) || !m_dataManager) continue;
-        const PatientData legacy = m_dataManager->loadPatientData(legacyFile.toStdString());
-        if (legacy.id.empty() || legacy.pesel.empty()) continue;
+        PatientData legacy;
+        const auto status=m_dataManager->readPatientData(legacyFile.toStdString(),legacy);
+        if (status!=DataManager::PatientReadStatus::Ok) {
+            if (m_logger) m_logger->warning("Legacy patient migration skipped: checked read status " +
+                std::to_string(static_cast<int>(status)) + "; source retained.");
+            continue;
+        }
+        if (legacy.pesel.empty()) {
+            if (m_logger) m_logger->warning("Legacy patient migration skipped: missing patient reference; source retained.");
+            continue;
+        }
         const QString pesel = QString::fromStdString(legacy.pesel);
         if (loadedPatientIds.contains(pesel)) continue;
 

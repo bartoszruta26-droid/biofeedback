@@ -57,12 +57,13 @@ QString SinGame::gameName() const
 
 void SinGame::initialize()
 {
-    setDifficultyLevel(1);
+    setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_cursorY = height() * 0.5;
     m_phase = 0.0;
     m_isHit = false;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_scoreFraction = 0.0;
     m_comboSeconds = 0.0;
     m_combo = 0;
@@ -71,6 +72,7 @@ void SinGame::initialize()
     m_lastDistance = 0.0;
     m_feedbackText = QStringLiteral("Oczekiwanie na sygnał z czujnika");
     m_sessionSeconds = 0.0;
+    m_validSignalSeconds = 0.0;
     m_timeInTarget = 0.0;
     m_accuracyWindowSeconds = 0.0;
     m_accuracyWindowHitSeconds = 0.0;
@@ -105,6 +107,7 @@ void SinGame::setForceCalibration(double minimum, double maximum)
     m_calibrationMaximum = maximum;
     m_currentForce = 0.0;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_feedbackText = QStringLiteral("Kalibracja zmieniona — oczekiwanie na nowy pomiar");
 }
 
@@ -186,9 +189,15 @@ double SinGame::waveformValue(double phase) const
     return sine;
 }
 
+bool SinGame::inputStale() const
+{
+    return !m_lastValidInputClock.isValid() ||
+        static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 > 0.35;
+}
+
 void SinGame::updateAutomaticDifficulty(double deltaTime)
 {
-    if (!m_automaticDifficulty || m_inputAge > 0.35)
+    if (!m_automaticDifficulty || inputStale())
         return;
     m_accuracyWindowSeconds += deltaTime;
     if (m_accuracyWindowSeconds < 12.0)
@@ -235,12 +244,6 @@ bool SinGame::isSerialConnected() const
     return m_serialPort && m_serialPort->isConnected();
 }
 
-void SinGame::onSensorDataReceived(const sensor::SensorData& data)
-{
-    if (data.isValid)
-        normalizeForceValue(data.calibratedValue);
-}
-
 void SinGame::onConnectionStatusChanged(bool connected, const std::string& message)
 {
     if (connected) {
@@ -268,6 +271,7 @@ void SinGame::normalizeForceValue(double rawValue)
 
     m_currentForce = qBound(0.0, normalizedForce, 1.0);
     m_inputAge = 0.0;
+    m_lastValidInputClock.start();
 }
 
 bool SinGame::handleInput(double value)
@@ -291,7 +295,7 @@ void SinGame::calculateTargetY(double x)
 
 void SinGame::update(double deltaTime)
 {
-    if (!isRunning() || width() <= 0 || height() <= 0 ||
+    if (!isRunning() || isPaused() || width() <= 0 || height() <= 0 ||
         !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
@@ -303,7 +307,8 @@ void SinGame::update(double deltaTime)
     const double h = static_cast<double>(height());
     refreshGeometryParameters();
     m_phase -= m_scrollSpeed * m_frequency * dt;
-    m_inputAge += dt;
+    m_inputAge = m_lastValidInputClock.isValid()
+        ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;
 
     const double checkX = w * 0.72;
@@ -315,7 +320,7 @@ void SinGame::update(double deltaTime)
     const double alpha = 1.0 - std::exp(-dt / 0.055);
     m_cursorY += (rawCursorY - m_cursorY) * alpha;
 
-    if (m_inputAge > 0.35) {
+    if (inputStale()) {
         m_isHit = false;
         m_comboSeconds = 0.0;
         m_combo = 0;
@@ -324,6 +329,7 @@ void SinGame::update(double deltaTime)
         return;
     }
 
+    m_validSignalSeconds += dt;
     m_lastDistance = std::abs(m_cursorY - m_targetY);
     m_isHit = m_lastDistance <= m_tolerance;
     if (m_isHit) {
@@ -434,7 +440,7 @@ void SinGame::render(QPainter& painter)
                      QPointF(gateX + 22, m_targetY + band));
 
     // Live cursor: horizontal guide plus a high-contrast marker.
-    const QColor cursorColor = m_inputAge > 0.35 ? QColor(145, 155, 170)
+    const QColor cursorColor = inputStale() ? QColor(145, 155, 170)
         : (m_isHit ? QColor(75, 235, 155) : QColor(75, 205, 245));
     painter.setPen(QPen(QColor(cursorColor.red(), cursorColor.green(), cursorColor.blue(), 105), 1));
     painter.drawLine(QPointF(0, m_cursorY), QPointF(widthD, m_cursorY));
@@ -454,7 +460,7 @@ void SinGame::render(QPainter& painter)
                      QStringLiteral("SINUS FORCE  •  POZIOM %1").arg(m_difficultyLevel));
 
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(11, h / 42), QFont::DemiBold));
-    const QColor feedbackColor = m_inputAge > 0.35 ? QColor(255, 190, 90)
+    const QColor feedbackColor = inputStale() ? QColor(255, 190, 90)
         : (m_isHit ? QColor(90, 245, 165) : QColor(255, 205, 105));
     painter.setPen(feedbackColor);
     painter.drawText(QRect(margin, margin + 38, w - 2 * margin, 30),
@@ -462,17 +468,19 @@ void SinGame::render(QPainter& painter)
 
     painter.setPen(QColor(210, 220, 235));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, h / 52)));
-    const double accuracyPercent = m_sessionSeconds > 0.0
-        ? 100.0 * m_timeInTarget / m_sessionSeconds : 0.0;
+    const QString accuracyPercent = m_validSignalSeconds > 0.0
+        ? QString::number(qRound(100.0 * m_timeInTarget / m_validSignalSeconds)) + QStringLiteral("%")
+        : QStringLiteral("—");
+    const int coveragePercent = m_sessionSeconds > 0.0
+        ? qRound(100.0 * m_validSignalSeconds / m_sessionSeconds) : 0;
     static const QStringList modeNames = {QStringLiteral("SINUS"), QStringLiteral("TRÓJKĄT"),
         QStringLiteral("PLATEAU"), QStringLiteral("PIŁOKSZTAŁT"), QStringLiteral("IMPULS")};
     const QString modeName = modeNames.at(m_waveformMode);
     painter.drawText(QRect(margin, h - 78, w - 2 * margin, 22),
         Qt::AlignLeft | Qt::AlignVCenter,
-        QStringLiteral("Siła: %1%    Wynik: %2    Seria: x%3 (rekord x%4)    Cel: %5%")
-            .arg(static_cast<int>(std::round(m_currentForce * 100.0)))
-            .arg(getScore()).arg(m_combo).arg(m_bestCombo)
-            .arg(static_cast<int>(std::round(accuracyPercent))));
+        QStringLiteral("Siła: %1    Wynik: %2    Seria: x%3 (rekord x%4)    Cel: %5    Pokrycie: %6%")
+            .arg(inputStale() ? QStringLiteral("—") : QString::number(qRound(m_currentForce * 100.0)) + QStringLiteral("%"))
+            .arg(getScore()).arg(m_combo).arg(m_bestCombo).arg(accuracyPercent).arg(coveragePercent));
 
     painter.drawText(QRect(margin, h - 52, w - 2 * margin, 20),
         Qt::AlignLeft | Qt::AlignVCenter,

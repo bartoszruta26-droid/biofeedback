@@ -4,6 +4,7 @@
 #include "games/GameEngine.hpp"
 #include "sensor/SerialCommunication.hpp"
 #include <QString>
+#include <QElapsedTimer>
 #include <memory>
 
 class QResizeEvent;
@@ -68,10 +69,13 @@ private:
     double m_scrollSpeed;
     double m_tolerance;
     double m_frequency;
-    double m_inputAge;
+    double m_inputAge; // last observed monotonic input age (seconds)
+    QElapsedTimer m_lastValidInputClock;
+    bool inputStale() const;
     double m_scoreFraction;
     double m_trackingSeconds;
     double m_sessionSeconds;
+    double m_validSignalSeconds{0.0};
     double m_timeInTarget;
     double m_accuracyWindowSeconds;
     double m_accuracyWindowHitSeconds;

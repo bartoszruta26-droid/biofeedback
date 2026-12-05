@@ -1,4 +1,5 @@
 #include "gui/MainWindow.hpp"
+#include "core/Version.hpp"
 #include "gui/GraphWidget.hpp"
 #include "tab/PatientTab.hpp"
 #include "tab/MeasurementTab.hpp"
@@ -32,12 +33,20 @@
 #include <QKeySequence>
 #include <QMetaObject>
 #include <cmath>
+#include <chrono>
 #include <memory>
 #include <algorithm>
 #include <utility>
 #include <vector>
 
 namespace gui {
+namespace {
+std::uint64_t monotonicNowNs()
+{
+    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+} // namespace
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -76,6 +85,9 @@ MainWindow::MainWindow(QWidget *parent)
     , m_debugMaxLines(500)
     , m_serialPort(nullptr)
 {
+    m_gameSignalTimer.setSingleShot(true);
+    m_gameSignalTimer.setTimerType(Qt::PreciseTimer);
+    connect(&m_gameSignalTimer, &QTimer::timeout, this, &MainWindow::armGameSignalWatchdog);
     setWindowTitle(tr("Biofeedback - Monitor Wagi"));
     setMinimumSize(1024, 640);
     QApplication::setFont(QFont("Arial", 8));
@@ -178,15 +190,15 @@ void MainWindow::setupTabs()
         if (gameMeasurementEngine) {
             m_gameMeasurementCallbackToken = gameMeasurementEngine->subscribe(
                 [this](const biofeedback::measurement::MeasurementSample& sample) {
-                    if (!sample.isValid() || sample.unit != "N" || !std::isfinite(sample.value))
-                        return;
+                    const bool valid = sample.isValid() && sample.unit == "N" &&
+                        std::isfinite(sample.value);
                     // Full-scale game input corresponds to approximately 15 kgf.
                     // 15 kg × standard gravity (9.80665 m/s²) ≈ 147.1 N;
                     // use a rounded 150 N control range for all games.
                     constexpr double gameReferenceForceN = 150.0;
-                    const double normalized = qBound(
-                        0.0, std::abs(sample.value) / gameReferenceForceN * 100.0, 100.0);
-                    enqueueGameSensorInput(normalized);
+                    const double normalized = valid ? qBound(
+                        0.0, std::abs(sample.value) / gameReferenceForceN * 100.0, 100.0) : 0.0;
+                    enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid);
                 });
         }
         m_debugTab->setSerialConnection(m_serialPort);
@@ -194,6 +206,8 @@ void MainWindow::setupTabs()
 
     connect(m_measurementTab, &tab::MeasurementTab::calibrationReadinessChanged,
             m_trainingTab, &tab::TrainingTab::setSensorCalibrationReady);
+    connect(m_measurementTab, &tab::MeasurementTab::calibrationReadinessChanged,
+            this, [this](bool ready) { if (!ready) pauseGameForSignalLoss(); });
     connect(m_patientTab, &tab::PatientTab::currentPatientChanged,
             m_trainingTab, &tab::TrainingTab::setCurrentPatientContext);
     connect(m_patientTab, &tab::PatientTab::currentPatientChanged,
@@ -750,6 +764,7 @@ void MainWindow::updateWeightDisplay(double value, bool isRaw)
 void MainWindow::updateConnectionStatus(bool connected, const QString& deviceName)
 {
     m_isConnected = connected;
+    if (!connected) pauseGameForSignalLoss();
     m_currentDevice = connected ? deviceName : QString();
     if (m_connectDeviceButton) m_connectDeviceButton->setText(connected ? tr("Rozłącz") : tr("Połącz"));
     
@@ -826,7 +841,7 @@ void MainWindow::showAbout()
 {
     QMessageBox::about(this, tr("O aplikacji"),
         tr("<h2>Biofeedback - Monitor Wagi</h2>"
-           "<p>Wersja 1.0.0</p>"
+           "<p>Wersja " BIOFEEDBACK_BUILD_VERSION "</p>"
            "<p>Aplikacja do monitorowania i wizualizacji danych z czujników siły.</p>"
            "<p>&copy; 2024 Biofeedback Team</p>"));
 }
@@ -932,6 +947,11 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     selectedGame->setParent(m_gameWindow);
     selectedGame->setMinimumSize(600, 360);
     selectedGame->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_gameSignalStatus = new QLabel(m_gameWindow);
+    m_gameSignalStatus->setWordWrap(true);
+    m_gameSignalStatus->setStyleSheet(QStringLiteral("color:#b45309;background:#fff7ed;padding:8px;font-weight:bold;"));
+    m_gameSignalStatus->hide();
+    gameLayout->addWidget(m_gameSignalStatus);
     gameLayout->addWidget(selectedGame, 1);
 
     m_currentGame = selectedGame;
@@ -947,7 +967,9 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     m_gameWindow->showFullScreen();
     m_gameWindow->raise();
     m_gameWindow->activateWindow();
+    m_gameSignalWatchdog.begin(monotonicNowNs());
     m_currentGame->start();
+    armGameSignalWatchdog();
     m_currentGame->setFocus(Qt::OtherFocusReason);
 
     qDebug() << "Game started in dedicated window:" << m_currentGame->gameName();
@@ -955,6 +977,14 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
 
 void MainWindow::stopGame()
 {
+    m_gameSignalTimer.stop();
+    m_gameSignalWatchdog.clear();
+    {
+        std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
+        m_gameSensorInputAvailable = false;
+        m_gameInvalidInputAvailable = false;
+    }
+    m_gameSignalStatus = nullptr;
     if (!m_currentGame)
         return;
 
@@ -976,15 +1006,25 @@ void MainWindow::stopGame()
     qDebug() << "Game stopped";
 }
 
-void MainWindow::enqueueGameSensorInput(double value)
+void MainWindow::enqueueGameSensorInput(double value, std::uint64_t arrivalNs, bool valid)
 {
     bool scheduleDrain = false;
     {
         std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
         // Game control is state-based: only the newest valid force value is
         // useful. Replaying a backlog makes the game respond to stale input.
-        m_pendingGameSensorInput = value;
-        m_gameSensorInputAvailable = true;
+        if (!m_gameSensorInputAvailable || arrivalNs == 0 ||
+            arrivalNs >= m_pendingGameSensorArrivalNs) {
+            m_pendingGameSensorInput = value;
+            m_pendingGameSensorArrivalNs = arrivalNs;
+            m_pendingGameSensorValid = valid;
+            m_gameSensorInputAvailable = true;
+        }
+        if (!valid && (!m_gameInvalidInputAvailable || arrivalNs == 0 ||
+            arrivalNs >= m_pendingGameInvalidArrivalNs)) {
+            m_pendingGameInvalidArrivalNs = arrivalNs;
+            m_gameInvalidInputAvailable = true;
+        }
         if (!m_gameInputDrainScheduled) {
             m_gameInputDrainScheduled = true;
             scheduleDrain = true;
@@ -998,6 +1038,7 @@ void MainWindow::enqueueGameSensorInput(double value)
     if (!queued) {
         std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
         m_gameSensorInputAvailable = false;
+        m_gameInvalidInputAvailable = false;
         m_gameInputDrainScheduled = false;
     }
 }
@@ -1006,27 +1047,75 @@ void MainWindow::drainGameSensorInputs()
 {
     double latestValue = 0.0;
     bool hasValue = false;
+    std::uint64_t latestArrivalNs = 0, invalidArrivalNs = 0;
+    bool latestValid = false, hasInvalid = false;
     {
         std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
         if (m_gameSensorInputAvailable) {
             latestValue = m_pendingGameSensorInput;
+            latestArrivalNs = m_pendingGameSensorArrivalNs;
+            latestValid = m_pendingGameSensorValid;
             m_gameSensorInputAvailable = false;
             hasValue = true;
         }
+        hasInvalid = m_gameInvalidInputAvailable;
+        invalidArrivalNs = m_pendingGameInvalidArrivalNs;
+        m_gameInvalidInputAvailable = false;
         // Clear the scheduled flag while holding the same mutex used by the
         // producer. A racing producer will then schedule the next GUI drain.
         m_gameInputDrainScheduled = false;
     }
 
-    if (hasValue)
-        forwardSensorToGame(latestValue);
+    if (hasInvalid) forwardSensorToGame(0.0, invalidArrivalNs, false);
+    if (hasValue && latestValid)
+        forwardSensorToGame(latestValue, latestArrivalNs, latestValid);
 }
 
-void MainWindow::forwardSensorToGame(double value)
+void MainWindow::forwardSensorToGame(double value, std::uint64_t arrivalNs, bool valid)
 {
-    if (m_currentGame && m_currentGame->isRunning() && !m_currentGame->isPaused()) {
-        m_currentGame->handleSensorInput(value);
+    if (!m_currentGame || !m_currentGame->isRunning() || m_currentGame->isPaused()) return;
+    const auto decision = m_gameSignalWatchdog.accept(arrivalNs, monotonicNowNs(), valid);
+    if (decision == games::GameSignalWatchdog::Decision::Ignore) return;
+    if (decision == games::GameSignalWatchdog::Decision::Pause ||
+        !m_serialPort || !m_serialPort->isConnected() ||
+        !m_measurementTab || !m_measurementTab->hasCalibrationProfile()) {
+        pauseGameForSignalLoss();
+        return;
     }
+    m_currentGame->handleSensorInput(value);
+    armGameSignalWatchdog();
+}
+
+void MainWindow::armGameSignalWatchdog()
+{
+    if (!m_currentGame || !m_currentGame->isRunning() || m_currentGame->isPaused()) {
+        m_gameSignalTimer.stop();
+        return;
+    }
+    if (m_gameSignalWatchdog.expired(monotonicNowNs())) {
+        pauseGameForSignalLoss();
+        return;
+    }
+    const int remaining = m_gameSignalWatchdog.remainingMs(monotonicNowNs());
+    if (remaining <= 0) {
+        pauseGameForSignalLoss();
+        return;
+    }
+    m_gameSignalTimer.start(remaining);
+}
+
+void MainWindow::pauseGameForSignalLoss()
+{
+    m_gameSignalTimer.stop();
+    m_gameSignalWatchdog.clear();
+    if (!m_currentGame || !m_currentGame->isRunning() || m_currentGame->isPaused()) return;
+    m_currentGame->pause();
+    if (m_gameSignalStatus) {
+        m_gameSignalStatus->setText(tr("Gra wstrzymana: brak aktualnego sygnału siły. "
+            "Zamknij okno i uruchom grę ponownie po przywróceniu sygnału."));
+        m_gameSignalStatus->show();
+    }
+    addDebugMessage(tr("Gra wstrzymana: utrata sygnału czujnika."), "WARNING");
 }
 
 void MainWindow::onGameFinished(int score)
@@ -1044,11 +1133,6 @@ void MainWindow::onGameFinished(int score)
     // Show result
     QMessageBox::information(this, tr("Koniec gry"), 
                             tr("Twój wynik: %1 punktów").arg(score));
-}
-
-void MainWindow::onSensorDataForGame(double value)
-{
-    forwardSensorToGame(value);
 }
 
 } // namespace gui

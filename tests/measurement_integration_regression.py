@@ -25,8 +25,24 @@ if "bool hasTimestamp;" not in serial_header or "hasTimestamp(false)" not in ser
     raise SystemExit("SensorData must distinguish a missing timestamp from timestamp value zero")
 if "sample.hasTimestamp = true;" not in serial_source or "fallback.hasTimestamp = true;" not in serial_source:
     raise SystemExit("Both binary batch frames and text fallback frames must mark an explicitly parsed timestamp")
-if adapter.count("input.hasTimestamp = true;") < 2 or adapter.count("steady_clock::now()") < 2:
-    raise SystemExit("MeasurementSerialAdapter must synthesize monotonic timestamps for legacy frames in both ingest paths")
+# BF-029/035: device time and unit semantics share one HX711 conversion.
+helper = Path("include/sensor/Hx711MeasurementInput.hpp").read_text(encoding="utf-8")
+server_adapter = Path("src/sensor/AcquisitionSerialDeviceAdapter.cpp").read_text(encoding="utf-8")
+if "input.hasTimestamp = data.hasTimestamp;" not in helper or \
+        "input.deviceTimestampMs = data.hasTimestamp ? data.timestamp : 0;" not in helper:
+    raise SystemExit("HX711 input must preserve device timestamp presence and value")
+if "engineLocked->ingest(detail::makeHx711Input(data, sourceCopy, unitCopy))" not in adapter or \
+        "m_engine->ingest(detail::makeHx711Input(data, m_source, m_unit))" not in adapter or \
+        "detail::makeHx711Input(data, m_source, m_unit), output)" not in server_adapter:
+    raise SystemExit("All HX711 ingest paths must share timestamp and unit conversion")
+for source in (helper, adapter, server_adapter):
+    if "input.hasTimestamp = true;" in source or "steady_clock::now()" in source:
+        raise SystemExit("HX711 adapters must not fabricate device timestamps")
+if "detail::canonicalizeHx711Unit(m_unit)" not in adapter or \
+        "detail::canonicalizeHx711Unit(m_unit)" not in server_adapter:
+    raise SystemExit("HX711 adapters must reject incompatible physical dimensions")
+if "sample.ingestMonotonicNs" not in engine_source or "steady_clock::now()" not in engine_source:
+    raise SystemExit("MeasurementEngine must retain independent host ingress time")
 if "bool hasTimestamp{false};" not in engine_header:
     raise SystemExit("MeasurementInput must carry explicit timestamp validity")
 if "else if (!input.hasTimestamp)" not in engine_source:
@@ -34,4 +50,130 @@ if "else if (!input.hasTimestamp)" not in engine_source:
 if "deviceTimestampMs == 0" in measurement_tab:
     raise SystemExit("MeasurementTab must not treat a valid wrapped device timestamp as a reset signal")
 
+# BF-184: even a single rejected sample must invalidate an in-flight TUI repetition.
+tui = Path("src/tui/main.cpp").read_text(encoding="utf-8")
+force_helper = Path("include/tui/LiveForcePresentation.hpp").read_text(encoding="utf-8")
+if 'sample.unit != "kg"' not in force_helper or "!sample.isValid()" not in force_helper:
+    raise SystemExit("TUI force conversion must reject invalid samples and unexpected units")
+invalid_branch = tui[tui.index("if (!convertedForce)"):tui.index("++live.validSampleCount;")]
+if "live.repetitionDetector.process(sample.deviceTimestampMs, 0.0, false, discarded);" not in invalid_branch:
+    raise SystemExit("TUI must explicitly invalidate the detector before skipping a rejected sample")
+
+# BF-181: capture attribution when acquisition/training begins, not when it saves.
+for context in ("measurement", "session"):
+    if f"live.{context}PatientId = live.selectedPatientId;" not in tui or \
+            f"patientId = live.{context}PatientId;" not in tui:
+        raise SystemExit("TUI must preserve the initial patient binding for " + context)
+if "patientId = live.selectedPatientId;" in tui:
+    raise SystemExit("TUI save must not rebind historical records to the current selection")
+if tui.count("if (connected || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0) break;") != 2:
+    raise SystemExit("Both TUI selection directions must reject a change while data is pending")
+
+# BF-179/180: failure must not clear, replace or redate unacknowledged samples.
+save = tui[tui.index("void saveMeasurementSession("):tui.index("void saveTrainingSession(")]
+request = save.index("apiClient.createResource")
+ack = save.index("tui::acknowledgeMeasurementPrefix")
+if "measurementStartedAt.clear()" in save[:request] or "measurementSamples = " in save:
+    raise SystemExit("TUI must retain the pending measurement context before acknowledgement")
+if not request < save.index("if (!saved)") < ack < save.index("measurementStartedAt.clear()"):
+    raise SystemExit("TUI must acknowledge only a confirmed measurement prefix")
+
+# BF-183: a bounded buffer must not silently report a complete record after overflow.
+if "++live.measurementDroppedCount;" not in tui or '"dropped_sample_count"' not in save:
+    raise SystemExit("TUI must account for dropped samples in the persisted record")
+if 'droppedCount > 0 ? QStringLiteral("incomplete") : QStringLiteral("completed")' not in save:
+    raise SystemExit("TUI must mark an overflowed archive incomplete")
+if "live.measurementDroppedCount -= droppedCount;" not in save[ack:]:
+    raise SystemExit("TUI must retain loss counts not yet acknowledged")
+if "Najpierw zapisz poprzedni pomiar klawiszem D." not in tui:
+    raise SystemExit("TUI must not merge new acquisitions with an unsaved previous one")
+
+# BF-185: refresh is staged, stale selection cannot start a new acquisition,
+# and row highlighting compares actual IDs rather than displayed text.
+refresh = tui[tui.index("bool refreshPatientList("):tui.index("void saveMeasurementSession(")]
+if "stagedIds.contains(id)" not in refresh or "summaries.swap(stagedSummaries)" not in refresh:
+    raise SystemExit("TUI patient refresh must validate and replace atomically")
+if "patientIds.indexOf(live.selectedPatientId)" not in tui or "if (selectedPatientIndex < 0) live.selectedPatientId.clear();" not in tui:
+    raise SystemExit("TUI must clear a selection removed from the refreshed repository")
+if "patientIds.at(static_cast<int>(i)) == selectedPatientId" not in tui or "summary.find(selectedPatientId" in tui:
+    raise SystemExit("TUI must select patient rows by exact identifier")
+if "!patientListReady && !live.selectedPatientId.isEmpty()" not in tui:
+    raise SystemExit("A stale patient selection must not begin a new acquisition")
+
+# BF-186: retries use the original UUID, prefix and timestamps and require
+# the server to advertise the replay contract before sending the request.
+if "if (live.pendingMeasurementPayload.isEmpty())" not in save or "payload = live.pendingMeasurementPayload;" not in save:
+    raise SystemExit("TUI must freeze a measurement payload across attempts")
+if "apiClient.supportsCreateReplay(&error)" not in save[:request]:
+    raise SystemExit("TUI must negotiate safe create replay before submission")
+if 'stored.value(QStringLiteral("id")) != payload.value(QStringLiteral("client_request_id"))' not in save[:ack]:
+    raise SystemExit("TUI must verify the acknowledgement identity before discarding data")
+if save.index("live.pendingMeasurementPayload = QJsonObject();") < ack:
+    raise SystemExit("TUI must retain the replay key until acknowledgement")
+
+# BF-182/186: a successful first POST is not a completed archive.
+training_save = tui[tui.index("void saveTrainingSession("):tui.index("void drawText(")]
+if "live.sessionServerId = serverSessionId;" not in training_save:
+    raise SystemExit("TUI must preserve a confirmed session ID across result retries")
+if not training_save.index("if (!resultSaved)") < training_save.index("live.sessionSaved = true;"):
+    raise SystemExit("TUI must not mark a partial training archive complete")
+if "if (serverSessionId.isEmpty())" not in training_save or '"client_request_id"), resultRequestId' not in training_save:
+    raise SystemExit("TUI result retries must reuse stable record identities")
+if "if (!live.trainingActive && !live.sessionNeedsSave)" not in tui:
+    raise SystemExit("Pending training parameters must not be overwritten by a new plan")
+
+# Ordinary quit may not silently discard a pending archive. Disconnect must
+# terminate the active training before the sample source is removed.
+quit_path = tui[tui.index("case 'q':"):tui.index("case 'x':")]
+if not quit_path.index("stopTrainingForArchive(live);") < quit_path.index("serial.disconnect();") < quit_path.index("saveMeasurementSession(live, *apiClient);"):
+    raise SystemExit("TUI quit must stop training and drain acquisition before saving")
+if "exitPending = !live.measurementSamples.isEmpty()" not in quit_path or "live.sessionNeedsSave;" not in quit_path:
+    raise SystemExit("TUI must check all pending archives before ordinary quit")
+if "if (discardArmed)" not in tui or "return forcedExit ? EXIT_FAILURE : EXIT_SUCCESS;" not in tui:
+    raise SystemExit("Explicit discard must be deliberate and return a non-success status")
+
 print("Patient routing and device timestamp integration regression passed")
+
+# Reconnect must clear previous session's presentation before the new reader starts.
+connect_path = tui[tui.index("if (serial.connect("):tui.index("case 'd':")]
+for marker in ("live.hasSample = false;", "live.latest = {};", "live.recentForceN.clear();"):
+    if marker not in connect_path or connect_path.index(marker) > connect_path.index("serial.startAsyncReading();"):
+        raise SystemExit("TUI must isolate displayed samples between connections")
+if "if (!serial.isConnected()) stopTrainingForArchive(live);" not in tui:
+    raise SystemExit("TUI must stop active training after transport loss")
+if "!tui::isCurrentSample(live.latest, connected, nowNs)" not in tui:
+    raise SystemExit("TUI must not present stale force as a live measurement")
+
+# Presentation state belongs to the selected patient, not the next selection.
+selection_reset = tui[tui.index("void clearPatientPresentation("):tui.index("void stopTrainingForArchive(")]
+for marker in ("live.recentForceN.clear();", "live.lastSeries = {};", "live.sessionRepetitions.clear();"):
+    if marker not in selection_reset:
+        raise SystemExit("TUI must clear previous patient presentation data")
+if tui.count("if (nextId != live.selectedPatientId) clearPatientPresentation(live);") != 2:
+    raise SystemExit("TUI must reset presentation in both selection directions")
+if "if (selectedPatientIndex < 0 && !live.selectedPatientId.isEmpty()) clearPatientPresentation(live);" not in tui:
+    raise SystemExit("TUI must reset presentation after patient removal")
+
+# Small-terminal layout must not accept hidden destructive or session controls.
+draw_path = tui[tui.index("void draw(std::size_t selected,"):tui.index("int main(")]
+assert draw_path.index("if (LINES < kMinimumRows || COLS < kMinimumColumns)") < draw_path.index("drawModule(")
+assert "if (key != 'q' && key != 'Q' && key != 27) key = ERR;" in tui
+assert "constexpr int kMinimumRows = 25;" in tui
+
+start_path = tui[tui.index("case 's':"):tui.index("case 'p':")]
+assert start_path.index("else if (!currentForce(live, true))") < start_path.index("live.trainingActive = true;")
+
+# Missing live input pauses the training; recovery requires explicit operator resume.
+assert "live.trainingActive && !live.trainingPaused && !currentForce(live, true)" in tui
+assert "if (live.trainingPaused && !currentForce(live, serial.isConnected()))" in tui
+
+# Explicitly returning to an unassigned acquisition requires an unlocked context.
+anonymous = tui[tui.index("case 'a':"):tui.index("case 'r':")]
+assert anonymous.index("live.sessionNeedsSave") < anonymous.index("live.selectedPatientId.clear();")
+assert "clearPatientPresentation(live);" in anonymous
+assert "selectedPatientIndex = -1;" in anonymous
+
+# Re-enumeration cannot silently switch the selected sensor to another path.
+assert "const auto previousPort = selectedPort < ports.size() ? ports[selectedPort]" in tui
+assert "selectedPort = found == ports.end() ? ports.size()" in tui
+assert "!serial.isConnected() && selectedPort < ports.size()" in tui

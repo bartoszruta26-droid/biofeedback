@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "core/Version.hpp"
 #include "core/Authentication.hpp"
 #include "core/RuntimePaths.hpp"
 
@@ -19,6 +20,8 @@ namespace biofeedback::api {
 namespace {
 constexpr int MaxHeaderBytes = 16 * 1024;
 constexpr int MaxBodyBytes = 16 * 1024 * 1024;
+constexpr int MaxRequestBytes = MaxHeaderBytes + 4 + MaxBodyBytes;
+constexpr int MaxActiveConnections = 16;
 constexpr int SessionLifetimeSeconds = 1800;
 
 QByteArray reasonPhrase(int status) {
@@ -87,7 +90,14 @@ HttpApiServer::HttpApiServer(
     connect(&m_server, &QTcpServer::newConnection, this, [this]() {
         while (m_server.hasPendingConnections()) {
             QTcpSocket* socket = m_server.nextPendingConnection();
-            if (socket) handleConnection(socket);
+            if (socket) {
+                if (m_activeConnections >= MaxActiveConnections) {
+                    socket->abort();
+                    socket->deleteLater();
+                } else {
+                    handleConnection(socket);
+                }
+            }
         }
     });
 }
@@ -125,6 +135,8 @@ QString HttpApiServer::bearerToken(const QByteArray& authorization) const {
 
 void HttpApiServer::handleConnection(QTcpSocket* socket) {
     socket->setParent(this);
+    ++m_activeConnections;
+    socket->setReadBufferSize(MaxRequestBytes + 1);
     socket->setProperty("requestHandled", false);
     socket->setProperty("requestBuffer", QByteArray());
 
@@ -132,7 +144,12 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
         if (!socket || socket->property("requestHandled").toBool()) return;
 
         QByteArray buffer = socket->property("requestBuffer").toByteArray();
-        buffer += socket->readAll();
+        const qint64 remaining = MaxRequestBytes - static_cast<qint64>(buffer.size());
+        buffer += socket->read(remaining + 1);
+        if (buffer.size() > MaxRequestBytes) {
+            sendJson(socket, 413, errorBody("PAYLOAD_TOO_LARGE", "Żądanie przekracza limit rozmiaru."));
+            return;
+        }
         socket->setProperty("requestBuffer", buffer);
 
         const int headerEnd = buffer.indexOf("\r\n\r\n");
@@ -241,7 +258,12 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
             sendJson(socket, 413, errorBody("PAYLOAD_TOO_LARGE", "Treść żądania jest zbyt duża."));
             return;
         }
-        if (buffer.size() - headerEnd - 4 < contentLength) return;
+        const qint64 receivedBody = buffer.size() - headerEnd - 4;
+        if (receivedBody < contentLength) return;
+        if (receivedBody > contentLength) {
+            sendJson(socket, 400, errorBody("UNEXPECTED_REQUEST_BYTES", "Nadmiarowe dane po treści żądania."));
+            return;
+        }
 
         const QByteArray method = requestLine.at(0);
         const QUrl requestUrl = QUrl::fromEncoded(requestLine.at(1));
@@ -298,11 +320,14 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
             };
             for (const QString& collection : resourceCollections) collections.append(collection);
             const bool sharedDataReady = m_resources && m_resources->isReady();
-            if (sharedDataReady) capabilities.append(QStringLiteral("shared_resource_crud"));
-            else limitations.append(QStringLiteral("shared_resource_store_unavailable"));
+            if (sharedDataReady) {
+                capabilities.append(QStringLiteral("shared_resource_crud"));
+                capabilities.append(QStringLiteral("resource_create_replay_v1"));
+            } else limitations.append(QStringLiteral("shared_resource_store_unavailable"));
             const QJsonObject status{
                 {"status", QStringLiteral("ready")},
-                {"version", QStringLiteral("0.3.0")},
+                {"version", QString::fromLatin1(BIOFEEDBACK_BUILD_VERSION)},
+                {"api_version", QStringLiteral("v1")},
                 {"mode", QStringLiteral("shared-data-api")},
                 {"timestamp", QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
                 {"shared_data_ready", sharedDataReady},
@@ -721,8 +746,12 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
                         repositoryError == "TRAINING_SESSION_NOT_FOUND" ||
                         repositoryError == "PATIENT_TRAINING_SESSION_MISMATCH" ||
                         repositoryError == "UNSUPPORTED_COLLECTION";
-                    sendJson(socket, invalid ? 400 : 503,
-                        errorBody(invalid ? "INVALID_RESOURCE" : "RESOURCE_CREATE_FAILED",
+                    const bool invalidKey = repositoryError == "INVALID_CLIENT_REQUEST_ID";
+                    const bool replayConflict = repositoryError == "IDEMPOTENCY_CONFLICT";
+                    sendJson(socket, replayConflict ? 409 : ((invalid || invalidKey) ? 400 : 503),
+                        errorBody(replayConflict ? "IDEMPOTENCY_CONFLICT" :
+                                  (invalidKey ? "INVALID_CLIENT_REQUEST_ID" :
+                                  (invalid ? "INVALID_RESOURCE" : "RESOURCE_CREATE_FAILED")),
                                   "Nie można utworzyć rekordu."));
                     return;
                 }
@@ -817,7 +846,10 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
         sendJson(socket, 404, errorBody("NOT_FOUND", "Endpoint nie istnieje lub nie jest jeszcze wdrożony."));
     });
 
-    connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+    connect(socket, &QTcpSocket::disconnected, this, [this, socket]() {
+        --m_activeConnections;
+        socket->deleteLater();
+    });
     QTimer::singleShot(10000, socket, [socket]() {
         if (socket && socket->state() != QAbstractSocket::UnconnectedState)
             socket->disconnectFromHost();
@@ -827,6 +859,7 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
 void HttpApiServer::sendJson(QTcpSocket* socket, int status, const QByteArray& body) {
     if (!socket || socket->property("requestHandled").toBool()) return;
     socket->setProperty("requestHandled", true);
+    socket->setProperty("requestBuffer", QByteArray());
 
     QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " " + reasonPhrase(status) + "\r\n";
     response += "Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n";

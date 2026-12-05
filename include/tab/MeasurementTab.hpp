@@ -348,7 +348,7 @@ public slots:
     void onShowTrends();
     void onSaveMeasurementJSON();   // Zapis pojedynczego pomiaru do JSON
     void onLoadMeasurementJSON();   // Otwieranie pojedynczego pomiaru JSON
-    void onSensorDataReceived(const sensor::SensorData& data);
+    void onSensorDataReceived(const sensor::SensorData& data, std::uint64_t arrivalNs);
 
 private slots:
     void onToggleMeasurement();
@@ -510,6 +510,9 @@ private:
     biofeedback::measurement::MeasurementEngine::CallbackToken m_measurementCallbackToken = 0;
     sensor::SerialCommunication::CallbackToken m_dataCallbackToken = 0;
     sensor::SensorData m_lastSensorData;
+    std::uint64_t m_lastSensorArrivalNs{0};
+    // GUI-owned epoch for callbacks queued by a replaced serial binding.
+    std::uint64_t m_serialBindingGeneration{0};
     std::mutex m_measurementQueueMutex;
     std::deque<biofeedback::measurement::MeasurementSample> m_measurementQueue;
     bool m_measurementQueueAccepting{true};

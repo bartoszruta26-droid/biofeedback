@@ -10,7 +10,9 @@
 namespace games {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
-double smoothClamp(double value) { return std::tanh(value * 1.35) / std::tanh(1.35); }
+// tanh is bounded by [-1, 1]; do not divide by tanh(1.35), which
+// expands the range and can put the requested force outside the viewport.
+double smoothClamp(double value) { return std::tanh(value * 1.35); }
 }
 
 FunctionTrackGame::FunctionTrackGame(Mode mode, QWidget* parent)
@@ -35,7 +37,7 @@ void FunctionTrackGame::initialize()
     m_force = 0.0;
     m_cursorY = height() * 0.5;
     m_previousCursorY = m_cursorY;
-    m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_elapsed = m_hitTime = m_scoreFraction = 0.0;
     m_feedback = QStringLiteral("Oczekiwanie na sygnał z tensometru");
     updateTarget();
@@ -45,16 +47,16 @@ void FunctionTrackGame::initialize()
 void FunctionTrackGame::setDifficultyLevel(int level)
 {
     m_difficulty = qBound(1, level, 5);
-    // Tolerance is deliberately independent of screen resolution and track width.
-    m_tolerance = height() * (0.22 - (m_difficulty - 1) * 0.03);
+    // Tolerance is calculated from the current viewport, not cached geometry.
 }
 
 int FunctionTrackGame::difficultyLevel() const { return m_difficulty; }
 
 void FunctionTrackGame::setTrackWidth(double normalizedWidth)
 {
-    if (std::isfinite(normalizedWidth))
-        m_trackWidth = qBound(0.12, normalizedWidth, 0.48);
+    if (!std::isfinite(normalizedWidth)) return;
+    m_trackWidth = qBound(0.12, normalizedWidth, 0.48);
+    m_sinusWidth = m_tangentWidth = m_trapezoidWidth = m_trackWidth;
     updateTarget();
 }
 
@@ -72,12 +74,24 @@ void FunctionTrackGame::setTrapezoidWidth(double value) {
     updateTarget();
 }
 
+double FunctionTrackGame::toleranceFraction() const
+{
+    return 0.22 - (m_difficulty - 1) * 0.03;
+}
+
+bool FunctionTrackGame::inputStale() const
+{
+    // Existing 350 ms engineering timeout, measured in monotonic wall time.
+    return !m_lastValidInputClock.isValid() ||
+        m_lastValidInputClock.nsecsElapsed() > 350000000LL;
+}
+
 bool FunctionTrackGame::handleInput(double value)
 {
     if (!std::isfinite(value)) return false;
     // TrainingTab forwards the same normalized 0..100 force signal to every game.
     m_force = qBound(0.0, value / 100.0, 1.0);
-    m_inputAge = 0.0;
+    m_lastValidInputClock.start();
     return true;
 }
 
@@ -173,15 +187,18 @@ void FunctionTrackGame::updateTarget()
 
 void FunctionTrackGame::update(double deltaTime)
 {
-    if (!isRunning() || width() <= 0 || height() <= 0 ||
+    if (!isRunning() || isPaused() || width() <= 0 || height() <= 0 ||
         !std::isfinite(deltaTime) || deltaTime <= 0.0) return;
     const double dt = qMin(deltaTime, 0.05);
-    m_tolerance = height() * (0.22 - (m_difficulty - 1) * 0.03);
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
+    if (inputStale()) {
+        m_hitTime = 0.0;
+        m_feedback = QStringLiteral("Brak aktualnego sygnału — sprawdź tensometr");
+        return; // Freeze phase, elapsed time, cursor and scoring until valid input.
+    }
     m_elapsed += dt;
-    m_inputAge += dt;
     m_phase = std::fmod(m_phase + dt * (0.75 + m_difficulty * 0.12), 2.0 * kPi);
     updateTarget();
 
@@ -189,13 +206,8 @@ void FunctionTrackGame::update(double deltaTime)
     const double alpha = 1.0 - std::exp(-dt / m_smoothingSeconds);
     m_cursorY += (desiredY - m_cursorY) * alpha;
 
-    if (m_inputAge > 0.35) {
-        m_hitTime = 0.0;
-        m_feedback = QStringLiteral("Brak aktualnego sygnału — sprawdź tensometr");
-        return;
-    }
     const double distance = std::abs(m_cursorY - m_targetY);
-    const double tolerance = m_tolerance;
+    const double tolerance = height() * toleranceFraction();
     if (distance <= tolerance) {
         m_hitTime += dt;
         const double accuracy = qBound(0.0, 1.0 - distance / tolerance, 1.0);
@@ -241,12 +253,12 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.drawPath(path);
 
     const double gateX = w * 0.72;
-    const double tolerance = m_tolerance;
+    const double tolerance = h * toleranceFraction();
     painter.setPen(QPen(QColor(100, 220, 170, 75), 1, Qt::DashLine));
     painter.drawLine(QPointF(gateX, m_targetY - tolerance), QPointF(gateX, m_targetY + tolerance));
     painter.setPen(QPen(QColor(235, 240, 250, 150), 1.5, Qt::DashLine));
     painter.drawLine(QPointF(gateX, 0), QPointF(gateX, h));
-    const bool stale = m_inputAge > 0.35;
+    const bool stale = inputStale();
     const QColor cursor = stale ? QColor(145,155,170) :
         (std::abs(m_cursorY - m_targetY) <= tolerance ? QColor(75,235,155) : QColor(75,205,245));
     painter.setPen(QPen(QColor(cursor.red(), cursor.green(), cursor.blue(), 100), 1));
@@ -261,8 +273,9 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.drawText(QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter, m_feedback);
     painter.setPen(QColor(210,220,235));
     painter.drawText(QRect(16, h - 38, w - 32, 24), Qt::AlignLeft | Qt::AlignVCenter,
-        QStringLiteral("Siła: %1%   Wynik: %2   Pasmo tolerancji: szerokie   Poziom: %3")
-        .arg(qRound(m_force * 100.0)).arg(getScore()).arg(m_difficulty));
+        QStringLiteral("Siła: %1   Wynik: %2   Tolerancja ±%3% wysokości   Poziom: %4")
+        .arg(stale ? QStringLiteral("—") : QString::number(qRound(m_force * 100.0)) + QStringLiteral("%"))
+        .arg(getScore()).arg(qRound(toleranceFraction() * 100.0)).arg(m_difficulty));
     painter.restore();
 }
 } // namespace games

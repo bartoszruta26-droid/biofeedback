@@ -49,10 +49,14 @@ GameEngine::GameEngine(QWidget *parent)
 
 GameEngine::~GameEngine()
 {
-    // Zatrzymanie gry jeśli jest aktywna
-    if (m_isRunning) {
-        stop();
-    }
+    // Derived members have already been destroyed. Do not emit gameEnded or
+    // invoke any application callback from this base destructor. Owners must
+    // stop explicitly while the full game object is still alive.
+    setSensorAdmission(false);
+    m_gameTimer->stop();
+    m_monotonicClock.invalidate();
+    m_isRunning = false;
+    m_isPaused = false;
 }
 
 void GameEngine::start()
@@ -72,6 +76,7 @@ void GameEngine::start()
     // Aktualizacja stanu
     m_isRunning = true;
     m_isPaused = false;
+    setSensorAdmission(true);
     m_monotonicClock.start();
     m_lastFrameTime = 0;
     m_simulationAccumulator = 0.0;
@@ -91,11 +96,7 @@ void GameEngine::stop()
 
     // Invalidate callbacks already queued for this session before clearing
     // the mailbox. The GUI lambda checks this generation before consuming it.
-    m_sensorDispatchGeneration.fetch_add(1, std::memory_order_acq_rel);
-    m_sensorDispatchQueued.store(false, std::memory_order_release);
-    m_pendingSensorValue.store(0.0, std::memory_order_relaxed);
-    m_pendingSensorValueAvailable.store(false, std::memory_order_relaxed);
-    m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
+    setSensorAdmission(false);
     
     // Zatrzymanie timera
     m_gameTimer->stop();
@@ -126,6 +127,7 @@ void GameEngine::pause()
     }
     
     // Aktualizacja stanu
+    setSensorAdmission(false);
     m_isPaused = true;
     
     // Emisja sygnału
@@ -149,6 +151,7 @@ void GameEngine::resume()
     
     // Aktualizacja stanu
     m_isPaused = false;
+    setSensorAdmission(true);
     
     // Emisja sygnału
     emit gameResumed();
@@ -176,10 +179,13 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
-        .arg(static_cast<qulonglong>(m_invalidInputCount));
+        .arg(static_cast<qulonglong>(m_invalidInputCount))
+        .arg(static_cast<qulonglong>(m_rejectedInputCount))
+        .arg(static_cast<qint64>(m_frameCount * kFixedSimulationStepSeconds * 1000.0))
+        .arg(static_cast<qint64>(m_clampedSeconds * 1000.0));
 }
 
 void GameEngine::resetGameStats()
@@ -187,7 +193,9 @@ void GameEngine::resetGameStats()
     setScore(0);
     m_accumulatedSessionMs = 0;
     m_frameCount = 0;
+    m_clampedSeconds = 0.0;
     m_invalidInputCount = 0;
+    m_rejectedInputCount = 0;
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
     if (m_isRunning && !m_isPaused) {
         m_monotonicClock.restart();
@@ -201,11 +209,7 @@ void GameEngine::resetGameStats()
 void GameEngine::reset()
 {
     // Invalidate queued sensor callbacks from any previous game instance.
-    m_sensorDispatchGeneration.fetch_add(1, std::memory_order_acq_rel);
-    m_sensorDispatchQueued.store(false, std::memory_order_release);
-    m_pendingSensorValue.store(0.0, std::memory_order_relaxed);
-    m_pendingSensorValueAvailable.store(false, std::memory_order_relaxed);
-    m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
+    setSensorAdmission(false);
 
     // Zatrzymanie gry
     m_gameTimer->stop();
@@ -213,6 +217,7 @@ void GameEngine::reset()
     // Reset stanu
     m_isRunning = false;
     m_isPaused = false;
+    const int previousScore = m_score;
     m_score = 0;
     m_sensorValue = 0.0;
     m_accumulatedSessionMs = 0;
@@ -221,12 +226,16 @@ void GameEngine::reset()
     m_simulationAccumulator = 0.0;
     m_renderInterpolationAlpha = 0.0;
     m_frameCount = 0;
+    m_clampedSeconds = 0.0;
     m_invalidInputCount = 0;
+    m_rejectedInputCount = 0;
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
     
     // Rebuild the derived game's state as part of the public reset contract.
     // start() delegates here too, so each new session is initialized exactly once.
     initialize();
+    // Emit only after base and derived state agree; no event for an unchanged score.
+    if (previousScore != 0 && m_score == 0) emit scoreChanged(0);
 
     // Wymuszenie odświeżenia widoku
     QWidget::update();
@@ -247,6 +256,7 @@ void GameEngine::gameLoop()
     // Ignore negative/non-finite intervals and cap stalls to avoid tunnelling.
     if (!std::isfinite(deltaTime) || deltaTime < 0.0)
         deltaTime = 0.0;
+    if (deltaTime > 0.1) m_clampedSeconds += deltaTime - 0.1;
     deltaTime = qMin(deltaTime, 0.1);
     
     // Fixed-step simulation keeps collision and movement behaviour independent
@@ -270,79 +280,66 @@ void GameEngine::gameLoop()
     QWidget::update();
 }
 
+void GameEngine::setSensorAdmission(bool enabled)
+{
+    std::lock_guard<std::mutex> lock(m_sensorMailboxMutex);
+    m_acceptSensorInput = enabled;
+    m_sensorDispatchGeneration.fetch_add(1, std::memory_order_acq_rel);
+    m_sensorDispatchQueued.store(false, std::memory_order_release);
+    m_pendingSensorValue.store(0.0, std::memory_order_relaxed);
+    m_pendingSensorValueAvailable.store(false, std::memory_order_relaxed);
+    m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
+}
+
 void GameEngine::handleSensorInput(double value)
 {
-    // Validate before publishing into the cross-thread mailbox. Otherwise a
-    // trailing NaN/Inf can overwrite a valid sample before the GUI consumes it.
-    if (!std::isfinite(value)) {
-        if (QThread::currentThread() == thread()) {
+    if (QThread::currentThread() == thread()) {
+        if (!m_isRunning || m_isPaused) return;
+        if (!std::isfinite(value)) {
             ++m_invalidInputCount;
-        } else {
-            m_pendingInvalidInputCount.fetch_add(1, std::memory_order_relaxed);
-            const quint64 generation =
-                m_sensorDispatchGeneration.load(std::memory_order_acquire);
-            if (!m_sensorDispatchQueued.exchange(true, std::memory_order_acq_rel)) {
-                QPointer<GameEngine> guard(this);
-                const bool queued = QMetaObject::invokeMethod(this, [guard, generation] {
-                    if (!guard ||
-                        guard->m_sensorDispatchGeneration.load(std::memory_order_acquire) != generation)
-                        return;
-                    guard->m_sensorDispatchQueued.store(false, std::memory_order_release);
-                    guard->m_invalidInputCount += guard->m_pendingInvalidInputCount.exchange(
-                        0, std::memory_order_acq_rel);
-                    if (guard->m_pendingSensorValueAvailable.exchange(
-                            false, std::memory_order_acq_rel)) {
-                        const double pending = guard->m_pendingSensorValue.load(
-                            std::memory_order_acquire);
-                        guard->handleSensorInput(pending);
-                    }
-                }, Qt::QueuedConnection);
-                if (!queued)
-                    m_sensorDispatchQueued.store(false, std::memory_order_release);
-            }
-        }
-        return;
-    }
-
-    // Sensor callbacks may originate on the serial worker thread. QWidget and
-    // every derived game state must only be touched on the GUI thread.
-    if (QThread::currentThread() != thread()) {
-        // Sensor streams can be much faster than the GUI event loop. Keep only
-        // the newest valid sample and schedule at most one pending callback.
-        m_pendingSensorValue.store(value, std::memory_order_relaxed);
-        m_pendingSensorValueAvailable.store(true, std::memory_order_release);
-        const quint64 generation =
-            m_sensorDispatchGeneration.load(std::memory_order_acquire);
-        if (m_sensorDispatchQueued.exchange(true, std::memory_order_acq_rel))
             return;
-
-        QPointer<GameEngine> guard(this);
-        const bool queued = QMetaObject::invokeMethod(this, [guard, generation] {
-            if (!guard)
-                return;
-            if (guard->m_sensorDispatchGeneration.load(std::memory_order_acquire) != generation)
-                return;
-
-            // Clear the flag before reading the latest value. A concurrent
-            // producer either gets included in this read or schedules another
-            // dispatch, so the newest sample cannot be stranded.
-            guard->m_sensorDispatchQueued.store(false, std::memory_order_release);
-            guard->m_invalidInputCount += guard->m_pendingInvalidInputCount.exchange(
-                0, std::memory_order_acq_rel);
-            if (guard->m_pendingSensorValueAvailable.exchange(
-                    false, std::memory_order_acq_rel)) {
-                const double pending = guard->m_pendingSensorValue.load(std::memory_order_acquire);
-                guard->handleSensorInput(pending);
-            }
-        }, Qt::QueuedConnection);
-
-        if (!queued)
-            m_sensorDispatchQueued.store(false, std::memory_order_release);
+        }
+        m_sensorValue = value;
+        // Count only values delivered to the derived game, not coalesced or
+        // inactive-session samples. Nonfinite input remains a separate metric.
+        if (!handleInput(value) && m_rejectedInputCount < std::numeric_limits<quint64>::max())
+            ++m_rejectedInputCount;
+        QWidget::update();
         return;
     }
-    m_sensorValue = value;
-    handleInput(value);
-    QWidget::update();
+
+    // Worker threads never access GUI-owned state. Admission, pending value
+    // and generation are serialized with pause/stop/reset/start.
+    std::lock_guard<std::mutex> lock(m_sensorMailboxMutex);
+    if (!m_acceptSensorInput) return;
+    if (std::isfinite(value)) {
+        m_pendingSensorValue.store(value, std::memory_order_relaxed);
+        m_pendingSensorValueAvailable.store(true, std::memory_order_relaxed);
+    } else {
+        m_pendingInvalidInputCount.fetch_add(1, std::memory_order_relaxed);
+    }
+    const quint64 generation = m_sensorDispatchGeneration.load(std::memory_order_relaxed);
+    if (m_sensorDispatchQueued.exchange(true, std::memory_order_relaxed)) return;
+    QPointer<GameEngine> guard(this);
+    const bool queued = QMetaObject::invokeMethod(this, [guard, generation] {
+        if (!guard) return;
+        bool available = false;
+        double pending = 0.0;
+        {
+            std::lock_guard<std::mutex> lock(guard->m_sensorMailboxMutex);
+            if (!guard->m_acceptSensorInput ||
+                guard->m_sensorDispatchGeneration.load(std::memory_order_relaxed) != generation)
+                return;
+            guard->m_sensorDispatchQueued.store(false, std::memory_order_relaxed);
+            guard->m_invalidInputCount += guard->m_pendingInvalidInputCount.exchange(
+                0, std::memory_order_relaxed);
+            available = guard->m_pendingSensorValueAvailable.exchange(false, std::memory_order_relaxed);
+            pending = guard->m_pendingSensorValue.load(std::memory_order_relaxed);
+        }
+        // Never hold the mailbox mutex while running derived game code.
+        if (available) guard->handleSensorInput(pending);
+    }, Qt::QueuedConnection);
+    if (!queued) m_sensorDispatchQueued.store(false, std::memory_order_relaxed);
 }
 
 void GameEngine::setScore(int score)

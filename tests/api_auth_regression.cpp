@@ -1,4 +1,5 @@
 #include "api/HttpApiServer.hpp"
+#include "core/Version.hpp"
 #include "application/AcquisitionService.hpp"
 #include "application/DeviceService.hpp"
 #include "application/MeasurementService.hpp"
@@ -96,6 +97,11 @@ int main(int argc, char** argv) {
     assert(server.listen(QHostAddress::LocalHost, 0));
     const quint16 port = server.serverPort();
 
+    // BF-167: reject surplus body bytes and oversized headers before dispatch.
+    const auto surplus = transact(port, "GET /healthz HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\nextra");
+    assert(statusCode(surplus)==400);
+    const auto oversizedHeader = transact(port, "GET /healthz HTTP/1.1\r\nHost: localhost\r\nX-Large: " + QByteArray(17000,'x') + "\r\n\r\n");
+    assert(statusCode(oversizedHeader)==431);
     const QByteArray unauthenticated = transact(
         port, "GET /api/v1/auth/me HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     assert(statusCode(unauthenticated) == 401);
@@ -276,6 +282,9 @@ int main(int argc, char** argv) {
     const QByteArray statusResponse = transact(
         port, "GET /api/v1/status HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     assert(statusCode(statusResponse) == 200);
+    const auto status = QJsonDocument::fromJson(responseBody(statusResponse)).object();
+    assert(status.value("version").toString() == QString::fromLatin1(BIOFEEDBACK_BUILD_VERSION));
+    assert(status.value("api_version").toString() == QStringLiteral("v1"));
 
     server.close();
     std::cout << "api_auth_regression: PASS\n";

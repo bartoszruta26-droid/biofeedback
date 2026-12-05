@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTemporaryDir>
+#include <QTableWidget>
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -27,6 +28,7 @@ static ExerciseStats makeStats(int repetitions)
 
     biofeedback::training::SeriesSummary series;
     series.repetitionCount = static_cast<std::size_t>(repetitions);
+    series.excludedRepetitionCount = static_cast<std::size_t>(repetitions + 1);
     series.averagePeakForceN = 42.5;
     series.maximumPeakForceN = 48.0;
     series.averageDurationMs = 720.0;
@@ -89,6 +91,27 @@ int main(int argc, char** argv)
         assert(restored.size() == 1);
         assert(restored[0].exerciseName == QStringLiteral("Test grip"));
         assert(restored[0].completedReps == 1);
+        assert(restored[0].series.size() == 1);
+        assert(restored[0].series[0].excludedRepetitionCount == 2); // BF-096 round trip
+        // BF-095/096: the series UI must expose both exclusions and the actual
+        // lower-bound peak metric, not imply a clinically safe target zone.
+        bool interpretationVisible = false;
+        for (auto* table : restartedProcess.findChildren<QTableWidget*>()) {
+            int peakColumn = -1, excludedColumn = -1;
+            for (int col = 0; col < table->columnCount(); ++col) {
+                const auto* header = table->horizontalHeaderItem(col);
+                if (!header) continue;
+                if (header->text() == QStringLiteral("Szczyt ≥ próg [%]")) peakColumn = col;
+                if (header->text() == QStringLiteral("Wykluczone")) excludedColumn = col;
+            }
+            if (peakColumn >= 0 && excludedColumn >= 0 && table->rowCount() == 1) {
+                const auto* peak = table->item(0, peakColumn);
+                const auto* excluded = table->item(0, excludedColumn);
+                interpretationVisible = peak && excluded && peak->text() == QStringLiteral("80.0") &&
+                    excluded->text() == QStringLiteral("2");
+            }
+        }
+        assert(interpretationVisible);
         assert(restored[0].repetitions.size() == 1);
         assert(restored[0].repetitions[0].measurement.samples.size() == 2);
         assert(restored[0].repetitions[0].measurement.samples[1].timestampMs == 1720U);
@@ -111,6 +134,14 @@ int main(int argc, char** argv)
         const QJsonObject updatedEntry = document.array().first().toObject();
         assert(updatedEntry.value("session_status").toString() == "in_progress");
         assert(updatedEntry.value("repetition_count").toInt() == 2);
+        const auto persistedSeries = updatedEntry.value("exercises").toArray().first().toObject()
+            .value("series").toArray().first().toObject();
+        assert(persistedSeries.value("target_metric").toString() ==
+               QStringLiteral("peak_at_or_above_target"));
+        assert(persistedSeries.value("target_achievement_percent").toDouble() == 80.0);
+        assert(updatedEntry.value("exercises").toArray().first().toObject()
+                   .value("series").toArray().first().toObject()
+                   .value("excluded_repetition_count").toInt(-1) == 3);
         assert(updatedEntry.value("execution_state").toObject()
                    .value("current_repetition_index").toInt() == 2);
         assert(updatedEntry.value("exercises").toArray().first().toObject()

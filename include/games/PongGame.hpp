@@ -48,7 +48,6 @@ signals:
     void serialDisconnected();
 
 private slots:
-    void onSensorDataReceived(const sensor::SensorData& data);
     void onConnectionStatusChanged(bool connected, const std::string& message);
 
 protected:

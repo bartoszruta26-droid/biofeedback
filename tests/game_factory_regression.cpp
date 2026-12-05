@@ -1,5 +1,8 @@
 #include "games/GameFactory.hpp"
+#include "games/RenderIdentity.hpp"
+#include "games/ForceInputSmoothing.hpp"
 #include "games/TanGame.hpp"
+#include "games/FunctionTrackGame.hpp"
 #include "games/SinGame.hpp"
 #include "games/ArkanoidGame.hpp"
 #include "games/FlappyBirdGame.hpp"
@@ -24,7 +27,9 @@
 #include <QPainter>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QThread>
 #include <QKeyEvent>
+#include <QResizeEvent>
 #include <QStringList>
 #include <cstdio>
 #include <cstdlib>
@@ -34,18 +39,187 @@
 #include <functional>
 
 namespace games {
+struct SinGameTestAccess
+{
+    static bool staleAfterStall(SinGame& game) { return game.m_inputAge > 0.35; }
+    static double coverage(const SinGame& game) { return game.m_validSignalSeconds / game.m_sessionSeconds; }
+};
+
 struct TanGameTestAccess
 {
+    static double coverage(const TanGame& game) { return game.m_validSignalSeconds / game.m_sessionSeconds; }
+    static bool rendersShortArcAcrossWrap(TanGame& game)
+    {
+        constexpr double pi = 3.14159265358979323846;
+        // Hold cursor/target positions constant: isolate phase interpolation.
+        game.m_previousCursorY = game.m_cursorY;
+        game.m_previousTargetY = game.m_targetY;
+        game.m_previousPhase = -pi + 0.1;
+        game.m_phase = pi - 0.1;
+        QImage interpolated(game.size(), QImage::Format_ARGB32_Premultiplied);
+        interpolated.fill(Qt::transparent);
+        {
+            QPainter painter(&interpolated);
+            game.renderInterpolated(painter, 0.5);
+        }
+        if (game.m_phase != pi - 0.1) return false;
+        // Reference midpoint is near the wrap boundary, not phase zero.
+        QImage reference(game.size(), QImage::Format_ARGB32_Premultiplied);
+        reference.fill(Qt::transparent);
+        game.m_phase = -pi;
+        {
+            QPainter painter(&reference);
+            game.render(painter);
+        }
+        game.m_phase = pi - 0.1;
+        return interpolated == reference;
+    }
+
+    static bool staleAfterStall(TanGame& game)
+    {
+        return game.m_inputAge > 0.35;
+    }
+
     static void perfectStep(TanGame& game)
     {
         game.m_inputAge = 0.0;
+        game.m_lastValidInputClock.start();
         game.m_tolerance = 1e9;
         game.update(0.1);
     }
 };
 
+struct FunctionTrackGameTestAccess
+{
+    static double target(const FunctionTrackGame& game, double x) { return game.targetAt(x); }
+    static void elapsed(FunctionTrackGame& game, double value) { game.m_elapsed = value; }
+    static double elapsed(const FunctionTrackGame& game) { return game.m_elapsed; }
+    static double phase(const FunctionTrackGame& game) { return game.m_phase; }
+    static double tolerance(const FunctionTrackGame& game) { return game.toleranceFraction(); }
+    static bool stale(const FunctionTrackGame& game) { return game.inputStale(); }
+};
+
+struct MarioGameTestAccess
+{
+    static double spawnInterval(const MarioGame& game) { return game.m_obstacleSpawnInterval; }
+    static void levelUp(MarioGame& game) { game.increaseDifficulty(); }
+    static bool directInput(MarioGame& game, double force) { return game.handleInput(force); }
+    static double collectibleTravel(MarioGame& game)
+    {
+        game.m_collectibles.clear();
+        MarioGame::Collectible item{QRectF(game.width() - 60.0, 10.0, 20.0, 20.0),
+            MarioGame::Collectible::COIN, 0.0};
+        game.m_collectibles.append(item);
+        game.updateCollectibles(0.1);
+        return item.rect.x() - game.m_collectibles.first().rect.x();
+    }
+    static bool finalCollisionFreezesEnemies(MarioGame& game)
+    {
+        game.m_lives = 1;
+        game.m_invulnerabilityRemaining = 0.0;
+        game.m_obstacles.clear();
+        game.m_enemies.clear();
+        game.m_obstacles.append(MarioGame::Obstacle{game.m_player.body.adjusted(-20,-20,20,20),
+            MarioGame::Obstacle::PIPE, false});
+        const MarioGame::Enemy enemy{QRectF(game.width() - 60.0, 10.0, 20.0, 20.0),
+            MarioGame::Enemy::GOOMBA, 0.0, true};
+        game.m_enemies.append(enemy);
+        game.update(0.01);
+        return !game.isRunning() && game.m_enemies.size() == 1 &&
+            game.m_enemies.first().rect == enemy.rect && game.m_enemies.first().phase == 0.0;
+    }
+};
+
+struct ArkanoidGameTestAccess
+{
+    static void resizeGeometry(ArkanoidGame& game, int width, int height)
+    {
+        const QSize old = game.size();
+        game.resize(width, height);
+        QResizeEvent event(game.size(), old);
+        game.resizeEvent(&event);
+    }
+    static bool paddleFits(const ArkanoidGame& game)
+    {
+        return game.m_paddle.left() >= 0.0 && game.m_paddle.right() <= game.width() &&
+            game.m_paddle.top() >= 0.0 && game.m_paddle.bottom() <= game.height();
+    }
+    static double speed(const ArkanoidGame& game) { return game.m_ballSpeed; }
+    static void levelUp(ArkanoidGame& game) { game.advanceLevel(); }
+    static void step(ArkanoidGame& game, double dt) { game.update(dt); }
+    static bool freezesInCompactViewport(ArkanoidGame& game)
+    {
+        const auto position = game.m_ballPosition;
+        const int score = game.getScore(), lives = game.m_lives, level = game.m_level;
+        game.update(0.1);
+        return game.m_ballPosition == position && game.getScore() == score &&
+            game.m_lives == lives && game.m_level == level;
+    }
+    static bool noPhantomBrickAfterPaddleBounce(ArkanoidGame& game)
+    {
+        game.m_currentForce = 0.5;
+        game.fitPaddle(game.width()/2.0, game.size());
+        game.m_ballPosition = QPointF(game.m_paddle.center().x(), game.m_paddle.top()-game.m_ballRadius-0.5);
+        game.m_ballVelocity = QPointF(0.0,200.0);
+        game.m_bricks.clear();
+        ArkanoidGame::Brick brick;
+        brick.rect = QRectF(game.m_paddle.center().x()-2.0,game.m_paddle.top()+0.1,4.0,4.0);
+        game.m_bricks.push_back(brick);
+        const int score = game.getScore();
+        game.updatePhysicsStep(0.01);
+        return game.m_ballVelocity.y() < 0 && game.getScore() == score && game.m_bricks.front().active;
+    }
+};
+
+struct GalagaGameTestAccess
+{
+    static double elapsed(const GalagaGame& game) { return game.m_elapsed; }
+    static void step(GalagaGame& game) { game.update(0.1); }
+};
+struct ArcherGameTestAccess
+{
+    static QRectF target(const ArcherGame& game) { return game.m_target; }
+    static void step(ArcherGame& game) { game.update(0.1); }
+    static bool contactScore(ArcherGame& game) {
+        game.m_target = QRectF(290,190,20,20);
+        game.m_targetSpeed = 0.0;
+        game.m_gravity = 0.0;
+        game.m_arrows.clear();
+        game.m_arrows.push_back(ArcherGame::Arrow{QPointF(298,200), QPointF(300,0), true});
+        const int before=game.getScore();
+        game.update(0.1);
+        return game.getScore() > before+10 && game.m_arrows.isEmpty();
+    }
+};
+struct ScorchedEarthGameTestAccess
+{
+    static void step(ScorchedEarthGame& game) { game.update(0.1); }
+    static double delay(const ScorchedEarthGame& game) { return game.m_playerShotDelay; }
+    static bool ballisticStep(ScorchedEarthGame& game) {
+        game.m_projectiles.clear();
+        game.m_wind=0.0;
+        game.m_gravity=200.0;
+        game.m_projectiles.push_back(ScorchedEarthGame::Projectile{QPointF(300,100),QPointF(50,0),true,true});
+        game.update(0.1);
+        return game.m_projectiles.size()==1 &&
+            std::abs(game.m_projectiles.first().position.x()-305.0)<1e-8 &&
+            std::abs(game.m_projectiles.first().position.y()-101.0)<1e-8 &&
+            std::abs(game.m_projectiles.first().velocity.y()-20.0)<1e-8;
+    }
+};
 struct PongGameTestAccess
 {
+    static bool preservesMatchOnDifficultyChange(PongGame& game)
+    {
+        game.m_playerScore = 3;
+        game.m_aiScore = 2;
+        game.setScore(30);
+        const auto pos = game.m_ballPos;
+        const auto velocity = game.m_ballVel;
+        game.setDifficultyLevel(4);
+        return game.m_playerScore == 3 && game.m_aiScore == 2 && game.getScore() == 30 &&
+            game.m_ballPos == pos && game.m_ballVel == velocity;
+    }
     static bool rejectsEarlyCornerBounce(PongGame& game)
     {
         const double maxY = qMax(0.0, static_cast<double>(game.height()) - game.m_paddleHeight);
@@ -80,6 +254,8 @@ struct PongGameTestAccess
 
 struct PrecisionCraneGameTestAccess
 {
+    static double obstacleClock(const PrecisionCraneGame& game) { return game.m_obstacleClock; }
+    static void step(PrecisionCraneGame& game) { game.update(0.1); }
     static bool collideWithFirstObstacle(PrecisionCraneGame& game)
     {
         game.m_obstacleClock = 1.25; // Non-zero phase: the container has moved along its track.
@@ -140,6 +316,7 @@ struct RhythmForceGameTestAccess
     {
         game.m_songTime = onset;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_hasSensorSample = true;
         game.m_awaitingNeutral = false;
         game.m_pulseActive = false;
@@ -149,6 +326,7 @@ struct RhythmForceGameTestAccess
     static void releasePulse(RhythmForceGame& game)
     {
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.handleInput(0.0);
     }
 
@@ -156,6 +334,7 @@ struct RhythmForceGameTestAccess
     {
         game.m_songTime = onset;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_hasSensorSample = true;
         game.m_awaitingNeutral = false;
         game.m_pulseActive = false;
@@ -163,6 +342,7 @@ struct RhythmForceGameTestAccess
         game.m_pulseElapsed = duration;
         game.m_songTime += duration;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.handleInput(0.0);
     }
 
@@ -180,6 +360,7 @@ struct RhythmForceGameTestAccess
     {
         game.m_songTime = songTime;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_hasSensorSample = true;
         game.m_awaitingNeutral = false;
         game.m_pulseActive = false;
@@ -189,6 +370,13 @@ struct RhythmForceGameTestAccess
 struct CarRaceGameTestAccess
 {
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
+    static double distance(const CarRaceGame& game) { return game.m_distance; }
+    static bool boostedDistance(CarRaceGame& game) {
+        game.m_distance=0.0; game.m_scoreDistanceAccumulator=0.0;
+        game.m_boostTimer=1.0; game.update(0.1);
+        return std::abs(game.m_distance-170.0*1.35*0.1)<1e-8 &&
+               std::abs(game.m_scoreDistanceAccumulator-game.m_distance)<1e-8;
+    }
 };
 
 struct ReactionForceGameTestAccess
@@ -197,6 +385,7 @@ struct ReactionForceGameTestAccess
     {
         game.m_hasSensorSample = true;
         game.m_inputAge = 0.0;
+        game.m_inputClock.start();
         game.m_awaitingNeutral = false;
         game.m_phase = ReactionForceGame::Go;
         game.m_phaseTime = reactionSeconds;
@@ -213,9 +402,9 @@ struct ReactionForceGameTestAccess
 
     static void expireSignal(ReactionForceGame& game)
     {
-        // Set a deterministic stale-sample age instead of relying on wall-clock
-        // time or the QTimer event loop in this regression test.
-        game.m_inputAge = ReactionForceGame::kSignalTimeout + 0.01;
+        // Stall the actual clock without pumping any simulated frames.
+        game.m_inputClock.start();
+        QThread::msleep(400);
         game.m_awaitingNeutral = false;
         game.m_phase = ReactionForceGame::Go;
         game.update(0.01);
@@ -279,9 +468,26 @@ int main(int argc, char **argv)
         QStringLiteral("precision_crane"),
         QStringLiteral("rhythm_force"),
         QStringLiteral("force_maze"),
+        QStringLiteral("balance_tower"),
         QStringLiteral("reaction_force")
     };
 
+    // BF-131/136: the same elapsed interval yields the same filter response.
+    for (double gain : {0.45,0.65}) {
+        REQUIRE(std::abs(games::forceSmoothingGain(gain,games::nominalForceSampleSeconds())-gain)<1e-12);
+        const double half=games::forceSmoothingGain(gain,0.05);
+        const double full=games::forceSmoothingGain(gain,0.10);
+        REQUIRE(std::abs((1.0-(1.0-half)*(1.0-half))-full)<1e-12);
+        REQUIRE(games::forceSmoothingGain(gain,0.0)==0.0);
+    }
+    // BF-127: removing the first entity and appending another must not
+    // interpolate the survivor from the removed entity's coordinates.
+    struct RenderFixture { quint64 renderId; int x; };
+    const QVector<RenderFixture> oldEntities{{1,10},{2,20}};
+    const QVector<RenderFixture> newEntities{{2,18},{3,99}};
+    REQUIRE(games::previousEntity(oldEntities,newEntities[0])->x==20);
+    REQUIRE(games::previousEntity(oldEntities,newEntities[1])==oldEntities.cend());
+    REQUIRE(ids.size() == 18);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));
         REQUIRE(game != nullptr);
@@ -311,6 +517,222 @@ int main(int argc, char **argv)
         game->stop();
         REQUIRE(!game->isRunning());
     }
+
+    // BF-121/128/129: a real elapsed stall must cancel gestures and freeze Galaga.
+    games::MarioGame staleMario;
+    games::GalagaGame staleGalaga;
+    staleMario.resize(640,480); staleGalaga.resize(640,480);
+    staleMario.start(); staleGalaga.start();
+    staleMario.handleSensorInput(100.0); staleGalaga.handleSensorInput(98.0);
+    REQUIRE(staleMario.playerCharging());
+    const auto galagaClock=games::GalagaGameTestAccess::elapsed(staleGalaga);
+    QThread::msleep(400);
+    staleMario.handleSensorInput(0.0);
+    REQUIRE(!staleMario.playerCharging() && staleMario.playerVerticalVelocity()==0.0);
+    games::GalagaGameTestAccess::step(staleGalaga);
+    REQUIRE(games::GalagaGameTestAccess::elapsed(staleGalaga)==galagaClock);
+    staleGalaga.handleSensorInput(20.0);
+    REQUIRE(staleGalaga.specialCharges()==2);
+    staleMario.stop(); staleGalaga.stop();
+
+    // BF-132/133/138/139: score the detected contact and freeze all motion during signal loss.
+    games::ArcherGame staleArcher;
+    games::ScorchedEarthGame staleArtillery;
+    staleArcher.resize(640,480); staleArtillery.resize(640,480);
+    staleArcher.start(); staleArtillery.start();
+    staleArcher.handleSensorInput(50.0); staleArtillery.handleSensorInput(40.0);
+    const auto archerTarget=games::ArcherGameTestAccess::target(staleArcher);
+    const auto artilleryDelay=games::ScorchedEarthGameTestAccess::delay(staleArtillery);
+    QThread::msleep(400);
+    games::ArcherGameTestAccess::step(staleArcher);
+    games::ScorchedEarthGameTestAccess::step(staleArtillery);
+    REQUIRE(games::ArcherGameTestAccess::target(staleArcher)==archerTarget);
+    REQUIRE(games::ScorchedEarthGameTestAccess::delay(staleArtillery)==artilleryDelay);
+    staleArcher.handleSensorInput(50.0); staleArtillery.handleSensorInput(40.0);
+    REQUIRE(games::ArcherGameTestAccess::contactScore(staleArcher));
+    REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
+    staleArcher.stop(); staleArtillery.stop();
+
+    // BF-111/116/134/137: stall the real clock, not the simulation step.
+    games::ArkanoidGame staleArkanoid;
+    games::FlappyBirdGame staleFlappy;
+    games::CarRaceGame staleCar;
+    staleArkanoid.resize(640,480); staleFlappy.resize(640,480); staleCar.resize(640,480);
+    staleArkanoid.start(); staleFlappy.start(); staleCar.start();
+    staleArkanoid.handleSensorInput(100.0); staleFlappy.handleSensorInput(0.0);
+    staleFlappy.handleSensorInput(100.0); staleCar.handleSensorInput(50.0);
+    const auto paddleBefore=staleArkanoid.paddlePositionX();
+    const auto flappyBefore=staleFlappy.birdVerticalVelocity();
+    const auto carBefore=games::CarRaceGameTestAccess::distance(staleCar);
+    QThread::msleep(400);
+    games::ArkanoidGameTestAccess::step(staleArkanoid,0.1);
+    staleFlappy.update(0.1); games::CarRaceGameTestAccess::advance(staleCar,0.1);
+    REQUIRE(staleArkanoid.paddlePositionX()==paddleBefore);
+    REQUIRE(staleFlappy.birdVerticalVelocity()==flappyBefore);
+    REQUIRE(games::CarRaceGameTestAccess::distance(staleCar)==carBefore);
+    staleCar.handleSensorInput(50.0);
+    REQUIRE(games::CarRaceGameTestAccess::boostedDistance(staleCar));
+    staleArkanoid.stop(); staleFlappy.stop(); staleCar.stop();
+    games::PrecisionCraneGame staleCrane;
+    staleCrane.resize(640,480); staleCrane.start(); staleCrane.handleSensorInput(90.0);
+    games::PrecisionCraneGameTestAccess::step(staleCrane);
+    const auto craneClock=games::PrecisionCraneGameTestAccess::obstacleClock(staleCrane);
+    QThread::msleep(400);
+    REQUIRE(!staleCrane.hasFreshSignal());
+    games::PrecisionCraneGameTestAccess::step(staleCrane);
+    REQUIRE(games::PrecisionCraneGameTestAccess::obstacleClock(staleCrane)==craneClock);
+    REQUIRE(!staleCrane.gestureActive());
+    staleCrane.handleSensorInput(0.0);
+    games::PrecisionCraneGameTestAccess::step(staleCrane);
+    REQUIRE(staleCrane.controlAxis()==games::PrecisionCraneGame::HorizontalAxis);
+    staleCrane.stop();
+
+    // BF-112–115: compact geometry, campaign speed, and corrected collisions.
+    games::ArkanoidGame geometryArkanoid;
+    geometryArkanoid.resize(640, 480);
+    geometryArkanoid.start();
+    games::ArkanoidGameTestAccess::levelUp(geometryArkanoid);
+    const double levelSpeed = games::ArkanoidGameTestAccess::speed(geometryArkanoid);
+    games::ArkanoidGameTestAccess::resizeGeometry(geometryArkanoid, 20, 100);
+    REQUIRE(games::ArkanoidGameTestAccess::paddleFits(geometryArkanoid));
+    REQUIRE(games::ArkanoidGameTestAccess::freezesInCompactViewport(geometryArkanoid));
+    games::ArkanoidGameTestAccess::resizeGeometry(geometryArkanoid, 640, 480);
+    REQUIRE(games::ArkanoidGameTestAccess::paddleFits(geometryArkanoid));
+    REQUIRE(games::ArkanoidGameTestAccess::speed(geometryArkanoid) == levelSpeed);
+    REQUIRE(games::ArkanoidGameTestAccess::noPhantomBrickAfterPaddleBounce(geometryArkanoid));
+    geometryArkanoid.stop();
+    games::ArkanoidGame compactStart;
+    compactStart.resize(100, 100);
+    compactStart.start();
+    REQUIRE(games::ArkanoidGameTestAccess::freezesInCompactViewport(compactStart));
+    games::ArkanoidGameTestAccess::resizeGeometry(compactStart, 640, 480);
+    REQUIRE(games::ArkanoidGameTestAccess::paddleFits(compactStart));
+    compactStart.stop();
+
+    // BF-101/103: configured difficulty survives start; missing signal is
+    // coverage loss, not an unsuccessful movement observation.
+    games::SinGame configuredSin;
+    games::TanGame configuredTan;
+    configuredSin.resize(640, 480);
+    configuredTan.resize(640, 480);
+    configuredSin.setDifficultyLevel(3);
+    configuredTan.setDifficultyLevel(4);
+    configuredSin.start();
+    configuredTan.start();
+    REQUIRE(configuredSin.getDifficultyLevel() == 3 && configuredTan.getDifficultyLevel() == 4);
+    configuredSin.update(0.1);
+    configuredTan.update(0.1);
+    configuredSin.handleSensorInput(50.0);
+    configuredTan.handleSensorInput(50.0);
+    configuredSin.update(0.1);
+    configuredTan.update(0.1);
+    REQUIRE(std::abs(games::SinGameTestAccess::coverage(configuredSin) - 0.5) < 1e-8);
+    REQUIRE(std::abs(games::TanGameTestAccess::coverage(configuredTan) - 0.5) < 1e-8);
+    configuredSin.stop();
+    configuredTan.stop();
+    games::PongGame configuredPong;
+    configuredPong.resize(640, 480);
+    configuredPong.start();
+    REQUIRE(games::PongGameTestAccess::preservesMatchOnDifficultyChange(configuredPong));
+    configuredPong.stop();
+
+    // BF-104/105/107: all mathematical modes remain within the reachable
+    // viewport at maximum amplitude and the common setter controls every wave.
+    using Track = games::FunctionTrackGame;
+    using TrackAccess = games::FunctionTrackGameTestAccess;
+    for (const auto mode : {Track::Mode::Cotangent, Track::Mode::Trapezoid, Track::Mode::Mixed}) {
+        Track track(mode);
+        track.resize(640, 480);
+        track.setTrackWidth(0.48);
+        REQUIRE(std::abs(track.trackWidth() - 0.48) < 1e-9);
+        for (int time = 0; time < 36; ++time) {
+            TrackAccess::elapsed(track, time * 0.5);
+            for (int x = 0; x <= 640; x += 8) {
+                const double y = TrackAccess::target(track, x);
+                REQUIRE(std::isfinite(y) && y >= 9.6 - 1e-8 && y <= 470.4 + 1e-8);
+            }
+        }
+        TrackAccess::elapsed(track, 1.0);
+        const double before = TrackAccess::target(track, mode == Track::Mode::Mixed ? 160 : 0);
+        track.setTrackWidth(0.12);
+        const double after = TrackAccess::target(track, mode == Track::Mode::Mixed ? 160 : 0);
+        REQUIRE(std::abs(after - 240.0) < std::abs(before - 240.0));
+        track.setTrackWidth(std::numeric_limits<double>::quiet_NaN());
+        REQUIRE(std::abs(track.trackWidth() - 0.12) < 1e-9);
+        track.setDifficultyLevel(1);
+        REQUIRE(std::abs(TrackAccess::tolerance(track) - 0.22) < 1e-9);
+        track.setDifficultyLevel(5);
+        REQUIRE(std::abs(TrackAccess::tolerance(track) - 0.10) < 1e-9);
+        // BF-106: no sample, or a stale sample after a blocked GUI, cannot
+        // advance the target or award points; a fresh sample resumes tracking.
+        track.start();
+        track.update(0.05);
+        REQUIRE(TrackAccess::stale(track) && TrackAccess::elapsed(track) == 0.0);
+        track.handleSensorInput(50.0);
+        track.update(0.05);
+        REQUIRE(!TrackAccess::stale(track) && TrackAccess::elapsed(track) > 0.0);
+        const double elapsed = TrackAccess::elapsed(track);
+        const double phase = TrackAccess::phase(track);
+        const int score = track.getScore();
+        QThread::msleep(400);
+        track.update(0.01);
+        REQUIRE(TrackAccess::stale(track) && TrackAccess::elapsed(track) == elapsed);
+        REQUIRE(TrackAccess::phase(track) == phase && track.getScore() == score);
+        track.handleSensorInput(50.0);
+        track.update(0.01);
+        REQUIRE(TrackAccess::elapsed(track) > elapsed);
+        track.stop();
+    }
+
+    // BF-117/118/119/120: preserve configuration, require neutral, and
+    // capture the force at the actual press edge rather than a later sample.
+    class FlappyScoreTestGame final : public games::FlappyBirdGame {
+    public:
+        using games::FlappyBirdGame::setScore;
+    };
+    FlappyScoreTestGame flap;
+    flap.resize(640, 480);
+    flap.setDifficultyLevel(3);
+    flap.setGameSpeed(1.4f);
+    flap.start();
+    REQUIRE(flap.getDifficultyLevel() == 3);
+    REQUIRE(std::abs(flap.getGameSpeed() - 1.4f) < 1e-6f);
+    flap.handleSensorInput(100.0);
+    flap.update(0.01);
+    REQUIRE(flap.birdVerticalVelocity() > 0.0); // high at startup is not an edge
+    flap.handleSensorInput(0.0);
+    flap.handleSensorInput(100.0);
+    flap.handleSensorInput(0.0); // newer sample must not reduce latched impulse
+    flap.update(0.01);
+    REQUIRE(flap.birdVerticalVelocity() < -290.0);
+    flap.handleSensorInput(100.0);
+    flap.pause(); // cancel the pending impulse
+    flap.resume();
+    flap.handleSensorInput(100.0);
+    const double beforeFlap = flap.birdVerticalVelocity();
+    flap.update(0.01);
+    REQUIRE(flap.birdVerticalVelocity() > beforeFlap); // no phantom post-pause flap
+    flap.setScore(20);
+    flap.setDifficultyLevel(4);
+    REQUIRE(flap.getScore() == 20);
+    flap.stop();
+
+    // BF-122/123/124/126: phase boundaries, consistent scene scaling and
+    // progression, and no enemy motion after the fatal obstacle collision.
+    games::MarioGame arcadeMario;
+    arcadeMario.resize(640, 480);
+    REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
+    arcadeMario.start();
+    const double initialInterval = games::MarioGameTestAccess::spawnInterval(arcadeMario);
+    games::MarioGameTestAccess::levelUp(arcadeMario);
+    REQUIRE(games::MarioGameTestAccess::spawnInterval(arcadeMario) < initialInterval);
+    const double smallTravel = games::MarioGameTestAccess::collectibleTravel(arcadeMario);
+    arcadeMario.resize(1280, 480);
+    REQUIRE(std::abs(games::MarioGameTestAccess::collectibleTravel(arcadeMario) - 2.0 * smallTravel) < 1e-6);
+    arcadeMario.pause();
+    REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
+    arcadeMario.resume();
+    REQUIRE(games::MarioGameTestAccess::finalCollisionFreezesEnemies(arcadeMario));
 
     // Reaction Force: one HX711 channel, neutral arming, reaction timing,
     // target-force band, false-start handling, persistence and fail-closed timeout.
@@ -374,6 +796,14 @@ int main(int argc, char **argv)
     reaction->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
     REQUIRE(reaction->hasFreshSignal());
 
+    // A real stall before the next sample must not arm a synthetic high pulse.
+    games::ReactionForceGameTestAccess::prepareGo(*reaction,0.2);
+    QThread::msleep(400);
+    reaction->handleSensorInput(90.0);
+    REQUIRE(reaction->awaitingNeutral() && !reaction->pulseActive());
+    reaction->handleSensorInput(0.0);
+    REQUIRE(reaction->phase()==games::ReactionForceGame::Delay);
+
     // Correct timing with force outside the target band must still be a miss.
     games::ReactionForceGameTestAccess::prepareGo(*reaction, 0.20);
     reaction->handleSensorInput(reaction->targetUpperPercent() + 5.0);
@@ -429,7 +859,8 @@ int main(int argc, char **argv)
     balance->handleSensorInput(20.0);
     REQUIRE(balance->depthAxisActive());
     // A missing sample freezes game progression and requires neutral re-arming.
-    games::BalanceTowerGameTestAccess::advance(*balance, 0.40);
+    QThread::msleep(400);
+    games::BalanceTowerGameTestAccess::advance(*balance, 0.01);
     REQUIRE(!balance->hasFreshSignal());
     REQUIRE(balance->awaitingNeutral());
     balance->handleSensorInput(20.0);
@@ -507,7 +938,8 @@ int main(int argc, char **argv)
     REQUIRE(forceMaze->hasFreshSignal());
     REQUIRE(forceMaze->playerColumn() < 4.0);
     REQUIRE(forceMaze->progressRows() > 0.0);
-    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.40);
+    QThread::msleep(400);
+    games::ForceMazeGameTestAccess::advance(*forceMaze, 0.01);
     REQUIRE(!forceMaze->hasFreshSignal());
     const double forceMazeFrozenProgress = forceMaze->progressRows();
     games::ForceMazeGameTestAccess::advance(*forceMaze, 0.50);
@@ -552,7 +984,7 @@ int main(int argc, char **argv)
     arkanoidGame->setDifficultyLevel(0);
     REQUIRE(arkanoidGame->getDifficultyLevel() == 1);
     arkanoidGame->start();
-    waitForEvents(1800);
+    for(int elapsed=0;elapsed<1800;elapsed+=100){arkanoidGame->handleSensorInput(50.0);waitForEvents(100);}
     REQUIRE(arkanoidGame->getScore() > 0); // Ball must hit at least one brick.
     arkanoidGame->resize(1920, 1080);
     REQUIRE(arkanoidGame->isRunning());
@@ -623,6 +1055,32 @@ int main(int argc, char **argv)
     sinusGame->handleSensorInput(std::numeric_limits<double>::infinity());
     REQUIRE(sinusGame->isRunning());
     sinusGame->stop();
+
+    // BF-098: a stalled GUI cannot extend a force sample's freshness.
+    // Block event delivery, then execute only a small simulation step.
+    for (const auto& gameId : {QStringLiteral("sin_game"), QStringLiteral("tan")}) {
+        std::unique_ptr<games::GameEngine> staleGame(games::createGame(gameId));
+        REQUIRE(staleGame != nullptr);
+        staleGame->resize(640, 480);
+        staleGame->start();
+        staleGame->handleSensorInput(50.0);
+        const int beforeStall = staleGame->getScore();
+        QThread::msleep(450);
+        for (int step = 0; step < 3; ++step) {
+            if (auto* sin = dynamic_cast<games::SinGame*>(staleGame.get()))
+                sin->update(0.1);
+            else if (auto* tan = dynamic_cast<games::TanGame*>(staleGame.get()))
+                tan->update(0.1);
+        }
+        // The expired input must not accrue a score. The diagnostic is
+        // observable in the public game status through the test accessor.
+        if (auto* tan = dynamic_cast<games::TanGame*>(staleGame.get()))
+            REQUIRE(games::TanGameTestAccess::staleAfterStall(*tan));
+        if (auto* sin = dynamic_cast<games::SinGame*>(staleGame.get()))
+            REQUIRE(games::SinGameTestAccess::staleAfterStall(*sin));
+        REQUIRE(staleGame->getScore() == beforeStall);
+        staleGame->stop();
+    }
 
     // Mario Run: sensor-only double jump, enemies, lives and animated world.
     std::unique_ptr<games::GameEngine> marioBase(games::createGame(QStringLiteral("mario")));
@@ -786,8 +1244,10 @@ int main(int argc, char **argv)
     galagaHitGame->handleSensorInput(100.0);
     // Wait for the first hit rather than assuming a fixed wall-clock time:
     // CI load and event-loop scheduling can move the collision by several frames.
-    for (int attempt = 0; attempt < 500 && galagaHitGame->livesRemaining() == 3; ++attempt)
+    for (int attempt = 0; attempt < 500 && galagaHitGame->livesRemaining() == 3; ++attempt) {
+        galagaHitGame->handleSensorInput(100.0);
         waitForEvents(10);
+    }
     REQUIRE(galagaHitGame->livesRemaining() == 2);
     REQUIRE(galagaHitGame->isRunning());
     const double protectionAtHit = galagaHitGame->hitProtectionRemaining();
@@ -857,13 +1317,16 @@ int main(int argc, char **argv)
     REQUIRE(carRaceControlsGame->currentLane() == 1);
     carRaceControlsGame->handleSensorInput(0.0);
     REQUIRE(carRaceControlsGame->currentLane() == 0);
+    QThread::msleep(20);
     carRaceControlsGame->handleSensorInput(50.0);
     REQUIRE(carRaceControlsGame->currentLane() == 1);
     QKeyEvent carRaceLeft(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
     QApplication::sendEvent(carRaceControlsGame, &carRaceLeft);
     REQUIRE(carRaceControlsGame->currentLane() == 1);
+    QThread::msleep(20);
     carRaceControlsGame->handleSensorInput(90.0);
     REQUIRE(carRaceControlsGame->currentLane() == 2);
+    QThread::msleep(20);
     carRaceControlsGame->handleSensorInput(50.0);
     REQUIRE(carRaceControlsGame->currentLane() == 1);
     carRaceControlsGame->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
@@ -897,8 +1360,10 @@ int main(int argc, char **argv)
     // Advance the simulation clock directly in fixed-size steps. Wall-clock
     // waits are unreliable on loaded CI runners because GameEngine deliberately
     // caps large frame deltas instead of simulating time that was not rendered.
-    for (int step = 0; step < 600 && carRaceGame->livesRemaining() == 3; ++step)
+    for (int step = 0; step < 600 && carRaceGame->livesRemaining() == 3; ++step) {
+        carRaceGame->handleSensorInput(50.0);
         games::CarRaceGameTestAccess::advance(*carRaceGame, 1.0 / 120.0);
+    }
     REQUIRE(carRaceGame->livesRemaining() < 3);
     REQUIRE(carRaceGame->isRunning());
     carRaceGame->resize(180, 120);
@@ -924,23 +1389,29 @@ int main(int argc, char **argv)
     carRaceGameOverInstance->start();
     carRaceGameOverInstance->handleSensorInput(50.0); // First obstacle: middle lane.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(50.0);
         return carRaceGameOverInstance->livesRemaining() < 3 ||
                !carRaceGameOverInstance->isRunning();
     }, 5000));
     REQUIRE(carRaceGameOverInstance->livesRemaining() == 2);
     carRaceGameOverInstance->handleSensorInput(0.0); // Second obstacle: left lane.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(0.0);
         return carRaceGameOverInstance->livesRemaining() < 2 ||
                !carRaceGameOverInstance->isRunning();
     }, 5000));
     REQUIRE(carRaceGameOverInstance->livesRemaining() == 1);
     // Allow the collision-protection window to expire before exposing the next lane.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(0.0);
         return carRaceGameOverInstance->collisionProtectionRemaining() <= 0.0;
     }, 2500));
+    QThread::msleep(20);
     carRaceGameOverInstance->handleSensorInput(90.0); // Third obstacle: right lane.
+    QThread::msleep(20);
     carRaceGameOverInstance->handleSensorInput(90.0); // Cross the lane hysteresis from centre to right.
     REQUIRE(waitForCondition([&] {
+        carRaceGameOverInstance->handleSensorInput(90.0);
         return carRaceGameOverInstance->livesRemaining() == 0 ||
                !carRaceGameOverInstance->isRunning();
     }, 5000));
@@ -1101,7 +1572,13 @@ int main(int argc, char **argv)
     REQUIRE(std::abs(craneSafety->carriagePosition() - positionAtTimeout) < 0.001);
     craneSafety->handleSensorInput(65.0);
     waitForEvents(80);
+    REQUIRE(!craneSafety->hasFreshSignal());
+    REQUIRE(std::abs(craneSafety->carriagePosition()-positionAtTimeout)<0.001);
+    REQUIRE(!craneSafety->gestureActive());
+    craneSafety->handleSensorInput(0.0);
     REQUIRE(craneSafety->hasFreshSignal());
+    craneSafety->handleSensorInput(65.0);
+    waitForEvents(80);
     REQUIRE(craneSafety->carriagePosition() > positionAtTimeout);
     craneSafety->stop();
 
@@ -1429,6 +1906,18 @@ int main(int argc, char **argv)
     REQUIRE(rhythm->difficultyLevel() == 1);
     rhythm->stop();
 
+    // BF-144: a sustained pulse expires using the existing duration limit.
+    games::RhythmForceGame longRhythm;
+    longRhythm.resize(640,480); longRhythm.start();
+    games::RhythmForceGameTestAccess::beginPulse(longRhythm,1.0,70.0);
+    for(int i=0;i<9;++i){longRhythm.handleSensorInput(70.0);games::RhythmForceGameTestAccess::advance(longRhythm,0.1);}
+    REQUIRE(!longRhythm.pulseActive());
+    REQUIRE(longRhythm.nextBeatNumber()>1 && longRhythm.missCount()>=1);
+    longRhythm.handleSensorInput(70.0);
+    REQUIRE(!longRhythm.pulseActive());
+    longRhythm.handleSensorInput(0.0);longRhythm.handleSensorInput(70.0);
+    REQUIRE(longRhythm.pulseActive());longRhythm.stop();
+
     // Signal loss cancels an in-progress pulse and freezes the chart. A high
     // reconnecting sample is ignored until a neutral sample rearms the input.
     std::unique_ptr<games::RhythmForceGame> rhythmSafety(new games::RhythmForceGame);
@@ -1441,8 +1930,8 @@ int main(int argc, char **argv)
     rhythmSafety->handleSensorInput(0.0);
     rhythmSafety->handleSensorInput(68.0);
     REQUIRE(rhythmSafety->pulseActive());
-    for (int step = 0; step < 4; ++step)
-        games::RhythmForceGameTestAccess::advance(*rhythmSafety, 0.10);
+    QThread::msleep(400);
+    games::RhythmForceGameTestAccess::advance(*rhythmSafety, 0.01);
     REQUIRE(!rhythmSafety->hasFreshSignal());
     REQUIRE(!rhythmSafety->pulseActive());
     const double frozenRhythmTime = rhythmSafety->songTimeSeconds();
@@ -1466,6 +1955,13 @@ int main(int argc, char **argv)
     REQUIRE(rhythmSafety->songTimeSeconds() > frozenRhythmTime);
     rhythmSafety->handleSensorInput(70.0);
     REQUIRE(rhythmSafety->pulseActive());
+    rhythmSafety->pause();
+    REQUIRE(!rhythmSafety->pulseActive());
+    rhythmSafety->resume();
+    rhythmSafety->handleSensorInput(90.0);
+    REQUIRE(!rhythmSafety->hasFreshSignal() && !rhythmSafety->pulseActive());
+    rhythmSafety->handleSensorInput(0.0);
+    REQUIRE(rhythmSafety->hasFreshSignal());
     rhythmSafety->stop();
 
     // Resolving beat 32 closes the finite round and stops the game cleanly.
@@ -1523,6 +2019,8 @@ int main(int argc, char **argv)
         games::TanGameTestAccess::perfectStep(adaptiveTan);
     REQUIRE(adaptiveTan.getDifficultyLevel() == 2);
     adaptiveTan.stop();
+    // BF-099: rendering at a wrapped phase must take the short circular arc.
+    REQUIRE(games::TanGameTestAccess::rendersShortArcAcrossWrap(adaptiveTan));
 
     REQUIRE(games::createGame(QStringLiteral("unknown-game")) == nullptr);
     return 0;

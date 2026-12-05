@@ -15,6 +15,8 @@ public:
     bool login(const QString& username, const QString& password, QString* error = nullptr);
     void logout();
     bool isAuthenticated() const noexcept;
+    // Confirm server support before retrying an ambiguous create response.
+    bool supportsCreateReplay(QString* error = nullptr);
 
     bool listResources(const QString& collection, QJsonArray& items, QString* error = nullptr);
     bool getResource(const QString& collection, const QString& id,

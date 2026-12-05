@@ -24,13 +24,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2
       - name: Install Nano core and HX711 library
         run: |
           arduino-cli core update-index
-          arduino-cli core install arduino:avr
-          arduino-cli lib install HX711
+          arduino-cli core install arduino:avr@1.8.8
+          arduino-cli lib install HX711@0.6.6
       - name: Check calibration input policy
         run: python3 tests/hx711_calibration_protocol_regression.py
       - name: Compile supported CRC-framed firmware

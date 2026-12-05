@@ -361,7 +361,7 @@ bool ConfigManager::validateConfiguration() const {
         const std::string passwordEnv = stringValue("storage.mariadb.password_env", "");
         const double port = numericValue("storage.mariadb.port", 0);
         if (host.empty() || database.empty() || username.empty() || passwordEnv.empty() ||
-            !std::isfinite(port) || port < 1 || port > 65535) {
+            !std::isfinite(port) || port < 1 || port > 65535 || std::floor(port) != port) {
             logMessage(ConfigManagerLogLevel::ERROR,
                        "MariaDB backend requires host, valid port, database, username and password_env",
                        "validateConfiguration");

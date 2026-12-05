@@ -1,4 +1,8 @@
 #include "tui/TuiModel.hpp"
+#include "tui/RestCountdown.hpp"
+#include "tui/LiveForcePresentation.hpp"
+#include "tui/SingleLineText.hpp"
+#include <limits>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -19,6 +23,49 @@ int main() {
         expect(TuiModel::previous(Screen::Dashboard) == Screen::Settings, "previous should wrap");
         expect(std::string(TuiModel::info(Screen::Devices).title) == "Urządzenia",
                "device screen title should be localized");
+        expect(TuiModel::visibleWindowStart(0, 4, 0) == 0, "empty list");
+        expect(TuiModel::visibleWindowStart(2, 4, 1) == 0, "short list");
+        expect(TuiModel::visibleWindowStart(12, 4, 0) == 0, "first list page");
+        expect(TuiModel::visibleWindowStart(12, 4, 7) == 4, "selected row remains visible");
+        expect(TuiModel::visibleWindowStart(12, 4, 99) == 8, "clamp invalid selection");
+        expect(TuiModel::visibleWindowStart(12, 0, 7) == 0, "zero capacity");
+        expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
+        expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
+        expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
+        using namespace std::chrono_literals;
+        tui::RestCountdown rest;
+        const auto origin = tui::RestCountdown::TimePoint{};
+        rest.start(3, origin);
+        rest.update(origin + 750ms);
+        expect(rest.remainingSeconds() == 3, "partial second rounds up");
+        rest.pause(origin + 1250ms);
+        expect(rest.remainingSeconds() == 2, "pause retains partial second");
+        rest.update(origin + 10s);
+        expect(rest.remainingSeconds() == 2, "paused time does not count");
+        rest.resume(origin + 10s);
+        rest.update(origin + 11s);
+        expect(rest.remainingSeconds() == 1, "resume preserves remainder");
+        rest.update(origin + 12s);
+        expect(rest.remainingSeconds() == 0, "countdown expires without underflow");
+        biofeedback::measurement::MeasurementSample sample;
+        sample.quality = biofeedback::measurement::Quality::Valid;
+        sample.unit = "kg";
+        sample.value = 2.0;
+        sample.ingestMonotonicNs = 1000000000ULL;
+        expect(tui::forceInNewtons(sample).value() == 19.6133, "kg force conversion");
+        expect(tui::isCurrentSample(sample, true, 2000000000ULL), "timeout boundary");
+        expect(!tui::isCurrentSample(sample, true, 2000000001ULL), "expired reading");
+        expect(!tui::isCurrentSample(sample, false, 1000000000ULL), "disconnected reading");
+        expect(!tui::isCurrentSample(sample, true, 1ULL), "future timestamp rejected");
+        sample.unit = "N";
+        expect(!tui::forceInNewtons(sample), "unexpected unit rejected");
+        sample.unit = "kg";
+        sample.value = -1;
+        expect(!tui::forceInNewtons(sample), "negative force rejected");
+        sample.value = std::numeric_limits<double>::infinity();
+        expect(!tui::forceInNewtons(sample), "nonfinite force rejected");
+        rest.reset();
+        expect(rest.remainingSeconds() == 0, "reset clears countdown");
         std::cout << "OK: tui_model_regression\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {

@@ -50,6 +50,7 @@ public:
 
     /**
      * @brief Ustawia poziom trudności gry
+     * Zachowuje wynik i istniejące przeszkody; nowe luki użyją nowych parametrów.
      * @param level Poziom trudności (1-5, gdzie 1 najłatwiejszy)
      */
     void setDifficultyLevel(int level);
@@ -137,6 +138,7 @@ private:
         float gapHeight;          ///< Wysokość luki
         bool passed;              ///< Czy ptak już minął tę przeszkodę
         
+        quint64 renderId{0};
         Obstacle() : xPosition(0), gapY(0), gapHeight(0), passed(false) {}
     };
 
@@ -153,6 +155,7 @@ private:
     // Stan gry - Ptak
     QPointF m_birdPos;            ///< Pozycja ptaka
     QPointF m_previousBirdPos;
+    quint64 m_nextRenderId{1};
     std::vector<Obstacle> m_previousObstacles;
     QPointF m_birdVelocity;       ///< Prędkość ptaka
     float m_birdRadius;           ///< Promień ptaka
@@ -181,6 +184,10 @@ private:
     double m_currentForce;
     bool m_wasFlapping;
     bool m_flapRequested = false;
+    bool m_awaitingNeutral = true;
+    QElapsedTimer m_inputClock;
+    void cancelStaleFlap();
+    double m_requestedFlapForce = 0.0;
     
     // Licznik punktów za przeszkody
     int m_obstaclesPassed;

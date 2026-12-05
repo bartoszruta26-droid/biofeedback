@@ -227,7 +227,7 @@ Logger::Logger(ConfigManager& config)
         
         if (!m_logFile.is_open()) {
             std::cerr << "[LOGGER] ERROR: Failed to open log file '" << m_logPath << "'" << std::endl;
-            std::cerr << "[LOGGER] Logging will be disabled for this session." << std::endl;
+            std::cerr << "[LOGGER] Diagnostic file logging is degraded; this is not an audit journal." << std::endl;
             // Don't throw - allow application to continue without file logging
             // Console logging will still work if enabled
             m_initialized = false;
@@ -271,24 +271,28 @@ Logger::~Logger() {
 
 Logger::Logger(Logger&& other) noexcept
     : m_config(other.m_config)
-    , m_minLevel(other.m_minLevel)
-    , m_logPath(std::move(other.m_logPath))
-    , m_maxSizeBytes(other.m_maxSizeBytes)
-    , m_rotateCount(other.m_rotateCount)
-    , m_consoleOutput(other.m_consoleOutput)
-    , m_callbacks(std::move(other.m_callbacks))
-    , m_statistics(std::move(other.m_statistics))
-    , m_initialized(other.m_initialized)
+    , m_minLevel(LogLevel::INFO)
+    , m_maxSizeBytes(0)
+    , m_rotateCount(0)
+    , m_consoleOutput(false)
+    , m_initialized(false)
 {
-    std::lock_guard<std::mutex> lock(other.m_mutex);
+    std::scoped_lock lock(other.m_mutex,other.m_callbackMutex);
+    m_minLevel = other.m_minLevel;
+    m_logPath = std::move(other.m_logPath);
+    m_maxSizeBytes = other.m_maxSizeBytes;
+    m_rotateCount = other.m_rotateCount;
+    m_consoleOutput = other.m_consoleOutput;
+    m_callbacks = std::move(other.m_callbacks);
+    m_statistics = std::move(other.m_statistics);
+    m_initialized = other.m_initialized;
     m_logFile = std::move(other.m_logFile);
     other.m_initialized = false;
 }
 
 Logger& Logger::operator=(Logger&& other) noexcept {
     if (this != &other) {
-        std::lock_guard<std::mutex> lock1(m_mutex);
-        std::lock_guard<std::mutex> lock2(other.m_mutex);
+        std::scoped_lock lock(m_mutex, other.m_mutex, m_callbackMutex, other.m_callbackMutex);
         
         if (m_logFile.is_open()) {
             m_logFile.close();
@@ -358,6 +362,12 @@ void Logger::flush() {
     if (m_logFile.is_open()) {
         try {
             m_logFile.flush();
+            if (!m_logFile) {
+                m_statistics.writeErrors.fetch_add(1);
+                m_initialized = false;
+                std::cerr << "[LOGGER] WARNING: Log flush failed" << std::endl;
+                return;
+            }
             m_statistics.flushOperations.fetch_add(1);
         } catch (...) {
             m_statistics.writeErrors.fetch_add(1);
@@ -401,7 +411,7 @@ bool Logger::unregisterCallback(const std::string& id) {
 
 bool Logger::isInitialized() const {
     std::lock_guard<std::mutex> lock(m_mutex);
-    return m_initialized && m_logFile.is_open();
+    return m_initialized && m_logFile.is_open() && m_logFile.good();
 }
 
 std::string Logger::getLogPath() const {
@@ -410,14 +420,9 @@ std::string Logger::getLogPath() const {
 }
 
 void Logger::log(LogLevel level, const std::string& message) {
-    // Quick check without lock for performance
-    if (level < m_minLevel) {
-        return;
-    }
+    // The configuration is mutable; read it only while holding its mutex.
+    std::unique_lock<std::mutex> lock(m_mutex);
     
-    std::lock_guard<std::mutex> lock(m_mutex);
-    
-    // Double-check after acquiring lock
     if (level < m_minLevel) {
         return;
     }
@@ -454,7 +459,13 @@ void Logger::log(LogLevel level, const std::string& message) {
         if (m_logFile.is_open()) {
             try {
                 m_logFile << logLine;
-                checkRotation();
+                if (!m_logFile) {
+                    m_statistics.writeErrors.fetch_add(1);
+                    m_initialized = false;
+                    std::cerr << "[LOGGER] WARNING: Log write failed" << std::endl;
+                } else {
+                    checkRotation();
+                }
             } catch (...) {
                 m_statistics.writeErrors.fetch_add(1);
                 std::cerr << "[LOGGER] WARNING: Failed to write to log file" << std::endl;
@@ -467,7 +478,8 @@ void Logger::log(LogLevel level, const std::string& message) {
             os << logLine << std::flush;
         }
         
-        // Invoke callbacks (with separate lock to avoid deadlock)
+        // A callback may query or reconfigure this Logger.
+        lock.unlock();
         invokeCallbacks(level, message, timestamp);
         
     } catch (const std::exception& e) {
@@ -525,8 +537,14 @@ std::string Logger::getTimestamp() const {
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         now.time_since_epoch()) % 1000;
     
+    std::tm localTime{};
+#if defined(_WIN32)
+    localtime_s(&localTime,&time);
+#else
+    localtime_r(&time,&localTime);
+#endif
     std::stringstream ss;
-    ss << std::put_time(std::localtime(&time), "%Y-%m-%d %H:%M:%S");
+    ss << std::put_time(&localTime, "%Y-%m-%d %H:%M:%S");
     ss << '.' << std::setfill('0') << std::setw(3) << ms.count();
     return ss.str();
 }
@@ -539,6 +557,11 @@ void Logger::checkRotation() {
     try {
         m_logFile.seekp(0, std::ios::end);
         std::streampos size = m_logFile.tellp();
+        if (!m_logFile || size == std::streampos(-1)) {
+            m_statistics.writeErrors.fetch_add(1);
+            m_initialized = false;
+            return;
+        }
         
         if (size > static_cast<std::streampos>(m_maxSizeBytes)) {
 #if DEBUG_ROTATION
@@ -564,6 +587,7 @@ void Logger::rotate() {
     m_logFile.close();
     
     bool rotationSuccess = false;
+    bool activeArchived = false;
     int retryCount = 0;
     
     while (!rotationSuccess && retryCount < MAX_ROTATION_RETRIES) {
@@ -573,33 +597,50 @@ void Logger::rotate() {
                       << " of " << MAX_ROTATION_RETRIES << ")" << std::endl;
 #endif
             
-            // Rotate existing logs
-            for (int i = m_rotateCount - 1; i > 0; --i) {
-                std::string oldPath = m_logPath + "." + std::to_string(i);
-                std::string newPath = m_logPath + "." + std::to_string(i + 1);
+            // Archive only once. If reopening fails, retry opening, not renaming
+            // the already archived active file or shifting existing archives again.
+            if (!activeArchived) {
+                // Rotate existing logs
+                for (int i = m_rotateCount - 1; i > 0; --i) {
+                    std::string oldPath = m_logPath + "." + std::to_string(i);
+                    std::string newPath = m_logPath + "." + std::to_string(i + 1);
                 
-                // Check if old file exists before renaming
-                struct stat buffer;
-                if (stat(oldPath.c_str(), &buffer) == 0) {
-                    const int renameResult = rename(oldPath.c_str(), newPath.c_str());
-                    if (renameResult != 0) {
-                        std::cerr << "[LOGGER] WARNING: Failed to rename '" << oldPath 
-                                  << "' to '" << newPath << "': " << std::strerror(errno) << std::endl;
+                    // Check if old file exists before renaming
+                    struct stat buffer;
+                    if (stat(oldPath.c_str(), &buffer) == 0) {
+                        const int renameResult = rename(oldPath.c_str(), newPath.c_str());
+                        if (renameResult != 0) {
+                            // Continuing would overwrite the archive we could not move.
+                            std::cerr << "[LOGGER] WARNING: Failed to shift diagnostic archive" << std::endl;
+                            m_statistics.writeErrors.fetch_add(1);
+                            m_logFile.clear();
+                            m_logFile.open(m_logPath, std::ios::app);
+                            m_initialized = m_logFile.is_open() && m_logFile.good();
+                            return;
+                        }
                     }
                 }
+            
+                // Rename current log
+                const int renameResult = rename(m_logPath.c_str(), (m_logPath + ".1").c_str());
+                if (renameResult != 0) {
+                    // Never truncate the active log if archiving it failed.
+                    std::cerr << "[LOGGER] WARNING: Failed to archive current diagnostic log" << std::endl;
+                    m_statistics.writeErrors.fetch_add(1);
+                    m_logFile.clear();
+                    m_logFile.open(m_logPath, std::ios::app);
+                    m_initialized = m_logFile.is_open() && m_logFile.good();
+                    return;
+                }
+            
+                activeArchived = true;
             }
+            // Append instead of truncating if another writer created this path.
+            m_logFile.clear();
+            m_logFile.open(m_logPath, std::ios::app);
             
-            // Rename current log
-            const int renameResult = rename(m_logPath.c_str(), (m_logPath + ".1").c_str());
-            if (renameResult != 0) {
-                std::cerr << "[LOGGER] WARNING: Failed to rename current log file: " 
-                          << std::strerror(errno) << std::endl;
-            }
-            
-            // Open new log file
-            m_logFile.open(m_logPath, std::ios::out | std::ios::trunc);
-            
-            if (m_logFile.is_open()) {
+            if (m_logFile.is_open() && m_logFile.good()) {
+                m_initialized = true;
 #if DEBUG_ROTATION
                 std::cout << "[LOGGER] Log rotation completed successfully" << std::endl;
 #endif
@@ -610,9 +651,16 @@ void Logger::rotate() {
                 std::string timestamp = getTimestamp();
                 std::string logLine = "[" + timestamp + "] [INFO] Log file rotated\n";
                 m_logFile << logLine;
-                m_statistics.infoCount.fetch_add(1);
-                m_statistics.totalMessages.fetch_add(1);
+                if (!m_logFile) {
+                    m_initialized = false;
+                    m_statistics.writeErrors.fetch_add(1);
+                } else {
+                    m_statistics.infoCount.fetch_add(1);
+                    m_statistics.totalMessages.fetch_add(1);
+                }
             } else {
+                m_initialized = false;
+                m_statistics.writeErrors.fetch_add(1);
                 std::cerr << "[LOGGER] ERROR: Failed to open new log file after rotation" << std::endl;
             }
             
@@ -637,18 +685,20 @@ void Logger::rotate() {
         std::cerr << "[LOGGER] ERROR: Log rotation failed after " << MAX_ROTATION_RETRIES 
                   << " attempts. Continuing with original file." << std::endl;
         // Try to reopen the original file
+        m_logFile.clear();
         m_logFile.open(m_logPath, std::ios::app);
+        m_initialized = m_logFile.is_open() && m_logFile.good();
     }
 }
 
 void Logger::invokeCallbacks(LogLevel level, const std::string& message, const std::string& timestamp) {
-    std::lock_guard<std::mutex> lock(m_callbackMutex);
-    
-    if (m_callbacks.empty()) {
-        return;
+    // Snapshot registration state under the mutex; invoke user code outside it.
+    std::map<std::string,LogCallback> callbacks;
+    {
+        std::lock_guard<std::mutex> lock(m_callbackMutex);
+        callbacks = m_callbacks;
     }
-    
-    for (const auto& [id, callback] : m_callbacks) {
+    for (const auto& [id, callback] : callbacks) {
         try {
             callback(level, message, timestamp);
         } catch (const std::exception& e) {

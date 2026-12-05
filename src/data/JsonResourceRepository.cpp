@@ -3,11 +3,16 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
+#include <algorithm>
+#include <set>
+#include <iterator>
 #include <QFile>
 #include <QFileDevice>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
+#include <QLockFile>
 #include <QUuid>
 
 #include <limits>
@@ -18,6 +23,11 @@
 namespace biofeedback::data {
 namespace {
 constexpr qint64 MaxRecordBytes = 16 * 1024 * 1024;
+// BFENC:v1: prefix plus Base64 of 12-byte nonce, 16-byte tag and plaintext.
+constexpr qint64 MaxStoredRecordBytes = 9 + 4*((MaxRecordBytes+28+2)/3);
+// Bound the legacy unpaged response; never return a misleading partial list.
+constexpr qint64 MaxListBytes = 32 * 1024 * 1024;
+constexpr int MaxListRecords = 4096;
 
 // Validation and persistence must use the same representation for references.
 QJsonObject normalizedReferences(QJsonObject payload) {
@@ -28,6 +38,21 @@ QJsonObject normalizedReferences(QJsonObject payload) {
     }
     return payload;
 }
+// Optional create replay keys are intentionally limited to the acquisition
+// and training records written by the TUI. Patient identity is server-owned.
+bool supportsCreateReplay(const QString& collection) {
+    return collection == QStringLiteral("measurements") ||
+           collection == QStringLiteral("training-sessions") ||
+           collection == QStringLiteral("training-results");
+}
+
+QJsonObject withoutServerMetadata(QJsonObject record) {
+    for (const QString& field : {QStringLiteral("id"), QStringLiteral("version"),
+                                 QStringLiteral("created_at"), QStringLiteral("updated_at")})
+        record.remove(field);
+    return record;
+}
+
 const QStringList Collections = {
     QStringLiteral("patients"),
     QStringLiteral("measurements"),
@@ -103,8 +128,22 @@ QJsonArray JsonResourceRepository::list(const QString& collection, QString* erro
 
     QDir directory(collectionPath(collection));
     if (!directory.exists()) return records;
-    const QFileInfoList files = directory.entryInfoList(QStringList{QStringLiteral("*.json")},
-                                                         QDir::Files | QDir::Readable, QDir::Name);
+    if (!QFileInfo(directory.absolutePath()).isReadable()) {
+        setError(error, QStringLiteral("RESOURCE_READ_FAILED")); return {};
+    }
+    QFileInfoList files;
+    QDirIterator scan(directory.absolutePath(),QStringList{QStringLiteral("*.json")},QDir::Files | QDir::Hidden);
+    while (scan.hasNext()) {
+        scan.next();
+        if (files.size() >= MaxListRecords) {
+            setError(error, QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED")); return {};
+        }
+        files.append(scan.fileInfo());
+    }
+    std::sort(files.begin(),files.end(),[](const QFileInfo& a,const QFileInfo& b){
+        return a.fileName().compare(b.fileName(),Qt::CaseInsensitive)<0;
+    });
+    qint64 responseBytes = 2;
     for (const QFileInfo& fileInfo : files) {
         const QString id = fileInfo.completeBaseName();
         if (!validId(id)) continue;
@@ -114,9 +153,55 @@ QJsonArray JsonResourceRepository::list(const QString& collection, QString* erro
             setError(error, readError);
             return QJsonArray();
         }
+        responseBytes += QJsonDocument(record).toJson(QJsonDocument::Compact).size() + 1;
+        if (responseBytes > MaxListBytes) {
+            setError(error, QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED")); return {};
+        }
         records.append(record);
     }
     return records;
+}
+
+QJsonArray JsonResourceRepository::listPage(const QString& collection, const QString& afterId,
+                                           int limit, QString& nextCursor, QString* error) const {
+    QMutexLocker lock(&m_mutex);
+    nextCursor.clear();
+    if (error) error->clear();
+    if (!isReady()) { setError(error,m_initializationError); return {}; }
+    if (!isSupportedCollection(collection)) { setError(error,QStringLiteral("UNSUPPORTED_COLLECTION")); return {}; }
+    if (limit < 1 || limit > 256 || (!afterId.isEmpty() && !validId(afterId))) {
+        setError(error,QStringLiteral("INVALID_RESOURCE_PAGE")); return {};
+    }
+    const QDir directory(collectionPath(collection));
+    if (!directory.exists()) return {};
+    if (!QFileInfo(directory.absolutePath()).isReadable()) {
+        setError(error,QStringLiteral("RESOURCE_READ_FAILED")); return {};
+    }
+    // Scan metadata with at most limit+1 retained identifiers.
+    std::set<QString> ids;
+    QDirIterator scan(directory.absolutePath(),QStringList{QStringLiteral("*.json")},QDir::Files|QDir::Hidden);
+    const QString cursor=afterId.toLower();
+    while (scan.hasNext()) {
+        scan.next();
+        const QString id=scan.fileInfo().completeBaseName();
+        if (!validId(id) || id != id.toLower() || id <= cursor) continue;
+        ids.insert(id);
+        if (ids.size() > static_cast<std::size_t>(limit+1)) ids.erase(std::prev(ids.end()));
+    }
+    QJsonArray result;
+    qint64 bytes=2;
+    QString lastId;
+    for (const QString& id : ids) {
+        if (result.size() >= limit) { nextCursor=lastId; break; }
+        QJsonObject record;
+        if (!readRecord(collection,id,record,error)) { nextCursor.clear(); return {}; }
+        const qint64 charge=QJsonDocument(record).toJson(QJsonDocument::Compact).size()+1;
+        if (charge > MaxListBytes-bytes) { nextCursor=lastId; break; }
+        bytes+=charge;
+        result.append(record);
+        lastId=id;
+    }
+    return result;
 }
 
 bool JsonResourceRepository::get(const QString& collection, const QString& id,
@@ -136,13 +221,43 @@ bool JsonResourceRepository::create(const QString& collection, const QJsonObject
     if (!isReady()) { setError(error, m_initializationError); return false; }
     if (!isSupportedCollection(collection)) { setError(error, QStringLiteral("UNSUPPORTED_COLLECTION")); return false; }
     if (payload.isEmpty()) { setError(error, QStringLiteral("EMPTY_RESOURCE")); return false; }
-    QJsonObject record = normalizedReferences(payload);
+    QLockFile transaction(QDir(m_rootPath).filePath(QStringLiteral(".resource-write.lock")));
+    transaction.setStaleLockTime(0); // Do not steal a live, slow transaction.
+    if (!transaction.tryLock(0)) { setError(error, QStringLiteral("STORAGE_BUSY")); return false; }
+    QJsonObject record = withoutServerMetadata(normalizedReferences(payload));
+    QString resourceId;
+    if (supportsCreateReplay(collection) && record.contains(QStringLiteral("client_request_id"))) {
+        const auto key = record.value(QStringLiteral("client_request_id"));
+        resourceId = key.toString();
+        const QUuid uuid = QUuid::fromString(resourceId);
+        if (!key.isString() || uuid.isNull() || uuid.version() != QUuid::Random ||
+            resourceId != uuid.toString(QUuid::WithoutBraces)) {
+            setError(error, QStringLiteral("INVALID_CLIENT_REQUEST_ID"));
+            return false;
+        }
+        // The same key in the same collection resolves to one record while
+        // it exists. Never overwrite another request or a subsequently edited
+        // record. The cross-process write lock covers lookup and creation.
+        QJsonObject existing;
+        QString readError;
+        if (readRecord(collection, resourceId, existing, &readError)) {
+            if (existing.value(QStringLiteral("version")).toInt() != 1 ||
+                withoutServerMetadata(existing) != record) {
+                setError(error, QStringLiteral("IDEMPOTENCY_CONFLICT"));
+                return false;
+            }
+            created = existing;
+            return true;
+        }
+        if (readError != QStringLiteral("RESOURCE_NOT_FOUND")) {
+            setError(error, readError);
+            return false;
+        }
+    } else {
+        resourceId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    }
     if (!validatePayload(collection, QString(), record, error)) return false;
-    record.remove(QStringLiteral("id"));
-    record.remove(QStringLiteral("version"));
-    record.remove(QStringLiteral("created_at"));
-    record.remove(QStringLiteral("updated_at"));
-    record.insert(QStringLiteral("id"), QUuid::createUuid().toString(QUuid::WithoutBraces));
+    record.insert(QStringLiteral("id"), resourceId);
     record.insert(QStringLiteral("version"), 1);
     const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     record.insert(QStringLiteral("created_at"), now);
@@ -165,6 +280,9 @@ bool JsonResourceRepository::update(const QString& collection, const QString& id
     if (!isReady()) { setError(error, m_initializationError); return false; }
     if (!isSupportedCollection(collection)) { setError(error, QStringLiteral("UNSUPPORTED_COLLECTION")); return false; }
     if (!validId(id) || expectedVersion < 1) { setError(error, QStringLiteral("INVALID_UPDATE")); return false; }
+    QLockFile transaction(QDir(m_rootPath).filePath(QStringLiteral(".resource-write.lock")));
+    transaction.setStaleLockTime(0); // Do not steal a live, slow transaction.
+    if (!transaction.tryLock(0)) { setError(error, QStringLiteral("STORAGE_BUSY")); return false; }
 
     QJsonObject current;
     if (!readRecord(collection, id, current, error)) return false;
@@ -172,6 +290,10 @@ bool JsonResourceRepository::update(const QString& collection, const QString& id
     if (!validatePayload(collection, id, record, error)) return false;
     const int version = current.value(QStringLiteral("version")).toInt(0);
     if (version != expectedVersion) { setError(error, QStringLiteral("VERSION_CONFLICT")); return false; }
+    if (version == std::numeric_limits<int>::max()) {
+        setError(error, QStringLiteral("RESOURCE_VERSION_EXHAUSTED"));
+        return false;
+    }
     record.remove(QStringLiteral("id"));
     record.remove(QStringLiteral("version"));
     record.remove(QStringLiteral("created_at"));
@@ -196,6 +318,9 @@ bool JsonResourceRepository::remove(const QString& collection, const QString& id
     if (!isReady()) { setError(error, m_initializationError); return false; }
     if (!isSupportedCollection(collection)) { setError(error, QStringLiteral("UNSUPPORTED_COLLECTION")); return false; }
     if (!validId(id) || expectedVersion < 1) { setError(error, QStringLiteral("INVALID_DELETE")); return false; }
+    QLockFile transaction(QDir(m_rootPath).filePath(QStringLiteral(".resource-write.lock")));
+    transaction.setStaleLockTime(0); // Do not steal a live, slow transaction.
+    if (!transaction.tryLock(0)) { setError(error, QStringLiteral("STORAGE_BUSY")); return false; }
 
     QJsonObject current;
     if (!readRecord(collection, id, current, error)) return false;
@@ -650,8 +775,9 @@ bool JsonResourceRepository::readRecord(const QString& collection, const QString
     QFile file(recordPath(collection, id));
     if (!file.exists()) { setError(error, QStringLiteral("RESOURCE_NOT_FOUND")); return false; }
     if (!file.open(QIODevice::ReadOnly)) { setError(error, QStringLiteral("RESOURCE_READ_FAILED")); return false; }
-    QByteArray bytes = file.read(MaxRecordBytes + 1);
-    if (file.error() != QFileDevice::NoError || bytes.size() > MaxRecordBytes) {
+    const qint64 limit = m_encryptionEnabled ? MaxStoredRecordBytes : MaxRecordBytes;
+    QByteArray bytes = file.read(limit + 1);
+    if (file.error() != QFileDevice::NoError || bytes.size() > limit) {
         setError(error, QStringLiteral("RESOURCE_READ_FAILED"));
         return false;
     }
@@ -664,18 +790,25 @@ bool JsonResourceRepository::readRecord(const QString& collection, const QString
         setError(error, QStringLiteral("UNENCRYPTED_RESOURCE_REJECTED"));
         return false;
     }
+    if (jsonText.size() > static_cast<std::size_t>(MaxRecordBytes)) {
+        setError(error, QStringLiteral("RESOURCE_TOO_LARGE")); return false;
+    }
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(QByteArray::fromStdString(jsonText), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         setError(error, QStringLiteral("RESOURCE_INVALID_JSON"));
         return false;
     }
-    record = document.object();
-    if (record.value(QStringLiteral("id")).toString().compare(id, Qt::CaseInsensitive) != 0 ||
-        record.value(QStringLiteral("version")).toInt(0) < 1) {
+    const QJsonObject candidate = document.object();
+    const QJsonValue versionValue = candidate.value(QStringLiteral("version"));
+    const double version = versionValue.toDouble(-1.0);
+    if (candidate.value(QStringLiteral("id")).toString().compare(id, Qt::CaseInsensitive) != 0 ||
+        !versionValue.isDouble() || !std::isfinite(version) || version < 1.0 ||
+        version > std::numeric_limits<int>::max() || std::floor(version) != version) {
         setError(error, QStringLiteral("RESOURCE_INTEGRITY_ERROR"));
         return false;
     }
+    record = candidate;
     return true;
 }
 

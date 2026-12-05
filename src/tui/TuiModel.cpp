@@ -38,6 +38,11 @@ Screen TuiModel::next(Screen current) {
         if (all[i].id == current) return all[(i + 1) % all.size()].id;
     return all.front().id;
 }
+std::size_t TuiModel::visibleWindowStart(std::size_t count, std::size_t capacity, std::size_t selected) {
+    if (count == 0 || capacity == 0 || count <= capacity) return 0;
+    selected = std::min(selected, count - 1);
+    return std::min(selected >= capacity ? selected - capacity + 1 : 0, count - capacity);
+}
 Screen TuiModel::previous(Screen current) {
     const auto& all = screens();
     for (std::size_t i = 0; i < all.size(); ++i)

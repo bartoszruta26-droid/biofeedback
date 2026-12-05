@@ -39,7 +39,11 @@ struct SeriesSummary {
     double averageDurationMs{0.0};
     double averageTimeToPeakMs{0.0};
     double peakForceCoefficientOfVariationPercent{0.0};
+    // Legacy name: fraction of valid records with peak >= positive target.
+    // Not a clinical success/safety metric: no upper limit or hold duration.
     double targetAchievementPercent{0.0};
+    // Invalid records are excluded from aggregates, never silently counted as zero.
+    std::size_t excludedRepetitionCount{0};
 };
 
 // Serializable, versioned snapshot of the detector's in-flight repetition.
@@ -80,7 +84,7 @@ private:
 
     RepDetectorConfig m_config;
     bool m_active{false};
-    bool m_waitingForRelease{false};
+    bool m_waitingForRelease{true};
     std::uint32_t m_startTimestampMs{0};
     std::uint32_t m_lastTimestampMs{0};
     std::uint32_t m_peakTimestampMs{0};
@@ -90,6 +94,10 @@ private:
     std::size_t m_sampleCount{0};
     std::vector<ForceSample> m_samples;
 };
+
+// Historical summary-only records may omit the trace; if present, its
+// count, timestamps and first peak must agree with the record metadata.
+bool isValidRepetitionRecord(const RepetitionRecord& repetition) noexcept;
 
 SeriesSummary summarizeSeries(const std::vector<RepetitionRecord>& repetitions,
                               double targetForceN) noexcept;

@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QLockFile>
+#include <limits>
 #include <QTemporaryDir>
 
 #include <cassert>
@@ -41,6 +43,34 @@ int main(int argc, char** argv) {
     QJsonObject measurement;
     assert(repository.create(QStringLiteral("measurements"), validMeasurement, measurement, &error));
     assert(measurement.value(QStringLiteral("patient_id")).toString() == id);
+
+    // BF-186: a replay key is stable across repository instances and never
+    // overwrites a different payload. Use an isolated encrypted store.
+    {
+        const QString replayRoot = directory.filePath(QStringLiteral("create-replay"));
+        biofeedback::data::JsonResourceRepository first(replayRoot, key, true);
+        const QString requestId = QStringLiteral("11111111-2222-4333-8444-555555555555");
+        QJsonObject request{{QStringLiteral("client_request_id"), requestId},
+                            {QStringLiteral("sample_count"), 1}};
+        QJsonObject original, replayed;
+        assert(first.create(QStringLiteral("measurements"), request, original, &error));
+        assert(original.value(QStringLiteral("id")).toString() == requestId);
+        biofeedback::data::JsonResourceRepository afterRestart(replayRoot, key, true);
+        assert(afterRestart.create(QStringLiteral("measurements"), request, replayed, &error));
+        assert(original == replayed);
+        auto different = request;
+        different.insert(QStringLiteral("sample_count"), 2);
+        assert(!afterRestart.create(QStringLiteral("measurements"), different, replayed, &error));
+        assert(error == QStringLiteral("IDEMPOTENCY_CONFLICT"));
+        auto invalid = request;
+        invalid.insert(QStringLiteral("client_request_id"), QStringLiteral("not-a-uuid"));
+        assert(!afterRestart.create(QStringLiteral("measurements"), invalid, replayed, &error));
+        assert(error == QStringLiteral("INVALID_CLIENT_REQUEST_ID"));
+        assert(afterRestart.list(QStringLiteral("measurements"), &error).size() == 1);
+        assert(afterRestart.update(QStringLiteral("measurements"), requestId, 1, different, replayed, &error));
+        assert(!afterRestart.create(QStringLiteral("measurements"), request, replayed, &error));
+        assert(error == QStringLiteral("IDEMPOTENCY_CONFLICT"));
+    }
 
     QJsonObject trainingSessionPayload{
         {QStringLiteral("patient_id"), id},
@@ -400,6 +430,101 @@ int main(int argc, char** argv) {
                              collisionUpdate.value(QStringLiteral("version")).toInt(), &error));
     assert(!restarted.get(QStringLiteral("patients"), id, loaded, &error));
     assert(error == QStringLiteral("RESOURCE_NOT_FOUND"));
+
+    // BF-160: independent instances must share the same write transaction lock.
+    {
+        const QString lockRoot = directory.filePath(QStringLiteral("lock-store"));
+        biofeedback::data::JsonResourceRepository a(lockRoot), b(lockRoot);
+        QJsonObject item, changed;
+        assert(a.create(QStringLiteral("patients"),patientPayload,item,&error));
+        const QString itemId=item.value(QStringLiteral("id")).toString();
+        QLockFile lock(QDir(lockRoot).filePath(QStringLiteral(".resource-write.lock")));
+        assert(lock.tryLock(0));
+        assert(!b.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+        assert(error==QStringLiteral("STORAGE_BUSY"));
+        lock.unlock();
+        assert(b.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+        assert(!a.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+        assert(error==QStringLiteral("VERSION_CONFLICT"));
+    }
+
+    // BF-161: a saturated record version cannot wrap or overwrite the record.
+    {
+        const QString versionRoot=directory.filePath(QStringLiteral("version-store"));
+        biofeedback::data::JsonResourceRepository versionRepo(versionRoot);
+        QJsonObject item, changed;
+        assert(versionRepo.create(QStringLiteral("patients"),patientPayload,item,&error));
+        const QString itemId=item.value(QStringLiteral("id")).toString();
+        item.insert(QStringLiteral("version"),std::numeric_limits<int>::max());
+        QFile file(QDir(versionRoot).filePath(QStringLiteral("patients/")+itemId+QStringLiteral(".json")));
+        assert(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+        const auto bytes=QJsonDocument(item).toJson(QJsonDocument::Compact);
+        assert(file.write(bytes)==bytes.size());file.close();
+        assert(!versionRepo.update(QStringLiteral("patients"),itemId,std::numeric_limits<int>::max(),patientPayload,changed,&error));
+        assert(error==QStringLiteral("RESOURCE_VERSION_EXHAUSTED"));
+        assert(versionRepo.get(QStringLiteral("patients"),itemId,changed,&error));
+        assert(changed.value(QStringLiteral("version")).toInt()==std::numeric_limits<int>::max());
+        for (const QJsonValue invalidVersion : {QJsonValue(1.5), QJsonValue("1"), QJsonValue(0),
+                 QJsonValue(static_cast<double>(std::numeric_limits<int>::max())+1.0)}) {
+            item.insert(QStringLiteral("version"),invalidVersion);
+            assert(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+            const auto invalidBytes=QJsonDocument(item).toJson(QJsonDocument::Compact);
+            assert(file.write(invalidBytes)==invalidBytes.size());
+            file.close();
+            changed=QJsonObject{{"sentinel",true}};
+            assert(!versionRepo.get(QStringLiteral("patients"),itemId,changed,&error));
+            assert(error==QStringLiteral("RESOURCE_INTEGRITY_ERROR"));
+            assert(changed==QJsonObject({{"sentinel",true}}));
+            assert(!versionRepo.update(QStringLiteral("patients"),itemId,1,patientPayload,changed,&error));
+            assert(error==QStringLiteral("RESOURCE_INTEGRITY_ERROR"));
+        }
+    }
+
+    // Encrypted storage expands Base64: a valid 13 MiB plaintext record must remain readable.
+    {
+        biofeedback::data::JsonResourceRepository largeRepo(directory.filePath(QStringLiteral("large-encrypted")),key,true);
+        QJsonObject largePayload{{QStringLiteral("blob"),QString(13*1024*1024,QLatin1Char('x'))}},stored,loaded;
+        assert(largeRepo.create(QStringLiteral("measurements"),largePayload,stored,&error));
+        assert(largeRepo.get(QStringLiteral("measurements"),stored.value(QStringLiteral("id")).toString(),loaded,&error));
+        assert(loaded.value(QStringLiteral("blob")).toString().size()==13*1024*1024);
+    }
+
+    // BF-159: the legacy list must fail explicitly instead of returning a partial collection.
+    {
+        const QString listRoot=directory.filePath(QStringLiteral("list-limit"));
+        biofeedback::data::JsonResourceRepository listRepo(listRoot);
+        assert(QDir().mkpath(QDir(listRoot).filePath(QStringLiteral("measurements"))));
+        const QString dataDir=QDir(listRoot).filePath(QStringLiteral("measurements"));
+        for (int i=0;i<4097;++i) {
+            QFile file(QDir(dataDir).filePath(QString::number(i)+QStringLiteral(".json")));
+            assert(file.open(QIODevice::WriteOnly));
+            file.close();
+        }
+        assert(listRepo.list(QStringLiteral("measurements"),&error).isEmpty());
+        assert(error==QStringLiteral("RESOURCE_LIST_LIMIT_EXCEEDED"));
+    }
+
+    // BF-159: cursor traversal is deterministic and does not duplicate records.
+    {
+        biofeedback::data::JsonResourceRepository pageRepo(directory.filePath(QStringLiteral("page-store")));
+        QStringList expected, actual;
+        for(int i=0;i<5;++i){
+            QJsonObject created;
+            assert(pageRepo.create(QStringLiteral("measurements"),QJsonObject{{"sample_count",i+1}},created,&error));
+            expected.append(created.value("id").toString());
+        }
+        expected.sort();
+        QString cursor,next;
+        do {
+            const auto page=pageRepo.listPage(QStringLiteral("measurements"),cursor,2,next,&error);
+            assert(error.isEmpty() && page.size()<=2);
+            for(const auto item:page) actual.append(item.toObject().value("id").toString());
+            cursor=next;
+        } while(!cursor.isEmpty());
+        assert(actual==expected);
+        assert(pageRepo.listPage(QStringLiteral("measurements"),QString(),0,next,&error).isEmpty());
+        assert(error==QStringLiteral("INVALID_RESOURCE_PAGE") && next.isEmpty());
+    }
 
     // BF-247: normalized references must be stored consistently and protect
     // both new and pre-existing padded records from orphaning on deletion.

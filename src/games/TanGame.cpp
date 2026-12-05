@@ -78,7 +78,7 @@ QString TanGame::gameName() const
 
 void TanGame::initialize()
 {
-    setDifficultyLevel(1);
+    setDifficultyLevel(m_difficultyLevel);
     m_currentForce = 0.0;
     m_targetY = height() * 0.5;
     m_cursorY = height() * 0.5;
@@ -86,10 +86,12 @@ void TanGame::initialize()
     m_isHit = false;
     m_nearAsymptote = false;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_scoreFraction = 0.0;
     m_trackingSeconds = 0.0;
     m_combo = 0;
     m_sessionSeconds = 0.0;
+    m_validSignalSeconds = 0.0;
     m_timeInTarget = 0.0;
     m_accuracyWindowSeconds = 0.0;
     m_accuracyWindowHitSeconds = 0.0;
@@ -139,6 +141,7 @@ void TanGame::setForceCalibration(double minimum, double maximum)
     m_calibrationMaximum = maximum;
     m_currentForce = 0.0;
     m_inputAge = 1.0;
+    m_lastValidInputClock.invalidate();
     m_trackingSeconds = 0.0;
     m_combo = 0;
     m_feedbackText = QStringLiteral("Kalibracja zmieniona — oczekiwanie na nowy pomiar");
@@ -186,9 +189,15 @@ void TanGame::resizeEvent(QResizeEvent* event)
     QWidget::update();
 }
 
+bool TanGame::inputStale() const
+{
+    return !m_lastValidInputClock.isValid() ||
+        static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 > kSampleTimeoutSeconds;
+}
+
 void TanGame::updateAutomaticDifficulty(double deltaTime)
 {
-    if (!m_automaticDifficulty || m_inputAge > kSampleTimeoutSeconds)
+    if (!m_automaticDifficulty || inputStale())
         return;
     // The tracking window is accumulated once in update(), alongside hit time.
     (void)deltaTime;
@@ -231,6 +240,7 @@ bool TanGame::handleInput(double value)
     // can also be captured from raw force values for a dedicated sensor range.
     m_currentForce = qBound(0.0, (value - m_calibrationMinimum) / span, 1.0);
     m_inputAge = 0.0;
+    m_lastValidInputClock.start();
     return true;
 }
 
@@ -248,7 +258,7 @@ void TanGame::calculateTargetY(double x)
 
 void TanGame::update(double deltaTime)
 {
-    if (!isRunning() || width() <= 0 || height() <= 0 ||
+    if (!isRunning() || isPaused() || width() <= 0 || height() <= 0 ||
         !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
@@ -259,7 +269,8 @@ void TanGame::update(double deltaTime)
     updateSpatialFrequency();
     m_phase = std::remainder(
         m_phase - m_scrollSpeed * m_frequency * dt, 2.0 * kPi);
-    m_inputAge += dt;
+    m_inputAge = m_lastValidInputClock.isValid()
+        ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;
 
     const double h = static_cast<double>(height());
@@ -271,7 +282,7 @@ void TanGame::update(double deltaTime)
     const double alpha = 1.0 - std::exp(-dt / kCursorTimeConstantSeconds);
     m_cursorY += (desiredY - m_cursorY) * alpha;
 
-    if (m_inputAge > kSampleTimeoutSeconds) {
+    if (inputStale()) {
         m_isHit = false;
         m_trackingSeconds = 0.0;
         m_combo = 0;
@@ -279,6 +290,7 @@ void TanGame::update(double deltaTime)
         return;
     }
 
+    m_validSignalSeconds += dt;
     // A bounded periodic tangent/cotangent track keeps the input cursor and
     // scoring active through the former asymptote transition.
 
@@ -317,7 +329,10 @@ void TanGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
     const double phase = m_phase, cursor = m_cursorY, target = m_targetY;
-    m_phase = m_previousPhase + (phase - m_previousPhase) * alpha;
+    // Interpolate the shortest angular displacement, not the numerical jump
+    // between opposite representations of the same circular boundary.
+    const double phaseDelta = std::remainder(phase - m_previousPhase, 2.0 * kPi);
+    m_phase = std::remainder(m_previousPhase + phaseDelta * alpha, 2.0 * kPi);
     m_cursorY = m_previousCursorY + (cursor - m_previousCursorY) * alpha;
     m_targetY = m_previousTargetY + (target - m_previousTargetY) * alpha;
     render(painter);
@@ -380,7 +395,7 @@ void TanGame::render(QPainter& painter)
     painter.drawLine(QPointF(gateX - 22, m_targetY + m_tolerance),
                      QPointF(gateX + 22, m_targetY + m_tolerance));
 
-    const bool stale = m_inputAge > kSampleTimeoutSeconds;
+    const bool stale = inputStale();
     const QColor cursorColor = stale ? QColor(145, 155, 170)
         : (m_nearAsymptote ? QColor(255, 190, 85)
                            : (m_isHit ? QColor(75, 235, 155) : QColor(75, 205, 245)));
@@ -410,13 +425,16 @@ void TanGame::render(QPainter& painter)
 
     painter.setPen(QColor(210, 220, 235));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, h / 52)));
-    const double targetAccuracy = m_sessionSeconds > 0.0
-        ? 100.0 * m_timeInTarget / m_sessionSeconds : 0.0;
+    const QString targetAccuracy = m_validSignalSeconds > 0.0
+        ? QString::number(qRound(100.0 * m_timeInTarget / m_validSignalSeconds)) + QStringLiteral("%")
+        : QStringLiteral("—");
+    const int coveragePercent = m_sessionSeconds > 0.0
+        ? qRound(100.0 * m_validSignalSeconds / m_sessionSeconds) : 0;
     painter.drawText(QRect(margin, h - 78, w - 2 * margin, 22),
         Qt::AlignLeft | Qt::AlignVCenter,
-        QStringLiteral("Siła: %1%    Wynik: %2    Seria: x%3    Czas w celu: %4%")
-            .arg(qRound(m_currentForce * 100.0)).arg(getScore()).arg(m_combo)
-            .arg(qRound(targetAccuracy)));
+        QStringLiteral("Siła: %1    Wynik: %2    Seria: x%3    Cel: %4    Pokrycie: %5%")
+            .arg(inputStale() ? QStringLiteral("—") : QString::number(qRound(m_currentForce * 100.0)) + QStringLiteral("%"))
+            .arg(getScore()).arg(m_combo).arg(targetAccuracy).arg(coveragePercent));
     painter.drawText(QRect(margin, h - 52, w - 2 * margin, 20),
         Qt::AlignLeft | Qt::AlignVCenter,
         QStringLiteral("Trudność: +/- | Auto: A | Kalibracja: [ minimum, ] maksimum | Ostrość: , / . (%1)")

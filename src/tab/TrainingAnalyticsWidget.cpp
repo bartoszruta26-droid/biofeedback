@@ -21,6 +21,8 @@
 #include <QtCharts/QLineSeries>
 #include <QtCharts/QValueAxis>
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace tab {
 
@@ -39,12 +41,17 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
 
     m_tabs = new QTabWidget(this);
     m_seriesTable = new QTableWidget(m_tabs);
-    m_seriesTable->setColumnCount(8);
+    m_seriesTable->setColumnCount(9);
     m_seriesTable->setHorizontalHeaderLabels({
         tr("Ćwiczenie"), tr("Seria"), tr("Powtórzenia"),
         tr("Śr. szczyt [N]"), tr("Maks. szczyt [N]"),
-        tr("Śr. czas [ms]"), tr("Cel [%]"), tr("CV [%]")
+        tr("Śr. czas [ms]"), tr("Szczyt ≥ próg [%]"), tr("CV [%]"), tr("Wykluczone")
     });
+    m_seriesTable->horizontalHeaderItem(6)->setToolTip(
+        tr("Odsetek prawidłowych rekordów, których szczyt siły osiągnął dolny próg. "
+           "Nie uwzględnia górnej granicy ani czasu utrzymania; nie jest oceną bezpieczeństwa klinicznego."));
+    m_seriesTable->horizontalHeaderItem(8)->setToolTip(
+        tr("Liczba rekordów wykluczonych z agregacji z powodu niespójnych danych."));
     m_repetitionTable = new QTableWidget(m_tabs);
     m_repetitionTable->setColumnCount(8);
     m_repetitionTable->setHorizontalHeaderLabels({
@@ -279,6 +286,13 @@ void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
             const QJsonObject seriesObject = seriesValue.toObject();
             biofeedback::training::SeriesSummary summary;
             summary.repetitionCount = static_cast<std::size_t>(seriesObject.value("repetition_count").toDouble());
+            // Legacy histories did not record exclusions. Only accept an integral,
+            // representable count from newer histories.
+            const double excluded = seriesObject.value("excluded_repetition_count").toDouble(-1.0);
+            if (std::isfinite(excluded) && excluded >= 0.0 && std::floor(excluded) == excluded &&
+                excluded < std::ldexp(1.0, std::numeric_limits<std::size_t>::digits)) {
+                summary.excludedRepetitionCount = static_cast<std::size_t>(excluded);
+            }
             summary.averagePeakForceN = seriesObject.value("average_peak_force_n").toDouble();
             summary.maximumPeakForceN = seriesObject.value("maximum_peak_force_n").toDouble();
             summary.averageDurationMs = seriesObject.value("average_duration_ms").toDouble();
@@ -408,11 +422,13 @@ bool TrainingAnalyticsWidget::persistCurrentSession(bool showFeedback, bool fina
             QJsonObject seriesEntry;
             seriesEntry.insert("series_index", index + 1);
             seriesEntry.insert("repetition_count", static_cast<double>(series.repetitionCount));
+            seriesEntry.insert("excluded_repetition_count", static_cast<double>(series.excludedRepetitionCount));
             seriesEntry.insert("average_peak_force_n", series.averagePeakForceN);
             seriesEntry.insert("maximum_peak_force_n", series.maximumPeakForceN);
             seriesEntry.insert("average_duration_ms", series.averageDurationMs);
             seriesEntry.insert("average_time_to_peak_ms", series.averageTimeToPeakMs);
             seriesEntry.insert("target_achievement_percent", series.targetAchievementPercent);
+            seriesEntry.insert("target_metric", QStringLiteral("peak_at_or_above_target"));
             seriesEntry.insert("peak_force_cv_percent", series.peakForceCoefficientOfVariationPercent);
             seriesEntries.append(seriesEntry);
         }
@@ -541,7 +557,8 @@ void TrainingAnalyticsWidget::rebuildSeriesTable(const QVector<ExerciseStats>& s
                 QString::number(series.maximumPeakForceN, 'f', 2),
                 QString::number(series.averageDurationMs, 'f', 0),
                 QString::number(series.targetAchievementPercent, 'f', 1),
-                QString::number(series.peakForceCoefficientOfVariationPercent, 'f', 1)
+                QString::number(series.peakForceCoefficientOfVariationPercent, 'f', 1),
+                QString::number(static_cast<qulonglong>(series.excludedRepetitionCount))
             };
             for (int column = 0; column < values.size(); ++column)
                 m_seriesTable->setItem(row, column, new QTableWidgetItem(values[column]));

@@ -34,7 +34,7 @@ Nie jest prawdą, że wszystkie pięć klientów pobiera próbki przez jeden zda
 
 ## 3. Kontrakt API wdrożony obecnie
 
-Wersjonowanie ścieżek: `/api/v1`.
+Wersjonowanie ścieżek: `/api/v1`. Pole `api_version` statusu identyfikuje wersję kontraktu (`v1`), a pole `version` wersję kompilacji wspólną z CMake, CLI i GUI.
 
 | Metoda | Ścieżka | Funkcja |
 |---|---|---|
@@ -52,6 +52,12 @@ Wersjonowanie ścieżek: `/api/v1`.
 | GET/PUT/DELETE | `/api/v1/{collection}/{id}` | Odczyt / aktualizacja / usunięcie rekordu |
 
 Kolekcje: `patients`, `measurements`, `training-sessions`, `training-results`, `game-sessions`, `game-results`. Aktualizacja i usunięcie wymagają `expected_version`; konflikt wersji zwraca HTTP 409. Identyfikatory rekordów są UUID. Maksymalny rozmiar treści żądania wynosi 16 MiB.
+
+### Ponawianie tworzenia archiwów (BF-186)
+
+Dla `measurements`, `training-sessions` i `training-results` klient może przesłać opcjonalne `client_request_id` w postaci kanonicznego UUID v4. Serwer reklamuje tę funkcję w statusie jako `resource_create_replay_v1`. Identyczne ponowienie żądania zwraca istniejący rekord z HTTP 201, o ile rekord nadal istnieje w pierwotnej wersji 1 i jego treść jest identyczna. Niezgodna treść lub zmieniona wersja powoduje HTTP 409, niepoprawny klucz — HTTP 400. Klient powinien zachować dokładnie ten sam ładunek oraz sprawdzić identyfikator zwróconego rekordu przed usunięciem lokalnej kopii. Blokada między procesami serializuje operacje tworzenia w repozytorium plikowym.
+
+Nie jest to gwarancja dokładnie jednokrotnego zapisu po usunięciu rekordu ani transakcja łącząca sesję treningową i wynik. TUI nie ma jeszcze trwałej kolejki ponowień po restarcie procesu. Starszy serwer bez tej możliwości nie jest zgodny z nowym mechanizmem archiwizacji TUI.
 
 **Niezaimplementowane:** `POST /api/v1/devices/{id}/connect`, `POST /api/v1/devices/{id}/disconnect`, WebSocket, SSE, zdalne sterowanie portem oraz zakresy uprawnień per pacjent. Metody takie występują w kliencie JavaScript lub w kontrakcie docelowym, ale nie mają odpowiadających im tras serwera.
 

@@ -3,6 +3,13 @@
 cmake_minimum_required(VERSION 3.16)
 project(biofeedback VERSION 1.0.0 LANGUAGES CXX)
 
+# One build version for the package, GUI, CLI and API status.
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/core/Version.hpp.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/core/Version.hpp"
+    @ONLY)
+include_directories("${CMAKE_CURRENT_BINARY_DIR}/generated")
+
 find_package(Threads REQUIRED)
 
 # C++ Standard
@@ -27,7 +34,7 @@ find_package(PkgConfig REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Network)
 
-# Core library (no Qt dependency) available in all environments.
+# Core library requires Qt5 Core but not GUI components.
 add_library(biofeedback_core STATIC
     src/core/Logger.cpp
     src/core/PasswordHasher.cpp
@@ -49,7 +56,7 @@ target_link_libraries(biofeedback_core
     PUBLIC
         OpenSSL::SSL
         OpenSSL::Crypto
-        pthread
+        Threads::Threads
         Qt5::Core
 )
 
@@ -220,7 +227,7 @@ set_tests_properties(api_auth_regression PROPERTIES TIMEOUT 20)
 
 install(TARGETS biofeedback_api DESTINATION bin)
 
-# Regression targets that can be built without Qt.
+# Regression targets without GUI dependencies (core still links Qt5::Core).
 add_executable(encryption_regression tests/encryption_regression.cpp)
 target_link_libraries(encryption_regression PRIVATE biofeedback_core)
 add_test(NAME encryption_regression COMMAND encryption_regression)
@@ -247,12 +254,22 @@ target_link_libraries(config_manager_regression PRIVATE Qt5::Core nlohmann_json:
 add_test(NAME config_manager_regression COMMAND config_manager_regression)
 set_tests_properties(config_manager_regression PROPERTIES TIMEOUT 10)
 
+add_executable(logger_regression tests/logger_regression.cpp src/core/ConfigManager.cpp)
+target_link_libraries(logger_regression PRIVATE biofeedback_core Qt5::Core nlohmann_json::nlohmann_json)
+add_test(NAME logger_regression COMMAND logger_regression)
+set_tests_properties(logger_regression PROPERTIES TIMEOUT 10)
+
 # Shared terminal-interface model is independent of ncurses and is always testable.
 add_library(biofeedback_tui_model STATIC src/tui/TuiModel.cpp)
 target_include_directories(biofeedback_tui_model PUBLIC ${CMAKE_SOURCE_DIR}/include)
 add_executable(tui_model_regression tests/tui_model_regression.cpp)
 target_link_libraries(tui_model_regression PRIVATE biofeedback_tui_model)
 add_test(NAME tui_model_regression COMMAND tui_model_regression)
+
+add_executable(tui_measurement_archive_regression tests/tui_measurement_archive_regression.cpp)
+target_include_directories(tui_measurement_archive_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(tui_measurement_archive_regression PRIVATE Qt5::Core)
+add_test(NAME tui_measurement_archive_regression COMMAND tui_measurement_archive_regression)
 
 # POSIX pseudo-terminal integration test for the production serial implementation.
 # This compiles the real SerialCommunication and DebugManager sources and exercises
@@ -261,12 +278,13 @@ if(UNIX)
     add_executable(serial_pty_regression
         tests/serial_pty_regression.cpp
         src/sensor/SerialCommunication.cpp
+        src/sensor/MeasurementSerialAdapter.cpp
         src/core/DebugManager.cpp
         include/core/DebugManager.hpp
     )
     set_target_properties(serial_pty_regression PROPERTIES AUTOMOC ON)
     target_include_directories(serial_pty_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
-    target_link_libraries(serial_pty_regression PRIVATE biofeedback_sensor_protocol Qt5::Core pthread)
+    target_link_libraries(serial_pty_regression PRIVATE biofeedback_measurement biofeedback_sensor_protocol Qt5::Core Threads::Threads)
     add_test(NAME serial_pty_regression COMMAND serial_pty_regression)
 endif()
 
@@ -295,8 +313,14 @@ add_executable(legacy_xor_migration_regression tests/legacy_xor_migration_regres
 target_link_libraries(legacy_xor_migration_regression PRIVATE biofeedback_core)
 add_test(NAME legacy_xor_migration_regression COMMAND legacy_xor_migration_regression)
 
-# Build GUI app only when Qt5 development packages are available.
-find_package(Qt5 QUIET COMPONENTS Core Widgets Charts)
+# Core-only development is supported, but a desktop release must never
+# produce a package with a launcher and no actual GUI executable.
+option(BIOFEEDBACK_REQUIRE_GUI "Fail configure unless the desktop GUI can be built" OFF)
+if(BIOFEEDBACK_REQUIRE_GUI)
+    find_package(Qt5 REQUIRED COMPONENTS Core Widgets Charts)
+else()
+    find_package(Qt5 QUIET COMPONENTS Core Widgets Charts)
+endif()
 if(Qt5_FOUND)
     find_package(nlohmann_json REQUIRED)
     pkg_check_modules(LIBSERIALPORT REQUIRED libserialport)
@@ -579,7 +603,7 @@ if(Qt5_FOUND)
         biofeedback_data_repository
         Qt5::Core Qt5::Widgets Qt5::Charts
         ${LIBSERIALPORT_LIBRARIES}
-        OpenSSL::SSL OpenSSL::Crypto pthread
+        OpenSSL::SSL OpenSSL::Crypto Threads::Threads
     )
     add_test(NAME training_tab_process_restart_regression
         COMMAND training_tab_process_restart_regression
@@ -617,7 +641,7 @@ if(Qt5_FOUND)
         nlohmann_json::nlohmann_json
         OpenSSL::SSL
         OpenSSL::Crypto
-        pthread
+        Threads::Threads
     )
 
     target_link_libraries(qt5_mandatory_example
@@ -626,7 +650,10 @@ if(Qt5_FOUND)
         Qt5::Charts
     )
 else()
-    message(WARNING "Qt5 not found - GUI target '${PROJECT_NAME}' will not be built. Core/regression targets remain available.")
+    if(BIOFEEDBACK_REQUIRE_GUI)
+        message(FATAL_ERROR "Desktop release requires the Biofeedback GUI target")
+    endif()
+    message(WARNING "Qt5 Widgets/Charts not found - GUI target '${PROJECT_NAME}' will not be built. Core/regression targets remain available.")
 endif()
 
 # Compile the changed login dialog independently from unrelated legacy GUI tabs.
@@ -691,37 +718,55 @@ if(DOXYGEN_FOUND)
 endif()
 
 # Linux desktop integration and Debian package.
-install(FILES packaging/linux/biofeedback.desktop
-    DESTINATION share/applications)
-install(FILES resources/biofeedback.svg
-    DESTINATION share/icons/hicolor/scalable/apps)
+if(TARGET ${PROJECT_NAME})
+    install(FILES packaging/linux/biofeedback.desktop
+        DESTINATION share/applications)
+    install(FILES resources/biofeedback.svg
+        DESTINATION share/icons/hicolor/scalable/apps)
 
-set(CPACK_GENERATOR "DEB")
-set(CPACK_PACKAGE_NAME "biofeedback")
-set(CPACK_PACKAGE_VENDOR "Biofeedback Project")
-set(CPACK_PACKAGE_CONTACT "Biofeedback Project")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Biofeedback measurement and training application")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/bartoszruta26-droid/biofeedback")
-set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Biofeedback Project")
-set(CPACK_DEBIAN_PACKAGE_SECTION "science")
-set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
-set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
-include(CPack)
+    set(CPACK_GENERATOR "DEB")
+    set(CPACK_PACKAGE_NAME "biofeedback")
+    set(CPACK_PACKAGE_VENDOR "Biofeedback Project")
+    set(CPACK_PACKAGE_CONTACT "Biofeedback Project")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Biofeedback measurement and training application")
+    set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/bartoszruta26-droid/biofeedback")
+    set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Biofeedback Project")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "science")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+    include(CPack)
+else()
+    message(STATUS "Core-only build: desktop integration and Debian package are disabled")
+endif()
 
 # Keep assertions enabled in regression executables even in Release builds.
 # Several tests intentionally perform the operation being checked inside assert();
 # compiling them with NDEBUG removes those operations and can cause hangs or crashes.
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    get_property(BIOFEEDBACK_DIRECTORY_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
-    foreach(BIOFEEDBACK_TARGET IN LISTS BIOFEEDBACK_DIRECTORY_TARGETS)
-        if(BIOFEEDBACK_TARGET MATCHES "regression$")
-            target_compile_options(${BIOFEEDBACK_TARGET} PRIVATE
-                "$<$<CONFIG:Release>:-UNDEBUG>"
-            )
+# Collect the executable regression targets from the same directory traversal.
+# CI can build the aggregate without duplicating a manually maintained test list.
+add_custom_target(biofeedback_regression_targets)
+function(biofeedback_enable_regression_assertions directory)
+    get_property(local_targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS local_targets)
+        if(target MATCHES "regression$")
+            get_target_property(kind "${target}" TYPE)
+            if(kind STREQUAL "EXECUTABLE")
+                add_dependencies(biofeedback_regression_targets "${target}")
+                if(MSVC)
+                    target_compile_options("${target}" PRIVATE /UNDEBUG)
+                elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+                    target_compile_options("${target}" PRIVATE -UNDEBUG)
+                endif()
+            endif()
         endif()
     endforeach()
-endif()
+    get_property(children DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+    foreach(child IN LISTS children)
+        biofeedback_enable_regression_assertions("${child}")
+    endforeach()
+endfunction()
+biofeedback_enable_regression_assertions("${CMAKE_CURRENT_SOURCE_DIR}")
 
