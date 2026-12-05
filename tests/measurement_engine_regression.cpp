@@ -370,6 +370,11 @@ int main() {
         boundedOrder != std::vector<std::uint64_t>{1, 2, 3} || boundedCommits != 3)
         std::abort();
 
+    const auto boundedRejections = boundedEngine.ingressRejectionCounts();
+    if (boundedRejections.publicationFull != 1 ||
+        boundedRejections.sequenceExhausted != 0 ||
+        boundedRejections.commitRejected != 0) std::abort();
+
     // A recovered journal resumes sequence assignment without reusing old IDs.
     MeasurementEngineConfig recoveredConfig;
     recoveredConfig.initialSequence = 301;
@@ -389,6 +394,9 @@ int main() {
     assert(!finalSequenceEngine.ingest(concurrentInput, exhaustedOutput));
     assert(exhaustedOutput.sequence == 0);
     assert(finalSequenceEngine.history().size() == 1);
+    const auto exhausted = finalSequenceEngine.ingressRejectionCounts();
+    if (exhausted.publicationFull != 0 || exhausted.sequenceExhausted != 1 ||
+        exhausted.commitRejected != 0) std::abort();
 
     bool invalidInitialSequenceRejected = false;
     try {
@@ -415,11 +423,27 @@ int main() {
     assert(committedSample.sequence == 0);
     assert(commitEngine.history().empty());
     assert(commitPublications == 0);
+    auto rejectedCounts = commitEngine.ingressRejectionCounts();
+    if (rejectedCounts.publicationFull != 0 || rejectedCounts.sequenceExhausted != 0 ||
+        rejectedCounts.commitRejected != 1) std::abort();
     allowCommit = true;
     assert(commitEngine.ingest(concurrentInput, committedSample));
     assert(committedSample.sequence == 1);
     assert(commitEngine.history().size() == 1);
     assert(commitPublications == 1);
+    commitEngine.setCommitHook([](const MeasurementSample&) -> bool {
+        throw std::runtime_error("synthetic commit failure");
+    });
+    if (commitEngine.ingest(concurrentInput, committedSample) ||
+        commitEngine.ingressRejectionCounts().commitRejected != 2) std::abort();
+    commitEngine.setCommitHook({});
+    auto invalidInput = concurrentInput;
+    invalidInput.sensorValid = false;
+    // A committed rejected-quality sample is not a failed admission.
+    if (!commitEngine.ingest(invalidInput, committedSample) ||
+        committedSample.isValid() || committedSample.sequence != 2 ||
+        commitEngine.ingressRejectionCounts().commitRejected != 2 ||
+        commitPublications != 2) std::abort();
 
     // A slow persistence hook must not hold the state mutex: readers can
     // inspect the committed history while the producer is waiting on storage.
