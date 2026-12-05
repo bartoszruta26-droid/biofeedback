@@ -19,6 +19,7 @@
 #undef NDEBUG
 #endif
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <QThread>
 #ifdef Q_OS_LINUX
@@ -323,6 +324,26 @@ private:
         assert(row2[14] == row1[14]);
         assert(row1[15] == QStringLiteral("1") && row2[15] == row1[15]);
         assert(row1[16] == QStringLiteral("tak") && row2[16] == QStringLiteral("nie"));
+
+        // Deliberately corrupt cached exercise totals: the shared record must
+        // use the same validated raw subset as CSV, with milliseconds explicit.
+        stats.avgPeakForce = stats.maxPeakForce = 1000000.0;
+        stats.completedReps = 2;
+        stats.avgReactionTime = 5000.0;
+        training.m_activeSessionId = QStringLiteral("synthetic-session");
+        const auto exported = training.buildSharedTrainingRecord(QStringLiteral("synthetic-patient"));
+        const auto result = exported.value("exercise_results").toArray().first().toObject();
+        assert(result.value("completed_repetitions").toInt() == 1);
+        assert(result.value("recorded_repetitions").toInt() == 2);
+        assert(result.value("excluded_repetitions").toInt() == 1);
+        assert(result.value("average_peak_force_n").toDouble() == 60.0);
+        assert(result.value("maximum_peak_force_n").toDouble() == 60.0);
+        assert(result.value("average_reaction_time_ms").toDouble() == 50.0);
+        assert(result.value("average_time_to_peak_ms").toDouble() == 50.0);
+        const auto repetitions = result.value("repetitions").toArray();
+        assert(repetitions.size() == 2);
+        assert(repetitions[0].toObject().value("record_valid").toBool());
+        assert(!repetitions[1].toObject().value("record_valid").toBool(true));
         return 0;
     }
 

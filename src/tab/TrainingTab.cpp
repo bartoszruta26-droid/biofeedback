@@ -1218,8 +1218,11 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         const ExerciseStats& stats = m_exerciseStats.at(index);
         const TrainingExercise& exercise = m_exercisePlan.at(index);
         QJsonArray repetitions;
+        std::vector<biofeedback::training::RepetitionRecord> recorded;
+        recorded.reserve(static_cast<std::size_t>(stats.repetitions.size()));
         for (const TrainingRepetitionRecord& repetition : stats.repetitions) {
             const auto& measured = repetition.measurement;
+            recorded.push_back(measured);
             repetitions.append(QJsonObject{
                 {QStringLiteral("series_index"), repetition.seriesIndex},
                 {QStringLiteral("repetition_index"), repetition.repetitionIndex},
@@ -1229,9 +1232,13 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
                 {QStringLiteral("time_to_peak_ms"), static_cast<qint64>(measured.timeToPeakMs)},
                 {QStringLiteral("peak_force_n"), measured.peakForceN},
                 {QStringLiteral("mean_force_n"), measured.meanForceN},
-                {QStringLiteral("sample_count"), static_cast<qint64>(measured.sampleCount)}
+                {QStringLiteral("sample_count"), static_cast<double>(measured.sampleCount)},
+                {QStringLiteral("record_valid"), biofeedback::training::isValidRepetitionRecord(measured)}
             });
         }
+        // Derive exported measurements from raw records, not stale cached
+        // exercise totals restored from older history files.
+        const auto validated = biofeedback::training::summarizeSeries(recorded, exercise.targetForce);
 
         QJsonArray series;
         for (const biofeedback::training::SeriesSummary& summary : stats.series) {
@@ -1252,11 +1259,17 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
             {QStringLiteral("exercise_index"), index},
             {QStringLiteral("exercise_name"), stats.exerciseName},
             {QStringLiteral("completed_series"), stats.completedSeries},
-            {QStringLiteral("completed_repetitions"), stats.completedReps},
-            {QStringLiteral("average_peak_force_n"), stats.avgPeakForce},
-            {QStringLiteral("maximum_peak_force_n"), stats.maxPeakForce},
-            {QStringLiteral("average_reaction_time_ms"), stats.avgReactionTime},
-            {QStringLiteral("consistency_score_percent"), stats.consistencyScore},
+            {QStringLiteral("completed_repetitions"), static_cast<double>(validated.repetitionCount)},
+            {QStringLiteral("recorded_repetitions"), stats.repetitions.size()},
+            {QStringLiteral("excluded_repetitions"), static_cast<double>(validated.excludedRepetitionCount)},
+            {QStringLiteral("average_peak_force_n"), validated.averagePeakForceN},
+            {QStringLiteral("maximum_peak_force_n"), validated.maximumPeakForceN},
+            // Legacy key retained, with the unit corrected to milliseconds.
+            // The canonical name states the measured quantity explicitly.
+            {QStringLiteral("average_reaction_time_ms"), validated.averageTimeToPeakMs},
+            {QStringLiteral("average_time_to_peak_ms"), validated.averageTimeToPeakMs},
+            {QStringLiteral("consistency_score_percent"), validated.repetitionCount > 0
+                ? qMax(0.0, 100.0 - validated.peakForceCoefficientOfVariationPercent) : 0.0},
             {QStringLiteral("completed"), stats.isCompleted},
             {QStringLiteral("game_id"), exercise.gameType},
             {QStringLiteral("game_score"), stats.gameScore},
@@ -2065,8 +2078,8 @@ void TrainingTab::calculateExerciseStats()
     stats.maxPeakForce = summary.maximumPeakForceN;
     stats.avgPeakForce = summary.averagePeakForceN;
     stats.avgReactionTime = summary.averageTimeToPeakMs / 1000.0;
-    stats.consistencyScore = qMax(0.0, 100.0 -
-        summary.peakForceCoefficientOfVariationPercent);
+    stats.consistencyScore = summary.repetitionCount > 0
+        ? qMax(0.0, 100.0 - summary.peakForceCoefficientOfVariationPercent) : 0.0;
     stats.completedSeries = stats.series.size();
     if (m_currentExerciseIndex < m_exercisePlan.size())
         stats.isCompleted = stats.completedSeries >= m_exercisePlan[m_currentExerciseIndex].seriesCount;
