@@ -632,6 +632,8 @@ void MainWindow::createConnections()
     connect(m_outlineTab, &tab::OutlineTab::requestGameStop, this, [this]() {
         if (m_currentGameFromOutline) stopGame();
     });
+    connect(m_outlineTab, &tab::OutlineTab::requestGamePause,
+            this, &MainWindow::setOutlineGamePaused);
     
     // GraphWidget is now managed by MeasurementTab - no need for tab change handling here
 }
@@ -989,6 +991,7 @@ void MainWindow::stopGame()
     }
     m_gameSignalStatus = nullptr;
     m_currentGameFromOutline = false;
+    m_gameSignalLost = false;
     if (!m_currentGame)
         return;
 
@@ -1108,17 +1111,48 @@ void MainWindow::armGameSignalWatchdog()
     m_gameSignalTimer.start(remaining);
 }
 
+void MainWindow::setOutlineGamePaused(bool paused)
+{
+    if (!m_currentGameFromOutline || !m_currentGame || !m_currentGame->isRunning()) return;
+    if (!paused && !m_currentGame->isPaused()) return;
+    if (!paused && (m_gameSignalLost || !m_serialPort || !m_serialPort->isConnected() ||
+        !m_measurementTab || !m_measurementTab->hasCalibrationProfile())) {
+        pauseGameForSignalLoss();
+        return;
+    }
+
+    m_gameSignalTimer.stop();
+    m_gameSignalWatchdog.clear();
+    {
+        std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
+        m_gameSensorInputAvailable = false;
+        m_gameInvalidInputAvailable = false;
+    }
+    if (paused) {
+        m_currentGame->pause();
+        return;
+    }
+    // Start a new monotonic input epoch. Samples from before resume cannot
+    // refresh the watchdog or control the resumed game.
+    m_gameSignalWatchdog.begin(monotonicNowNs());
+    m_currentGame->resume();
+    armGameSignalWatchdog();
+}
+
 void MainWindow::pauseGameForSignalLoss()
 {
     m_gameSignalTimer.stop();
     m_gameSignalWatchdog.clear();
-    if (!m_currentGame || !m_currentGame->isRunning() || m_currentGame->isPaused()) return;
+    if (!m_currentGame || !m_currentGame->isRunning()) return;
+    m_gameSignalLost = true;
     m_currentGame->pause();
     if (m_gameSignalStatus) {
         m_gameSignalStatus->setText(tr("Gra wstrzymana: brak aktualnego sygnału siły. "
             "Zamknij okno i uruchom grę ponownie po przywróceniu sygnału."));
         m_gameSignalStatus->show();
     }
+    if (m_currentGameFromOutline && m_outlineTab)
+        m_outlineTab->pauseSession();
     addDebugMessage(tr("Gra wstrzymana: utrata sygnału czujnika."), "WARNING");
 }
 

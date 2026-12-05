@@ -321,4 +321,16 @@ assert outline_finish.index('m_exerciseCompletionRecorded[m_currentExerciseIndex
 assert 'm_exerciseCompletionRecorded.fill(false, m_currentOutline.exercises.size());' in outline
 assert 'if (!m_isSessionActive || m_isPaused) return;' in outline
 
+# Outline pause is delegated to the game owner; a signal-loss pause is
+# latched until restart and a manual resume starts a fresh input epoch.
+assert 'emit requestGamePause(m_isPaused);' in outline
+assert 'm_currentGame->resume()' not in outline
+pause_owner = main[main.index('void MainWindow::setOutlineGamePaused(bool paused)'):main.index('void MainWindow::pauseGameForSignalLoss()')]
+assert 'm_gameSignalLost || !m_serialPort' in pause_owner
+assert pause_owner.index('m_gameSignalWatchdog.begin(monotonicNowNs());') < pause_owner.index('m_currentGame->resume();')
+assert 'm_gameSensorInputAvailable = false;' in pause_owner
+assert 'm_gameInvalidInputAvailable = false;' in pause_owner
+loss_handler = main[main.index('void MainWindow::pauseGameForSignalLoss()'):main.index('void MainWindow::onGameFinished(int score)')]
+assert 'm_gameSignalLost = true;' in loss_handler
+assert 'm_outlineTab->pauseSession();' in loss_handler
 print("desktop_presentation_regression: PASS")

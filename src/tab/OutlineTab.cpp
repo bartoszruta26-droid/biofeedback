@@ -379,7 +379,6 @@ OutlineTab::OutlineTab(QWidget *parent)
     , m_sessionStartTime(0)
     , m_exerciseStartTime(0)
     , m_outlinesDirectory("./data/outlines")
-    , m_currentGame(nullptr)
     , m_serialPort(nullptr)
 {
     setupUI();
@@ -1638,20 +1637,12 @@ void OutlineTab::onPauseResumeClicked()
     if (m_isPaused) {
         m_pauseResumeButton->setText(tr("▶ Wznów"));
         m_sessionTimer->stop();
-        
-        // Pauzuj grę jeśli istnieje
-        if (m_currentGame) {
-            m_currentGame->pause();
-        }
     } else {
         m_pauseResumeButton->setText(tr("❚❚ Pauza"));
         m_sessionTimer->start(1000);
-        
-        // Wznów grę jeśli istnieje
-        if (m_currentGame) {
-            m_currentGame->resume();
-        }
     }
+    updateProgressIndicators();
+    emit requestGamePause(m_isPaused);
 }
 
 void OutlineTab::onPreviousExerciseClicked()
@@ -1849,7 +1840,6 @@ void OutlineTab::endSession()
     
     // Wyczyść obszar gry
     m_gameStack->setCurrentWidget(m_gamePlaceholder);
-    m_currentGame = nullptr;
 }
 
 void OutlineTab::onGameFinished(int score)
