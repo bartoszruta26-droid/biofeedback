@@ -492,3 +492,12 @@ test("removing the persisted theme in another tab restores the default in both c
     assert.equal(view.savedTheme(), "light");
   }
 });
+
+
+test("both theme switches have an explicit theme-aware keyboard focus indicator", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/#themeToggle:focus-visible,\s*#themeToggleSettings:focus-visible\s*\{([^}]+)\}/);
+  assert.ok(rule, "both visible theme controls need a shared focus rule");
+  assert.match(rule[1], /outline:\s*2px solid var\(--text\)/);
+  assert.match(rule[1], /outline-offset:\s*2px/);
+});
