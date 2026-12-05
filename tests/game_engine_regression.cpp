@@ -5,6 +5,7 @@
 #endif
 #include <QApplication>
 #include <QEventLoop>
+#include <QImage>
 #include <QTimer>
 #include <cstdio>
 #include <cstdlib>
@@ -254,6 +255,8 @@ int main(int argc, char **argv)
     std::this_thread::sleep_for(std::chrono::milliseconds(350));
     clockGame.gameLoop();
     clockGame.pause();
+    QImage diagnosticFrame(clockGame.size(), QImage::Format_ARGB32_Premultiplied);
+    clockGame.QWidget::render(&diagnosticFrame);
     const auto clockStats = clockGame.getGameStats();
     const auto readStat = [](const QString& stats, const QString& name) -> qint64 {
         for (const auto& field : stats.split(QStringLiteral("; "))) {
@@ -269,7 +272,16 @@ int main(int argc, char **argv)
     REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) >= 90);
     REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) <= 100);
     REQUIRE(readStat(clockStats, QStringLiteral("clamped_ms")) >= 200);
+    REQUIRE(readStat(clockStats, QStringLiteral("timer_pumps")) == 1);
+    REQUIRE(readStat(clockStats, QStringLiteral("render_frames")) >= 1);
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_total_ns")) >= 0);
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_max_ns")) == readStat(clockStats, QStringLiteral("simulation_total_ns")));
+    REQUIRE(readStat(clockStats, QStringLiteral("render_total_ns")) >= readStat(clockStats, QStringLiteral("render_max_ns")));
+    REQUIRE(readStat(clockStats, QStringLiteral("discarded_catchup_steps")) >= 0);
     clockGame.resetGameStats();
+    for (const auto* key : {"timer_pumps", "render_frames", "simulation_total_ns", "simulation_max_ns", "render_total_ns", "render_max_ns", "discarded_catchup_steps"}) {
+        REQUIRE(readStat(clockGame.getGameStats(), QString::fromLatin1(key)) == 0);
+    }
     REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("simulation_ms")) == 0);
     REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("clamped_ms")) == 0);
     clockGame.stop();

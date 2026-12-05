@@ -179,13 +179,16 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
         .arg(static_cast<qulonglong>(m_rejectedInputCount))
         .arg(static_cast<qint64>(m_frameCount * kFixedSimulationStepSeconds * 1000.0))
-        .arg(static_cast<qint64>(m_clampedSeconds * 1000.0));
+        .arg(static_cast<qint64>(m_clampedSeconds * 1000.0))
+        .arg(m_renderFrameCount).arg(m_timerPumpCount).arg(m_discardedCatchupSteps)
+        .arg(m_renderTotalNs).arg(m_renderMaxNs)
+        .arg(m_simulationTotalNs).arg(m_simulationMaxNs);
 }
 
 void GameEngine::resetGameStats()
@@ -193,6 +196,13 @@ void GameEngine::resetGameStats()
     setScore(0);
     m_accumulatedSessionMs = 0;
     m_frameCount = 0;
+    m_renderFrameCount = 0;
+    m_timerPumpCount = 0;
+    m_discardedCatchupSteps = 0;
+    m_renderTotalNs = 0;
+    m_renderMaxNs = 0;
+    m_simulationTotalNs = 0;
+    m_simulationMaxNs = 0;
     m_clampedSeconds = 0.0;
     m_invalidInputCount = 0;
     m_rejectedInputCount = 0;
@@ -226,6 +236,13 @@ void GameEngine::reset()
     m_simulationAccumulator = 0.0;
     m_renderInterpolationAlpha = 0.0;
     m_frameCount = 0;
+    m_renderFrameCount = 0;
+    m_timerPumpCount = 0;
+    m_discardedCatchupSteps = 0;
+    m_renderTotalNs = 0;
+    m_renderMaxNs = 0;
+    m_simulationTotalNs = 0;
+    m_simulationMaxNs = 0;
     m_clampedSeconds = 0.0;
     m_invalidInputCount = 0;
     m_rejectedInputCount = 0;
@@ -263,15 +280,23 @@ void GameEngine::gameLoop()
     // of GUI timer jitter. The frame delta is capped above to bound catch-up work.
     constexpr double fixedStep = kFixedSimulationStepSeconds;
     m_simulationAccumulator += deltaTime;
+    QElapsedTimer simulationTimer;
+    simulationTimer.start();
     int steps = 0;
     while (m_simulationAccumulator >= fixedStep && steps < 24 && m_isRunning && !m_isPaused) {
         update(fixedStep);
         m_simulationAccumulator -= fixedStep;
         ++steps;
     }
+    const qint64 simulationNs = simulationTimer.nsecsElapsed();
+    ++m_timerPumpCount;
+    m_simulationTotalNs += simulationNs;
+    m_simulationMaxNs = qMax(m_simulationMaxNs, simulationNs);
     m_frameCount += static_cast<quint64>(steps);
-    if (steps == 24 && m_simulationAccumulator >= fixedStep)
+    if (steps == 24 && m_simulationAccumulator >= fixedStep) {
+        m_discardedCatchupSteps += static_cast<quint64>(m_simulationAccumulator / fixedStep);
         m_simulationAccumulator = std::fmod(m_simulationAccumulator, fixedStep);
+    }
 
     // Preserve the full accumulator fraction. Each rendered frame blends the
     // previous and current fixed-step states, avoiding stepped motion when
@@ -380,7 +405,13 @@ void GameEngine::paintEvent(QPaintEvent* event)
     // Running games render an opaque background themselves. Avoid a second
     // full-window fill on every presentation frame (up to 120 Hz requested).
     if (m_isRunning) {
+        QElapsedTimer renderTimer;
+        renderTimer.start();
         renderInterpolated(painter, renderInterpolationAlpha());
+        const qint64 renderNs = renderTimer.nsecsElapsed();
+        ++m_renderFrameCount;
+        m_renderTotalNs += renderNs;
+        m_renderMaxNs = qMax(m_renderMaxNs, renderNs);
     } else {
         painter.fillRect(rect(), Qt::black);
         // Ekran startowy/końcowy
