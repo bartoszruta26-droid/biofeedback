@@ -108,6 +108,12 @@
       mobileMenu.focus();
     }
   });
+  document.addEventListener("focusin", (event) => {
+    if (sidebar.classList.contains("open") && !sidebar.contains(event.target) &&
+        !mobileMenu.contains(event.target)) {
+      setMobileMenuOpen(false);
+    }
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && sidebar.classList.contains("open")) {
       setMobileMenuOpen(false);
