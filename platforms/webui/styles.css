@@ -79,3 +79,10 @@
 .skip-to-page{position:fixed;top:.75rem;left:.75rem;z-index:20;padding:.75rem 1rem;border:1px solid var(--accent);border-radius:.5rem;background:var(--surface);color:var(--text);font:inherit}
 .skip-to-page:not(:focus){width:1px;height:1px;overflow:hidden;padding:0;border:0;clip-path:inset(50%)}
 .skip-to-page:focus,.page h1[tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Match the focus outline to the text color in either palette. */
+#themeToggle:focus-visible,
+#themeToggleSettings:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
