@@ -149,6 +149,13 @@
       setMobileMenuOpen(false);
     }
   });
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || !sidebar.classList.contains("open") ||
+        sidebar.contains(event.target) || mobileMenu.contains(event.target)) return;
+    const restoreToggleFocus = sidebar.contains(document.activeElement);
+    setMobileMenuOpen(false);
+    if (restoreToggleFocus) mobileMenu.focus();
+  });
   document.addEventListener("keydown", (event) => {
     if (!event.defaultPrevented && event.key === "Escape" && sidebar.classList.contains("open")) {
       event.preventDefault();
