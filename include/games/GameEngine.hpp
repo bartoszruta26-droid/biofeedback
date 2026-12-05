@@ -245,6 +245,8 @@ private:
     std::mutex m_sensorMailboxMutex;
     bool m_acceptSensorInput{false};
     void setSensorAdmission(bool enabled);
+    // GUI-thread delivery does not invalidate newer worker samples.
+    void deliverSensorInput(double value);
 
 protected:
 

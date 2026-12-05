@@ -320,16 +320,13 @@ void GameEngine::handleSensorInput(double value)
 {
     if (QThread::currentThread() == thread()) {
         if (!m_isRunning || m_isPaused) return;
-        if (!std::isfinite(value)) {
-            ++m_invalidInputCount;
-            return;
+        if (std::isfinite(value)) {
+            // A direct valid sample supersedes older worker samples already
+            // admitted to the mailbox, not future samples or invalid counters.
+            std::lock_guard<std::mutex> lock(m_sensorMailboxMutex);
+            m_pendingSensorValueAvailable.store(false, std::memory_order_relaxed);
         }
-        m_sensorValue = value;
-        // Count only values delivered to the derived game, not coalesced or
-        // inactive-session samples. Nonfinite input remains a separate metric.
-        if (!handleInput(value) && m_rejectedInputCount < std::numeric_limits<quint64>::max())
-            ++m_rejectedInputCount;
-        QWidget::update();
+        deliverSensorInput(value);
         return;
     }
 
@@ -362,9 +359,24 @@ void GameEngine::handleSensorInput(double value)
             pending = guard->m_pendingSensorValue.load(std::memory_order_relaxed);
         }
         // Never hold the mailbox mutex while running derived game code.
-        if (available) guard->handleSensorInput(pending);
+        if (available) guard->deliverSensorInput(pending);
     }, Qt::QueuedConnection);
     if (!queued) m_sensorDispatchQueued.store(false, std::memory_order_relaxed);
+}
+
+void GameEngine::deliverSensorInput(double value)
+{
+    if (!m_isRunning || m_isPaused) return;
+    if (!std::isfinite(value)) {
+        ++m_invalidInputCount;
+        return;
+    }
+    m_sensorValue = value;
+    // Count only values delivered to the derived game, not coalesced or
+    // inactive-session samples. Nonfinite input remains a separate metric.
+    if (!handleInput(value) && m_rejectedInputCount < std::numeric_limits<quint64>::max())
+        ++m_rejectedInputCount;
+    QWidget::update();
 }
 
 void GameEngine::setScore(int score)
