@@ -168,17 +168,21 @@ void ArcherGame::update(double deltaTime)
         if (!arrow.active)
             continue;
         const QPointF previous = arrow.position;
+        const QPointF initialVelocity = arrow.velocity;
+        const auto positionAt = [&](double t) {
+            return previous + initialVelocity * t + QPointF(0.0, 0.5 * m_gravity * t * t);
+        };
+        arrow.position = positionAt(deltaTime);
         arrow.velocity.ry() += m_gravity * deltaTime;
-        arrow.position += arrow.velocity * deltaTime;
 
-        // Segment sampling avoids skipping the target at high arrow velocity.
-        const QPointF segment = arrow.position - previous;
-        const int samples = qMax(1, static_cast<int>(std::ceil(
-            std::hypot(segment.x(), segment.y()) / 6.0)));
+        // Bound sample spacing along the curved path using its maximum speed.
+        const double maxSpeed = qMax(std::hypot(initialVelocity.x(), initialVelocity.y()),
+                                     std::hypot(arrow.velocity.x(), arrow.velocity.y()));
+        const int samples = qMax(1, static_cast<int>(std::ceil(maxSpeed * deltaTime / 6.0)));
         bool hit = false;
         QPointF contact;
         for (int sample = 1; sample <= samples; ++sample) {
-            const QPointF point = previous + segment * (static_cast<double>(sample) / samples);
+            const QPointF point = positionAt(deltaTime * static_cast<double>(sample) / samples);
             const double rx = qMax(1.0, m_target.width() * 0.5);
             const double ry = qMax(1.0, m_target.height() * 0.5);
             const double nx = (point.x() - m_target.center().x()) / rx;
