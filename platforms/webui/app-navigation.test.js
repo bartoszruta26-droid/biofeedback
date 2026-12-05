@@ -80,6 +80,7 @@ function loadMenu(savedTheme, initialHash = "") {
       keys.keydown(event);
       return event;
     },
+    clickOutside: (node, defaultPrevented = false) => keys.click?.({ target: node, defaultPrevented }),
     focusIn: node => { node.focus(); keys.focusin?.({ target: node }); }, active: () => focus, breadcrumb: element("breadcrumb"), window,
     receivePreference: (key, newValue, storageArea = window.localStorage) =>
       events.storage?.({ key, newValue, storageArea }),
@@ -500,4 +501,24 @@ test("both theme switches have an explicit theme-aware keyboard focus indicator"
   assert.ok(rule, "both visible theme controls need a shared focus rule");
   assert.match(rule[1], /outline:\s*2px solid var\(--text\)/);
   assert.match(rule[1], /outline-offset:\s*2px/);
+});
+
+test("clicking outside compact navigation restores focus only if it would otherwise be hidden", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
+  view.clickOutside(view.sidebar);
+  view.clickOutside(view.menu);
+  view.clickOutside(view.breadcrumb, true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  view.clickOutside(view.breadcrumb);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "mobileMenu");
+
+  view.breadcrumb.focus();
+  view.menu.click();
+  view.clickOutside(view.breadcrumb);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
 });
