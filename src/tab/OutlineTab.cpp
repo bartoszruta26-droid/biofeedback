@@ -1261,6 +1261,7 @@ void OutlineTab::createConnections()
 
 void OutlineTab::loadOutlines(const QString& directory)
 {
+    if (m_isSessionActive) return;
     m_outlinesDirectory = directory;
     m_outlines.clear();
     
@@ -1371,6 +1372,7 @@ bool OutlineTab::parseOutlineFile(const QString& filename, OutlineData& outline,
 
 bool OutlineTab::loadOutlineFromFile(const QString& filename)
 {
+    if (m_isSessionActive) return false;
     OutlineData outline;
     QString parseError;
     if (!parseOutlineFile(filename, outline, &parseError)) {
@@ -1432,6 +1434,7 @@ void OutlineTab::populateGameCombo()
 
 void OutlineTab::onOutlineSelected(int index)
 {
+    if (m_isSessionActive) return;
     if (index <= 0 || index > m_outlines.size()) {
         m_currentOutline = OutlineData();
         m_currentOutlineIndex = -1;
@@ -1532,7 +1535,7 @@ void OutlineTab::updateExerciseDisplay()
         const QSignalBlocker blocker(m_gameCombo);
         m_gameCombo->setCurrentIndex(qMax(0, gameIndex));
     }
-    m_configureGameButton->setEnabled(gameIndex > 0);
+    m_configureGameButton->setEnabled(!m_isSessionActive && gameIndex > 0);
     
     emit exerciseChanged(m_currentExerciseIndex, exercise);
 }
@@ -1555,7 +1558,8 @@ void OutlineTab::updateProgressIndicators()
     
     // Aktualizuj dostępność przycisków nawigacji
     m_prevButton->setEnabled(m_currentExerciseIndex > 0 && m_isSessionActive && !m_isPaused);
-    m_nextButton->setEnabled(m_currentExerciseIndex < total - 1 && m_isSessionActive && !m_isPaused);
+    m_nextButton->setEnabled(m_currentExerciseIndex >= 0 && m_currentExerciseIndex < total && m_isSessionActive && !m_isPaused);
+    m_nextButton->setText(m_currentExerciseIndex == total - 1 ? tr("Zakończ ćwiczenie") : tr("Dalej ▶"));
 }
 
 void OutlineTab::onStartSessionClicked()
@@ -1577,6 +1581,8 @@ void OutlineTab::onStartSessionClicked()
     // Zablokuj wybór konspektu podczas sesji
     m_outlineCombo->setEnabled(false);
     m_loadOutlineButton->setEnabled(false);
+    m_gameCombo->setEnabled(false);
+    m_configureGameButton->setEnabled(false);
     
     // Włącz kontrolki sesji
     m_startButton->setEnabled(false);
@@ -1637,7 +1643,7 @@ void OutlineTab::onPreviousExerciseClicked()
 void OutlineTab::onNextExerciseClicked()
 {
     if (!m_isSessionActive || m_isPaused) return;
-    if (m_currentExerciseIndex >= 0 && m_currentExerciseIndex < m_currentOutline.exercises.size() - 1) {
+    if (m_currentExerciseIndex >= 0 && m_currentExerciseIndex < m_currentOutline.exercises.size()) {
         emit requestGameStop();
         finishCurrentExercise();
         moveToNextExercise();
@@ -1646,11 +1652,12 @@ void OutlineTab::onNextExerciseClicked()
 
 void OutlineTab::onGameSelectionChanged(int index)
 {
+    if (m_isSessionActive) return;
     QString gameId = m_gameCombo->itemData(index).toString();
     m_configureGameButton->setEnabled(index > 0);
-    
-    // Jeśli trwa sesja, zapisz wybór gry dla bieżącego ćwiczenia
-    if (m_isSessionActive && m_currentExerciseIndex >= 0 && 
+
+    // Per-session assignment is editable before start, not while a game runs.
+    if (m_currentExerciseIndex >= 0 &&
         m_currentExerciseIndex < m_currentOutline.exercises.size()) {
         m_currentOutline.exercises[m_currentExerciseIndex].gameId = gameId;
     }
@@ -1726,6 +1733,7 @@ void OutlineTab::previousExercise()
 
 void OutlineTab::setGameForCurrentExercise(const QString& gameId)
 {
+    if (m_isSessionActive) return;
     const QString canonical = games::canonicalGameId(gameId);
     int index = gameId.trimmed().isEmpty() ? 0 : (canonical.isEmpty() ? -1 : m_gameCombo->findData(canonical));
     if (index >= 0) {
@@ -1807,6 +1815,8 @@ void OutlineTab::endSession()
     // Przywróć dostępność wyboru konspektu
     m_outlineCombo->setEnabled(true);
     m_loadOutlineButton->setEnabled(true);
+    m_gameCombo->setEnabled(true);
+    m_configureGameButton->setEnabled(m_gameCombo->currentIndex() > 0);
     
     // Zaktualizuj stan przycisków
     m_startButton->setEnabled(true);

@@ -449,6 +449,29 @@ if(Qt5_FOUND)
     )
 
 
+    # Exercise selection, navigation and result delivery through real OutlineTab signals.
+    add_executable(outline_session_regression
+        tests/outline_session_regression.cpp
+        src/tab/OutlineTab.cpp
+        src/gui/GraphWidget.cpp
+        src/core/DebugManager.cpp
+        src/sensor/SerialCommunication.cpp
+        include/tab/OutlineTab.hpp
+        include/gui/GraphWidget.hpp
+        include/core/DebugManager.hpp
+        include/sensor/SerialCommunication.hpp
+    )
+    set_target_properties(outline_session_regression PROPERTIES AUTOMOC ON)
+    target_include_directories(outline_session_regression PRIVATE
+        ${CMAKE_SOURCE_DIR}/include ${LIBSERIALPORT_INCLUDE_DIRS})
+    target_link_directories(outline_session_regression PRIVATE ${LIBSERIALPORT_LIBRARY_DIRS})
+    target_link_libraries(outline_session_regression PRIVATE
+        biofeedback_measurement biofeedback_sensor_protocol biofeedback_data_repository
+        Qt5::Core Qt5::Widgets Threads::Threads ${LIBSERIALPORT_LIBRARIES})
+    add_test(NAME outline_session_regression COMMAND outline_session_regression)
+    set_tests_properties(outline_session_regression PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+
     # Durable asynchronous desktop measurement journal regression.
     add_executable(sample_journal_writer_regression
         tests/sample_journal_writer_regression.cpp
