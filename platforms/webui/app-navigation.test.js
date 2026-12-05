@@ -328,3 +328,9 @@ test("leaving the open compact menu by focus closes it without changing destinat
   assert.equal(view.sidebar.classList.contains("open"), false);
   assert.equal(view.active(), "module");
 });
+
+test("compact sidebar avoids sliding when reduced motion is requested", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const reduced = css.match(/@media\s*\(max-width:\s*700px\)\s+and\s+\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.sidebar\s*\{([^}]+)\}/);
+  assert.match(reduced?.[1] ?? "", /(?:^|;)\s*transition\s*:\s*none\s*(?:;|$)/);
+});
