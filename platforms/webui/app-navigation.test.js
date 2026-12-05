@@ -35,6 +35,7 @@ function loadMenu(savedTheme, initialHash = "") {
         return event;
       },
       focus: () => { focus = id; },
+      querySelector: selector => selector === "h1" ? element(id + "-title") : null,
       contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements") ||
         (id === "page-dashboard" && other?.id === "module"),
     };
@@ -73,7 +74,7 @@ function loadMenu(savedTheme, initialHash = "") {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
-    nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
+    skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: (key, defaultPrevented = false) => {
       const event = { key, defaultPrevented, preventDefault() { this.defaultPrevented = true; } };
       keys.keydown(event);
@@ -450,4 +451,29 @@ test("browser title follows the selected page and Back/Forward", () => {
   assert.equal(view.title(), "Pomiary | Biofeedback");
   view.restore("#unknown");
   assert.equal(view.title(), "Pulpit | Biofeedback");
+});
+
+test("skip control focuses the current heading without switching pages", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.menu.click();
+  view.skip.click();
+  assert.equal(view.active(), "page-measurements-title");
+  assert.equal(view.window.location.hash, "#measurements");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  view.restore("");
+  view.skip.click();
+  assert.equal(view.active(), "page-dashboard-title");
+  assert.equal(view.window.location.hash, "");
+});
+
+test("skip control precedes the sidebar and page headings accept focus", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const shell = html.slice(html.indexOf('id="appShell"'));
+  const button = shell.match(/<button[^>]+id="skipToPage"[^>]+>/)?.[0];
+  assert.ok(button);
+  assert.match(button, /type="button"/);
+  assert.ok(shell.indexOf(button) < shell.indexOf('id="sidebar"'));
+  const headings = [...shell.matchAll(/<h1(?:\s[^>]*)?>/g)];
+  assert.equal(headings.length, 7);
+  assert.ok(headings.every(([tag]) => tag.includes('tabindex="-1"')));
 });

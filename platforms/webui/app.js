@@ -78,6 +78,14 @@
   window.addEventListener("hashchange", () => restorePage(true));
   restorePage();
 
+  document.getElementById("skipToPage").addEventListener("click", () => {
+    const currentPage = pages.find((page) => page.classList.contains("active"));
+    const heading = currentPage?.querySelector("h1");
+    if (!heading) return;
+    setMobileMenuOpen(false);
+    heading.focus();
+  });
+
   const root = document.documentElement;
   const themeButtons = ["themeToggle", "themeToggleSettings"].map(id => document.getElementById(id));
   function updateThemeButtons() {
