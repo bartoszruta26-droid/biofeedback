@@ -1583,6 +1583,7 @@ void OutlineTab::updateProgressIndicators()
 
 void OutlineTab::onStartSessionClicked()
 {
+    if (m_isSessionActive) return;
     if (!validateCurrentSetup()) {
         return;
     }
@@ -1593,6 +1594,7 @@ void OutlineTab::onStartSessionClicked()
     m_exerciseScores.clear();
     m_exerciseScores.resize(m_currentOutline.exercises.size());
     std::fill(m_exerciseScores.begin(), m_exerciseScores.end(), 0);
+    m_exerciseCompletionRecorded.fill(false, m_currentOutline.exercises.size());
     m_sessionStartTime = QDateTime::currentMSecsSinceEpoch();
     
     // Zablokuj wybór konspektu podczas sesji
@@ -1654,14 +1656,20 @@ void OutlineTab::onPauseResumeClicked()
 
 void OutlineTab::onPreviousExerciseClicked()
 {
+    if (!m_isSessionActive || m_isPaused) return;
     if (m_currentExerciseIndex > 0) {
+        emit requestGameStop();
         setCurrentExerciseIndex(m_currentExerciseIndex - 1);
+        const ExerciseData& exercise = m_currentOutline.exercises[m_currentExerciseIndex];
+        if (!exercise.gameId.isEmpty()) emit requestGameStart(exercise.gameId, exercise);
     }
 }
 
 void OutlineTab::onNextExerciseClicked()
 {
-    if (m_currentExerciseIndex < m_currentOutline.exercises.size() - 1) {
+    if (!m_isSessionActive || m_isPaused) return;
+    if (m_currentExerciseIndex >= 0 && m_currentExerciseIndex < m_currentOutline.exercises.size() - 1) {
+        emit requestGameStop();
         finishCurrentExercise();
         moveToNextExercise();
     }
@@ -1788,8 +1796,13 @@ void OutlineTab::finishCurrentExercise()
         return;
     }
     
-    m_completedExercises++;
-    
+    if (!m_isSessionActive || m_currentExerciseIndex >= m_exerciseScores.size() ||
+        m_currentExerciseIndex >= m_exerciseCompletionRecorded.size() ||
+        m_exerciseCompletionRecorded[m_currentExerciseIndex]) return;
+
+    m_exerciseCompletionRecorded[m_currentExerciseIndex] = true;
+    ++m_completedExercises;
+    updateProgressIndicators();
     emit exerciseCompleted(m_currentExerciseIndex, m_exerciseScores[m_currentExerciseIndex]);
 }
 
@@ -1814,8 +1827,10 @@ void OutlineTab::moveToNextExercise()
 
 void OutlineTab::endSession()
 {
+    if (!m_isSessionActive) return;
     m_isSessionActive = false;
     m_isPaused = false;
+    emit requestGameStop();
     
     m_sessionTimer->stop();
     
@@ -1839,19 +1854,17 @@ void OutlineTab::endSession()
 
 void OutlineTab::onGameFinished(int score)
 {
-    // Zapisz wynik
-    if (m_currentExerciseIndex >= 0 && 
-        m_currentExerciseIndex < m_exerciseScores.size()) {
+    if (!m_isSessionActive || m_isPaused) return;
+    if (m_currentExerciseIndex < 0 ||
+        m_currentExerciseIndex >= m_exerciseScores.size() ||
+        m_currentExerciseIndex >= m_exerciseCompletionRecorded.size()) return;
+
+    // Keep the first recorded completion score when revisiting an exercise.
+    if (!m_exerciseCompletionRecorded[m_currentExerciseIndex])
         m_exerciseScores[m_currentExerciseIndex] = score;
-    }
-    
+    finishCurrentExercise();
     emit gameFinished(score);
-    
-    // Automatycznie przejdź do następnego ćwiczenia
-    if (m_isSessionActive && !m_isPaused) {
-        finishCurrentExercise();
-        moveToNextExercise();
-    }
+    if (m_isSessionActive && !m_isPaused) moveToNextExercise();
 }
 
 bool OutlineTab::isSessionActive() const

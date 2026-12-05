@@ -134,7 +134,7 @@ public:
      * @param gameId ID gry do uruchomienia
      * @param exerciseData Dane ćwiczenia
      */
-    void startGame(const QString& gameId, const tab::ExerciseData& exerciseData);
+    void startGame(const QString& gameId, const tab::ExerciseData& exerciseData, bool forOutline = false);
 
     /**
      * @brief Zatrzymuje bieżącą grę
@@ -260,6 +260,7 @@ private:
     // Obszar gry
     QStackedWidget* m_gameStack;
     games::GameEngine* m_currentGame;
+    bool m_currentGameFromOutline{false};
     QDialog* m_gameWindow;
     QLabel* m_gameSignalStatus{nullptr};
     QTimer m_gameSignalTimer;
