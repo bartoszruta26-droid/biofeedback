@@ -153,6 +153,34 @@ int main(int argc, char** argv)
                    .value("repetitions").toArray().size() == 2);
     }
 
+    // A corrupt new patient's history must never expose or recover the
+    // previously loaded patient's in-progress session.
+    {
+        const QString corruptPath = temporary.filePath(QStringLiteral("other_patient.json"));
+        QFile corrupt(corruptPath);
+        assert(corrupt.open(QIODevice::WriteOnly));
+        assert(corrupt.write("{invalid json") == 13);
+        corrupt.close();
+
+        TrainingAnalyticsWidget analytics;
+        analytics.setHistoryFilePath(historyPath);
+        bool hasPreviousRows = false;
+        for (auto* table : analytics.findChildren<QTableWidget*>()) {
+            if (table->columnCount() == 10 && table->rowCount() > 0) hasPreviousRows = true;
+        }
+        assert(hasPreviousRows);
+        analytics.setHistoryFilePath(corruptPath);
+        for (auto* table : analytics.findChildren<QTableWidget*>())
+            if (table->columnCount() == 10) assert(table->rowCount() == 0);
+        QJsonObject recovered;
+        assert(!analytics.recoverPendingSession(recovered));
+        assert(recovered.isEmpty() && analytics.currentStats().isEmpty());
+        assert(!analytics.beginSession());
+        assert(!analytics.saveSessionCheckpoint());
+        assert(corrupt.open(QIODevice::ReadOnly));
+        assert(corrupt.readAll() == QByteArray("{invalid json"));
+    }
+
     // BF-096: rejected records remain inspectable, but never become plotted measurements.
     {
         TrainingAnalyticsWidget analytics;

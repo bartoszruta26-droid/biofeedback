@@ -130,6 +130,7 @@ QVector<ExerciseStats> TrainingAnalyticsWidget::currentStats() const {
 }
 
 bool TrainingAnalyticsWidget::recoverPendingSession(QJsonObject& recoveredEntry) {
+    if (!m_historyReadable) return false;
     for (int index = m_historyEntries.size() - 1; index >= 0; --index) {
         if (!m_historyEntries.at(index).isObject()) continue;
         const QJsonObject candidate = m_historyEntries.at(index).toObject();
@@ -196,6 +197,9 @@ bool TrainingAnalyticsWidget::beginSession() {
 }
 
 void TrainingAnalyticsWidget::loadHistory() {
+    // Never retain another patient's entries if reading the new file fails.
+    m_historyEntries = QJsonArray();
+    rebuildHistoryTable();
     const QString path = m_historyFilePath.isEmpty()
         ? QDir(biofeedback::runtime::appDataDirectory()).filePath(QStringLiteral("training_history.json"))
         : m_historyFilePath;
@@ -253,6 +257,7 @@ void TrainingAnalyticsWidget::rebuildHistoryTable() {
 }
 
 void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
+    if (!m_historyReadable) return;
     const QTableWidgetItem* item = m_historyTable->item(row, 0);
     if (!item) return;
     const int entryIndex = item->data(Qt::UserRole).toInt();
