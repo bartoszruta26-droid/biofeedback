@@ -130,7 +130,7 @@ QVector<ExerciseStats> TrainingAnalyticsWidget::currentStats() const {
 }
 
 bool TrainingAnalyticsWidget::recoverPendingSession(QJsonObject& recoveredEntry) {
-    if (!m_historyReadable) return false;
+    if (!m_historyReadable || (!m_activeSessionHistoryFilePath.isEmpty() && !m_sessionSaved)) return false;
     for (int index = m_historyEntries.size() - 1; index >= 0; --index) {
         if (!m_historyEntries.at(index).isObject()) continue;
         const QJsonObject candidate = m_historyEntries.at(index).toObject();
@@ -257,7 +257,8 @@ void TrainingAnalyticsWidget::rebuildHistoryTable() {
 }
 
 void TrainingAnalyticsWidget::onHistoryEntryActivated(int row, int /*column*/) {
-    if (!m_historyReadable) return;
+    // Viewing a historical result must not replace the live unsaved session.
+    if (!m_historyReadable || (!m_activeSessionHistoryFilePath.isEmpty() && !m_sessionSaved)) return;
     const QTableWidgetItem* item = m_historyTable->item(row, 0);
     if (!item) return;
     const int entryIndex = item->data(Qt::UserRole).toInt();
@@ -514,10 +515,12 @@ bool TrainingAnalyticsWidget::persistCurrentSession(bool showFeedback, bool fina
         m_activeSessionId.clear();
         m_executionState = QJsonObject();
     }
-    if (!m_pendingHistoryFilePath.isEmpty()) {
-        m_historyFilePath = m_pendingHistoryFilePath;
+    if (finalize && !m_pendingHistoryFilePath.isEmpty()) {
+        // Only a durable final save releases patient/session ownership.
+        // Reset all displayed measurements when applying the deferred switch.
+        const QString pending = m_pendingHistoryFilePath;
         m_pendingHistoryFilePath.clear();
-        loadHistory();
+        setHistoryFilePath(pending);
     } else {
         rebuildHistoryTable();
     }
