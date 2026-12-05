@@ -301,3 +301,14 @@ test("plain primary and keyboard-compatible brand clicks still open the dashboar
   assert.equal(view.dashboard.classList.contains("active"), true);
   assert.equal(view.active(), "breadcrumb");
 });
+
+test("opening the compact menu from its focused button enters navigation", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "nav-measurements");
+  view.key("Escape");
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
