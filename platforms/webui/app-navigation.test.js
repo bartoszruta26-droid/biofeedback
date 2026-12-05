@@ -34,18 +34,23 @@ function loadMenu() {
     elements.set(id, node);
     return node;
   }
+  element("breadcrumb").textContent = "Pulpit";
+  const dashboard = element("page-dashboard"), measurements = element("page-measurements");
+  dashboard.classList.add("active");
   const nav = element("nav-measurements");
   nav.dataset.page = "measurements";
   const document = {
     documentElement: element("document"),
-    querySelectorAll: selector => selector === "[data-page]" ? [nav] : [],
+    querySelectorAll: selector => selector === "[data-page]" ? [nav] : selector === ".page" ? [dashboard, measurements] : [],
     getElementById: element,
     addEventListener: (name, fn) => { keys[name] = fn; }
   };
-  const window = { location: { hash: "" }, addEventListener() {} };
+  const events = {};
+  const window = { location: { hash: "" }, addEventListener(name, fn) { events[name] = fn; } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
-  return { nav, menu: element("mobileMenu"), sidebar: element("sidebar"),
-    key: key => keys.keydown({ key }), active: () => focus, window };
+  return { nav, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
+    key: key => keys.keydown({ key }), active: () => focus, breadcrumb: element("breadcrumb"), window,
+    restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
 
 test("menu button exposes state while opening and closing", () => {
@@ -83,4 +88,20 @@ test("collapsed navigation identifies the controlled sidebar", () => {
   assert.match(button, /aria-controls="sidebar"/);
   assert.match(button, /aria-expanded="false"/);
   assert.match(html, /id="breadcrumb"[^>]*tabindex="-1"/);
+});
+
+test("Back to the initial URL restores the dashboard and active navigation", () => {
+  const view = loadMenu();
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  view.nav.click();
+  assert.equal(view.nav.getAttribute("aria-current"), "page");
+  assert.equal(view.measurements.classList.contains("active"), true);
+  view.restore("");
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.nav.getAttribute("aria-current"), undefined);
+  view.restore("#measurements");
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.equal(view.nav.getAttribute("aria-current"), "page");
 });
