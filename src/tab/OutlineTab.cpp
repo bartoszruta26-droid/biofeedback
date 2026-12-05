@@ -1,5 +1,5 @@
 #include "tab/OutlineTab.hpp"
-#include "games/GameEngine.hpp"
+#include "games/GameCatalog.hpp"
 #include "games/PongGame.hpp"
 #include "games/FlappyBirdGame.hpp"
 #include "games/MarioGame.hpp"
@@ -1425,31 +1425,8 @@ void OutlineTab::populateGameCombo()
     m_gameCombo->blockSignals(true);
     m_gameCombo->clear();
     m_gameCombo->addItem(tr("-- Wybierz grę --"), QString());
-    m_gameCombo->addItem(tr("Sin Game"), "sin_game");
-    m_gameCombo->addItem(tr("Tan Game"), "tan_game");
-    m_gameCombo->addItem(tr("Flappy Bird"), "flappy_bird");
-    m_gameCombo->addItem(tr("Pong"), "pong");
-    m_gameCombo->addItem(tr("Arkanoid"), "arkanoid");
-    m_gameCombo->addItem(tr("Mario"), "mario");
-    m_gameCombo->addItem(tr("Galaga"), "galaga");
-    m_gameCombo->addItem(tr("Archer"), "archer");
-    m_gameCombo->addItem(tr("Scorched Earth"), "scorched_earth");
-    m_gameCombo->addItem(tr("Car Race"), "car_race");
-    m_gameCombo->addItem(tr("Precision Crane"), "precision_crane");
-    m_gameCombo->addItem(tr("Reaction Force — Refleks siły"), "reaction_force");
-
-    // Nie pokazuj jako dostępnych gier, których implementacje nie są jeszcze
-    // dołączone do aplikacji. Identyfikatory pozostają rozpoznawalne przy
-    // odczycie starszych konspektów, ale użytkownik nie może ich wybrać.
-    const int unavailableIndexes[] = {7, 8, 9, 10};
-    if (auto* model = qobject_cast<QStandardItemModel*>(m_gameCombo->model())) {
-        for (const int index : unavailableIndexes) {
-            if (QStandardItem* item = model->item(index)) {
-                item->setEnabled(false);
-                item->setText(item->text() + tr(" (w przygotowaniu)"));
-            }
-        }
-    }
+    for (const auto& game : games::gameCatalog())
+        m_gameCombo->addItem(game.label, game.id);
     m_gameCombo->blockSignals(false);
 }
 
@@ -1548,13 +1525,14 @@ void OutlineTab::updateExerciseDisplay()
         m_exerciseImageLabel->setPixmap(QPixmap());
     }
     
-    // Ustaw grę w combo jeśli przypisana
-    if (!exercise.gameId.isEmpty()) {
-        int gameIndex = m_gameCombo->findData(exercise.gameId);
-        if (gameIndex >= 0) {
-            m_gameCombo->setCurrentIndex(gameIndex);
-        }
+    // Resolve legacy IDs without rewriting the outline merely by displaying it.
+    const QString canonical = games::canonicalGameId(exercise.gameId);
+    const int gameIndex = canonical.isEmpty() ? 0 : m_gameCombo->findData(canonical);
+    {
+        const QSignalBlocker blocker(m_gameCombo);
+        m_gameCombo->setCurrentIndex(qMax(0, gameIndex));
     }
+    m_configureGameButton->setEnabled(gameIndex > 0);
     
     emit exerciseChanged(m_currentExerciseIndex, exercise);
 }
@@ -1748,7 +1726,8 @@ void OutlineTab::previousExercise()
 
 void OutlineTab::setGameForCurrentExercise(const QString& gameId)
 {
-    int index = m_gameCombo->findData(gameId);
+    const QString canonical = games::canonicalGameId(gameId);
+    int index = gameId.trimmed().isEmpty() ? 0 : (canonical.isEmpty() ? -1 : m_gameCombo->findData(canonical));
     if (index >= 0) {
         m_gameCombo->setCurrentIndex(index);
     }

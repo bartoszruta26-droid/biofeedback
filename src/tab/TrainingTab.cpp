@@ -503,24 +503,8 @@ void TrainingTab::setupUI()
     
     configLayout->addWidget(new QLabel("Gra:", this));
     m_gameTypeCombo = new QComboBox(this);
-    m_gameTypeCombo->addItem("Pong", "pong");
-    m_gameTypeCombo->addItem("Arkanoid", "arkanoid");
-    m_gameTypeCombo->addItem("Flappy Bird", "flappy");
-    m_gameTypeCombo->addItem("Mario", "mario");
-    m_gameTypeCombo->addItem("Sinusoidalna", "sin");
-    m_gameTypeCombo->addItem("Tangensoidalna", "tan");
-    m_gameTypeCombo->addItem("Kotangensoidalna", "cotangent");
-    m_gameTypeCombo->addItem("Trapez", "trapezoid");
-    m_gameTypeCombo->addItem("Funkcje mieszane (sin/cos → tan/cot → trapez)", "mixed_functions");
-    m_gameTypeCombo->addItem("Galaga", "galaga");
-    m_gameTypeCombo->addItem("Archer", "archer");
-    m_gameTypeCombo->addItem("Scorched Earth", "scorched_earth");
-    m_gameTypeCombo->addItem("Car Race", "car_race");
-    m_gameTypeCombo->addItem("Precision Crane", "precision_crane");
-    m_gameTypeCombo->addItem("Rhythm Force — Rytm siły", "rhythm_force");
-    m_gameTypeCombo->addItem("Force Maze — Labirynt siły", "force_maze");
-    m_gameTypeCombo->addItem("Balance Tower — Wieża równowagi", "balance_tower");
-    m_gameTypeCombo->addItem("Reaction Force — Refleks siły", "reaction_force");
+    for (const auto& game : games::gameCatalog())
+        m_gameTypeCombo->addItem(game.label, game.id);
     m_gameTypeCombo->setMinimumHeight(35);
     m_gameTypeCombo->setFont(QFont("Arial", 7));
     configLayout->addWidget(m_gameTypeCombo);
@@ -1500,7 +1484,7 @@ void TrainingTab::onExerciseSelected(int index)
         m_repsSpin->setValue(ex.repsPerSeries);
         m_restTimeSpin->setValue(ex.restTime);
         
-        int gameIdx = m_gameTypeCombo->findData(ex.gameType);
+        int gameIdx = m_gameTypeCombo->findData(games::canonicalGameId(ex.gameType));
         if (gameIdx >= 0) {
             m_gameTypeCombo->setCurrentIndex(gameIdx);
         }
@@ -1849,7 +1833,7 @@ void TrainingTab::loadNextExercise()
     m_repetitionDetector.setTargetForce(exercise.targetForce);
     m_progressWidget->setTargetForce(exercise.targetForce);
     m_lblTargetForce->setText(QString("%1 N").arg(exercise.targetForce, 0, 'f', 1));
-    const int gameIndex = m_gameTypeCombo->findData(exercise.gameType);
+    const int gameIndex = m_gameTypeCombo->findData(games::canonicalGameId(exercise.gameType));
     if (gameIndex >= 0) m_gameTypeCombo->setCurrentIndex(gameIndex);
     configureGameForExercise();
     loadNextSeries();
