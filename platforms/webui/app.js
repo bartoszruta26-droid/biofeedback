@@ -49,6 +49,11 @@
   function restorePage(fromHistory = false) {
     const requested = window.location.hash.replace(/^#/, "");
     const name = isKnownPage(requested) ? requested : "dashboard";
+    const focused = document.activeElement;
+    const hidesFocusedPage = fromHistory && pages.some((page) =>
+      page.id !== "page-" + name && page.classList.contains("active") &&
+      focused && page.contains(focused)
+    );
     pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
     navItems.forEach((item) => {
       const active = item.dataset.page === name;
@@ -57,10 +62,9 @@
       else item.removeAttribute("aria-current");
     });
     breadcrumb.textContent = pageNames[name];
-    if (fromHistory && sidebar.classList.contains("open")) {
-      setMobileMenuOpen(false);
-      breadcrumb.focus();
-    }
+    const closesOverlay = fromHistory && sidebar.classList.contains("open");
+    if (closesOverlay) setMobileMenuOpen(false);
+    if (closesOverlay || hidesFocusedPage) breadcrumb.focus();
   }
   window.addEventListener("hashchange", () => restorePage(true));
   restorePage();
