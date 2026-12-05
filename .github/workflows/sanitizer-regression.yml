@@ -1,0 +1,55 @@
+name: sanitizer-regression
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, integration/all-work]
+    paths:
+      - '.github/workflows/sanitizer-regression.yml'
+      - 'CMakeLists.txt'
+      - 'include/**'
+      - 'src/**'
+      - 'tests/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sanitizer-regression.yml'
+      - 'CMakeLists.txt'
+      - 'include/**'
+      - 'src/**'
+      - 'tests/**'
+
+permissions:
+  contents: read
+
+jobs:
+  asan-ubsan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      # Qt platform plugins have process-lifetime allocations. This job
+      # checks address safety and UB, not leak freedom or data race freedom.
+      ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y cmake g++ libssl-dev qtbase5-dev libqt5charts5-dev libserialport-dev pkg-config nlohmann-json3-dev libncurses-dev
+      - name: Configure AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          cmake -S . -B build-sanitized -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build selected regression targets
+        run: |
+          cmake --build build-sanitized --parallel 2 --target \
+            game_engine_regression training_history_restart_regression \
+            measurement_engine_regression sample_journal_writer_regression
+      - name: Run instrumented regressions
+        run: |
+          ctest --test-dir build-sanitized --output-on-failure --timeout 120 \
+            -R '^(game_engine_regression|training_history_restart_regression|measurement_engine_regression|sample_journal_writer_regression)$' \
+            --no-tests=error
