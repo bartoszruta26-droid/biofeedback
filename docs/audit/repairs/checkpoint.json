@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "1ccfaa23efa7e1b3813b43bf811f66ccb7ad855e",
-  "checkpointRevision": 54,
+  "head": "cff629e809b145de909cbef400c3e809c335fecc",
+  "checkpointRevision": 55,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -1659,7 +1659,8 @@
         "Newer worker inputs and invalid counters preserved; exact combined CI and merge"
       ],
       "evidence": [
-        "PR #421 committed/read back; at last observation privacy and security CI passed; Linux and ARM64 pending."
+        "PR #421 committed/read back; at last observation privacy and security CI passed; Linux and ARM64 pending.",
+        "Combined candidate f07949fd4420ba3d8aa6751b9f48875be2547803: 5/5 CI success (47559841914, 47559841949, 47559841955, 47559841941, 47559841843); 4/4 ASan/UBSan tests. Concurrent main #428 integrated in ba174fa67dd55a20473656260c20bf0e4c773910; final exact-head verification and merge required."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:game-mixed-mailbox-order",
       "commitSha": "48a624f8d69d6e7c483f28451eac6107c9356df9",
@@ -1674,7 +1675,8 @@
         "Exact combined CI and merge"
       ],
       "evidence": [
-        "PR #422 e5e07be90a26c967c9129af3486e414ddbdd1dc9 failed 3 workflows because custom paint paths bypassed counters; shared measured rendering correction 6e8e4535cff097dcfa3f4d9fbd04059e4e743eae committed/read back; new CI pending."
+        "PR #422 e5e07be90a26c967c9129af3486e414ddbdd1dc9 failed 3 workflows because custom paint paths bypassed counters; shared measured rendering correction 6e8e4535cff097dcfa3f4d9fbd04059e4e743eae committed/read back; new CI pending.",
+        "Combined candidate f07949fd4420ba3d8aa6751b9f48875be2547803: 5/5 CI success (47559841914, 47559841949, 47559841955, 47559841941, 47559841843); 4/4 ASan/UBSan tests. Concurrent main #428 integrated in ba174fa67dd55a20473656260c20bf0e4c773910; final exact-head verification and merge required."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:all-game-raster-instrumentation",
       "commitSha": "6e8e4535cff097dcfa3f4d9fbd04059e4e743eae",
@@ -1689,7 +1691,8 @@
         "Exact combined CI and merge"
       ],
       "evidence": [
-        "PR #423 stacked on #420; commit read back; synthetic corrupt history regression."
+        "PR #423 stacked on #420; commit read back; synthetic corrupt history regression.",
+        "Combined candidate f07949fd4420ba3d8aa6751b9f48875be2547803: 5/5 CI success (47559841914, 47559841949, 47559841955, 47559841941, 47559841843); 4/4 ASan/UBSan tests. Concurrent main #428 integrated in ba174fa67dd55a20473656260c20bf0e4c773910; final exact-head verification and merge required."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:training-history-patient-isolation",
       "commitSha": "725c9bf030a777f30bb175a11e0cdb32388a0b54",
@@ -1704,7 +1707,8 @@
         "Historical selection cannot replace active session; two-file regression and exact combined CI"
       ],
       "evidence": [
-        "PR #423 commit read back; synthetic two-patient test."
+        "PR #423 commit read back; synthetic two-patient test.",
+        "Combined candidate f07949fd4420ba3d8aa6751b9f48875be2547803: 5/5 CI success (47559841914, 47559841949, 47559841955, 47559841941, 47559841843); 4/4 ASan/UBSan tests. Concurrent main #428 integrated in ba174fa67dd55a20473656260c20bf0e4c773910; final exact-head verification and merge required."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:training-history-session-ownership",
       "commitSha": "ca671851d74bf615ea067d7392a564b3a938631b",
@@ -1719,10 +1723,58 @@
         "Invalid pending checkpoint blocks recovery and overwrite; exact combined CI and merge"
       ],
       "evidence": [
-        "PR #423 code 7dd6dcd8972c564a51624e1aeede39e590e59f30 plus strengthened static guard 138088662bb098800137bce1d7b4f1f515e61f11 after initial security regression failure. New CI pending."
+        "PR #423 code 7dd6dcd8972c564a51624e1aeede39e590e59f30 plus strengthened static guard 138088662bb098800137bce1d7b4f1f515e61f11 after initial security regression failure. New CI pending.",
+        "Combined candidate f07949fd4420ba3d8aa6751b9f48875be2547803: 5/5 CI success (47559841914, 47559841949, 47559841955, 47559841941, 47559841843); 4/4 ASan/UBSan tests. Concurrent main #428 integrated in ba174fa67dd55a20473656260c20bf0e4c773910; final exact-head verification and merge required."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:training-history-numeric-recovery",
       "commitSha": "138088662bb098800137bce1d7b4f1f515e61f11",
+      "priority": 90
+    },
+    {
+      "id": "sanitizer-safety-regression",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Run four software regressions under ASan/UBSan; no claim of leak or data race coverage",
+        "Exact combined CI and merge"
+      ],
+      "evidence": [
+        "Combined candidate f07949fd4420ba3d8aa6751b9f48875be2547803: 5/5 CI success (47559841914, 47559841949, 47559841955, 47559841941, 47559841843); 4/4 ASan/UBSan tests. Concurrent main #428 integrated in ba174fa67dd55a20473656260c20bf0e4c773910; final exact-head verification and merge required."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:sanitizer-safety-regression",
+      "commitSha": "fc55fd6acf5d7e8f18b8299e4d6cabb45c084ada",
+      "priority": 90
+    },
+    {
+      "id": "validated-training-export",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Count validated records separately from attempted cursor",
+        "Correct time-to-peak export units and retain invalid record counts",
+        "Exact combined CI and merge"
+      ],
+      "evidence": [
+        "PR #427: compilation and 38/39 CTest succeeded; obsolete static repetition-count guard corrected on dependent PR #429."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:validated-training-export",
+      "commitSha": "e248759087d6b5b2a302c649e6f359b9762be065",
+      "priority": 90
+    },
+    {
+      "id": "initial-force-admission",
+      "state": "VERIFY",
+      "dependsOn": [],
+      "acceptance": [
+        "Pause active training on invalid or expired initial force even without game",
+        "Explicit resume only; reject samples older than admission",
+        "Exact combined CI and merge"
+      ],
+      "evidence": [
+        "PR #429: synthetic timeout and force regression; initial failure in old static guard, fixed f7ab213a70d76410a2b1a3ba6de18c13be447fc4; fresh CI required. 250 ms software policy, not clinically validated."
+      ],
+      "operationKey": "bartoszruta26-droid/biofeedback:initial-force-admission",
+      "commitSha": "f7ab213a70d76410a2b1a3ba6de18c13be447fc4",
       "priority": 90
     }
   ],
