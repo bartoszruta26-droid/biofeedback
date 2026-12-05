@@ -30,7 +30,8 @@ function loadMenu() {
       addEventListener: (name, fn) => { listeners[name] = fn; },
       click: () => listeners.click({ preventDefault() {} }),
       focus: () => { focus = id; },
-      contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements"),
+      contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements") ||
+        (id === "page-dashboard" && other?.id === "module"),
     };
     elements.set(id, node);
     return node;
@@ -252,4 +253,23 @@ test("dashboard module transfers focus away from the hidden source page", () => 
 test("dashboard brand exposes an explicit route with a functional link fallback", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   assert.match(html, /<a class="brand" href="#dashboard" data-open="dashboard"/);
+});
+
+test("browser history moves focus out of a page it hides when the menu is closed", () => {
+  const view = loadMenu();
+  view.module.focus();
+  view.restore("#measurements");
+  assert.equal(view.measurements.classList.contains("active"), true);
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("restoring the same page or navigating from persistent sidebar preserves focus", () => {
+  const view = loadMenu();
+  view.module.focus();
+  view.restore("#dashboard");
+  assert.equal(view.active(), "module");
+  view.viewport(false);
+  view.nav.focus();
+  view.restore("#measurements");
+  assert.equal(view.active(), "nav-measurements");
 });
