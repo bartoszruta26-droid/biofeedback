@@ -423,3 +423,10 @@ test("sidebar navigation names exclude decorative glyphs", () => {
     assert.equal(contents.replace(/^<span[^>]*>[^<]+<\/span>/, ""), labels[index]);
   }
 });
+
+test("sidebar and mobile toggle retain an explicit keyboard focus indicator", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.sidebar \.brand:focus-visible,\s*\.sidebar \.nav-item:focus-visible,\s*\.mobile-menu:focus-visible\s*\{([^}]+)\}/);
+  assert.match(rule?.[1] ?? "", /outline:\s*2px solid currentColor\s*;/);
+  assert.match(rule?.[1] ?? "", /outline-offset:\s*2px\s*;/);
+});
