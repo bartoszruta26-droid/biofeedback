@@ -691,3 +691,11 @@ test("the API diagnostic row exposes its label and changing status together", ()
   assert.match(apiRow[2], /<span class="status-dot muted-dot" aria-hidden="true"><\/span>/);
   assert.equal((diagnostics.match(/\brole="status"/g) || []).length, 1);
 });
+
+test("the sidebar can scroll when its navigation exceeds the viewport height", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const sidebar = css.match(/\.sidebar\{([^}]+)\}/)?.[1];
+  assert.ok(sidebar);
+  assert.match(sidebar, /height:\s*100vh\s*;\s*height:\s*100dvh\s*;/);
+  assert.match(sidebar, /(?:^|;)\s*overflow-y:\s*auto(?:;|$)/);
+});
