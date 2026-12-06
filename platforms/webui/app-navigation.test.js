@@ -753,3 +753,14 @@ test("dashboard chart placeholder hides empty axis and glyph but keeps its expla
   assert.match(chart, /<strong>Oczekiwanie na próbki<\/strong>/);
   assert.match(chart, /<small>Nie wyświetlamy danych symulowanych jako rzeczywistych\.<\/small>/);
 });
+
+
+test("dashboard shortcuts form a distinct navigation landmark with a visible name", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const nav = html.match(/<nav class="panel activity-panel" aria-labelledby="quickModulesTitle">([\s\S]*?)<\/nav>/);
+  assert.ok(nav, "quick module navigation needs a distinct label");
+  assert.match(nav[1], /<h2 id="quickModulesTitle">Moduły systemu<\/h2>/);
+  assert.equal((html.match(/id="quickModulesTitle"/g) || []).length, 1);
+  assert.deepEqual([...nav[1].matchAll(/\bdata-open="([^"]+)"/g)].map(([, id]) => id),
+                   ["measurements", "patients", "training", "devices"]);
+});
