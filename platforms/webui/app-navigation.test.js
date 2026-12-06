@@ -786,3 +786,11 @@ test("dashboard sample card names absence rather than showing a force unit witho
   assert.match(sample[1], /<small>Oczekiwanie na dane z urządzenia<\/small>/);
   assert.doesNotMatch(sample[1], /class="metric-value">[^<]*\bN</);
 });
+
+test("keyboard focus on dashboard shortcuts has an explicit theme-aware outline", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.activity-panel\s+\.module-link:focus-visible\s*\{([^}]+)\}/);
+  assert.ok(rule, "dashboard shortcut needs an explicit visible focus rule");
+  assert.match(rule[1], /outline:\s*2px solid currentColor;/);
+  assert.match(rule[1], /outline-offset:\s*2px;/);
+});
