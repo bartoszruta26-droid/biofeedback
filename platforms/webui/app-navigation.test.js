@@ -9,6 +9,7 @@ const vm = require("node:vm");
 function loadMenu(savedTheme, initialHash = "") {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0;
+  const focusCalls = [];
   function element(id) {
     if (elements.has(id)) return elements.get(id);
     const listeners = {}, classes = new Set(), attrs = new Map();
@@ -34,7 +35,7 @@ function loadMenu(savedTheme, initialHash = "") {
         listeners.click(event);
         return event;
       },
-      focus: () => { focus = id; },
+      focus: () => { focus = id; focusCalls.push(id); },
       querySelector: selector => selector === "h1" ? element(id + "-title") : null,
       contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements") ||
         (id === "page-dashboard" && other?.id === "module"),
@@ -72,7 +73,7 @@ function loadMenu(savedTheme, initialHash = "") {
     },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
-  return { theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
+  return { focusCalls, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
@@ -793,4 +794,15 @@ test("keyboard focus on dashboard shortcuts has an explicit theme-aware outline"
   assert.ok(rule, "dashboard shortcut needs an explicit visible focus rule");
   assert.match(rule[1], /outline:\s*2px solid currentColor;/);
   assert.match(rule[1], /outline-offset:\s*2px;/);
+});
+
+test("activating a focused dashboard shortcut moves focus to the destination only once", () => {
+  const ui = loadMenu();
+  ui.module.focus();
+  const before = ui.focusCalls.length;
+  const event = ui.module.click();
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(ui.window.location.hash, "measurements");
+  assert.equal(ui.measurements.classList.contains("active"), true);
+  assert.deepEqual(ui.focusCalls.slice(before), ["breadcrumb"]);
 });

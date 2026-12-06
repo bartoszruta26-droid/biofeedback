@@ -26,7 +26,7 @@
     document.title = title + " | Biofeedback";
   }
 
-  function openPage(name) {
+  function openPage(name, { focusDestination = false } = {}) {
     if (!isKnownPage(name)) return;
     const focused = document.activeElement;
     const hidesFocusedPage = pages.some((page) =>
@@ -44,7 +44,7 @@
     const menuWasOpen = sidebar.classList.contains("open");
     setMobileMenuOpen(false);
     window.location.hash = name;
-    if (menuWasOpen || hidesFocusedPage) breadcrumb.focus();
+    if (focusDestination || menuWasOpen || hidesFocusedPage) breadcrumb.focus();
   }
 
   navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
@@ -55,8 +55,7 @@
           event.metaKey || event.shiftKey || event.altKey)) return;
       if (!isKnownPage(item.dataset.open)) return;
       event.preventDefault();
-      openPage(item.dataset.open);
-      breadcrumb.focus();
+      openPage(item.dataset.open, { focusDestination: true });
     });
   });
 
