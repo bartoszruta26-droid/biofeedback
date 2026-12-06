@@ -715,3 +715,18 @@ test("missing WebUI client leaves both dashboard and diagnostics with a settled 
   assert.equal(view.apiSummary.textContent, "API niedostępne");
   assert.equal(view.apiSummaryDetail.textContent, "Nie można załadować klienta API.");
 });
+
+test("device empty state and diagnostic dots are decorative and keep their text", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const devices = html.split('<section class="page" id="page-devices"', 2)[1]
+    .split("</section>", 1)[0];
+  const diagnostics = html.split('<section class="page" id="page-diagnostics"', 2)[1]
+    .split("</section>", 1)[0];
+  assert.match(devices, /<span aria-hidden="true">⌘<\/span><h2>Brak podłączonego urządzenia<\/h2>/);
+  const dots = [...diagnostics.matchAll(/<span class="status-dot[^"]*"[^>]*>/g)];
+  assert.equal(dots.length, 4);
+  assert.ok(dots.every(([tag]) => tag.includes('aria-hidden="true"')));
+  for (const label of ["Warstwa prezentacji", "API aplikacyjne", "Strumień pomiarowy", "Urządzenie"]) {
+    assert.ok(diagnostics.includes("<b>" + label + "</b>"));
+  }
+});
