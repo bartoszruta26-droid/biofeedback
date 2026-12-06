@@ -165,8 +165,10 @@
   document.addEventListener("keydown", (event) => {
     if (!event.defaultPrevented && event.key === "Escape" && sidebar.classList.contains("open")) {
       event.preventDefault();
+      const focused = document.activeElement;
+      const restoreToggleFocus = !focused || focused === document.body || sidebar.contains(focused);
       setMobileMenuOpen(false);
-      mobileMenu.focus();
+      if (restoreToggleFocus) mobileMenu.focus();
     }
   });
 
