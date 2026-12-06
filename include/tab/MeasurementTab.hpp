@@ -511,6 +511,9 @@ private:
     sensor::SerialCommunication::CallbackToken m_dataCallbackToken = 0;
     sensor::SensorData m_lastSensorData;
     std::uint64_t m_lastSensorArrivalNs{0};
+    // GUI-owned host monotonic admission boundary for patient changes.
+    std::uint64_t m_patientSensorAdmissionNs{0};
+    std::uint64_t m_lastManualCaptureArrivalNs{0};
     // GUI-owned epoch for callbacks queued by a replaced serial binding.
     std::uint64_t m_serialBindingGeneration{0};
     std::mutex m_measurementQueueMutex;

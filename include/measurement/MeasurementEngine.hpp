@@ -62,6 +62,14 @@ struct MeasurementEngineConfig {
     std::size_t publicationCapacity{1024};
 };
 
+// Lifetime counters of failed admission, separate from committed samples
+// whose measurement quality is invalid. No clinical data or identities.
+struct IngressRejectionCounts {
+    std::uint64_t publicationFull{0};
+    std::uint64_t sequenceExhausted{0};
+    std::uint64_t commitRejected{0};
+};
+
 class MeasurementEngine final {
 public:
     using SampleCallback = std::function<void(const MeasurementSample&)>;
@@ -94,6 +102,14 @@ public:
         return m_subscriberFailureCount.load(std::memory_order_relaxed);
     }
 
+    // Each counter is monotonic and saturating. Concurrent reads are an
+    // observational snapshot, not an atomic transaction across all counters.
+    IngressRejectionCounts ingressRejectionCounts() const noexcept {
+        return {m_publicationFullCount.load(std::memory_order_relaxed),
+                m_sequenceExhaustedCount.load(std::memory_order_relaxed),
+                m_commitRejectedCount.load(std::memory_order_relaxed)};
+    }
+
     static bool normalizeUnit(const std::string& inputUnit,
                               std::string& canonicalUnit,
                               double& multiplier);
@@ -120,6 +136,10 @@ private:
     std::deque<Publication> m_publications;
     bool m_dispatching{false};
     std::atomic<std::uint64_t> m_subscriberFailureCount{0};
+    // Only the serialized ingest owner mutates these counters.
+    std::atomic<std::uint64_t> m_publicationFullCount{0};
+    std::atomic<std::uint64_t> m_sequenceExhaustedCount{0};
+    std::atomic<std::uint64_t> m_commitRejectedCount{0};
     void drainPublications();
     void publish(const Publication& publication);
     std::map<CallbackToken, std::shared_ptr<CallbackEntry>> m_callbacks;

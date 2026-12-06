@@ -1007,6 +1007,7 @@ void TrainingTab::resumeTraining()
     if (m_currentGame && m_currentGame->isPaused()) {
         m_currentGame->resume();
     }
+    if (!m_stateMachine.resting()) armInitialForceDeadline();
     
     m_btnPauseResume->setText("Pauza");
     
@@ -1218,8 +1219,11 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         const ExerciseStats& stats = m_exerciseStats.at(index);
         const TrainingExercise& exercise = m_exercisePlan.at(index);
         QJsonArray repetitions;
+        std::vector<biofeedback::training::RepetitionRecord> recorded;
+        recorded.reserve(static_cast<std::size_t>(stats.repetitions.size()));
         for (const TrainingRepetitionRecord& repetition : stats.repetitions) {
             const auto& measured = repetition.measurement;
+            recorded.push_back(measured);
             repetitions.append(QJsonObject{
                 {QStringLiteral("series_index"), repetition.seriesIndex},
                 {QStringLiteral("repetition_index"), repetition.repetitionIndex},
@@ -1229,9 +1233,13 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
                 {QStringLiteral("time_to_peak_ms"), static_cast<qint64>(measured.timeToPeakMs)},
                 {QStringLiteral("peak_force_n"), measured.peakForceN},
                 {QStringLiteral("mean_force_n"), measured.meanForceN},
-                {QStringLiteral("sample_count"), static_cast<qint64>(measured.sampleCount)}
+                {QStringLiteral("sample_count"), static_cast<double>(measured.sampleCount)},
+                {QStringLiteral("record_valid"), biofeedback::training::isValidRepetitionRecord(measured)}
             });
         }
+        // Derive exported measurements from raw records, not stale cached
+        // exercise totals restored from older history files.
+        const auto validated = biofeedback::training::summarizeSeries(recorded, exercise.targetForce);
 
         QJsonArray series;
         for (const biofeedback::training::SeriesSummary& summary : stats.series) {
@@ -1252,11 +1260,17 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
             {QStringLiteral("exercise_index"), index},
             {QStringLiteral("exercise_name"), stats.exerciseName},
             {QStringLiteral("completed_series"), stats.completedSeries},
-            {QStringLiteral("completed_repetitions"), stats.completedReps},
-            {QStringLiteral("average_peak_force_n"), stats.avgPeakForce},
-            {QStringLiteral("maximum_peak_force_n"), stats.maxPeakForce},
-            {QStringLiteral("average_reaction_time_ms"), stats.avgReactionTime},
-            {QStringLiteral("consistency_score_percent"), stats.consistencyScore},
+            {QStringLiteral("completed_repetitions"), static_cast<double>(validated.repetitionCount)},
+            {QStringLiteral("recorded_repetitions"), stats.repetitions.size()},
+            {QStringLiteral("excluded_repetitions"), static_cast<double>(validated.excludedRepetitionCount)},
+            {QStringLiteral("average_peak_force_n"), validated.averagePeakForceN},
+            {QStringLiteral("maximum_peak_force_n"), validated.maximumPeakForceN},
+            // Legacy key retained, with the unit corrected to milliseconds.
+            // The canonical name states the measured quantity explicitly.
+            {QStringLiteral("average_reaction_time_ms"), validated.averageTimeToPeakMs},
+            {QStringLiteral("average_time_to_peak_ms"), validated.averageTimeToPeakMs},
+            {QStringLiteral("consistency_score_percent"), validated.repetitionCount > 0
+                ? qMax(0.0, 100.0 - validated.peakForceCoefficientOfVariationPercent) : 0.0},
             {QStringLiteral("completed"), stats.isCompleted},
             {QStringLiteral("game_id"), exercise.gameType},
             {QStringLiteral("game_score"), stats.gameScore},
@@ -1614,6 +1628,7 @@ void TrainingTab::invalidateLiveForce()
 {
     if (m_forceExpiryTimer) m_forceExpiryTimer->stop();
     if (m_liveUiTimer) m_liveUiTimer->stop();
+    m_forceWaitStartedNs = 0;
     if (m_lastForceSampleNs == 0 && m_pendingUiSamples == 0) return;
     m_lastForceSampleNs = 0;
     m_pendingUiSamples = 0;
@@ -1626,13 +1641,21 @@ void TrainingTab::invalidateLiveForce()
     m_forceBar->setFormat(QStringLiteral("—"));
 }
 
+void TrainingTab::armInitialForceDeadline()
+{
+    invalidateLiveForce();
+    if (!m_stateMachine.running() || m_stateMachine.paused() || m_stateMachine.resting())
+        return;
+    m_forceWaitStartedNs = monotonicNowNs();
+    expireLiveForceIfStale();
+}
+
 void TrainingTab::pauseGameOnSignalLoss()
 {
-    // Do not turn missing data into a zero-force command. Stop the active
-    // sensor-driven simulation and require the existing explicit resume gate.
+    // The active training session, with or without a game, requires a valid
+    // signal. Never turn missing data into a zero-force command.
     if (!m_stateMachine.running() || m_stateMachine.paused() ||
-        m_stateMachine.resting() || !m_currentGame ||
-        !m_currentGame->isRunning() || m_currentGame->isPaused()) return;
+        m_stateMachine.resting()) return;
     m_repetitionDetector.reset();
     addDebugMessage(tr("Trening wstrzymany: utrata aktualnego, prawidłowego sygnału siły."), "WARNING");
     pauseTraining();
@@ -1640,15 +1663,17 @@ void TrainingTab::pauseGameOnSignalLoss()
 
 void TrainingTab::expireLiveForceIfStale()
 {
-    if (m_lastForceSampleNs == 0) return;
+    const auto referenceNs = m_lastForceSampleNs != 0
+        ? m_lastForceSampleNs : m_forceWaitStartedNs;
+    if (referenceNs == 0) return;
     const auto nowNs = monotonicNowNs();
     if (!m_stateMachine.running() || m_stateMachine.paused() || m_stateMachine.resting() ||
-        !m_sensorCalibrationReady || !freshLiveForce(m_lastForceSampleNs, nowNs)) {
+        !m_sensorCalibrationReady || !freshLiveForce(referenceNs, nowNs)) {
         invalidateLiveForce();
         pauseGameOnSignalLoss();
         return;
     }
-    const auto remaining = MaximumLiveForceAgeNs - (nowNs - m_lastForceSampleNs);
+    const auto remaining = MaximumLiveForceAgeNs - (nowNs - referenceNs);
     m_forceExpiryTimer->start(static_cast<int>((remaining + 999999ULL) / 1000000ULL));
 }
 
@@ -1725,6 +1750,13 @@ void TrainingTab::onMeasurementSample(
         }
     }
 
+    // A queued sample from a previous admission interval cannot start or
+    // refresh the current interval. Ingest timestamps are host-monotonic.
+    const auto lowerBound = m_lastForceSampleNs != 0
+        ? m_lastForceSampleNs : m_forceWaitStartedNs;
+    if (lowerBound != 0 && sample.ingestMonotonicNs != 0 &&
+        sample.ingestMonotonicNs < lowerBound) return;
+
     // Training consumes only the calibrated SI force stream published by
     // MeasurementTab. Raw ADC counts are never treated as force values.
     if (m_stateMachine.paused() || m_stateMachine.resting() || !m_sensorCalibrationReady ||
@@ -1750,6 +1782,7 @@ void TrainingTab::onMeasurementSample(
     m_currentForce = force;
     m_currentSignedForceN = sample.value;
     m_lastForceSampleNs = sample.ingestMonotonicNs;
+    m_forceWaitStartedNs = 0;
     if (m_pendingUiSamples < std::numeric_limits<quint64>::max())
         ++m_pendingUiSamples;
     expireLiveForceIfStale();
@@ -1885,6 +1918,7 @@ void TrainingTab::loadNextSeries()
         m_currentGame->start();
         showGameWindow();
     }
+    armInitialForceDeadline();
     updateProgressWidgets();
     saveExecutionCheckpoint();
 }
@@ -1902,7 +1936,8 @@ void TrainingTab::onRepetitionDetected(
     if (m_currentExerciseIndex < 0 || m_currentExerciseIndex >= m_exerciseStats.size())
         return;
 
-    m_peakForceInRep = repetition.peakForceN;
+    const bool recordValid = biofeedback::training::isValidRepetitionRecord(repetition);
+    m_peakForceInRep = recordValid ? repetition.peakForceN : 0.0;
     m_currentSeriesRepetitions.push_back(repetition);
 
     ExerciseStats& stats = m_exerciseStats[m_currentExerciseIndex];
@@ -1911,29 +1946,25 @@ void TrainingTab::onRepetitionDetected(
     record.repetitionIndex = m_currentRepIndex + 1;
     record.measurement = repetition;
     stats.repetitions.append(record);
-    stats.completedReps = stats.repetitions.size();
-    stats.maxPeakForce = qMax(stats.maxPeakForce, repetition.peakForceN);
-    stats.avgPeakForce = 0.0;
-    for (const auto& item : stats.repetitions)
-        stats.avgPeakForce += item.measurement.peakForceN;
-    stats.avgPeakForce /= static_cast<double>(stats.repetitions.size());
-    stats.avgReactionTime = 0.0;
-    for (const auto& item : stats.repetitions)
-        stats.avgReactionTime += item.measurement.timeToPeakMs / 1000.0;
-    stats.avgReactionTime /= static_cast<double>(stats.repetitions.size());
+    // Use the same validated subset during a live session and after exercise
+    // completion. The execution cursor below still tracks attempted repetitions.
+    calculateExerciseStats();
     refreshAnalytics();
 
     const auto seriesSummary = biofeedback::training::summarizeSeries(
         m_currentSeriesRepetitions, m_exercisePlan[m_currentExerciseIndex].targetForce);
-    m_statsSummaryLabel->setText(
-        QString("Powtórzenia: %1 | Serie ukończone: %2/%3\n"
-                "Ostatnie: szczyt %4 N, średnia %5 N, czas %6 ms, czas do szczytu %7 ms\n"
-                "Seria: średni szczyt %8 N, maksymalny %9 N")
-            .arg(stats.completedReps).arg(stats.completedSeries)
-            .arg(m_exercisePlan[m_currentExerciseIndex].seriesCount)
+    const QString lastResult = recordValid
+        ? tr("Ostatnie: szczyt %1 N, średnia %2 N, czas %3 ms, czas do szczytu %4 ms")
             .arg(repetition.peakForceN, 0, 'f', 2)
             .arg(repetition.meanForceN, 0, 'f', 2)
             .arg(repetition.durationMs).arg(repetition.timeToPeakMs)
+        : tr("Ostatni rekord niespójny — wykluczony z analizy.");
+    m_statsSummaryLabel->setText(
+        tr("Prawidłowe powtórzenia: %1/%2 | Serie ukończone: %3/%4\n"
+           "%5\nSeria: średni szczyt %6 N, maksymalny %7 N")
+            .arg(stats.completedReps).arg(stats.repetitions.size()).arg(stats.completedSeries)
+            .arg(m_exercisePlan[m_currentExerciseIndex].seriesCount)
+            .arg(lastResult)
             .arg(seriesSummary.averagePeakForceN, 0, 'f', 2)
             .arg(seriesSummary.maximumPeakForceN, 0, 'f', 2));
     emit repetitionCompleted(m_currentExerciseIndex, m_currentSeriesIndex, m_currentRepIndex);
@@ -1959,18 +1990,8 @@ void TrainingTab::finishCurrentSeries()
         m_currentSeriesRepetitions, exercise.targetForce);
     ExerciseStats& stats = m_exerciseStats[m_currentExerciseIndex];
     stats.series.append(summary);
-    stats.completedSeries = stats.series.size();
+    calculateExerciseStats();
     refreshAnalytics();
-    const double cv = biofeedback::training::summarizeSeries(
-        stats.repetitions.isEmpty()
-            ? std::vector<biofeedback::training::RepetitionRecord>{}
-            : [&stats]() {
-                std::vector<biofeedback::training::RepetitionRecord> all;
-                all.reserve(static_cast<std::size_t>(stats.repetitions.size()));
-                for (const auto& item : stats.repetitions) all.push_back(item.measurement);
-                return all;
-              }(), exercise.targetForce).peakForceCoefficientOfVariationPercent;
-    stats.consistencyScore = qMax(0.0, 100.0 - cv);
     m_statsSummaryLabel->setText(
         QString("Powtórzenia: %1 | Serie ukończone: %2/%3\n"
                 "Ostatnia seria: średni szczyt %4 N, maksymalny %5 N\n"
@@ -2078,8 +2099,8 @@ void TrainingTab::calculateExerciseStats()
     stats.maxPeakForce = summary.maximumPeakForceN;
     stats.avgPeakForce = summary.averagePeakForceN;
     stats.avgReactionTime = summary.averageTimeToPeakMs / 1000.0;
-    stats.consistencyScore = qMax(0.0, 100.0 -
-        summary.peakForceCoefficientOfVariationPercent);
+    stats.consistencyScore = summary.repetitionCount > 0
+        ? qMax(0.0, 100.0 - summary.peakForceCoefficientOfVariationPercent) : 0.0;
     stats.completedSeries = stats.series.size();
     if (m_currentExerciseIndex < m_exercisePlan.size())
         stats.isCompleted = stats.completedSeries >= m_exercisePlan[m_currentExerciseIndex].seriesCount;

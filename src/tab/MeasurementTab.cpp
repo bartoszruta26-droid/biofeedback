@@ -1323,6 +1323,20 @@ void MeasurementTab::setPatientId(const QString& id)
     if (hasActivePatientData)
         resetSession();
 
+    // A cached frame or queued GUI callback from the previous patient is
+    // not eligible for preview, calibrated publication or manual capture.
+    m_patientSensorAdmissionNs = monotonicNowNs();
+    m_lastSensorData = sensor::SensorData();
+    m_lastSensorArrivalNs = 0;
+    m_lastManualCaptureArrivalNs = 0;
+    m_hasPreviewTimestampOrigin = false;
+    if (m_forcePlot) m_forcePlot->clearData();
+    if (m_lblCurrentForce) m_lblCurrentForce->setText(tr("Aktualna siła: —"));
+    if (m_forceBar) {
+        m_forceBar->setValue(0);
+        m_forceBar->setFormat(QStringLiteral("—"));
+    }
+
     if (m_patientMassInput) {
         const QSignalBlocker blocker(m_patientMassInput);
         m_patientMassInput->setValue(0.0);
@@ -2363,6 +2377,12 @@ void MeasurementTab::onReadSingleSample()
         return;
     }
 
+    if (m_lastSensorArrivalNs <= m_lastManualCaptureArrivalNs) {
+        m_lblStatus->setText(tr("Status: OCZEKIWANIE NA NOWĄ PRÓBKĘ"));
+        m_lblStatus->setStyleSheet("color: orange; font-weight: bold;");
+        return;
+    }
+
     double value = static_cast<double>(m_lastSensorData.value) * m_rawDisplayPolarity;
     double calibratedMassKg = 0.0;
     bool hasCalibratedMass = false;
@@ -2380,6 +2400,7 @@ void MeasurementTab::onReadSingleSample()
     ensureCurrentSeriesInitialized();
     readSingleSample(value, m_lastSensorData.timestamp, m_lastSensorData.value, true,
                      calibratedMassKg, hasCalibratedMass);
+    m_lastManualCaptureArrivalNs = m_lastSensorArrivalNs;
     m_lblStatus->setText(tr("Status: PRÓBKA ZAPISANA"));
     m_lblStatus->setStyleSheet("color: green; font-weight: bold;");
 }
@@ -3163,6 +3184,7 @@ void MeasurementTab::setSerialConnection(std::shared_ptr<sensor::SerialCommunica
     m_measurementAdapter.reset();
     m_lastSensorData = sensor::SensorData();
     m_lastSensorArrivalNs = 0;
+    m_lastManualCaptureArrivalNs = 0;
     m_hasPreviewTimestampOrigin = false;
     m_serialPort = serial;
     if (m_serialPort && m_measurementEngine) {
@@ -3188,6 +3210,8 @@ bool MeasurementTab::isArduinoConnected() const
 
 void MeasurementTab::onSensorDataReceived(const sensor::SensorData& data, std::uint64_t arrivalNs)
 {
+    if (arrivalNs == 0 || arrivalNs < m_patientSensorAdmissionNs ||
+        (m_lastSensorArrivalNs != 0 && arrivalNs <= m_lastSensorArrivalNs)) return;
     const bool fresh = freshSerialFrame(arrivalNs, monotonicNowNs());
     // Publish a second, calibrated SI stream for training and games. The
     // ordinary measurement engine deliberately retains raw ADC counts for

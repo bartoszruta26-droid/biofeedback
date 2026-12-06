@@ -221,10 +221,34 @@ int main(int argc, char** argv) {
             {"id", "api-session-2"}, {"patient_id", patientId},
             {"device_id", "sensor-api-1"}, {"protocol_id", "strength"}
         }).toJson(QJsonDocument::Compact))) == 409);
+    // A failed persistence gate is observable to administrators, without
+    // inserting a fabricated sample or exposing clinical content in counters.
+    measurementService->setCommitHook([](const biofeedback::measurement::MeasurementSample&) {
+        return false;
+    });
+    biofeedback::measurement::MeasurementInput rejectedInput;
+    rejectedInput.hasTimestamp = true;
+    rejectedInput.sensorValid = true;
+    rejectedInput.source = "synthetic-api";
+    rejectedInput.unit = "N";
+    rejectedInput.value = 12.0;
+    biofeedback::measurement::MeasurementSample rejectedOutput;
+    assert(!acquisitionService->ingest("sensor-api-1", rejectedInput, rejectedOutput));
+    measurementService->setCommitHook({});
     const QByteArray sampleHistory = resourceRequest("GET", "/api/v1/acquisition/samples");
     assert(statusCode(sampleHistory) == 200);
     assert(QJsonDocument::fromJson(responseBody(sampleHistory)).object()
                .value("count").toInt() == 0);
+    const auto rejectionDiagnostics = QJsonDocument::fromJson(responseBody(sampleHistory))
+        .object().value("ingress_rejections").toObject();
+    assert(rejectionDiagnostics.value("scope").toString() == "engine_lifetime");
+    assert(rejectionDiagnostics.value("commit_rejected").toString() == "1");
+    assert(rejectionDiagnostics.value("publication_full").toString() == "0");
+    assert(rejectionDiagnostics.value("sequence_exhausted").toString() == "0");
+    const QByteArray anonymousSamples = transact(port,
+        "GET /api/v1/acquisition/samples HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    assert(statusCode(anonymousSamples) == 401);
+    assert(!responseBody(anonymousSamples).contains("ingress_rejections"));
     assert(statusCode(resourceRequest("DELETE", "/api/v1/acquisition/session",
         QJsonDocument(QJsonObject{{"id", "api-session-1"}}).toJson(QJsonDocument::Compact))) == 200);
     const QByteArray inactiveAcquisition = resourceRequest("GET", "/api/v1/acquisition/session");

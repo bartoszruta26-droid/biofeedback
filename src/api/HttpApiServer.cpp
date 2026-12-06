@@ -558,7 +558,9 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
 
                 QJsonArray samples;
                 quint64 nextSequence = afterSequence;
-                const auto history = m_acquisition->measurementService()->history();
+                const auto measurements = m_acquisition->measurementService();
+                const auto history = measurements->history();
+                const auto rejected = measurements->ingressRejectionCounts();
                 for (const auto& sample : history) {
                     const quint64 sequence = static_cast<quint64>(sample.sequence);
                     if (sequence <= afterSequence) continue;
@@ -581,7 +583,15 @@ void HttpApiServer::handleConnection(QTcpSocket* socket) {
                     {"count", samples.size()},
                     {"after_sequence", static_cast<qint64>(afterSequence)},
                     {"next_sequence", static_cast<qint64>(nextSequence)},
-                    {"retention", QStringLiteral("bounded_in_memory")}
+                    {"retention", QStringLiteral("bounded_in_memory")},
+                    // Decimal strings retain exact uint64 lifetime counters.
+                    // These are engine admission failures, not session totals.
+                    {"ingress_rejections", QJsonObject{
+                        {"scope", QStringLiteral("engine_lifetime")},
+                        {"publication_full", QString::number(static_cast<qulonglong>(rejected.publicationFull))},
+                        {"sequence_exhausted", QString::number(static_cast<qulonglong>(rejected.sequenceExhausted))},
+                        {"commit_rejected", QString::number(static_cast<qulonglong>(rejected.commitRejected))}
+                    }}
                 };
                 if (sessionActive) {
                     response.insert(QStringLiteral("session_id"), QString::fromStdString(active.id));

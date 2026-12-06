@@ -53,8 +53,10 @@ bool AcquisitionService::ingest(const std::string& deviceId,
                                 measurement::MeasurementSample& output) {
     {
         std::lock_guard<std::mutex> lock(m_mutex);
-        if (!m_session.active || m_stopping || deviceId.empty() || deviceId != m_session.deviceId)
+        if (!m_session.active || m_stopping || deviceId.empty() || deviceId != m_session.deviceId) {
+            output = measurement::MeasurementSample{};
             return false;
+        }
         ++m_inFlightIngests;
     }
 

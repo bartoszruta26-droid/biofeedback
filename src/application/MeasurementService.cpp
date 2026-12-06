@@ -27,7 +27,10 @@ bool MeasurementService::isRunning() const noexcept {
 
 bool MeasurementService::ingest(const measurement::MeasurementInput& input,
                                 measurement::MeasurementSample& output) {
-    if (!isRunning()) return false;
+    if (!isRunning()) {
+        output = measurement::MeasurementSample{};
+        return false;
+    }
     return m_engine->ingest(input, output);
 }
 
@@ -45,6 +48,10 @@ void MeasurementService::unsubscribe(CallbackToken token) {
 
 std::vector<measurement::MeasurementSample> MeasurementService::history() const {
     return m_engine->history();
+}
+
+measurement::IngressRejectionCounts MeasurementService::ingressRejectionCounts() const noexcept {
+    return m_engine->ingressRejectionCounts();
 }
 
 void MeasurementService::clearHistory() {
