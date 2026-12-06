@@ -730,3 +730,16 @@ test("device empty state and diagnostic dots are decorative and keep their text"
     assert.ok(diagnostics.includes("<b>" + label + "</b>"));
   }
 });
+
+test("dashboard availability announces label and result without needing diagnostics", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const dashboard = html.split('id="page-dashboard"', 2)[1].split('id="page-measurements"', 1)[0];
+  const cards = [...dashboard.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/g)];
+  const apiCard = cards.find(([, , body]) => body.includes('id="apiSummary"'));
+  assert.ok(apiCard);
+  assert.match(apiCard[1], /aria-live="polite"/);
+  assert.match(apiCard[1], /aria-atomic="true"/);
+  assert.match(apiCard[2], /Usługi aplikacyjne/);
+  assert.match(apiCard[2], /id="apiSummaryDetail"/);
+  assert.equal(cards.filter(([, attrs]) => /aria-live/.test(attrs)).length, 1);
+});
