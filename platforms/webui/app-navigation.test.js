@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 function loadMenu(savedTheme, initialHash = "") {
   const elements = new Map(), keys = {};
-  let focus = null;
+  let focus = null, themeWrites = 0;
   function element(id) {
     if (elements.has(id)) return elements.get(id);
     const listeners = {}, classes = new Set(), attrs = new Map();
@@ -64,7 +64,7 @@ function loadMenu(savedTheme, initialHash = "") {
     location: { hash: initialHash },
     localStorage: {
       getItem() { return savedTheme; },
-      setItem(key, value) { savedTheme = value; },
+      setItem(key, value) { themeWrites++; savedTheme = value; },
     },
     addEventListener(name, fn) { events[name] = fn; },
     matchMedia(query) {
@@ -84,6 +84,10 @@ function loadMenu(savedTheme, initialHash = "") {
     focusIn: node => { node.focus(); keys.focusin?.({ target: node }); }, active: () => focus, breadcrumb: element("breadcrumb"), window,
     receivePreference: (key, newValue, storageArea = window.localStorage) =>
       events.storage?.({ key, newValue, storageArea }),
+    themeWrites: () => themeWrites,
+    changeStoredTheme: value => { savedTheme = value; },
+    useUnavailableStorage: () => { window.localStorage.getItem = () => { throw Error('unavailable'); }; },
+    showPage: persisted => events.pageshow?.({ persisted }),
     viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
     restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
@@ -521,4 +525,32 @@ test("clicking outside compact navigation restores focus only if it would otherw
   view.clickOutside(view.breadcrumb);
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
   assert.equal(view.active(), "breadcrumb");
+});
+
+test("restoring a cached page reads the current theme preference without writing it", () => {
+  const view = loadMenu("dark");
+  view.changeStoredTheme("light");
+  view.showPage(false);
+  assert.equal(view.themeState(), "dark");
+  view.showPage(true);
+  assert.equal(view.themeState(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  view.changeStoredTheme(null);
+  view.showPage(true);
+  assert.equal(view.themeState(), undefined);
+  assert.equal(view.theme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.savedTheme(), null);
+  assert.equal(view.themeWrites(), 0);
+});
+
+test("restoring a cached page preserves the current theme if storage is unavailable", () => {
+  const view = loadMenu("light");
+  view.useUnavailableStorage();
+  view.showPage(true);
+  assert.equal(view.themeState(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeWrites(), 0);
 });

@@ -98,12 +98,18 @@
     updateThemeButtons();
     try { window.localStorage.setItem("biofeedback-theme", next); } catch (_) { /* storage is optional */ }
   }
-  try {
-    const saved = window.localStorage.getItem("biofeedback-theme");
-    if (saved === "light" || saved === "dark") root.dataset.theme = saved;
-  } catch (_) { /* storage is optional */ }
-
-  updateThemeButtons();
+  function restoreThemePreference() {
+    try {
+      const saved = window.localStorage.getItem("biofeedback-theme");
+      if (saved === "light" || saved === "dark") root.dataset.theme = saved;
+      else delete root.dataset.theme;
+    } catch (_) { /* storage is optional; retain the visible theme */ }
+    updateThemeButtons();
+  }
+  restoreThemePreference();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) restoreThemePreference();
+  });
   themeButtons.forEach(button => button.addEventListener("click", toggleTheme));
   window.addEventListener("storage", (event) => {
     if (event.key !== "biofeedback-theme" && event.key !== null) return;
