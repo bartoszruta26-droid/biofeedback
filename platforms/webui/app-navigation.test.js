@@ -586,3 +586,19 @@ test("browser Back closes pointer-opened navigation without stealing persistent 
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
   assert.equal(view.active(), "themeToggle");
 });
+
+test("opening a different page moves focus if the previous page contained it", () => {
+  const view = loadMenu();
+  view.module.focus();
+  view.nav.click();
+  assert.equal(view.dashboard.classList.contains("active"), false);
+  assert.equal(view.active(), "breadcrumb");
+});
+
+test("desktop navigation retains focus already on the visible navigation button", () => {
+  const view = loadMenu();
+  view.nav.focus();
+  view.nav.click();
+  assert.equal(view.measurements.classList.contains("active"), true);
+  assert.equal(view.active(), "nav-measurements");
+});
