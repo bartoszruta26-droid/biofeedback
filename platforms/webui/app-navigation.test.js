@@ -699,3 +699,11 @@ test("the sidebar can scroll when its navigation exceeds the viewport height", (
   assert.match(sidebar, /height:\s*100vh\s*;\s*height:\s*100dvh\s*;/);
   assert.match(sidebar, /(?:^|;)\s*overflow-y:\s*auto(?:;|$)/);
 });
+
+test("breadcrumb separator is decorative but the active page stays focusable", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const crumb = html.match(/<div class="breadcrumbs">([^\n]*?)<\/div>/);
+  assert.ok(crumb);
+  assert.match(crumb[1], /<b aria-hidden="true">\/<\/b>/);
+  assert.match(crumb[1], /<strong id="breadcrumb" tabindex="-1">Pulpit<\/strong>/);
+});
