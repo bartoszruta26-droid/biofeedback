@@ -617,3 +617,19 @@ test("every page section is labelled by its own unique focusable title", () => {
     assert.equal(html.split(' id="' + label + '"').length, 2, page + " heading ID must be unique");
   }
 });
+
+test("refresh controls keep their visible label and identify what they refresh", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const labels = {
+  "refreshMeasurements": "Odśwież pomiary",
+  "refreshPatients": "Odśwież karty pacjentów",
+  "refreshTraining": "Odśwież dane treningu"
+};
+  for (const [id, label] of Object.entries(labels)) {
+    const buttons = Array.from(html.matchAll(new RegExp('<button\\b[^>]*\\bid="' + id + '"[^>]*>Odśwież<\\/button>', 'g')));
+    assert.equal(buttons.length, 1, id);
+    assert.ok(buttons[0][0].includes('aria-label="' + label + '"'), id);
+    assert.ok(label.startsWith("Odśwież "));
+  }
+  assert.equal(new Set(Object.values(labels)).size, 3);
+});
