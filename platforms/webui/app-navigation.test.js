@@ -775,3 +775,14 @@ test("dashboard measurement panel is a named region without changing its empty s
   assert.match(region[1], /Oczekiwanie na próbki/);
   assert.match(region[1], /Nie wyświetlamy danych symulowanych jako rzeczywistych/);
 });
+
+test("dashboard sample card names absence rather than showing a force unit without a value", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const dashboard = html.split('id="page-dashboard"', 2)[1].split('id="page-measurements"', 1)[0];
+  const cards = [...dashboard.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)];
+  const sample = cards.find(([, body]) => body.includes('Ostatnia próbka'));
+  assert.ok(sample, "the placeholder must remain a distinct card");
+  assert.match(sample[1], /<strong class="metric-value">Brak próbki<\/strong>/);
+  assert.match(sample[1], /<small>Oczekiwanie na dane z urządzenia<\/small>/);
+  assert.doesNotMatch(sample[1], /class="metric-value">[^<]*\bN</);
+});
