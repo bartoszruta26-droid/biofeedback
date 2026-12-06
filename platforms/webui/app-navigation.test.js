@@ -73,6 +73,7 @@ function loadMenu(savedTheme, initialHash = "") {
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
+    apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: (key, defaultPrevented = false) => {
@@ -706,4 +707,11 @@ test("breadcrumb separator is decorative but the active page stays focusable", (
   assert.ok(crumb);
   assert.match(crumb[1], /<b aria-hidden="true">\/<\/b>/);
   assert.match(crumb[1], /<strong id="breadcrumb" tabindex="-1">Pulpit<\/strong>/);
+});
+
+test("missing WebUI client leaves both dashboard and diagnostics with a settled status", () => {
+  const view = loadMenu();
+  assert.equal(view.apiStatus.textContent, "Klient API niedostępny");
+  assert.equal(view.apiSummary.textContent, "API niedostępne");
+  assert.equal(view.apiSummaryDetail.textContent, "Nie można załadować klienta API.");
 });

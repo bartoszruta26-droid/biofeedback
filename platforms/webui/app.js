@@ -549,8 +549,11 @@
 
   async function checkApi() {
     if (!api) {
+      const detail = "Nie można załadować klienta API.";
       apiStatus.textContent = "Klient API niedostępny";
-      loginMessage.textContent = "Nie można załadować klienta API.";
+      document.getElementById("apiSummary").textContent = "API niedostępne";
+      document.getElementById("apiSummaryDetail").textContent = detail;
+      loginMessage.textContent = detail;
       return;
     }
     try {
