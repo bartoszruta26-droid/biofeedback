@@ -743,3 +743,13 @@ test("dashboard availability announces label and result without needing diagnost
   assert.match(apiCard[2], /id="apiSummaryDetail"/);
   assert.equal(cards.filter(([, attrs]) => /aria-live/.test(attrs)).length, 1);
 });
+
+test("dashboard chart placeholder hides empty axis and glyph but keeps its explanation", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const chart = html.split('<article class="panel chart-panel">', 2)[1].split("</article>", 1)[0];
+  assert.match(chart, /<div class="chart-axis" aria-hidden="true">/);
+  assert.match(chart, /<div class="chart-placeholder"><span aria-hidden="true">⌁<\/span>/);
+  assert.match(chart, /<span class="live-tag">BRAK DANYCH<\/span>/);
+  assert.match(chart, /<strong>Oczekiwanie na próbki<\/strong>/);
+  assert.match(chart, /<small>Nie wyświetlamy danych symulowanych jako rzeczywistych\.<\/small>/);
+});
