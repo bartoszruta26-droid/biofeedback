@@ -679,3 +679,15 @@ test("every page destination is inside the single named sidebar navigation", () 
   assert.doesNotMatch(sidebars[0][2], /<nav\b/);
   assert.match(html, /aria-controls="sidebar"/);
 });
+
+test("the API diagnostic row exposes its label and changing status together", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const diagnostics = html.split('<section class="page" id="page-diagnostics"', 2)[1]
+    .split('</section>', 1)[0];
+  const apiRow = diagnostics.match(/<div\b([^>]*)>([^<]*<span\b[^>]*><\/span><b>API aplikacyjne<\/b><span\b[^>]*\bid="apiStatus"[^>]*>[^<]+<\/span>)<\/div>/);
+  assert.ok(apiRow, "API diagnostic label and status must share one row");
+  assert.match(apiRow[1], /\brole="status"/);
+  assert.match(apiRow[1], /\baria-atomic="true"/);
+  assert.match(apiRow[2], /<span class="status-dot muted-dot" aria-hidden="true"><\/span>/);
+  assert.equal((diagnostics.match(/\brole="status"/g) || []).length, 1);
+});
