@@ -419,7 +419,7 @@ test("closing the menu with its toggle does not steal focus from outside", () =>
 
 test("sidebar navigation names exclude decorative glyphs", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-  const sidebar = html.match(/<aside[^>]*id="sidebar"[^>]*>([\s\S]*?)<\/aside>/)?.[1];
+  const sidebar = html.match(/<nav[^>]*id="sidebar"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(sidebar);
   const items = [...sidebar.matchAll(/<button[^>]*data-page="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
   const labels = ["Pulpit", "Pomiary", "Pacjenci", "Trening", "Urządzenia", "Diagnostyka", "Ustawienia"];
@@ -666,4 +666,16 @@ test("dashboard metric cards hide only decorative glyphs", () => {
     assert.match(markup, /<span class="metric-icon [^"]+" aria-hidden="true">[^<]+<\/span>/);
   }
   assert.match(html, /<strong class="metric-value" id="apiSummary">[^<]+<\/strong>/);
+});
+
+test("every page destination is inside the single named sidebar navigation", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const allLandmarks = [...html.matchAll(/<nav\b([^>]*)>([\s\S]*?)<\/nav>/g)];
+  const sidebars = allLandmarks.filter(([, attrs]) =>
+    attrs.includes('id="sidebar"') && attrs.includes('aria-label="Nawigacja główna"'));
+  assert.equal(sidebars.length, 1);
+  const links = [...sidebars[0][2].matchAll(/\bdata-page="([^"]+)"/g)].map(([, id]) => id);
+  assert.deepEqual(links, ["dashboard", "measurements", "patients", "training", "devices", "diagnostics", "settings"]);
+  assert.doesNotMatch(sidebars[0][2], /<nav\b/);
+  assert.match(html, /aria-controls="sidebar"/);
 });
