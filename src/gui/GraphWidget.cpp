@@ -127,6 +127,11 @@ void GraphWidget::clear()
 {
     m_presentationTimer->stop();
     m_dataPoints.clear();
+    // Never carry a highlighted sample or drag interaction into a new dataset.
+    m_isHovering = false;
+    m_hoveredPoint = DataPoint{};
+    m_isPanning = false;
+    unsetCursor();
     m_samplesSinceAutoScale = 0;
     m_timestampsMonotonic = true;
     m_yMin = 0.0;
