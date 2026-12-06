@@ -633,3 +633,16 @@ test("refresh controls keep their visible label and identify what they refresh",
   }
   assert.equal(new Set(Object.values(labels)).size, 3);
 });
+
+test("dashboard shortcuts hide decorative symbols without hiding their text", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const controls = [...html.matchAll(/<button class="module-link" data-open="([^"]+)">([\s\S]*?)<\/button>/g)];
+  const labels = { measurements: "Pomiary", patients: "Pacjenci", training: "Trening", devices: "Urządzenia" };
+  assert.deepEqual(controls.map(([, page]) => page), Object.keys(labels));
+  for (const [, page, inner] of controls) {
+    assert.match(inner, /<span class="module-icon [^"]+" aria-hidden="true">[^<]+<\/span>/);
+    assert.match(inner, /<em aria-hidden="true">→<\/em>/);
+    assert.ok(inner.includes("<b>" + labels[page] + "</b>"));
+    assert.match(inner, /<small>[^<]+<\/small>/);
+  }
+});
