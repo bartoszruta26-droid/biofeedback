@@ -14,6 +14,8 @@ if not GAME_SOURCES:
 for path in GAME_SOURCES + GAME_HEADERS:
     source = path.read_text(encoding="utf-8")
     forbidden = (
+        # All game classes must consume the shared calibrated stream, not own serial I/O.
+        r"\b(?:setDataCallback|setConnectionCallback|startAsyncReading|addDataCallback|addConnectionCallback)\s*\(",
         r"\bkeyPressEvent\s*\(",
         r"\bkeyReleaseEvent\s*\(",
         r"\bmousePressEvent\s*\(",
@@ -23,7 +25,7 @@ for path in GAME_SOURCES + GAME_HEADERS:
     )
     for pattern in forbidden:
         if re.search(pattern, source):
-            raise SystemExit(f"Forbidden keyboard/mouse gameplay path in {path.relative_to(ROOT)}: {pattern}")
+            raise SystemExit(f"Forbidden direct input path in {path.relative_to(ROOT)}: {pattern}")
     if "setFocusPolicy(Qt::StrongFocus)" in source:
         raise SystemExit(f"Game widget must not capture keyboard focus: {path.relative_to(ROOT)}")
     if re.search(r"Q(?:Linear|Radial)Gradient", source):
