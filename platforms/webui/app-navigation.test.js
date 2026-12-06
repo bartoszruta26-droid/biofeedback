@@ -554,3 +554,24 @@ test("restoring a cached page preserves the current theme if storage is unavaila
   assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
   assert.equal(view.themeWrites(), 0);
 });
+
+test("Escape closes a pointer-opened menu without stealing focus from a page control", () => {
+  const view = loadMenu();
+  view.module.focus();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "module");
+  view.key("Escape");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "module");
+});
+
+test("Escape returns focus to the toggle from compact navigation", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
+  view.key("Escape");
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
