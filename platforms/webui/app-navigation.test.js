@@ -646,3 +646,12 @@ test("dashboard shortcuts hide decorative symbols without hiding their text", ()
     assert.match(inner, /<small>[^<]+<\/small>/);
   }
 });
+
+test("settings theme toggle references its visible help text exactly once", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const button = html.match(/<button\b[^>]*\bid="themeToggleSettings"[^>]*>/)?.[0];
+  const descriptionId = button?.match(/\baria-describedby="([^"]+)"/)?.[1];
+  assert.equal(descriptionId, "themeSettingsHelp");
+  assert.equal(html.split(' id="' + descriptionId + '"').length, 2);
+  assert.match(html, /<p class="muted" id="themeSettingsHelp">Przełącz jasny i ciemny wygląd aplikacji\.<\/p>/);
+});
