@@ -25,25 +25,25 @@
   </section>
   <div class="app-shell" id="appShell" hidden>
     <button class="skip-to-page" id="skipToPage" type="button">Przejdź do treści</button>
-    <aside class="sidebar" id="sidebar">
+    <nav class="sidebar" id="sidebar" aria-label="Nawigacja główna">
       <a class="brand" href="#dashboard" data-open="dashboard" aria-label="Biofeedback — pulpit">
         <span class="brand-mark">B</span>
         <span><strong>Biofeedback</strong><small>System terapeutyczny</small></span>
       </a>
       <div class="nav-label">PRZESTRZEŃ ROBOCZA</div>
-      <nav class="navigation" aria-label="Nawigacja główna">
+      <div class="navigation">
         <button class="nav-item active" data-page="dashboard"><span aria-hidden="true">◫</span>Pulpit</button>
         <button class="nav-item" data-page="measurements"><span aria-hidden="true">⌁</span>Pomiary</button>
         <button class="nav-item" data-page="patients"><span aria-hidden="true">♙</span>Pacjenci</button>
         <button class="nav-item" data-page="training"><span aria-hidden="true">◈</span>Trening</button>
         <button class="nav-item" data-page="devices"><span aria-hidden="true">⌘</span>Urządzenia</button>
         <button class="nav-item" data-page="diagnostics"><span aria-hidden="true">◎</span>Diagnostyka</button>
-      </nav>
+      </div>
       <div class="sidebar-bottom">
         <button class="nav-item" data-page="settings"><span aria-hidden="true">⚙</span>Ustawienia</button>
         <div class="sidebar-version">WebUI · 0.1.0 · podgląd</div>
       </div>
-    </aside>
+    </nav>
 
     <main class="main">
       <header class="topbar">
