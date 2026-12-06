@@ -655,3 +655,15 @@ test("settings theme toggle references its visible help text exactly once", () =
   assert.equal(html.split(' id="' + descriptionId + '"').length, 2);
   assert.match(html, /<p class="muted" id="themeSettingsHelp">Przełącz jasny i ciemny wygląd aplikacji\.<\/p>/);
 });
+
+test("dashboard metric cards hide only decorative glyphs", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const tops = [...html.matchAll(/<div class="metric-top">([\s\S]*?)<\/div>/g)];
+  const names = ["Połączenie z czujnikiem", "Aktywna sesja", "Ostatnia próbka", "Usługi aplikacyjne"];
+  assert.equal(tops.length, names.length);
+  for (const [i, [, markup]] of tops.entries()) {
+    assert.ok(markup.includes("<span>" + names[i] + "</span>"));
+    assert.match(markup, /<span class="metric-icon [^"]+" aria-hidden="true">[^<]+<\/span>/);
+  }
+  assert.match(html, /<strong class="metric-value" id="apiSummary">[^<]+<\/strong>/);
+});
