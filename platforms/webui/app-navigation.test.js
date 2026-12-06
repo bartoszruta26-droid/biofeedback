@@ -575,3 +575,14 @@ test("Escape returns focus to the toggle from compact navigation", () => {
   assert.equal(view.active(), "mobileMenu");
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
 });
+
+test("browser Back closes pointer-opened navigation without stealing persistent toolbar focus", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.theme.focus();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  view.restore("");
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "themeToggle");
+});

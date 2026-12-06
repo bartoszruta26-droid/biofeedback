@@ -72,8 +72,10 @@
     });
     updatePageLabel(name);
     const closesOverlay = fromHistory && sidebar.classList.contains("open");
+    const hidesFocusedNavigation = closesOverlay &&
+      (!focused || focused === document.body || sidebar.contains(focused));
     if (closesOverlay) setMobileMenuOpen(false);
-    if (closesOverlay || hidesFocusedPage) breadcrumb.focus();
+    if (hidesFocusedNavigation || hidesFocusedPage) breadcrumb.focus();
   }
   window.addEventListener("hashchange", () => restorePage(true));
   restorePage();
