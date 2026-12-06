@@ -602,3 +602,18 @@ test("desktop navigation retains focus already on the visible navigation button"
   assert.equal(view.measurements.classList.contains("active"), true);
   assert.equal(view.active(), "nav-measurements");
 });
+
+
+test("every page section is labelled by its own unique focusable title", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const pages = Array.from(html.matchAll(/<section\b[^>]*\bid="page-([^"]+)"[^>]*>[\s\S]*?<\/section>/g));
+  assert.equal(pages.length, 7);
+  for (const [section, page] of pages) {
+    const label = section.match(/^<section\b[^>]*\baria-labelledby="([^"]+)"/)?.[1];
+    const heading = section.match(/<h1\b([^>]*)>[^<]+<\/h1>/)?.[1];
+    assert.ok(label, page + " has no section label");
+    assert.ok(heading?.includes('id="' + label + '"'), page + " label is not its own heading");
+    assert.match(heading, /tabindex="-1"/);
+    assert.equal(html.split(' id="' + label + '"').length, 2, page + " heading ID must be unique");
+  }
+});
