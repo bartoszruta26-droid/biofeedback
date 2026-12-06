@@ -28,6 +28,11 @@
 
   function openPage(name) {
     if (!isKnownPage(name)) return;
+    const focused = document.activeElement;
+    const hidesFocusedPage = pages.some((page) =>
+      page.id !== "page-" + name && page.classList.contains("active") &&
+      focused && page.contains(focused)
+    );
     pages.forEach((page) => page.classList.toggle("active", page.id === "page-" + name));
     navItems.forEach((item) => {
       const active = item.dataset.page === name;
@@ -39,7 +44,7 @@
     const menuWasOpen = sidebar.classList.contains("open");
     setMobileMenuOpen(false);
     window.location.hash = name;
-    if (menuWasOpen) breadcrumb.focus();
+    if (menuWasOpen || hidesFocusedPage) breadcrumb.focus();
   }
 
   navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
