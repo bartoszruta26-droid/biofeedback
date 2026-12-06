@@ -746,7 +746,7 @@ test("dashboard availability announces label and result without needing diagnost
 
 test("dashboard chart placeholder hides empty axis and glyph but keeps its explanation", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-  const chart = html.split('<article class="panel chart-panel">', 2)[1].split("</article>", 1)[0];
+  const chart = html.split('<section class="panel chart-panel" aria-labelledby="measurementChartTitle">', 2)[1].split("</section>", 1)[0];
   assert.match(chart, /<div class="chart-axis" aria-hidden="true">/);
   assert.match(chart, /<div class="chart-placeholder"><span aria-hidden="true">⌁<\/span>/);
   assert.match(chart, /<span class="live-tag">BRAK DANYCH<\/span>/);
@@ -763,4 +763,15 @@ test("dashboard shortcuts form a distinct navigation landmark with a visible nam
   assert.equal((html.match(/id="quickModulesTitle"/g) || []).length, 1);
   assert.deepEqual([...nav[1].matchAll(/\bdata-open="([^"]+)"/g)].map(([, id]) => id),
                    ["measurements", "patients", "training", "devices"]);
+});
+
+
+test("dashboard measurement panel is a named region without changing its empty state", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const region = html.match(/<section class="panel chart-panel" aria-labelledby="measurementChartTitle">([\s\S]*?)<\/section>/);
+  assert.ok(region, "chart region needs its own visible name");
+  assert.match(region[1], /<h2 id="measurementChartTitle">Przebieg pomiaru<\/h2>/);
+  assert.equal((html.match(/id="measurementChartTitle"/g) || []).length, 1);
+  assert.match(region[1], /Oczekiwanie na próbki/);
+  assert.match(region[1], /Nie wyświetlamy danych symulowanych jako rzeczywistych/);
 });
