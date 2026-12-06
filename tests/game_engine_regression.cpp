@@ -249,6 +249,35 @@ int main(int argc, char **argv)
     scoreGame.reset();
     REQUIRE(resetSignals == 1);
 
+    // Mixed producer ordering: a direct valid GUI sample must supersede
+    // earlier queued worker input, but not subsequent worker input.
+    TestGame orderedGame;
+    orderedGame.start();
+    std::thread older([&]() {
+        orderedGame.handleSensorInput(10.0);
+        orderedGame.handleSensorInput(std::numeric_limits<double>::quiet_NaN());
+    });
+    older.join();
+    orderedGame.handleSensorInput(20.0);
+    QCoreApplication::sendPostedEvents(&orderedGame, QEvent::MetaCall);
+    REQUIRE(orderedGame.inputCount() == 1 && orderedGame.lastInput() == 20.0);
+    REQUIRE(orderedGame.getGameStats().contains(QStringLiteral("invalid_inputs=1")));
+    std::thread earlier([&]() { orderedGame.handleSensorInput(30.0); });
+    earlier.join();
+    orderedGame.handleSensorInput(40.0);
+    std::thread later([&]() { orderedGame.handleSensorInput(50.0); });
+    later.join();
+    QCoreApplication::sendPostedEvents(&orderedGame, QEvent::MetaCall);
+    REQUIRE(orderedGame.inputCount() == 3 && orderedGame.lastInput() == 50.0);
+    // Invalid direct input must not discard an otherwise valid worker sample.
+    std::thread valid([&]() { orderedGame.handleSensorInput(60.0); });
+    valid.join();
+    orderedGame.handleSensorInput(std::numeric_limits<double>::infinity());
+    QCoreApplication::sendPostedEvents(&orderedGame, QEvent::MetaCall);
+    REQUIRE(orderedGame.inputCount() == 4 && orderedGame.lastInput() == 60.0);
+    REQUIRE(orderedGame.getGameStats().contains(QStringLiteral("invalid_inputs=2")));
+    orderedGame.stop();
+
     // BF-085: wall time is not simulation time when a GUI stall is capped.
     TestGame clockGame;
     clockGame.start();

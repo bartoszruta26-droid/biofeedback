@@ -27,6 +27,7 @@ public:
     void unsubscribe(CallbackToken token);
     std::vector<measurement::MeasurementSample> history() const;
     void clearHistory();
+    measurement::IngressRejectionCounts ingressRejectionCounts() const noexcept;
 
 private:
     std::shared_ptr<measurement::MeasurementEngine> m_engine;

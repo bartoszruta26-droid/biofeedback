@@ -343,8 +343,20 @@ if "m_currentGame->handleSensorInput(gameInput);" not in training_source:
     raise SystemExit("Training must forward every acquired sample to the active game")
 if "m_lblCurrentForce->setText(QString(\"%1 N\").arg(force, 0, 'f', 2));" not in training_source:
     raise SystemExit("Training force display must consume the newest acquired sample")
-if "stats.completedReps = stats.repetitions.size();" not in training_source:
-    raise SystemExit("Training repetition total must derive from completed records")
+# BF-096: attempted repetitions advance the cursor; only validated records
+# contribute to the displayed measurement count and aggregates.
+rep_start = training_source.index("void TrainingTab::onRepetitionDetected(")
+rep_end = training_source.index("void TrainingTab::finishCurrentSeries()", rep_start)
+rep_body = training_source[rep_start:rep_end]
+stats_start = training_source.index("void TrainingTab::calculateExerciseStats()")
+stats_end = training_source.index("void TrainingTab::startRestTimer()", stats_start)
+stats_body = training_source[stats_start:stats_end]
+if ("stats.repetitions.append(record);" not in rep_body
+        or "calculateExerciseStats();" not in rep_body
+        or rep_body.index("stats.repetitions.append(record);") > rep_body.index("calculateExerciseStats();")
+        or "summarizeSeries(all, target)" not in stats_body
+        or "stats.completedReps = static_cast<int>(summary.repetitionCount);" not in stats_body):
+    raise SystemExit("Training must retain attempted records and count only validated repetitions")
 if "++m_currentRepIndex;" not in training_source or "finishCurrentSeries();" not in training_source:
     raise SystemExit("Training must advance the repetition cursor and finish a series at its configured target")
 if "stats.completedSeries = stats.series.size();" not in training_source:

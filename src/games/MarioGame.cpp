@@ -380,7 +380,7 @@ void MarioGame::paintEvent(QPaintEvent* event)
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, false);
     if (isRunning())
-        renderInterpolated(painter, renderInterpolationAlpha());
+        renderMeasured(painter, renderInterpolationAlpha());
     else
         render(painter);
 

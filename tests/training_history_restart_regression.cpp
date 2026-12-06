@@ -153,6 +153,135 @@ int main(int argc, char** argv)
                    .value("repetitions").toArray().size() == 2);
     }
 
+    // Deferred patient changes must not take effect after an interim checkpoint.
+    // Historical row activation must not overwrite live session measurements.
+    {
+        const QString pathA = temporary.filePath(QStringLiteral("patient_a.json"));
+        const QString pathB = temporary.filePath(QStringLiteral("patient_b.json"));
+        auto bytes = [](const QString& path) {
+            QFile file(path);
+            assert(file.open(QIODevice::ReadOnly));
+            return file.readAll();
+        };
+        {
+            TrainingAnalyticsWidget other;
+            other.setHistoryFilePath(pathB);
+            assert(other.beginSession());
+            auto previous = makeStats(3);
+            previous.exerciseName = QStringLiteral("Other session");
+            other.setStats({previous}, 36, 27);
+            other.setSessionCompleted(true);
+            assert(other.saveSessionAutomatically());
+        }
+        const QByteArray originalB = bytes(pathB);
+        TrainingAnalyticsWidget current;
+        current.setHistoryFilePath(pathA);
+        assert(current.beginSession());
+        current.setStats({makeStats(1)}, 12, 9);
+        assert(current.saveSessionCheckpoint());
+        current.setStats({makeStats(2)}, 24, 18);
+        assert(QMetaObject::invokeMethod(&current, "onHistoryEntryActivated",
+                                          Qt::DirectConnection, Q_ARG(int, 0), Q_ARG(int, 0)));
+        assert(current.currentStats().first().completedReps == 2);
+        QJsonObject forbiddenRecovery;
+        assert(!current.recoverPendingSession(forbiddenRecovery));
+        current.setHistoryFilePath(pathB);
+        assert(current.saveSessionCheckpoint());
+        assert(current.currentStats().first().completedReps == 2);
+        assert(bytes(pathB) == originalB);
+        const auto checkpointA = QJsonDocument::fromJson(bytes(pathA)).array();
+        assert(checkpointA.size() == 1);
+        assert(checkpointA.first().toObject().value("repetition_count").toInt() == 2);
+        assert(checkpointA.first().toObject().value("session_status").toString() == "in_progress");
+        current.setStats({makeStats(4)}, 48, 36);
+        current.setSessionCompleted(true);
+        assert(current.saveSessionAutomatically());
+        assert(current.currentStats().isEmpty());
+        assert(bytes(pathB) == originalB);
+        const QByteArray finalizedA = bytes(pathA);
+        const auto historyA = QJsonDocument::fromJson(finalizedA).array();
+        assert(historyA.size() == 1);
+        assert(historyA.first().toObject().value("repetition_count").toInt() == 4);
+        assert(historyA.first().toObject().value("session_status").toString() == "completed");
+        assert(current.beginSession());
+        current.setStats({makeStats(1)}, 12, 9);
+        assert(current.saveSessionAutomatically());
+        assert(bytes(pathA) == finalizedA);
+        const auto historyB = QJsonDocument::fromJson(bytes(pathB)).array();
+        assert(historyB.size() == 2);
+        assert(historyB.first().toObject().value("repetition_count").toInt() == 3);
+    }
+
+    // Well-formed JSON can still contain invalid numeric representations.
+    // The entire pending session must be rejected transactionally, with its
+    // original bytes intact and no replacement checkpoint permitted.
+    {
+        QFile source(historyPath);
+        assert(source.open(QIODevice::ReadOnly));
+        const auto original = QJsonDocument::fromJson(source.readAll()).array();
+        assert(original.size() == 1);
+        const QJsonValue badValues[] = {QJsonValue(-1.0), QJsonValue(0.5),
+            QJsonValue(4294967296.0), QJsonValue(QStringLiteral("1000")),
+            QJsonValue(QJsonValue::Null), QJsonValue(QJsonValue::Undefined)};
+        int caseNumber = 0;
+        for (const auto& bad : badValues) {
+            auto entry = original.first().toObject();
+            auto exercises = entry.value("exercises").toArray();
+            auto exercise = exercises.first().toObject();
+            auto reps = exercise.value("repetitions").toArray();
+            auto rep = reps.first().toObject();
+            if (bad.isUndefined()) rep.remove("start_timestamp_ms");
+            else rep.insert("start_timestamp_ms", bad);
+            reps.replace(0, rep);
+            exercise.insert("repetitions", reps);
+            exercises.replace(0, exercise);
+            entry.insert("exercises", exercises);
+            const auto payload = QJsonDocument(QJsonArray{entry}).toJson();
+            const QString path = temporary.filePath(QStringLiteral("bad_numeric_%1.json").arg(caseNumber++));
+            QFile file(path);
+            assert(file.open(QIODevice::WriteOnly));
+            assert(file.write(payload) == payload.size());
+            file.close();
+            TrainingAnalyticsWidget analytics;
+            analytics.setHistoryFilePath(path);
+            QJsonObject recovered;
+            assert(!analytics.recoverPendingSession(recovered));
+            assert(recovered.isEmpty() && analytics.currentStats().isEmpty());
+            assert(!analytics.beginSession());
+            assert(!analytics.saveSessionCheckpoint());
+            assert(file.open(QIODevice::ReadOnly));
+            assert(file.readAll() == payload);
+        }
+    }
+
+    // A corrupt new patient's history must never expose or recover the
+    // previously loaded patient's in-progress session.
+    {
+        const QString corruptPath = temporary.filePath(QStringLiteral("other_patient.json"));
+        QFile corrupt(corruptPath);
+        assert(corrupt.open(QIODevice::WriteOnly));
+        assert(corrupt.write("{invalid json") == 13);
+        corrupt.close();
+
+        TrainingAnalyticsWidget analytics;
+        analytics.setHistoryFilePath(historyPath);
+        bool hasPreviousRows = false;
+        for (auto* table : analytics.findChildren<QTableWidget*>()) {
+            if (table->columnCount() == 10 && table->rowCount() > 0) hasPreviousRows = true;
+        }
+        assert(hasPreviousRows);
+        analytics.setHistoryFilePath(corruptPath);
+        for (auto* table : analytics.findChildren<QTableWidget*>())
+            if (table->columnCount() == 10) assert(table->rowCount() == 0);
+        QJsonObject recovered;
+        assert(!analytics.recoverPendingSession(recovered));
+        assert(recovered.isEmpty() && analytics.currentStats().isEmpty());
+        assert(!analytics.beginSession());
+        assert(!analytics.saveSessionCheckpoint());
+        assert(corrupt.open(QIODevice::ReadOnly));
+        assert(corrupt.readAll() == QByteArray("{invalid json"));
+    }
+
     // BF-096: rejected records remain inspectable, but never become plotted measurements.
     {
         TrainingAnalyticsWidget analytics;

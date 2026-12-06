@@ -90,6 +90,15 @@ void MeasurementEngine::setCommitHook(CommitHook hook) {
     m_commitHook = std::move(hook);
 }
 
+namespace {
+void countIngressRejection(std::atomic<std::uint64_t>& counter) noexcept {
+    // All callers hold the engine's serialized ingest gate.
+    const auto value = counter.load(std::memory_order_relaxed);
+    if (value != std::numeric_limits<std::uint64_t>::max())
+        counter.store(value + 1, std::memory_order_relaxed);
+}
+} // namespace
+
 bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample& output) {
     MeasurementSample sample;
     sample.ingestMonotonicNs = static_cast<std::uint64_t>(
@@ -129,6 +138,7 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
     // of history or subscription management.
     std::unique_lock<std::mutex> ingestLock(m_ingestMutex);
     if (m_publications.size() >= m_config.publicationCapacity) {
+        countIngressRejection(m_publicationFullCount);
         output = MeasurementSample{};
         return false;
     }
@@ -137,6 +147,7 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
         std::lock_guard<std::mutex> lock(m_mutex);
         if (m_nextSequence == 0 ||
             m_nextSequence > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+            countIngressRejection(m_sequenceExhaustedCount);
             output = MeasurementSample{};
             return false;
         }
@@ -152,6 +163,7 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
             committed = false;
         }
         if (!committed) {
+            countIngressRejection(m_commitRejectedCount);
             output = MeasurementSample{};
             return false;
         }

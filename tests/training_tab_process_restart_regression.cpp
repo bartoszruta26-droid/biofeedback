@@ -19,6 +19,7 @@
 #undef NDEBUG
 #endif
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <QThread>
 #ifdef Q_OS_LINUX
@@ -115,6 +116,35 @@ private:
             training.refreshLiveUi();
             if (!game->isPaused() || game->delivered != 1 || !training.isTrainingPaused())
                 return 1;
+            training.stopTraining(false);
+        }
+
+        // Initial no-input deadline also applies to ordinary exercises with
+        // no game. A game must pause through the same session owner.
+        for (const bool withGame : {false, true}) {
+            tab::TrainingTab training;
+            training.addExercise(plan()[0]);
+            training.m_analyticsWidget->setHistoryFilePath(QDir(root).filePath(
+                withGame ? QStringLiteral("initial-game.json") : QStringLiteral("initial-exercise.json")));
+            assert(training.m_analyticsWidget->beginSession());
+            using biofeedback::training::SessionState;
+            assert(training.m_stateMachine.restore(SessionState::Active));
+            training.m_sessionClock.start();
+            training.m_currentExerciseIndex = 0;
+            training.setSensorCalibrationReady(true);
+            SignalLossGame* game = nullptr;
+            if (withGame) {
+                game = new SignalLossGame(&training);
+                training.m_currentGame = game;
+                game->start();
+            }
+            training.armInitialForceDeadline();
+            assert(training.m_forceWaitStartedNs != 0 && training.m_forceExpiryTimer->isActive());
+            assert(training.m_lastForceSampleNs == 0);
+            QThread::msleep(350);
+            training.expireLiveForceIfStale();
+            assert(training.isTrainingPaused() && training.m_forceWaitStartedNs == 0);
+            if (game) assert(game->isPaused() && game->delivered == 0);
             training.stopTraining(false);
         }
         return 0;
@@ -287,7 +317,8 @@ private:
         using biofeedback::training::RepetitionRecord;
         const RepetitionRecord valid{0, 100, 100, 50, 60.0, 30.0, 3, {}};
         auto invalid = valid;
-        invalid.meanForceN = 70.0;
+        invalid.peakForceN = 1000000.0;
+        invalid.meanForceN = 1000001.0;
         TrainingRepetitionRecord first, second;
         first.seriesIndex = second.seriesIndex = 1;
         first.repetitionIndex = 1;
@@ -297,6 +328,11 @@ private:
         stats.repetitions.append(first);
         stats.repetitions.append(second);
         stats.series.append(biofeedback::training::summarizeSeries({valid, invalid}, 50.0));
+        training.m_currentExerciseIndex = 0;
+        training.calculateExerciseStats();
+        assert(stats.completedReps == 1 && stats.repetitions.size() == 2);
+        assert(stats.avgPeakForce == 60.0 && stats.maxPeakForce == 60.0);
+        assert(std::abs(stats.avgReactionTime - 0.05) < 1e-9);
 
         const auto csvPath = QDir(root).filePath(QStringLiteral("metric-interpretation.csv"));
         assert(training.exportResultsToCSV(csvPath));
@@ -317,6 +353,26 @@ private:
         assert(row2[14] == row1[14]);
         assert(row1[15] == QStringLiteral("1") && row2[15] == row1[15]);
         assert(row1[16] == QStringLiteral("tak") && row2[16] == QStringLiteral("nie"));
+
+        // Deliberately corrupt cached exercise totals: the shared record must
+        // use the same validated raw subset as CSV, with milliseconds explicit.
+        stats.avgPeakForce = stats.maxPeakForce = 1000000.0;
+        stats.completedReps = 2;
+        stats.avgReactionTime = 5000.0;
+        training.m_activeSessionId = QStringLiteral("synthetic-session");
+        const auto exported = training.buildSharedTrainingRecord(QStringLiteral("synthetic-patient"));
+        const auto result = exported.value("exercise_results").toArray().first().toObject();
+        assert(result.value("completed_repetitions").toInt() == 1);
+        assert(result.value("recorded_repetitions").toInt() == 2);
+        assert(result.value("excluded_repetitions").toInt() == 1);
+        assert(result.value("average_peak_force_n").toDouble() == 60.0);
+        assert(result.value("maximum_peak_force_n").toDouble() == 60.0);
+        assert(result.value("average_reaction_time_ms").toDouble() == 50.0);
+        assert(result.value("average_time_to_peak_ms").toDouble() == 50.0);
+        const auto repetitions = result.value("repetitions").toArray();
+        assert(repetitions.size() == 2);
+        assert(repetitions[0].toObject().value("record_valid").toBool());
+        assert(!repetitions[1].toObject().value("record_valid").toBool(true));
         return 0;
     }
 
@@ -523,14 +579,25 @@ private:
         // Missing data must never be shown as a measured force of zero.
         assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
         assert(training.m_forceBar->value() <= 0);
+        assert(training.isTrainingPaused());
 
         input.deviceTimestampMs += 100;
         input.sensorValid = true;
         training.onMeasurementSample(engine.ingest(input));
         training.refreshLiveUi();
+        assert(training.isTrainingPaused());
+        assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
+        // Test the next expiry interval independently; the public resume gate
+        // (connected, calibrated and fresh sample) is covered in validateSensorResume.
+        assert(training.m_stateMachine.resume());
+        training.armInitialForceDeadline();
+        input.deviceTimestampMs += 100;
+        training.onMeasurementSample(engine.ingest(input));
+        training.refreshLiveUi();
         assert(training.m_lblCurrentForce->text() == QStringLiteral("25.00 N"));
         QThread::msleep(350);
         training.onTimerTick();
+        assert(training.isTrainingPaused());
         assert(training.m_lblCurrentForce->text() == QStringLiteral("—"));
         assert(training.m_forceBar->value() <= 0);
         training.stopTraining(false);

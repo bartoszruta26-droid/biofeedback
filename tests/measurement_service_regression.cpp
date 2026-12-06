@@ -49,6 +49,15 @@ int main() {
     assert(!service.isRunning());
     assert(!service.ingest(input, output));
     assert(service.history().size() == 2);
+    assert(output.sequence == 0 && !output.isValid());
+    service.start();
+    service.setCommitHook([](const measurement::MeasurementSample&) { return false; });
+    assert(!service.ingest(input, output));
+    assert(service.ingressRejectionCounts().commitRejected == 1);
+    service.setCommitHook({});
+    service.stop();
+    assert(service.ingressRejectionCounts().publicationFull == 0);
+    assert(service.ingressRejectionCounts().sequenceExhausted == 0);
 
     service.unsubscribe(token);
     service.clearHistory();
