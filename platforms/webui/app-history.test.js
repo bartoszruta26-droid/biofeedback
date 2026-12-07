@@ -115,3 +115,19 @@ test("all failures keep a failure summary and mark every list", async () => {
     assert.match(view.text(id), /Nie udało się odświeżyć tej listy/);
   }
 });
+
+
+test("training history distinguishes missing force from a measured zero", async () => {
+  for (const [value, expected] of [[undefined, "brak odczytu"], [null, "brak odczytu"],
+      ["12", "brak odczytu"], [Infinity, "brak odczytu"], [0, "0 N"], [12.5, "12.5 N"]]) {
+    const view = page({
+      getTrainingSessions: empty,
+      getTrainingResults: async () => ({ items: [{ id: "synthetic-result",
+        maximum_peak_force_n: value }] }),
+      getGameSessions: empty, getGameResults: empty
+    });
+    await view.refresh();
+    const text = view.text("trainingResults");
+    assert.ok(text.endsWith("Maks. siła: " + expected), text);
+  }
+});
