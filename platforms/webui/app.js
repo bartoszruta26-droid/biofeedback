@@ -404,7 +404,8 @@
           (Array.isArray(item.exercise_results) ? item.exercise_results.length : "—")],
       ["trainingResults", () => api.getTrainingResults(),
         (item) => item.exercise_name || item.id,
-        (item) => "Powtórzenia: " + (item.completed_repetitions ?? "—") +
+        (item) => "Powtórzenia: " + (Number.isSafeInteger(item.completed_repetitions)
+          && item.completed_repetitions >= 0 ? item.completed_repetitions : "brak danych") +
           " · Maks. siła: " + (Number.isFinite(item.maximum_peak_force_n)
             ? `${item.maximum_peak_force_n} N` : "brak odczytu")],
       ["gameSessions", () => api.getGameSessions(),
