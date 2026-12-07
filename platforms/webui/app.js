@@ -356,7 +356,19 @@
     try {
       const response = await api.listResources("measurements");
       if (refreshId !== measurementRefreshId) return;
-      const items = Array.isArray(response.items) ? response.items : [];
+      const items = response?.items;
+      if (!Array.isArray(items) || items.some((item) =>
+        !item || typeof item !== "object" || Array.isArray(item))) {
+        const container = document.getElementById("measurementRecords");
+        if (container) {
+          const message = document.createElement("p");
+          message.className = "muted";
+          message.textContent = "Nie udało się odświeżyć tej listy.";
+          container.replaceChildren(message);
+        }
+        setMessage("measurementMessage", "Nie można pobrać pomiarów.");
+        return;
+      }
       renderSimpleCollection("measurementRecords", items,
         (item) => item.started_at || item.session_id || item.id,
         (item) => {
