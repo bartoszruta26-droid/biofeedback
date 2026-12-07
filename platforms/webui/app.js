@@ -268,7 +268,9 @@
       card.className = "resource-card";
       const content = document.createElement("div");
       const title = document.createElement("h3");
-      title.textContent = titleFor(record);
+      const label = titleFor(record);
+      title.textContent = typeof label === "string" && label.trim() ? label
+        : Number.isFinite(label) ? String(label) : "Rekord bez tytułu";
       const detail = document.createElement("p");
       detail.textContent = detailFor(record);
       content.append(title, detail);
