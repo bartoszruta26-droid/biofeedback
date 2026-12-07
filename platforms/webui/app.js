@@ -380,7 +380,8 @@
       ["trainingResults", () => api.getTrainingResults(),
         (item) => item.exercise_name || item.id,
         (item) => "Powtórzenia: " + (item.completed_repetitions ?? "—") +
-          " · Maks. siła: " + (item.maximum_peak_force_n ?? "—") + " N"],
+          " · Maks. siła: " + (Number.isFinite(item.maximum_peak_force_n)
+            ? `${item.maximum_peak_force_n} N` : "brak odczytu")],
       ["gameSessions", () => api.getGameSessions(),
         (item) => item.game_id || item.id,
         (item) => "Wynik: " + (item.score ?? "—") + " · Status: " + (item.status || "—")],
