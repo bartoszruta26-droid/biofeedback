@@ -387,3 +387,27 @@ test("each history collection exposes only its own pending state", async () => {
   }
   assert.equal(view.attr("gameResults", "aria-busy"), "false");
 });
+
+test("measurement history busy state follows the current request, not a stale one", async () => {
+  let load, finishOld, finishCurrent;
+  const old = new Promise((resolve) => { finishOld = resolve; });
+  const current = new Promise((resolve) => { finishCurrent = resolve; });
+  load = old;
+  const view = page({ listResources: () => load });
+  const older = view.refreshMeasurements();
+  load = current;
+  const newer = view.refreshMeasurements();
+  try {
+    assert.equal(view.attr("measurementRecords", "aria-busy"), "true");
+    finishOld({ items: [] });
+    await older;
+    assert.equal(view.attr("measurementRecords", "aria-busy"), "true");
+    assert.equal(view.attr("measurementMessage", "aria-busy"), undefined);
+  } finally {
+    finishOld({ items: [] });
+    finishCurrent({});
+    await Promise.all([older, newer]);
+  }
+  assert.equal(view.attr("measurementRecords", "aria-busy"), "false");
+  assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć/);
+});
