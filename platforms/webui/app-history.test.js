@@ -489,3 +489,20 @@ test("measurement history identifies a valid version and omits malformed labels"
     else assert.doesNotMatch(text, /Wersja:/);
   }
 });
+
+test("history labels trim outside whitespace without changing internal spacing or numeric zero", async () => {
+  const view = page({
+    getTrainingSessions: async () => ({ items: [{ session_id: "  TK  14  " }] }),
+    getTrainingResults: empty,
+    getGameSessions: async () => ({ items: [{ game_id: 0 }] }),
+    getGameResults: async () => ({ items: [{ id: "  item-14  ", training_session_id: "  TK  14  " }] }),
+    listResources: async () => ({ items: [{ session_id: "  PM  14  " }] })
+  });
+  await view.refresh();
+  await view.refreshMeasurements();
+  assert.ok(view.text("trainingSessions").startsWith("TK  14"));
+  assert.ok(view.text("gameSessions").startsWith("0"));
+  assert.ok(view.text("gameResults").startsWith("item-14"));
+  assert.ok(view.text("gameResults").endsWith("Sesja treningowa: TK  14"));
+  assert.ok(view.text("measurementRecords").startsWith("PM  14"));
+});
