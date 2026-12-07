@@ -348,6 +348,17 @@
     }
   }
 
+  function markMeasurementsUnavailable() {
+    const container = document.getElementById("measurementRecords");
+    if (container) {
+      const message = document.createElement("p");
+      message.className = "muted";
+      message.textContent = "Nie udało się odświeżyć tej listy.";
+      container.replaceChildren(message);
+    }
+    setMessage("measurementMessage", "Nie można pobrać pomiarów.");
+  }
+
   let measurementRefreshId = 0;
 
   async function refreshMeasurements() {
@@ -359,14 +370,7 @@
       const items = response?.items;
       if (!Array.isArray(items) || items.some((item) =>
         !item || typeof item !== "object" || Array.isArray(item))) {
-        const container = document.getElementById("measurementRecords");
-        if (container) {
-          const message = document.createElement("p");
-          message.className = "muted";
-          message.textContent = "Nie udało się odświeżyć tej listy.";
-          container.replaceChildren(message);
-        }
-        setMessage("measurementMessage", "Nie można pobrać pomiarów.");
+        markMeasurementsUnavailable();
         return;
       }
       renderSimpleCollection("measurementRecords", items,
@@ -382,9 +386,9 @@
           return parts.join(" · ");
         });
       setMessage("measurementMessage", "Pobrano sesji: " + items.length);
-    } catch (error) {
+    } catch {
       if (refreshId !== measurementRefreshId) return;
-      setMessage("measurementMessage", error.message || "Nie można pobrać pomiarów.");
+      markMeasurementsUnavailable();
     }
   }
 
