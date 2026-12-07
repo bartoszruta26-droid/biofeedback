@@ -174,3 +174,21 @@ test("malformed measurement responses are not reported as an empty history", asy
     assert.doesNotMatch(view.text("measurementMessage"), /Pobrano sesji/);
   }
 });
+
+test("measurement counts distinguish real zero from unavailable summary values", async () => {
+  for (const [sample_count, series, expected] of [
+    [0, [], /Próbki: 0 · Serie: 0$/],
+    [3, [{}, {}], /Próbki: 3 · Serie: 2$/],
+    [null, null, /Próbki: brak danych · Serie: brak danych$/],
+    [-1, "wrong-shape", /Próbki: brak danych · Serie: brak danych$/],
+    ["12", {}, /Próbki: brak danych · Serie: brak danych$/],
+    [2.5, undefined, /Próbki: brak danych · Serie: brak danych$/]
+  ]) {
+    const view = page({
+      listResources: async () => ({ items: [{ id: "synthetic-measurement", sample_count, series }] })
+    });
+    await view.refreshMeasurements();
+    assert.match(view.text("measurementRecords"), expected);
+    assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
+  }
+});

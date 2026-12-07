@@ -374,8 +374,10 @@
         (item) => {
           const parts = [];
           if (item.status) parts.push("Status: " + item.status);
-          if (item.sample_count !== undefined) parts.push("Próbki: " + item.sample_count);
-          if (item.series) parts.push("Serie: " + item.series.length);
+          const sampleCount = item.sample_count;
+          parts.push("Próbki: " + (Number.isSafeInteger(sampleCount) && sampleCount >= 0
+            ? sampleCount : "brak danych"));
+          parts.push("Serie: " + (Array.isArray(item.series) ? item.series.length : "brak danych"));
           if (item.version) parts.push("Wersja: " + item.version);
           return parts.join(" · ");
         });
