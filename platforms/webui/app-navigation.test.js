@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu(savedTheme, initialHash = "") {
+function loadMenu(savedTheme, initialHash = "", getStatus) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0;
   const focusCalls = [];
@@ -44,6 +44,7 @@ function loadMenu(savedTheme, initialHash = "") {
     return node;
   }
   element("breadcrumb").textContent = "Pulpit";
+  element("apiStatus").classList.add("status-pending");
   element("mobileMenu").setAttribute("aria-expanded", "false");
   const dashboard = element("page-dashboard"), measurements = element("page-measurements");
   dashboard.classList.add("active");
@@ -63,6 +64,7 @@ function loadMenu(savedTheme, initialHash = "") {
   const events = {}, queries = {};
   const window = {
     location: { hash: initialHash },
+    ...(getStatus ? { BiofeedbackApi: { createApiClient: () => ({ getStatus }) } } : {}),
     localStorage: {
       getItem() { return savedTheme; },
       setItem(key, value) { themeWrites++; savedTheme = value; },
@@ -715,6 +717,25 @@ test("missing WebUI client leaves both dashboard and diagnostics with a settled 
   assert.equal(view.apiStatus.textContent, "Klient API niedostępny");
   assert.equal(view.apiSummary.textContent, "API niedostępne");
   assert.equal(view.apiSummaryDetail.textContent, "Nie można załadować klienta API.");
+  assert.equal(view.apiStatus.classList.contains("status-pending"), false);
+  assert.equal(view.apiStatus.classList.contains("status-unavailable"), true);
+});
+
+test("API diagnostics stop showing pending styling only when the check settles", async () => {
+  for (const fail of [false, true]) {
+    let finish, reject;
+    const response = new Promise((resolve, rejectResponse) => { finish = resolve; reject = rejectResponse; });
+    const view = loadMenu(undefined, "", () => response);
+    assert.equal(view.apiStatus.classList.contains("status-pending"), true);
+    if (fail) reject(Object.assign(new Error("synthetic API status failure"), { status: 503 }));
+    else finish({ status: "OK" });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.apiStatus.classList.contains("status-pending"), false);
+    assert.equal(view.apiStatus.classList.contains("status-unavailable"), fail);
+    assert.equal(view.apiStatus.classList.contains("status-ok"), !fail);
+    assert.equal(view.apiStatus.textContent, fail ? "Błąd HTTP 503" : "OK");
+    assert.equal(view.apiSummary.textContent, fail ? "API niedostępne" : "API dostępne");
+  }
 });
 
 test("device empty state and diagnostic dots are decorative and keep their text", () => {
