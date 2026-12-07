@@ -252,10 +252,15 @@
     });
   }
 
+  function historyLabel(value) {
+    if (typeof value === "string" && value.trim()) return value;
+    return Number.isFinite(value) ? String(value) : undefined;
+  }
+
   function firstHistoryLabel(...values) {
     for (const value of values) {
-      if (typeof value === "string" && value.trim()) return value;
-      if (Number.isFinite(value)) return String(value);
+      const label = historyLabel(value);
+      if (label !== undefined) return label;
     }
     return "Rekord bez tytułu";
   }
@@ -431,7 +436,7 @@
       ["gameResults", () => api.getGameResults(),
         (item) => firstHistoryLabel(item.game_id, item.id),
         (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Sesja treningowa: " +
-          (item.training_session_id || "—")]
+          (historyLabel(item.training_session_id) ?? "brak danych")]
     ];
     setMessage("trainingMessage", "Odświeżanie historii…");
     for (const [id] of collections) {
