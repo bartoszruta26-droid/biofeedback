@@ -233,3 +233,18 @@ test("available history lists render before a delayed list settles", async () =>
   assert.match(view.text("gameResults"), /latest-game-example/);
   assert.match(view.text("trainingMessage"), /Odświeżono część historii/);
 });
+
+test("completed repetitions distinguish a true zero from missing or invalid values", async () => {
+  for (const [value, expected] of [[0, "0"], [3, "3"], [null, "brak danych"],
+      [undefined, "brak danych"], ["", "brak danych"], ["3", "brak danych"],
+      [false, "brak danych"], [-1, "brak danych"], [2.5, "brak danych"]]) {
+    const view = page({
+      getTrainingSessions: empty,
+      getTrainingResults: async () => ({ items: [{ id: "synthetic-set",
+        completed_repetitions: value }] }),
+      getGameSessions: empty, getGameResults: empty
+    });
+    await view.refresh();
+    assert.match(view.text("trainingResults"), new RegExp("Powtórzenia: " + expected + " ·"));
+  }
+});
