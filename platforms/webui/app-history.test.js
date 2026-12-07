@@ -475,3 +475,17 @@ test("history shows only textual status labels without hiding real zero counts",
     assert.ok(view.text("measurementRecords").includes("Status: " + expected + " · Próbki: 0"));
   }
 });
+
+test("measurement history identifies a valid version and omits malformed labels", async () => {
+  for (const [version, expected] of [[0, "Wersja: 0"], [4, "Wersja: 4"],
+      [" rev-2 ", "Wersja: rev-2"], ["  ", null], [null, null], [true, null], [{}, null]]) {
+    const view = page({
+      listResources: async () => ({ items: [{ id: "synthetic", version, sample_count: 0 }] })
+    });
+    await view.refreshMeasurements();
+    const text = view.text("measurementRecords");
+    assert.ok(text.includes("Próbki: 0"));
+    if (expected !== null) assert.ok(text.endsWith(expected), JSON.stringify(text));
+    else assert.doesNotMatch(text, /Wersja:/);
+  }
+});

@@ -397,7 +397,8 @@
           parts.push("Próbki: " + (Number.isSafeInteger(sampleCount) && sampleCount >= 0
             ? sampleCount : "brak danych"));
           parts.push("Serie: " + (Array.isArray(item.series) ? item.series.length : "brak danych"));
-          if (item.version) parts.push("Wersja: " + item.version);
+          const version = historyLabel(item.version)?.trim();
+          if (version !== undefined) parts.push("Wersja: " + version);
           return parts.join(" · ");
         });
       setMessage("measurementMessage", "Pobrano sesji: " + items.length);
