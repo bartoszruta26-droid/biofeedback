@@ -392,6 +392,15 @@
     }
   }
 
+  function setTrainingListStatus(id, text) {
+    const container = document.getElementById(id);
+    if (!container) return;
+    const message = document.createElement("p");
+    message.className = "muted";
+    message.textContent = text;
+    container.replaceChildren(message);
+  }
+
   let trainingRefreshId = 0;
 
   async function refreshTraining() {
@@ -417,6 +426,7 @@
           (item.training_session_id || "—")]
     ];
     setMessage("trainingMessage", "Odświeżanie historii…");
+    for (const [id] of collections) setTrainingListStatus(id, "Pobieranie tej listy…");
     const results = await Promise.all(collections.map(async ([id, load, titleFor, detailFor]) => {
       let items;
       try {
@@ -431,13 +441,7 @@
         renderSimpleCollection(id, items, titleFor, detailFor);
         return true;
       }
-      const container = document.getElementById(id);
-      if (container) {
-        const message = document.createElement("p");
-        message.className = "muted";
-        message.textContent = "Nie udało się odświeżyć tej listy.";
-        container.replaceChildren(message);
-      }
+      setTrainingListStatus(id, "Nie udało się odświeżyć tej listy.");
       return false;
     }));
     if (refreshId !== trainingRefreshId) return;
