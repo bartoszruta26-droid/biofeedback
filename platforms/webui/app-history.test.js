@@ -333,3 +333,17 @@ test("history summary reports settled lists while an independent request is pend
   }
   assert.match(view.text("trainingMessage"), /Odświeżono część historii/);
 });
+
+test("the completed history summary keeps final counts for successful and failed lists", async () => {
+  for (const failed of [0, 1, 4]) {
+    const loads = Array.from({ length: 4 }, (_, i) => i < failed ? failure : empty);
+    const view = page({
+      getTrainingSessions: loads[0], getTrainingResults: loads[1],
+      getGameSessions: loads[2], getGameResults: loads[3]
+    });
+    await view.refresh();
+    assert.ok(view.text("trainingMessage").includes("Pobrane listy: " + (4 - failed) + "/4."));
+    assert.ok(view.text("trainingMessage").includes("Niepobrane: " + failed + "."));
+    assert.doesNotMatch(view.text("trainingMessage"), /Odświeżanie historii/);
+  }
+});
