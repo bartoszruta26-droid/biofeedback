@@ -293,3 +293,23 @@ test("each history list is labelled pending until its own refresh settles", asyn
   assert.match(view.text("gameResults"), /latest-game/);
   assert.doesNotMatch(view.text("gameResults"), /Pobieranie/);
 });
+
+test("measurement history replaces stale rows with a status until its own refresh settles", async () => {
+  let load = withId("previous-measurement");
+  const view = page({ listResources: () => load() });
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /previous-measurement/);
+  let finish;
+  load = () => new Promise((resolve) => { finish = resolve; });
+  const pending = view.refreshMeasurements();
+  try {
+    assert.match(view.text("measurementRecords"), /Pobieranie listy pomiarów/);
+    assert.doesNotMatch(view.text("measurementRecords"), /previous-measurement/);
+    assert.match(view.text("measurementMessage"), /Odświeżanie pomiarów/);
+  } finally {
+    finish({ items: [{ id: "latest-measurement" }] });
+    await pending;
+  }
+  assert.match(view.text("measurementRecords"), /latest-measurement/);
+  assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
+});
