@@ -422,7 +422,10 @@
           (item.training_session_id || "—")]
     ];
     setMessage("trainingMessage", "Odświeżanie historii…");
-    for (const [id] of collections) setCollectionStatus(id, "Pobieranie tej listy…");
+    for (const [id] of collections) {
+      document.getElementById(id)?.setAttribute("aria-busy", "true");
+      setCollectionStatus(id, "Pobieranie tej listy…");
+    }
     let settled = 0;
     let unavailable = 0;
     await Promise.all(collections.map(async ([id, load, titleFor, detailFor]) => {
@@ -441,6 +444,7 @@
         setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
         unavailable += 1;
       }
+      document.getElementById(id)?.setAttribute("aria-busy", "false");
       settled += 1;
       if (settled < collections.length) {
         setMessage("trainingMessage", "Odświeżanie historii… Sprawdzono listy: " +

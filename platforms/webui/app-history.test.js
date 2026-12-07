@@ -8,10 +8,12 @@ const vm = require("node:vm");
 
 function element() {
   const handlers = {};
+  const attributes = new Map();
   return {
     children: [], textContent: "", dataset: {},
     classList: { toggle() {}, remove() {}, add() {} },
-    setAttribute() {},
+    setAttribute(name, value) { attributes.set(name, value); },
+    getAttribute(name) { return attributes.get(name); },
     addEventListener(name, fn) { handlers[name] = fn; },
     invoke(name) { return handlers[name](); },
     replaceChildren(...nodes) { this.children = nodes; },
@@ -42,7 +44,8 @@ function page(api) {
     return walk(document.getElementById(id)).join(" ");
   };
   const refreshMeasurements = () => document.getElementById("refreshMeasurements").invoke("click");
-  return { refresh, refreshMeasurements, text };
+  const attr = (id, name) => document.getElementById(id).getAttribute(name);
+  return { refresh, refreshMeasurements, text, attr };
 }
 
 const failure = () => Promise.reject(new Error("synthetic transport error"));
@@ -359,4 +362,28 @@ test("training session count distinguishes an empty exercise list from missing d
     assert.ok(view.text("trainingSessions").endsWith("Ćwiczenia: " + expected),
       view.text("trainingSessions"));
   }
+});
+
+test("each history collection exposes only its own pending state", async () => {
+  let finish;
+  const late = new Promise((resolve) => { finish = resolve; });
+  const view = page({
+    getTrainingSessions: withId("example"), getTrainingResults: failure,
+    getGameSessions: empty, getGameResults: () => late
+  });
+  const pending = view.refresh();
+  try {
+    assert.equal(view.attr("gameResults", "aria-busy"), "true");
+    assert.equal(view.attr("trainingResults", "aria-busy"), "true");
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const id of ["trainingSessions", "trainingResults", "gameSessions"]) {
+      assert.equal(view.attr(id, "aria-busy"), "false");
+    }
+    assert.equal(view.attr("gameResults", "aria-busy"), "true");
+    assert.equal(view.attr("trainingMessage", "aria-busy"), undefined);
+  } finally {
+    finish({ items: [] });
+    await pending;
+  }
+  assert.equal(view.attr("gameResults", "aria-busy"), "false");
 });
