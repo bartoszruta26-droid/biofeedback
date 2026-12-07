@@ -208,3 +208,28 @@ test("failed measurement refresh marks old rows unavailable until recovery", asy
   assert.match(view.text("measurementRecords"), /Brak zapisanych rekordów/);
   assert.equal(view.text("measurementMessage"), "Pobrano sesji: 0");
 });
+
+test("available history lists render before a delayed list settles", async () => {
+  let finishGames;
+  const delayedGames = new Promise((resolve) => { finishGames = resolve; });
+  const view = page({
+    getTrainingSessions: withId("current-training-example"),
+    getTrainingResults: empty,
+    getGameSessions: failure,
+    getGameResults: () => delayedGames
+  });
+  const pending = view.refresh();
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.match(view.text("trainingSessions"), /current-training-example/);
+    assert.match(view.text("trainingResults"), /Brak zapisanych rekordów/);
+    assert.match(view.text("gameSessions"), /Nie udało się odświeżyć tej listy/);
+    assert.doesNotMatch(view.text("gameResults"), /Brak zapisanych rekordów|Nie udało/);
+    assert.match(view.text("trainingMessage"), /Odświeżanie historii/);
+  } finally {
+    finishGames({ items: [{ id: "latest-game-example" }] });
+    await pending;
+  }
+  assert.match(view.text("gameResults"), /latest-game-example/);
+  assert.match(view.text("trainingMessage"), /Odświeżono część historii/);
+});
