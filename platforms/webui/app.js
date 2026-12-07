@@ -358,6 +358,8 @@
   async function refreshMeasurements() {
     if (!api) return;
     const refreshId = ++measurementRefreshId;
+    const records = document.getElementById("measurementRecords");
+    records?.setAttribute("aria-busy", "true");
     setCollectionStatus("measurementRecords", "Pobieranie listy pomiarów…");
     setMessage("measurementMessage", "Odświeżanie pomiarów…");
     try {
@@ -385,6 +387,8 @@
     } catch {
       if (refreshId !== measurementRefreshId) return;
       markMeasurementsUnavailable();
+    } finally {
+      if (refreshId === measurementRefreshId) records?.setAttribute("aria-busy", "false");
     }
   }
 
