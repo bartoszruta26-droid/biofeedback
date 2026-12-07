@@ -457,3 +457,21 @@ test("game result lists show zero as a linked session and distinguish missing id
       JSON.stringify(view.text("gameResults")));
   }
 });
+
+test("history shows only textual status labels without hiding real zero counts", async () => {
+  for (const [status, expected] of [["  completed  ", "completed"], [" ", "brak danych"],
+      [null, "brak danych"], [{ value: "unknown" }, "brak danych"], [0, "brak danych"]]) {
+    const view = page({
+      getTrainingSessions: async () => ({ items: [{ id: "synthetic", status, exercise_results: [] }] }),
+      getTrainingResults: empty,
+      getGameSessions: async () => ({ items: [{ id: "synthetic", status, score: 0 }] }),
+      getGameResults: empty,
+      listResources: async () => ({ items: [{ id: "synthetic", status, sample_count: 0 }] })
+    });
+    await view.refresh();
+    await view.refreshMeasurements();
+    assert.ok(view.text("trainingSessions").includes("Status: " + expected + " · Ćwiczenia: 0"));
+    assert.ok(view.text("gameSessions").endsWith("Wynik: 0 · Status: " + expected));
+    assert.ok(view.text("measurementRecords").includes("Status: " + expected + " · Próbki: 0"));
+  }
+});

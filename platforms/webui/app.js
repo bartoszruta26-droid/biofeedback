@@ -257,6 +257,10 @@
     return Number.isFinite(value) ? String(value) : undefined;
   }
 
+  function historyStatus(value) {
+    return (typeof value === "string" && value.trim()) || "brak danych";
+  }
+
   function firstHistoryLabel(...values) {
     for (const value of values) {
       const label = historyLabel(value);
@@ -388,7 +392,7 @@
         (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
         (item) => {
           const parts = [];
-          if (item.status) parts.push("Status: " + item.status);
+          parts.push("Status: " + historyStatus(item.status));
           const sampleCount = item.sample_count;
           parts.push("Próbki: " + (Number.isSafeInteger(sampleCount) && sampleCount >= 0
             ? sampleCount : "brak danych"));
@@ -422,7 +426,7 @@
     const collections = [
       ["trainingSessions", () => api.getTrainingSessions(),
         (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
-        (item) => "Status: " + (item.status || "—") + " · Ćwiczenia: " +
+        (item) => "Status: " + historyStatus(item.status) + " · Ćwiczenia: " +
           (Array.isArray(item.exercise_results) ? item.exercise_results.length : "brak danych")],
       ["trainingResults", () => api.getTrainingResults(),
         (item) => firstHistoryLabel(item.exercise_name, item.id),
@@ -432,7 +436,7 @@
             ? `${item.maximum_peak_force_n} N` : "brak odczytu")],
       ["gameSessions", () => api.getGameSessions(),
         (item) => firstHistoryLabel(item.game_id, item.id),
-        (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Status: " + (item.status || "—")],
+        (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Status: " + historyStatus(item.status)],
       ["gameResults", () => api.getGameResults(),
         (item) => firstHistoryLabel(item.game_id, item.id),
         (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Sesja treningowa: " +
