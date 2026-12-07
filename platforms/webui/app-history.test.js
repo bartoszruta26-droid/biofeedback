@@ -192,3 +192,19 @@ test("measurement counts distinguish real zero from unavailable summary values",
     assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
   }
 });
+
+test("failed measurement refresh marks old rows unavailable until recovery", async () => {
+  let load = withId("previous-measurement");
+  const view = page({ listResources: () => load() });
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /previous-measurement/);
+  load = failure;
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć tej listy/);
+  assert.doesNotMatch(view.text("measurementRecords"), /previous-measurement|Brak zapisanych rekordów/);
+  assert.equal(view.text("measurementMessage"), "Nie można pobrać pomiarów.");
+  load = empty;
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /Brak zapisanych rekordów/);
+  assert.equal(view.text("measurementMessage"), "Pobrano sesji: 0");
+});
