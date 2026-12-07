@@ -546,10 +546,17 @@
   document.getElementById("refreshMeasurements")?.addEventListener("click", refreshMeasurements);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
 
+  function settleApiStatus(label, available) {
+    apiStatus.textContent = label;
+    apiStatus.classList.remove("status-pending");
+    apiStatus.classList.toggle("status-ok", available);
+    apiStatus.classList.toggle("status-unavailable", !available);
+  }
+
   async function checkApi() {
     if (!api) {
       const detail = "Nie można załadować klienta API.";
-      apiStatus.textContent = "Klient API niedostępny";
+      settleApiStatus("Klient API niedostępny", false);
       document.getElementById("apiSummary").textContent = "API niedostępne";
       document.getElementById("apiSummaryDetail").textContent = detail;
       loginMessage.textContent = detail;
@@ -558,13 +565,11 @@
     try {
       const status = await api.getStatus();
       const label = status && status.status ? String(status.status) : "API dostępne";
-      apiStatus.textContent = label;
-      apiStatus.classList.remove("status-pending");
-      apiStatus.classList.add("status-ok");
+      settleApiStatus(label, true);
       document.getElementById("apiSummary").textContent = "API dostępne";
       document.getElementById("apiSummaryDetail").textContent = label;
     } catch (error) {
-      apiStatus.textContent = error.status ? "Błąd HTTP " + error.status : "API nieosiągalne";
+      settleApiStatus(error.status ? "Błąd HTTP " + error.status : "API nieosiągalne", false);
       apiStatus.title = error.message;
       document.getElementById("apiSummary").textContent = "API niedostępne";
       document.getElementById("apiSummaryDetail").textContent = error.message;
