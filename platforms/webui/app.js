@@ -349,13 +349,7 @@
   }
 
   function markMeasurementsUnavailable() {
-    const container = document.getElementById("measurementRecords");
-    if (container) {
-      const message = document.createElement("p");
-      message.className = "muted";
-      message.textContent = "Nie udało się odświeżyć tej listy.";
-      container.replaceChildren(message);
-    }
+    setCollectionStatus("measurementRecords", "Nie udało się odświeżyć tej listy.");
     setMessage("measurementMessage", "Nie można pobrać pomiarów.");
   }
 
@@ -364,6 +358,8 @@
   async function refreshMeasurements() {
     if (!api) return;
     const refreshId = ++measurementRefreshId;
+    setCollectionStatus("measurementRecords", "Pobieranie listy pomiarów…");
+    setMessage("measurementMessage", "Odświeżanie pomiarów…");
     try {
       const response = await api.listResources("measurements");
       if (refreshId !== measurementRefreshId) return;
@@ -392,7 +388,7 @@
     }
   }
 
-  function setTrainingListStatus(id, text) {
+  function setCollectionStatus(id, text) {
     const container = document.getElementById(id);
     if (!container) return;
     const message = document.createElement("p");
@@ -426,7 +422,7 @@
           (item.training_session_id || "—")]
     ];
     setMessage("trainingMessage", "Odświeżanie historii…");
-    for (const [id] of collections) setTrainingListStatus(id, "Pobieranie tej listy…");
+    for (const [id] of collections) setCollectionStatus(id, "Pobieranie tej listy…");
     const results = await Promise.all(collections.map(async ([id, load, titleFor, detailFor]) => {
       let items;
       try {
@@ -441,7 +437,7 @@
         renderSimpleCollection(id, items, titleFor, detailFor);
         return true;
       }
-      setTrainingListStatus(id, "Nie udało się odświeżyć tej listy.");
+      setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
       return false;
     }));
     if (refreshId !== trainingRefreshId) return;
