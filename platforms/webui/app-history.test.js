@@ -248,3 +248,20 @@ test("completed repetitions distinguish a true zero from missing or invalid valu
     assert.match(view.text("trainingResults"), new RegExp("Powtórzenia: " + expected + " ·"));
   }
 });
+
+
+test("game session and result scores display only finite numeric values", async () => {
+  for (const [score, expected] of [[0, "0"], [3, "3"], [2.5, "2.5"], [null, "brak danych"],
+      [undefined, "brak danych"], ["", "brak danych"], ["3", "brak danych"],
+      [false, "brak danych"], [{}, "brak danych"], [Infinity, "brak danych"]]) {
+    const row = async () => ({ items: [{ id: "synthetic-score", score }] });
+    const view = page({
+      getTrainingSessions: empty, getTrainingResults: empty,
+      getGameSessions: row, getGameResults: row
+    });
+    await view.refresh();
+    for (const id of ["gameSessions", "gameResults"]) {
+      assert.ok(view.text(id).includes("Wynik: " + expected + " ·"), view.text(id));
+    }
+  }
+});

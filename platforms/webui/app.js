@@ -410,10 +410,10 @@
             ? `${item.maximum_peak_force_n} N` : "brak odczytu")],
       ["gameSessions", () => api.getGameSessions(),
         (item) => item.game_id || item.id,
-        (item) => "Wynik: " + (item.score ?? "—") + " · Status: " + (item.status || "—")],
+        (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Status: " + (item.status || "—")],
       ["gameResults", () => api.getGameResults(),
         (item) => item.game_id || item.id,
-        (item) => "Wynik: " + (item.score ?? "—") + " · Sesja treningowa: " +
+        (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Sesja treningowa: " +
           (item.training_session_id || "—")]
     ];
     setMessage("trainingMessage", "Odświeżanie historii…");
