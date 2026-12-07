@@ -347,3 +347,16 @@ test("the completed history summary keeps final counts for successful and failed
     assert.doesNotMatch(view.text("trainingMessage"), /Odświeżanie historii/);
   }
 });
+
+test("training session count distinguishes an empty exercise list from missing details", async () => {
+  for (const [exercise_results, expected] of [[[], "0"], [[{}], "1"],
+      [null, "brak danych"], [undefined, "brak danych"], [3, "brak danych"]]) {
+    const view = page({
+      getTrainingSessions: async () => ({ items: [{ id: "synthetic-summary", exercise_results }] }),
+      getTrainingResults: empty, getGameSessions: empty, getGameResults: empty
+    });
+    await view.refresh();
+    assert.ok(view.text("trainingSessions").endsWith("Ćwiczenia: " + expected),
+      view.text("trainingSessions"));
+  }
+});

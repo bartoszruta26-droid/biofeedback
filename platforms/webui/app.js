@@ -406,7 +406,7 @@
       ["trainingSessions", () => api.getTrainingSessions(),
         (item) => item.started_at || item.session_id || item.id,
         (item) => "Status: " + (item.status || "—") + " · Ćwiczenia: " +
-          (Array.isArray(item.exercise_results) ? item.exercise_results.length : "—")],
+          (Array.isArray(item.exercise_results) ? item.exercise_results.length : "brak danych")],
       ["trainingResults", () => api.getTrainingResults(),
         (item) => item.exercise_name || item.id,
         (item) => "Powtórzenia: " + (Number.isSafeInteger(item.completed_repetitions)
