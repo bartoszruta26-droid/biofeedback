@@ -411,3 +411,19 @@ test("measurement history busy state follows the current request, not a stale on
   assert.equal(view.attr("measurementRecords", "aria-busy"), "false");
   assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć/);
 });
+
+test("history cards keep a descriptive heading when a record has no title", async () => {
+  const view = page({
+    getTrainingSessions: withId("example-session"),
+    getTrainingResults: async () => ({ items: [{}, { exercise_name: "  " }] }),
+    getGameSessions: empty, getGameResults: empty,
+    listResources: async () => ({ items: [{ id: 64 }, {}] })
+  });
+  await view.refresh();
+  await view.refreshMeasurements();
+  assert.match(view.text("trainingSessions"), /example-session/);
+  assert.equal((view.text("trainingResults").match(/Rekord bez tytułu/g) || []).length, 2);
+  assert.match(view.text("measurementRecords"), /64/);
+  assert.match(view.text("measurementRecords"), /Rekord bez tytułu/);
+  assert.match(view.text("measurementMessage"), /Pobrano sesji: 2/);
+});
