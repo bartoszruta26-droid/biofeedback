@@ -415,27 +415,32 @@
         (item) => "Wynik: " + (item.score ?? "—") + " · Sesja treningowa: " +
           (item.training_session_id || "—")]
     ];
-    const responses = await Promise.allSettled(
-      collections.map(([, load]) => Promise.resolve().then(load)));
-    if (refreshId !== trainingRefreshId) return;
+    setMessage("trainingMessage", "Odświeżanie historii…");
+    const results = await Promise.all(collections.map(async ([id, load, titleFor, detailFor]) => {
+      let items;
+      try {
+        items = (await load())?.items;
+      } catch {
+        items = null;
+      }
+      if (refreshId !== trainingRefreshId) return false;
 
-    let unavailable = 0;
-    responses.forEach((result, index) => {
-      const [id, , titleFor, detailFor] = collections[index];
-      const items = result.status === "fulfilled" ? result.value?.items : null;
       if (Array.isArray(items) && items.every((item) =>
         item && typeof item === "object" && !Array.isArray(item))) {
         renderSimpleCollection(id, items, titleFor, detailFor);
-      } else {
-        unavailable += 1;
-        const container = document.getElementById(id);
-        if (!container) return;
+        return true;
+      }
+      const container = document.getElementById(id);
+      if (container) {
         const message = document.createElement("p");
         message.className = "muted";
         message.textContent = "Nie udało się odświeżyć tej listy.";
         container.replaceChildren(message);
       }
-    });
+      return false;
+    }));
+    if (refreshId !== trainingRefreshId) return;
+    const unavailable = results.filter((shown) => !shown).length;
     const message = unavailable === 0 ? "Historia została odświeżona."
       : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
       : "Odświeżono część historii. Niepobrane listy są oznaczone.";
