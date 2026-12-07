@@ -252,6 +252,14 @@
     });
   }
 
+  function firstHistoryLabel(...values) {
+    for (const value of values) {
+      if (typeof value === "string" && value.trim()) return value;
+      if (Number.isFinite(value)) return String(value);
+    }
+    return "Rekord bez tytułu";
+  }
+
   function renderSimpleCollection(containerId, items, titleFor, detailFor) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -268,9 +276,7 @@
       card.className = "resource-card";
       const content = document.createElement("div");
       const title = document.createElement("h3");
-      const label = titleFor(record);
-      title.textContent = typeof label === "string" && label.trim() ? label
-        : Number.isFinite(label) ? String(label) : "Rekord bez tytułu";
+      title.textContent = titleFor(record);
       const detail = document.createElement("p");
       detail.textContent = detailFor(record);
       content.append(title, detail);
@@ -374,7 +380,7 @@
         return;
       }
       renderSimpleCollection("measurementRecords", items,
-        (item) => item.started_at || item.session_id || item.id,
+        (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
         (item) => {
           const parts = [];
           if (item.status) parts.push("Status: " + item.status);
@@ -410,20 +416,20 @@
     const refreshId = ++trainingRefreshId;
     const collections = [
       ["trainingSessions", () => api.getTrainingSessions(),
-        (item) => item.started_at || item.session_id || item.id,
+        (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
         (item) => "Status: " + (item.status || "—") + " · Ćwiczenia: " +
           (Array.isArray(item.exercise_results) ? item.exercise_results.length : "brak danych")],
       ["trainingResults", () => api.getTrainingResults(),
-        (item) => item.exercise_name || item.id,
+        (item) => firstHistoryLabel(item.exercise_name, item.id),
         (item) => "Powtórzenia: " + (Number.isSafeInteger(item.completed_repetitions)
           && item.completed_repetitions >= 0 ? item.completed_repetitions : "brak danych") +
           " · Maks. siła: " + (Number.isFinite(item.maximum_peak_force_n)
             ? `${item.maximum_peak_force_n} N` : "brak odczytu")],
       ["gameSessions", () => api.getGameSessions(),
-        (item) => item.game_id || item.id,
+        (item) => firstHistoryLabel(item.game_id, item.id),
         (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Status: " + (item.status || "—")],
       ["gameResults", () => api.getGameResults(),
-        (item) => item.game_id || item.id,
+        (item) => firstHistoryLabel(item.game_id, item.id),
         (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Sesja treningowa: " +
           (item.training_session_id || "—")]
     ];

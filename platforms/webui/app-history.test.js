@@ -427,3 +427,20 @@ test("history cards keep a descriptive heading when a record has no title", asyn
   assert.match(view.text("measurementRecords"), /Rekord bez tytułu/);
   assert.match(view.text("measurementMessage"), /Pobrano sesji: 2/);
 });
+
+
+test("history headings use the first usable label when a preferred field is blank", async () => {
+  const view = page({
+    getTrainingSessions: async () => ({ items: [{ started_at: " ", session_id: "example-session" }] }),
+    getTrainingResults: async () => ({ items: [{ exercise_name: " ", id: 64 }] }),
+    getGameSessions: async () => ({ items: [{ game_id: 0, id: "secondary-title" }] }),
+    getGameResults: empty,
+    listResources: async () => ({ items: [{ started_at: " ", session_id: "example-measurement" }] })
+  });
+  await view.refresh();
+  await view.refreshMeasurements();
+  assert.match(view.text("trainingSessions"), /example-session/);
+  assert.match(view.text("trainingResults"), /64/);
+  assert.doesNotMatch(view.text("gameSessions"), /secondary-title/);
+  assert.match(view.text("measurementRecords"), /example-measurement/);
+});
