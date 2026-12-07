@@ -444,3 +444,16 @@ test("history headings use the first usable label when a preferred field is blan
   assert.doesNotMatch(view.text("gameSessions"), /secondary-title/);
   assert.match(view.text("measurementRecords"), /example-measurement/);
 });
+
+test("game result lists show zero as a linked session and distinguish missing identifiers", async () => {
+  for (const [training_session_id, displayed] of [[0, "0"], ["S-14", "S-14"],
+      [" ", "brak danych"], [null, "brak danych"], [false, "brak danych"]]) {
+    const view = page({
+      getTrainingSessions: empty, getTrainingResults: empty, getGameSessions: empty,
+      getGameResults: async () => ({ items: [{ id: "synthetic-game", training_session_id }] })
+    });
+    await view.refresh();
+    assert.ok(view.text("gameResults").endsWith("Sesja treningowa: " + displayed),
+      JSON.stringify(view.text("gameResults")));
+  }
+});
