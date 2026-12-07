@@ -41,7 +41,8 @@ function page(api) {
     const walk = (n) => [n.textContent, ...n.children.flatMap(walk)].filter(Boolean);
     return walk(document.getElementById(id)).join(" ");
   };
-  return { refresh, text };
+  const refreshMeasurements = () => document.getElementById("refreshMeasurements").invoke("click");
+  return { refresh, refreshMeasurements, text };
 }
 
 const failure = () => Promise.reject(new Error("synthetic transport error"));
@@ -130,4 +131,32 @@ test("training history distinguishes missing force from a measured zero", async 
     const text = view.text("trainingResults");
     assert.ok(text.endsWith("Maks. siła: " + expected), text);
   }
+});
+
+test("late measurement response cannot replace the latest measurement list", async () => {
+  let calls = 0, releaseOld;
+  const old = new Promise((resolve) => { releaseOld = resolve; });
+  const view = page({
+    listResources: () => (++calls === 1 ? old : withId("latest-measurement")())
+  });
+  const first = view.refreshMeasurements();
+  await view.refreshMeasurements();
+  releaseOld({ items: [{ id: "outdated-measurement" }, { id: "older-record" }] });
+  await first;
+  assert.match(view.text("measurementRecords"), /latest-measurement/);
+  assert.doesNotMatch(view.text("measurementRecords"), /outdated-measurement/);
+  assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
+});
+
+test("late measurement error cannot replace the latest measurement status", async () => {
+  let calls = 0, rejectOld;
+  const old = new Promise((_, reject) => { rejectOld = reject; });
+  const view = page({ listResources: () => (++calls === 1 ? old : empty()) });
+  const first = view.refreshMeasurements();
+  await view.refreshMeasurements();
+  rejectOld(new Error("synthetic stale error"));
+  await first;
+  assert.match(view.text("measurementRecords"), /Brak zapisanych rekordów/);
+  assert.match(view.text("measurementMessage"), /Pobrano sesji: 0/);
+  assert.doesNotMatch(view.text("measurementMessage"), /synthetic stale error/);
 });

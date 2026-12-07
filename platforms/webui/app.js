@@ -243,6 +243,7 @@
   }
 
   function clearResourceViews() {
+    measurementRefreshId += 1;
     trainingRefreshId += 1;
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
      "gameSessions", "gameResults"].forEach((id) => {
@@ -347,9 +348,14 @@
     }
   }
 
+  let measurementRefreshId = 0;
+
   async function refreshMeasurements() {
+    if (!api) return;
+    const refreshId = ++measurementRefreshId;
     try {
       const response = await api.listResources("measurements");
+      if (refreshId !== measurementRefreshId) return;
       const items = Array.isArray(response.items) ? response.items : [];
       renderSimpleCollection("measurementRecords", items,
         (item) => item.started_at || item.session_id || item.id,
@@ -363,6 +369,7 @@
         });
       setMessage("measurementMessage", "Pobrano sesji: " + items.length);
     } catch (error) {
+      if (refreshId !== measurementRefreshId) return;
       setMessage("measurementMessage", error.message || "Nie można pobrać pomiarów.");
     }
   }
