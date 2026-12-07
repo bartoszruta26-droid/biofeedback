@@ -451,7 +451,9 @@
     const message = unavailable === 0 ? "Historia została odświeżona."
       : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
       : "Odświeżono część historii. Niepobrane listy są oznaczone.";
-    setMessage("trainingMessage", message);
+    setMessage("trainingMessage", message + " Pobrane listy: " +
+      (collections.length - unavailable) + "/" + collections.length +
+      ". Niepobrane: " + unavailable + ".");
   }
 
   function refreshSharedData() {
