@@ -313,3 +313,23 @@ test("measurement history replaces stale rows with a status until its own refres
   assert.match(view.text("measurementRecords"), /latest-measurement/);
   assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
 });
+
+test("history summary reports settled lists while an independent request is pending", async () => {
+  let finish;
+  const delayed = new Promise((resolve) => { finish = resolve; });
+  const view = page({
+    getTrainingSessions: withId("example-training"), getTrainingResults: failure,
+    getGameSessions: empty, getGameResults: () => delayed
+  });
+  const pending = view.refresh();
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.match(view.text("trainingMessage"), /Sprawdzono listy: 3\/4/);
+    assert.match(view.text("trainingMessage"), /Niepobrane: 1/);
+    assert.match(view.text("gameResults"), /Pobieranie tej listy/);
+  } finally {
+    finish({ items: [] });
+    await pending;
+  }
+  assert.match(view.text("trainingMessage"), /Odświeżono część historii/);
+});

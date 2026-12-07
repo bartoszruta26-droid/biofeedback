@@ -423,25 +423,31 @@
     ];
     setMessage("trainingMessage", "Odświeżanie historii…");
     for (const [id] of collections) setCollectionStatus(id, "Pobieranie tej listy…");
-    const results = await Promise.all(collections.map(async ([id, load, titleFor, detailFor]) => {
+    let settled = 0;
+    let unavailable = 0;
+    await Promise.all(collections.map(async ([id, load, titleFor, detailFor]) => {
       let items;
       try {
         items = (await load())?.items;
       } catch {
         items = null;
       }
-      if (refreshId !== trainingRefreshId) return false;
+      if (refreshId !== trainingRefreshId) return;
 
       if (Array.isArray(items) && items.every((item) =>
         item && typeof item === "object" && !Array.isArray(item))) {
         renderSimpleCollection(id, items, titleFor, detailFor);
-        return true;
+      } else {
+        setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
+        unavailable += 1;
       }
-      setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
-      return false;
+      settled += 1;
+      if (settled < collections.length) {
+        setMessage("trainingMessage", "Odświeżanie historii… Sprawdzono listy: " +
+          settled + "/" + collections.length + ". Niepobrane: " + unavailable + ".");
+      }
     }));
     if (refreshId !== trainingRefreshId) return;
-    const unavailable = results.filter((shown) => !shown).length;
     const message = unavailable === 0 ? "Historia została odświeżona."
       : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
       : "Odświeżono część historii. Niepobrane listy są oznaczone.";
