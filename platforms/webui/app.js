@@ -253,7 +253,7 @@
   }
 
   function historyLabel(value) {
-    if (typeof value === "string" && value.trim()) return value;
+    if (typeof value === "string") return value.trim() || undefined;
     return Number.isFinite(value) ? String(value) : undefined;
   }
 
@@ -397,7 +397,7 @@
           parts.push("Próbki: " + (Number.isSafeInteger(sampleCount) && sampleCount >= 0
             ? sampleCount : "brak danych"));
           parts.push("Serie: " + (Array.isArray(item.series) ? item.series.length : "brak danych"));
-          const version = historyLabel(item.version)?.trim();
+          const version = historyLabel(item.version);
           if (version !== undefined) parts.push("Wersja: " + version);
           return parts.join(" · ");
         });
