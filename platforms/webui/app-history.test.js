@@ -160,3 +160,17 @@ test("late measurement error cannot replace the latest measurement status", asyn
   assert.match(view.text("measurementMessage"), /Pobrano sesji: 0/);
   assert.doesNotMatch(view.text("measurementMessage"), /synthetic stale error/);
 });
+
+test("malformed measurement responses are not reported as an empty history", async () => {
+  for (const response of [{}, null, { items: "invalid" }, { items: [{ id: "partial-example" }, null] }]) {
+    let calls = 0;
+    const view = page({ listResources: () => (++calls === 1 ? withId("prior-example")() : Promise.resolve(response)) });
+    await view.refreshMeasurements();
+    assert.match(view.text("measurementRecords"), /prior-example/);
+    await view.refreshMeasurements();
+    assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć tej listy/);
+    assert.doesNotMatch(view.text("measurementRecords"), /prior-example|partial-example|Brak zapisanych rekordów/);
+    assert.match(view.text("measurementMessage"), /Nie można pobrać pomiarów/);
+    assert.doesNotMatch(view.text("measurementMessage"), /Pobrano sesji/);
+  }
+});
