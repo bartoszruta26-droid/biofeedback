@@ -265,3 +265,31 @@ test("game session and result scores display only finite numeric values", async 
     }
   }
 });
+
+
+test("each history list is labelled pending until its own refresh settles", async () => {
+  let loadGames = withId("previous-game");
+  const view = page({
+    getTrainingSessions: withId("training-ready"), getTrainingResults: failure,
+    getGameSessions: empty, getGameResults: () => loadGames()
+  });
+  await view.refresh();
+  assert.match(view.text("gameResults"), /previous-game/);
+  let finishGames;
+  const delayed = new Promise((resolve) => { finishGames = resolve; });
+  loadGames = () => delayed;
+  const pending = view.refresh();
+  try {
+    assert.match(view.text("gameResults"), /Pobieranie tej listy/);
+    assert.doesNotMatch(view.text("gameResults"), /previous-game/);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.match(view.text("trainingSessions"), /training-ready/);
+    assert.match(view.text("trainingResults"), /Nie udało się odświeżyć/);
+    assert.match(view.text("gameResults"), /Pobieranie tej listy/);
+  } finally {
+    finishGames({ items: [{ id: "latest-game" }] });
+    await pending;
+  }
+  assert.match(view.text("gameResults"), /latest-game/);
+  assert.doesNotMatch(view.text("gameResults"), /Pobieranie/);
+});
