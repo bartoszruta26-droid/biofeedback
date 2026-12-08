@@ -120,9 +120,6 @@
     updateThemeButtons();
   }
   restoreThemePreference();
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) restoreThemePreference();
-  });
   themeButtons.forEach(button => button.addEventListener("click", toggleTheme));
   window.addEventListener("storage", (event) => {
     if (event.key !== "biofeedback-theme" && event.key !== null) return;
@@ -165,6 +162,14 @@
   } else {
     compactLayout?.addListener?.(handleCompactLayoutChange);
   }
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    restoreThemePreference();
+    // A cached page may return with a different viewport before a change event.
+    if (typeof compactLayout?.matches === "boolean") {
+      handleCompactLayoutChange(compactLayout);
+    }
+  });
   document.addEventListener("focusin", (event) => {
     if (sidebar.classList.contains("open") && !sidebar.contains(event.target) &&
         !mobileMenu.contains(event.target)) {

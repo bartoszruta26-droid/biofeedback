@@ -62,7 +62,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
     getElementById: element,
     addEventListener: (name, fn) => { keys[name] = fn; }
   };
-  const events = {}, queries = {};
+  const events = {}, queries = {}, mediaLists = {};
   const viewportSubscriptions = { modern: 0, legacy: 0 };
   const window = {
     location: { hash: initialHash },
@@ -83,6 +83,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
         viewportSubscriptions.modern++;
         queries[query] = fn;
       };
+      mediaLists[query] = list;
       return list;
     },
   };
@@ -110,7 +111,11 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
     changeStoredTheme: value => { savedTheme = value; },
     useUnavailableStorage: () => { window.localStorage.getItem = () => { throw Error('unavailable'); }; },
     showPage: persisted => events.pageshow?.({ persisted }),
-    viewport: matches => queries["(max-width: 700px)"]?.({ matches }),
+    viewport: (matches, notify = true) => {
+      const key = "(max-width: 700px)";
+      mediaLists[key].matches = matches;
+      if (notify) queries[key]?.({ matches });
+    },
     restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
 
@@ -623,6 +628,22 @@ test("restoring a cached page reads the current theme preference without writing
   assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
   assert.equal(view.savedTheme(), null);
   assert.equal(view.themeWrites(), 0);
+});
+
+test("restoring a cached page reconciles a silent viewport change", () => {
+  const ui = loadMenu();
+  ui.menu.click();
+  ui.menu.focus();
+  ui.viewport(false, false);
+  ui.showPage(false);
+  assert.equal(ui.menu.getAttribute("aria-expanded"), "true");
+  ui.showPage(true);
+  assert.equal(ui.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(ui.active(), "breadcrumb");
+  ui.nav.focus();
+  ui.viewport(true, false);
+  ui.showPage(true);
+  assert.equal(ui.active(), "mobileMenu");
 });
 
 test("restoring a cached page preserves the current theme if storage is unavailable", () => {
