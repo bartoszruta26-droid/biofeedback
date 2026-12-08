@@ -119,6 +119,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       mediaLists[key].matches = matches;
       if (notify) queries[key]?.({ matches });
     },
+    deliverQueuedViewport: matches => queries["(max-width: 700px)"]?.({ matches }),
     restore: hash => { window.location.hash = hash; events.hashchange(); } };
 }
 
@@ -1185,4 +1186,24 @@ test("fragment aliases for the dashboard do not close navigation on the same vie
   assert.equal(ui.dashboard.classList.contains("active"), true);
   assert.equal(ui.sidebar.classList.contains("open"), true);
   assert.equal(ui.active(), focused);
+});
+
+test("queued desktop notification does not close an open compact menu", () => {
+  for (const legacyMediaQuery of [false, true]) {
+    const view = loadMenu(undefined, "#measurements", undefined, undefined, legacyMediaQuery);
+    view.menu.focus();
+    view.menu.click();
+    view.deliverQueuedViewport(false);
+    assert.equal(view.sidebar.classList.contains("open"), true);
+    assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+    assert.equal(view.active(), view.nav.id);
+  }
+});
+
+test("queued compact notification does not move focus into a hidden toggle", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.viewport(false, false);
+  view.nav.focus();
+  view.deliverQueuedViewport(true);
+  assert.equal(view.active(), view.nav.id);
 });
