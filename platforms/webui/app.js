@@ -630,7 +630,14 @@
     }
     try {
       const status = await api.getStatus();
-      const label = status && status.status ? String(status.status) : "API dostępne";
+      const label = typeof status?.status === "string" ? status.status.trim() : "";
+      const ready = ["ready", "ok"].includes(label.toLowerCase());
+      if (!ready) {
+        settleApiStatus("Gotowość niepotwierdzona", false);
+        document.getElementById("apiSummary").textContent = "Gotowość API niepotwierdzona";
+        document.getElementById("apiSummaryDetail").textContent = "Serwer odpowiada, ale nie zgłasza gotowości.";
+        return;
+      }
       settleApiStatus(label, true);
       document.getElementById("apiSummary").textContent = "API dostępne";
       document.getElementById("apiSummaryDetail").textContent = label;

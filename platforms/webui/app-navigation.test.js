@@ -827,3 +827,20 @@ test("activating a focused dashboard shortcut moves focus to the destination onl
   assert.equal(ui.measurements.classList.contains("active"), true);
   assert.deepEqual(ui.focusCalls.slice(before), ["breadcrumb"]);
 });
+
+test("API status distinguishes endpoint reachability from confirmed readiness", async () => {
+  for (const payload of [{ status: "starting" }, { status: " " }, { status: {} }, {}, null]) {
+    const view = loadMenu(undefined, "", async () => payload);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.apiStatus.classList.contains("status-pending"), false);
+    assert.equal(view.apiStatus.classList.contains("status-ok"), false);
+    assert.equal(view.apiStatus.textContent, "Gotowość niepotwierdzona");
+    assert.equal(view.apiSummary.textContent, "Gotowość API niepotwierdzona");
+    assert.equal(view.apiSummaryDetail.textContent, "Serwer odpowiada, ale nie zgłasza gotowości.");
+  }
+  const view = loadMenu(undefined, "", async () => ({ status: "ready" }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(view.apiStatus.classList.contains("status-ok"), true);
+  assert.equal(view.apiSummary.textContent, "API dostępne");
+  assert.equal(view.apiStatus.textContent, "ready");
+});
