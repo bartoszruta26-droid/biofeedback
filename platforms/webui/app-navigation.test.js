@@ -913,3 +913,16 @@ test("API diagnostics allow one manual retry without reloading or moving focus",
   assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
   assert.equal(ui.active(), "retryApiStatus");
 });
+
+
+test("the API retry keeps a visible keyboard outline even while aria-disabled", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/#retryApiStatus:focus-visible\s*\{([^}]+)\}/);
+  assert.ok(rule, "the focused retry control needs a theme-aware outline");
+  assert.match(rule[1], /outline:\s*2px solid currentColor;/);
+  assert.match(rule[1], /outline-offset:\s*2px;/);
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const retry = html.match(/<button[^>]*id="retryApiStatus"[^>]*>/)?.[0];
+  assert.ok(retry);
+  assert.doesNotMatch(retry, /\sdisabled(?:\s|=|>)/);
+});
