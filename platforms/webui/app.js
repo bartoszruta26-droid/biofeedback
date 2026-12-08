@@ -66,9 +66,13 @@
     });
   });
 
-  function restorePage(fromHistory = false) {
+  function requestedPageName() {
     const requested = window.location.hash.replace(/^#/, "");
-    const name = isKnownPage(requested) ? requested : "dashboard";
+    return isKnownPage(requested) ? requested : "dashboard";
+  }
+
+  function restorePage(fromHistory = false) {
+    const name = requestedPageName();
     const focused = document.activeElement;
     const hidesFocusedPage = fromHistory && pages.some((page) =>
       page.id !== "page-" + name && page.classList.contains("active") &&
@@ -165,6 +169,8 @@
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     restoreThemePreference();
+    const activePage = pages.find((page) => page.classList.contains("active"));
+    if (activePage?.id !== "page-" + requestedPageName()) restorePage(true);
     // A cached page may return with a different viewport before a change event.
     if (typeof compactLayout?.matches === "boolean") {
       handleCompactLayoutChange(compactLayout);

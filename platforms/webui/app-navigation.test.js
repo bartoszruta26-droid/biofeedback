@@ -1132,3 +1132,32 @@ test("dashboard links preserve native modified click and keep focus", () => {
     assert.equal(view.active(), "module");
   }
 });
+
+test("cached WebUI reconciles a changed fragment before the next hash notification", () => {
+  const ui = loadMenu(undefined, "#dashboard");
+  ui.module.focus();
+  ui.window.location.hash = "#measurements";
+  ui.showPage(false);
+  assert.equal(ui.dashboard.classList.contains("active"), true);
+  ui.showPage(true);
+  assert.equal(ui.measurements.classList.contains("active"), true);
+  assert.equal(ui.dashboard.classList.contains("active"), false);
+  assert.equal(ui.nav.getAttribute("aria-current"), "page");
+  assert.equal(ui.title(), "Pomiary | Biofeedback");
+  assert.equal(ui.breadcrumb.textContent, "Pomiary");
+  assert.equal(ui.active(), "breadcrumb");
+  assert.deepEqual(ui.focusCalls, ["module", "breadcrumb"]);
+  ui.restore("#measurements");
+  assert.deepEqual(ui.focusCalls, ["module", "breadcrumb"]);
+});
+
+test("cached WebUI keeps an open compact menu when the route has not changed", () => {
+  const ui = loadMenu(undefined, "#measurements");
+  ui.menu.focus();
+  ui.menu.click();
+  assert.equal(ui.sidebar.classList.contains("open"), true);
+  ui.showPage(true);
+  assert.equal(ui.sidebar.classList.contains("open"), true);
+  assert.equal(ui.nav.getAttribute("aria-current"), "page");
+  assert.equal(ui.active(), ui.nav.id);
+});
