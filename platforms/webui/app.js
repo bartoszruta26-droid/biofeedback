@@ -626,15 +626,29 @@
     apiStatus.classList.toggle("status-unavailable", !available);
   }
 
-  async function checkApi() {
+  const retryApiStatus = document.getElementById("retryApiStatus");
+  let apiCheckPending = false;
+
+  async function checkApi({ initial = false } = {}) {
+    if (apiCheckPending) return;
     if (!api) {
+      retryApiStatus?.setAttribute("aria-disabled", "true");
       const detail = "Nie można załadować klienta API.";
       settleApiStatus("Klient API niedostępny", false);
       document.getElementById("apiSummary").textContent = "API niedostępne";
       document.getElementById("apiSummaryDetail").textContent = detail;
-      loginMessage.textContent = detail;
+      if (initial) loginMessage.textContent = detail;
       return;
     }
+    apiCheckPending = true;
+    retryApiStatus?.setAttribute("aria-disabled", "true");
+    apiStatus.title = "";
+    apiStatus.textContent = "Sprawdzanie…";
+    apiStatus.classList.remove("status-ok");
+    apiStatus.classList.remove("status-unavailable");
+    apiStatus.classList.add("status-pending");
+    document.getElementById("apiSummary").textContent = "Sprawdzanie API…";
+    document.getElementById("apiSummaryDetail").textContent = "Kontrola dostępności usługi";
     try {
       const status = await api.getStatus();
       const label = typeof status?.status === "string" ? status.status.trim() : "";
@@ -657,8 +671,12 @@
       apiStatus.title = message;
       document.getElementById("apiSummary").textContent = "API niedostępne";
       document.getElementById("apiSummaryDetail").textContent = message;
-      loginMessage.textContent = "Serwer API jest niedostępny.";
+      if (initial) loginMessage.textContent = "Serwer API jest niedostępny.";
+    } finally {
+      apiCheckPending = false;
+      retryApiStatus?.setAttribute("aria-disabled", "false");
     }
   }
-  checkApi();
+  retryApiStatus?.addEventListener("click", () => { if (api) void checkApi(); });
+  void checkApi({ initial: true });
 })();
