@@ -89,6 +89,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
+    apiLastCheckTime: element("apiLastCheckTime"),
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
@@ -985,6 +986,34 @@ test("API diagnostics allow one manual retry without reloading or moving focus",
   assert.equal(ui.active(), "retryApiStatus");
 });
 
+
+test("diagnostics timestamp records completed checks, not pending or missing clients", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert.match(html, /<time id="apiLastCheckTime" hidden>/);
+  let finish, fail;
+  const results = [
+    new Promise(resolve => { finish = resolve; }),
+    new Promise((resolve, reject) => { fail = reject; }),
+  ];
+  const ui = loadMenu(undefined, "#diagnostics", () => results.shift());
+  const clock = ui.apiLastCheckTime;
+  assert.equal(clock.getAttribute("datetime"), undefined);
+  finish({ status: "ready" });
+  await turn();
+  const first = clock.getAttribute("datetime");
+  assert.match(first, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(clock.hidden, false);
+  assert.match(clock.textContent, /\d{2}:\d{2}:\d{2}/);
+  ui.reopenApi.click();
+  assert.equal(clock.getAttribute("datetime"), first);
+  fail(new Error("synthetic outage"));
+  await turn();
+  assert.ok(Date.parse(clock.getAttribute("datetime")) >= Date.parse(first));
+  assert.equal(ui.apiStatus.textContent, "API nieosiągalne");
+  const noClient = loadMenu();
+  assert.equal(noClient.apiLastCheckTime.getAttribute("datetime"), undefined);
+});
 
 test("the API retry keeps a visible keyboard outline even while aria-disabled", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
