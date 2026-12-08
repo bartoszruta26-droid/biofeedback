@@ -691,6 +691,16 @@
     } finally {
       apiCheckPending = false;
       retryApiStatus?.setAttribute("aria-disabled", "false");
+      const lastCheck = document.getElementById("apiLastCheckTime");
+      if (lastCheck) {
+        const observed = new Date();
+        lastCheck.setAttribute("datetime", observed.toISOString());
+        lastCheck.textContent = "Ostatnia zakończona próba: " + observed.toLocaleString("pl-PL", {
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+        });
+        lastCheck.hidden = false;
+      }
     }
   }
   retryApiStatus?.addEventListener("click", () => { if (api) void checkApi(); });
