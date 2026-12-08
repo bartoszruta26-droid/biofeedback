@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu(savedTheme, initialHash = "", getStatus) {
+function loadMenu(savedTheme, initialHash = "", getStatus, bridge) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0;
   const focusCalls = [];
@@ -65,7 +65,8 @@ function loadMenu(savedTheme, initialHash = "", getStatus) {
   const events = {}, queries = {};
   const window = {
     location: { hash: initialHash },
-    ...(getStatus ? { BiofeedbackApi: { createApiClient: () => ({ getStatus }) } } : {}),
+    ...(bridge ? { BiofeedbackApi: bridge } : getStatus
+      ? { BiofeedbackApi: { createApiClient: () => ({ getStatus }) } } : {}),
     localStorage: {
       getItem() { return savedTheme; },
       setItem(key, value) { themeWrites++; savedTheme = value; },
@@ -925,4 +926,18 @@ test("the API retry keeps a visible keyboard outline even while aria-disabled", 
   const retry = html.match(/<button[^>]*id="retryApiStatus"[^>]*>/)?.[0];
   assert.ok(retry);
   assert.doesNotMatch(retry, /\sdisabled(?:\s|=|>)/);
+});
+
+
+test("failed API client initialization reports unavailable without breaking navigation", async () => {
+  for (const bridge of [{}, { createApiClient() { throw new Error("fictional adapter failure"); } }]) {
+    const view = loadMenu(undefined, "", undefined, bridge);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.apiStatus.textContent, "Klient API niedostępny");
+    assert.equal(view.apiStatus.classList.contains("status-pending"), false);
+    assert.equal(view.apiSummary.textContent, "API niedostępne");
+    assert.equal(view.reopenApi.getAttribute("aria-disabled"), "true");
+    view.nav.click();
+    assert.equal(view.measurements.classList.contains("active"), true);
+  }
 });
