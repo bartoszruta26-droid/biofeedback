@@ -694,15 +694,13 @@
       document.getElementById("apiSummaryDetail").textContent = label;
     } catch (error) {
       const status = error?.status;
-      const message = typeof error?.message === "string" && error.message.trim()
-        ? error.message : "Nie udało się potwierdzić stanu serwera.";
       const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
-      settleApiStatus(httpError ? "Błąd HTTP " + status : "API nieosiągalne", false,
-        httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
-          : "Nie potwierdzono połączenia z API.");
-      apiStatus.title = message;
-      document.getElementById("apiSummary").textContent = "API niedostępne";
-      document.getElementById("apiSummaryDetail").textContent = message;
+      const label = httpError ? "Błąd HTTP " + status : "API nieosiągalne";
+      const detail = httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
+        : "Nie potwierdzono połączenia z API.";
+      settleApiStatus(label, false, detail);
+      document.getElementById("apiSummary").textContent = label;
+      document.getElementById("apiSummaryDetail").textContent = detail;
       if (initial) loginMessage.textContent = "Serwer API jest niedostępny.";
     } finally {
       apiCheckPending = false;
