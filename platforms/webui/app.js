@@ -271,7 +271,10 @@
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
      "gameSessions", "gameResults"].forEach((id) => {
       const element = document.getElementById(id);
-      if (element) element.replaceChildren();
+      if (element) {
+        element.replaceChildren();
+        element.removeAttribute("role");
+      }
     });
   }
 
@@ -297,14 +300,17 @@
     if (!container) return;
     container.replaceChildren();
     if (!items.length) {
+      container.removeAttribute("role");
       const empty = document.createElement("p");
       empty.className = "muted";
       empty.textContent = "Brak zapisanych rekordów.";
       container.append(empty);
       return;
     }
+    container.setAttribute("role", "list");
     items.forEach((record) => {
-      const card = document.createElement("article");
+      const card = document.createElement("div");
+      card.setAttribute("role", "listitem");
       card.className = "resource-card";
       const content = document.createElement("div");
       const title = document.createElement("h3");
@@ -436,6 +442,7 @@
   function setCollectionStatus(id, text) {
     const container = document.getElementById(id);
     if (!container) return;
+    container.removeAttribute("role");
     const message = document.createElement("p");
     message.className = "muted";
     message.textContent = text;
