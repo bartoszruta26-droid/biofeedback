@@ -208,6 +208,11 @@
   const appShell = document.getElementById("appShell");
   const loginForm = document.getElementById("loginForm");
   const loginMessage = document.getElementById("loginMessage");
+  let loginMessageFromStartupCheck = false;
+  function setLoginMessage(message, fromStartupCheck = false) {
+    loginMessage.textContent = message;
+    loginMessageFromStartupCheck = fromStartupCheck;
+  }
   const loginButton = document.getElementById("loginButton");
   const currentUser = document.getElementById("currentUser");
   function initializeApiClient() {
@@ -226,18 +231,18 @@
     authGate.hidden = true;
     appShell.hidden = false;
     currentUser.textContent = user.username + " · " + user.role;
-    loginMessage.textContent = "";
+    setLoginMessage("");
     refreshSharedData();
   }
 
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!api) {
-      loginMessage.textContent = "Klient API jest niedostępny.";
+      setLoginMessage("Klient API jest niedostępny.");
       return;
     }
     loginButton.disabled = true;
-    loginMessage.textContent = "Trwa uwierzytelnianie…";
+    setLoginMessage("Trwa uwierzytelnianie…");
     try {
       await api.login(
         document.getElementById("loginUsername").value,
@@ -247,7 +252,7 @@
       showAuthenticated(user);
       document.getElementById("loginPassword").value = "";
     } catch (error) {
-      loginMessage.textContent = error.message || "Logowanie nie powiodło się.";
+      setLoginMessage(error.message || "Logowanie nie powiodło się.");
       document.getElementById("loginPassword").value = "";
     } finally {
       loginButton.disabled = false;
@@ -268,7 +273,7 @@
     setMessage("measurementMessage", "");
     setMessage("trainingMessage", "");
     document.getElementById("loginPassword").value = "";
-    loginMessage.textContent = "Sesja została zakończona. Zaloguj się ponownie.";
+    setLoginMessage("Sesja została zakończona. Zaloguj się ponownie.");
   });
 
   function setMessage(id, message) {
@@ -681,7 +686,7 @@
       settleApiStatus("Klient API niedostępny", false, detail);
       document.getElementById("apiSummary").textContent = "API niedostępne";
       document.getElementById("apiSummaryDetail").textContent = detail;
-      if (initial) loginMessage.textContent = detail;
+      if (initial && !loginMessage.textContent) setLoginMessage(detail, true);
       return;
     }
     apiCheckPending = true;
@@ -705,6 +710,7 @@
         return;
       }
       settleApiStatus(label, true, "API zgłosiło gotowość.");
+      if (loginMessageFromStartupCheck) setLoginMessage("");
       document.getElementById("apiSummary").textContent = "API dostępne";
       document.getElementById("apiSummaryDetail").textContent = label;
     } catch (error) {
@@ -716,7 +722,7 @@
       settleApiStatus(label, false, detail);
       document.getElementById("apiSummary").textContent = label;
       document.getElementById("apiSummaryDetail").textContent = detail;
-      if (initial) loginMessage.textContent = "Serwer API jest niedostępny.";
+      if (initial && !loginMessage.textContent) setLoginMessage("Serwer API jest niedostępny.", true);
     } finally {
       apiCheckPending = false;
       retryApiStatus?.setAttribute("aria-disabled", "false");

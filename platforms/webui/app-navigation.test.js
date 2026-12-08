@@ -29,6 +29,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       getAttribute: name => attrs.get(name),
       removeAttribute: name => attrs.delete(name),
       addEventListener: (name, fn) => { listeners[name] = fn; },
+      submit: () => listeners.submit?.({ preventDefault() {} }),
       click: (overrides = {}) => {
         const event = { button: 0, defaultPrevented: false,
           preventDefault() { this.defaultPrevented = true; }, ...overrides };
@@ -91,6 +92,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     apiLastCheckTime: element("apiLastCheckTime"),
+    loginMessage: element("loginMessage"), loginForm: element("loginForm"),
     apiDiagnosticDetail: element("apiDiagnosticDetail"),
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
@@ -1206,4 +1208,35 @@ test("queued compact notification does not move focus into a hidden toggle", () 
   view.nav.focus();
   view.deliverQueuedViewport(true);
   assert.equal(view.active(), view.nav.id);
+});
+
+test("confirmed readiness clears only the startup availability warning", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let calls = 0;
+  let loginAttempts = 0;
+  const ui = loadMenu(undefined, "#diagnostics", undefined, {
+    createApiClient: () => ({
+      async getStatus() {
+        calls++;
+        if (calls === 1) throw new Error("offline fixture");
+        if (calls === 2) return { status: "warming" };
+        return { status: "ready" };
+      },
+      async login() { loginAttempts++; throw new Error("Fikcyjny błąd logowania."); },
+    }),
+  });
+  await turn();
+  assert.equal(ui.loginMessage.textContent, "Serwer API jest niedostępny.");
+  ui.reopenApi.click();
+  await turn();
+  assert.equal(ui.loginMessage.textContent, "Serwer API jest niedostępny.");
+  ui.reopenApi.click();
+  await turn();
+  assert.equal(ui.loginMessage.textContent, "");
+  await ui.loginForm.submit();
+  assert.equal(loginAttempts, 1);
+  assert.equal(ui.loginMessage.textContent, "Fikcyjny błąd logowania.");
+  ui.reopenApi.click();
+  await turn();
+  assert.equal(ui.loginMessage.textContent, "Fikcyjny błąd logowania.");
 });
