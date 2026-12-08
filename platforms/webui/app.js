@@ -191,9 +191,17 @@
   const loginMessage = document.getElementById("loginMessage");
   const loginButton = document.getElementById("loginButton");
   const currentUser = document.getElementById("currentUser");
-  const api = window.BiofeedbackApi
-    ? window.BiofeedbackApi.createApiClient()
-    : null;
+  function initializeApiClient() {
+    try {
+      return window.BiofeedbackApi?.createApiClient?.() ?? null;
+    } catch (_) {
+      // Keep navigation and diagnostics available even if the client fails
+      // to initialize. Treat this the same as an unavailable client.
+      return null;
+    }
+  }
+
+  const api = initializeApiClient();
 
   function showAuthenticated(user) {
     authGate.hidden = true;
