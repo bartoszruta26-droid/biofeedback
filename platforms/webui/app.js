@@ -135,9 +135,7 @@
     let preferences;
     try { preferences = window.localStorage; } catch (_) { return; }
     if (event.storageArea !== preferences) return;
-    if (event.newValue !== null && (event.key !== "biofeedback-theme" ||
-        (event.newValue !== "light" && event.newValue !== "dark"))) return;
-    // The queued event describes a past write, not necessarily today's stored value.
+    // Read current storage even if the notification carries an invalid old value.
     restoreThemePreference();
   });
   mobileMenu.addEventListener("click", () => {
