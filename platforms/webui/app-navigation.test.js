@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu(savedTheme, initialHash = "", getStatus, bridge) {
+function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0;
   const focusCalls = [];
@@ -63,6 +63,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge) {
     addEventListener: (name, fn) => { keys[name] = fn; }
   };
   const events = {}, queries = {};
+  const viewportSubscriptions = { modern: 0, legacy: 0 };
   const window = {
     location: { hash: initialHash },
     ...(bridge ? { BiofeedbackApi: bridge } : getStatus
@@ -73,11 +74,20 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge) {
     },
     addEventListener(name, fn) { events[name] = fn; },
     matchMedia(query) {
-      return { matches: true, addEventListener(name, fn) { if (name === "change") queries[query] = fn; } };
+      const list = { matches: true, addListener(fn) {
+        viewportSubscriptions.legacy++;
+        queries[query] = fn;
+      } };
+      if (!legacyMediaQuery) list.addEventListener = (name, fn) => {
+        if (name !== "change") return;
+        viewportSubscriptions.modern++;
+        queries[query] = fn;
+      };
+      return list;
     },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
-  return { focusCalls, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
+  return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
@@ -212,6 +222,24 @@ test("widening the viewport clears mobile overlay state without redirecting focu
   assert.equal(view.sidebar.classList.contains("open"), false);
   view.menu.click();
   assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+});
+
+test("older media query listeners still close a compact overlay and restore focus on resize", () => {
+  const view = loadMenu(undefined, "#measurements", undefined, undefined, true);
+  assert.deepEqual(view.viewportSubscriptions, { modern: 0, legacy: 1 });
+  view.menu.click();
+  view.menu.focus();
+  view.viewport(false);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+  view.nav.focus();
+  view.viewport(true);
+  assert.equal(view.active(), "mobileMenu");
+});
+
+test("modern media query listeners are preferred without double subscription", () => {
+  const view = loadMenu();
+  assert.deepEqual(view.viewportSubscriptions, { modern: 1, legacy: 0 });
 });
 
 test("mobile navigation JavaScript observes the same breakpoint as CSS", () => {

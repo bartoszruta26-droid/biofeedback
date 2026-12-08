@@ -149,7 +149,7 @@
   });
   // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
   const compactLayout = window.matchMedia?.("(max-width: 700px)");
-  compactLayout?.addEventListener?.("change", (event) => {
+  const handleCompactLayoutChange = (event) => {
     const menuOpen = sidebar.classList.contains("open");
     if (!event.matches) {
       if (menuOpen) setMobileMenuOpen(false);
@@ -159,7 +159,12 @@
     if (!menuOpen && sidebar.contains(document.activeElement)) {
       mobileMenu.focus();
     }
-  });
+  };
+  if (typeof compactLayout?.addEventListener === "function") {
+    compactLayout.addEventListener("change", handleCompactLayoutChange);
+  } else {
+    compactLayout?.addListener?.(handleCompactLayoutChange);
+  }
   document.addEventListener("focusin", (event) => {
     if (sidebar.classList.contains("open") && !sidebar.contains(event.target) &&
         !mobileMenu.contains(event.target)) {
