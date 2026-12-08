@@ -129,12 +129,10 @@
     let preferences;
     try { preferences = window.localStorage; } catch (_) { return; }
     if (event.storageArea !== preferences) return;
-    if (event.newValue === null) delete root.dataset.theme;
-    else if (event.key === "biofeedback-theme" &&
-        (event.newValue === "light" || event.newValue === "dark")) {
-      root.dataset.theme = event.newValue;
-    } else return;
-    updateThemeButtons();
+    if (event.newValue !== null && (event.key !== "biofeedback-theme" ||
+        (event.newValue !== "light" && event.newValue !== "dark"))) return;
+    // The queued event describes a past write, not necessarily today's stored value.
+    restoreThemePreference();
   });
   mobileMenu.addEventListener("click", () => {
     const opening = !sidebar.classList.contains("open");
