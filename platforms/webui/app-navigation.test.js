@@ -454,7 +454,6 @@ test("a theme change in another tab updates both controls without saving it agai
   assert.equal(view.savedTheme(), "light");
   assert.equal(view.themeWrites(), 0);
   view.receivePreference("unrelated", "dark");
-  view.receivePreference("biofeedback-theme", "invalid");
   view.receivePreference("biofeedback-theme", "dark", {});
   assert.equal(view.themeState(), "light");
   view.receivePreference("biofeedback-theme", "dark");
@@ -462,8 +461,19 @@ test("a theme change in another tab updates both controls without saving it agai
   assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
 });
 
+test("an invalid stored theme falls back consistently in existing and newly opened tabs", () => {
+  const view = loadMenu("light");
+  view.receivePreference("biofeedback-theme", "invalid");
+  const fresh = loadMenu("invalid");
+  assert.equal(view.themeState(), fresh.themeState());
+  assert.equal(view.theme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.savedTheme(), "invalid");
+  assert.equal(view.themeWrites(), 0);
+});
+
 test("queued theme notifications cannot overwrite a more recent local choice", () => {
-  for (const [key, queuedValue] of [["biofeedback-theme", "dark"], [null, null]]) {
+  for (const [key, queuedValue] of [["biofeedback-theme", "dark"], ["biofeedback-theme", "invalid"], [null, null]]) {
     const view = loadMenu("dark");
     view.theme.click();
     assert.equal(view.savedTheme(), "light");
