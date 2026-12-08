@@ -714,13 +714,18 @@
     } catch (error) {
       const status = error?.status;
       const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
-      const label = httpError ? "Błąd HTTP " + status : "API nieosiągalne";
+      const unreadableReply = Number.isInteger(status) && status >= 200 && status <= 299;
+      const label = httpError ? "Błąd HTTP " + status
+        : unreadableReply ? "Odpowiedź API nieczytelna" : "API nieosiągalne";
       const detail = httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
+        : unreadableReply ? "Serwer odpowiedział, ale nie odczytano stanu usługi."
         : "Nie potwierdzono połączenia z API.";
       settleApiStatus(label, false, detail);
       document.getElementById("apiSummary").textContent = label;
       document.getElementById("apiSummaryDetail").textContent = detail;
-      if (initial && !loginMessage.textContent) setLoginMessage("Serwer API jest niedostępny.", true);
+      if (initial && !loginMessage.textContent) {
+        setLoginMessage(unreadableReply ? detail : "Serwer API jest niedostępny.", true);
+      }
     } finally {
       apiCheckPending = false;
       retryApiStatus?.setAttribute("aria-disabled", "false");

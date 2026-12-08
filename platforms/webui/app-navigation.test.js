@@ -959,7 +959,7 @@ test("API status distinguishes endpoint reachability from confirmed readiness", 
 });
 
 test("failed API diagnostics settle even when the adapter supplies no error details", async () => {
-  for (const rejection of [null, undefined, {}, new Error(), { status: 200 }, { status: "503" }]) {
+  for (const rejection of [null, undefined, {}, new Error(), { status: 0 }, { status: "503" }]) {
     const view = loadMenu(undefined, "", async () => { throw rejection; });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(view.apiStatus.classList.contains("status-pending"), false);
@@ -1249,4 +1249,27 @@ test("confirmed readiness clears only the startup availability warning", async (
   ui.reopenApi.click();
   await turn();
   assert.equal(ui.loginMessage.textContent, "Fikcyjny błąd logowania.");
+});
+
+test("an unreadable successful API response is not a connection failure", async () => {
+  const { createApiClient } = require("./api-client.js");
+  for (const status of [200, 206]) {
+    const outcomes = [
+      { ok: true, status, text: async () => "synthetic non-JSON response" },
+      { ok: true, status: 200, text: async () => '{"status":"ready"}' },
+    ];
+    const api = createApiClient({ fetchImpl: async () => outcomes.shift() });
+    const ui = loadMenu(undefined, "#diagnostics", undefined, { createApiClient: () => api });
+    await new Promise(resolve => setImmediate(resolve));
+    const detail = "Serwer odpowiedział, ale nie odczytano stanu usługi.";
+    assert.equal(ui.apiStatus.textContent, "Odpowiedź API nieczytelna");
+    assert.equal(ui.apiDiagnosticDetail.textContent, detail);
+    assert.equal(ui.apiSummaryDetail.textContent, detail);
+    assert.equal(ui.loginMessage.textContent, detail);
+    assert.equal(ui.apiStatus.classList.contains("status-unavailable"), true);
+    ui.reopenApi.click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(ui.apiSummary.textContent, "API dostępne");
+    assert.equal(ui.loginMessage.textContent, "");
+  }
 });
