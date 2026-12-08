@@ -1080,3 +1080,27 @@ test("API diagnostics show a visible explanation through errors and recovery", a
   assert.match(html, /<p class="muted" id="apiDiagnosticDetail">Kontrola dostępności usługi\.<\/p>/);
   assert.match(html, /id="retryApiStatus"[^>]*aria-describedby="apiDiagnosticDetail"/);
 });
+
+
+test("measurement and training refresh expose their targets and status before the results", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const fixtures = [
+    ["measurements", "refreshMeasurements", "measurementMessage", ["measurementRecords"]],
+    ["training", "refreshTraining", "trainingMessage",
+      ["trainingSessions", "trainingResults", "gameSessions", "gameResults"]]
+  ];
+  for (const [page, refreshId, statusId, targets] of fixtures) {
+    const section = html.split('<section class="page" id="page-' + page + '"')[1].split("</section>")[0];
+    const button = section.match(new RegExp('<button\\b[^>]*\\bid="' + refreshId + '"[^>]*>'))?.[0];
+    const status = section.match(new RegExp('<p\\b[^>]*\\bid="' + statusId + '"[^>]*>'))?.[0];
+    assert.ok(button && status);
+    assert.ok(status.includes('role="status"'));
+    assert.equal(section.split('id="' + statusId + '"').length, 2);
+    assert.deepEqual(button.match(/\baria-controls="([^"]+)"/)?.[1]?.split(/\s+/), targets);
+    for (const target of targets) {
+      assert.equal(section.split('id="' + target + '"').length, 2);
+      assert.ok(section.indexOf(button) < section.indexOf(status), page);
+      assert.ok(section.indexOf(status) < section.indexOf('id="' + target + '"'), target);
+    }
+  }
+});
