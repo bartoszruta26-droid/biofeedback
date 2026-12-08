@@ -642,8 +642,14 @@
   document.getElementById("refreshMeasurements")?.addEventListener("click", refreshMeasurements);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
 
-  function settleApiStatus(label, available) {
+  function setApiDiagnosticDetail(detail) {
+    const field = document.getElementById("apiDiagnosticDetail");
+    if (field) field.textContent = detail;
+  }
+
+  function settleApiStatus(label, available, detail) {
     apiStatus.textContent = label;
+    setApiDiagnosticDetail(detail);
     apiStatus.classList.remove("status-pending");
     apiStatus.classList.toggle("status-ok", available);
     apiStatus.classList.toggle("status-unavailable", !available);
@@ -657,7 +663,7 @@
     if (!api) {
       retryApiStatus?.setAttribute("aria-disabled", "true");
       const detail = "Nie można załadować klienta API.";
-      settleApiStatus("Klient API niedostępny", false);
+      settleApiStatus("Klient API niedostępny", false, detail);
       document.getElementById("apiSummary").textContent = "API niedostępne";
       document.getElementById("apiSummaryDetail").textContent = detail;
       if (initial) loginMessage.textContent = detail;
@@ -667,6 +673,7 @@
     retryApiStatus?.setAttribute("aria-disabled", "true");
     apiStatus.title = "";
     apiStatus.textContent = "Sprawdzanie…";
+    setApiDiagnosticDetail("Kontrola dostępności usługi.");
     apiStatus.classList.remove("status-ok");
     apiStatus.classList.remove("status-unavailable");
     apiStatus.classList.add("status-pending");
@@ -677,12 +684,12 @@
       const label = typeof status?.status === "string" ? status.status.trim() : "";
       const ready = ["ready", "ok"].includes(label.toLowerCase());
       if (!ready) {
-        settleApiStatus("Gotowość niepotwierdzona", false);
+        settleApiStatus("Gotowość niepotwierdzona", false, "Serwer odpowiada, ale nie zgłasza gotowości.");
         document.getElementById("apiSummary").textContent = "Gotowość API niepotwierdzona";
         document.getElementById("apiSummaryDetail").textContent = "Serwer odpowiada, ale nie zgłasza gotowości.";
         return;
       }
-      settleApiStatus(label, true);
+      settleApiStatus(label, true, "API zgłosiło gotowość.");
       document.getElementById("apiSummary").textContent = "API dostępne";
       document.getElementById("apiSummaryDetail").textContent = label;
     } catch (error) {
@@ -690,7 +697,9 @@
       const message = typeof error?.message === "string" && error.message.trim()
         ? error.message : "Nie udało się potwierdzić stanu serwera.";
       const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
-      settleApiStatus(httpError ? "Błąd HTTP " + status : "API nieosiągalne", false);
+      settleApiStatus(httpError ? "Błąd HTTP " + status : "API nieosiągalne", false,
+        httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
+          : "Nie potwierdzono połączenia z API.");
       apiStatus.title = message;
       document.getElementById("apiSummary").textContent = "API niedostępne";
       document.getElementById("apiSummaryDetail").textContent = message;
