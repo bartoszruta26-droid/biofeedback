@@ -90,6 +90,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     apiLastCheckTime: element("apiLastCheckTime"),
+    apiDiagnosticDetail: element("apiDiagnosticDetail"),
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
@@ -1039,4 +1040,39 @@ test("failed API client initialization reports unavailable without breaking navi
     view.nav.click();
     assert.equal(view.measurements.classList.contains("active"), true);
   }
+});
+
+
+test("API diagnostics show a visible explanation through errors and recovery", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let finishRetry;
+  const outcomes = [
+    () => Promise.reject(Object.assign(new Error("synthetic transport detail"), { status: 503 })),
+    () => new Promise(resolve => { finishRetry = resolve; }),
+    () => Promise.resolve({ status: "warming" }),
+    () => Promise.reject(new Error("synthetic transport detail")),
+  ];
+  const ui = loadMenu(undefined, "#diagnostics", () => outcomes.shift()());
+  await turn();
+  assert.match(ui.apiDiagnosticDetail.textContent, /Serwer odpowiedział.*błąd HTTP/);
+  assert.doesNotMatch(ui.apiDiagnosticDetail.textContent, /synthetic transport detail/);
+
+  ui.reopenApi.click();
+  assert.equal(ui.apiDiagnosticDetail.textContent, "Kontrola dostępności usługi.");
+  finishRetry({ status: "ready" });
+  await turn();
+  assert.equal(ui.apiDiagnosticDetail.textContent, "API zgłosiło gotowość.");
+
+  ui.reopenApi.click();
+  await turn();
+  assert.match(ui.apiDiagnosticDetail.textContent, /odpowiada, ale nie zgłasza gotowości/);
+
+  ui.reopenApi.click();
+  await turn();
+  assert.match(ui.apiDiagnosticDetail.textContent, /Nie potwierdzono połączenia/);
+  assert.equal(loadMenu().apiDiagnosticDetail.textContent, "Nie można załadować klienta API.");
+
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert.match(html, /<p class="muted" id="apiDiagnosticDetail">Kontrola dostępności usługi\.<\/p>/);
+  assert.match(html, /id="retryApiStatus"[^>]*aria-describedby="apiDiagnosticDetail"/);
 });
