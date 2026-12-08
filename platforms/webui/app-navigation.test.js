@@ -50,6 +50,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus) {
   dashboard.classList.add("active");
   const nav = element("nav-measurements");
   nav.dataset.page = "measurements";
+  nav.tagName = "A";
   const brand = element("brand"), module = element("module");
   brand.tagName = "A";
   brand.dataset.open = "dashboard";
@@ -123,6 +124,31 @@ test("navigation closes mobile menu and moves focus to the new breadcrumb", () =
   assert.equal(view.window.location.hash, "measurements");
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
   assert.equal(view.active(), "breadcrumb");
+});
+
+test("sidebar destinations expose genuine permalinks", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const sidebar = html.match(/<nav\b[^>]*id="sidebar"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? "";
+  const routes = [...sidebar.matchAll(/<a\b[^>]*href="#([^"]+)"[^>]*data-page="([^"]+)"[^>]*>/g)];
+  assert.deepEqual(routes.map(([, href, page]) => [href, page]), [
+    "dashboard", "measurements", "patients", "training", "devices", "diagnostics", "settings"
+  ].map(page => [page, page]));
+});
+
+test("modified sidebar link activation keeps the current page and native behavior", () => {
+  const view = loadMenu();
+  view.menu.click();
+  for (const event of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true },
+    { altKey: true }, { button: 1 }, { defaultPrevented: true }]) {
+    const result = view.nav.click(event);
+    assert.equal(result.defaultPrevented, Boolean(event.defaultPrevented));
+    assert.equal(view.sidebar.classList.contains("open"), true);
+    assert.equal(view.dashboard.classList.contains("active"), true);
+    assert.equal(view.window.location.hash, "");
+  }
+  assert.equal(view.nav.click().defaultPrevented, true);
+  assert.equal(view.window.location.hash, "measurements");
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
 });
 
 test("collapsed navigation identifies the controlled sidebar", () => {
@@ -425,7 +451,7 @@ test("sidebar navigation names exclude decorative glyphs", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const sidebar = html.match(/<nav[^>]*id="sidebar"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(sidebar);
-  const items = [...sidebar.matchAll(/<button[^>]*data-page="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  const items = [...sidebar.matchAll(/<a[^>]*data-page="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
   const labels = ["Pulpit", "Pomiary", "Pacjenci", "Trening", "Urządzenia", "Diagnostyka", "Ustawienia"];
   assert.equal(items.length, labels.length);
   for (const [index, [, page, contents]] of items.entries()) {

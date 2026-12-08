@@ -47,12 +47,19 @@
     if (focusDestination || menuWasOpen || hidesFocusedPage) breadcrumb.focus();
   }
 
-  navItems.forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
+  function shouldHandleRouteClick(item, event) {
+    return !event.defaultPrevented && (item.tagName !== "A" ||
+      (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey));
+  }
+
+  navItems.forEach((item) => item.addEventListener("click", (event) => {
+    if (!shouldHandleRouteClick(item, event) || !isKnownPage(item.dataset.page)) return;
+    event.preventDefault();
+    openPage(item.dataset.page);
+  }));
   document.querySelectorAll("[data-open]").forEach((item) => {
     item.addEventListener("click", (event) => {
-      if (event.defaultPrevented) return;
-      if (item.tagName === "A" && (event.button !== 0 || event.ctrlKey ||
-          event.metaKey || event.shiftKey || event.altKey)) return;
+      if (!shouldHandleRouteClick(item, event)) return;
       if (!isKnownPage(item.dataset.open)) return;
       event.preventDefault();
       openPage(item.dataset.open, { focusDestination: true });
