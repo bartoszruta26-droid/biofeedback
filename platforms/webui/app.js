@@ -155,9 +155,10 @@
   });
   // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
   const compactLayout = window.matchMedia?.("(max-width: 700px)");
-  const handleCompactLayoutChange = (event) => {
+  const handleCompactLayoutChange = () => {
+    // Change notifications may arrive after the viewport has changed again.
     const menuOpen = sidebar.classList.contains("open");
-    if (!event.matches) {
+    if (!compactLayout.matches) {
       if (menuOpen) setMobileMenuOpen(false);
       if (document.activeElement === mobileMenu) breadcrumb.focus();
       return;
@@ -177,7 +178,7 @@
     reconcileHistoryPage();
     // A cached page may return with a different viewport before a change event.
     if (typeof compactLayout?.matches === "boolean") {
-      handleCompactLayoutChange(compactLayout);
+      handleCompactLayoutChange();
     }
   });
   document.addEventListener("focusin", (event) => {
