@@ -844,3 +844,16 @@ test("API status distinguishes endpoint reachability from confirmed readiness", 
   assert.equal(view.apiSummary.textContent, "API dostępne");
   assert.equal(view.apiStatus.textContent, "ready");
 });
+
+test("failed API diagnostics settle even when the adapter supplies no error details", async () => {
+  for (const rejection of [null, undefined, {}, new Error(), { status: 200 }, { status: "503" }]) {
+    const view = loadMenu(undefined, "", async () => { throw rejection; });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.apiStatus.classList.contains("status-pending"), false);
+    assert.equal(view.apiStatus.classList.contains("status-ok"), false);
+    assert.equal(view.apiStatus.classList.contains("status-unavailable"), true);
+    assert.equal(view.apiStatus.textContent, "API nieosiągalne");
+    assert.equal(view.apiSummary.textContent, "API niedostępne");
+    assert.equal(view.apiSummaryDetail.textContent, "Nie udało się potwierdzić stanu serwera.");
+  }
+});
