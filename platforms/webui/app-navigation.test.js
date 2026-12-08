@@ -833,7 +833,7 @@ test("API diagnostics stop showing pending styling only when the check settles",
     assert.equal(view.apiStatus.classList.contains("status-unavailable"), fail);
     assert.equal(view.apiStatus.classList.contains("status-ok"), !fail);
     assert.equal(view.apiStatus.textContent, fail ? "Błąd HTTP 503" : "OK");
-    assert.equal(view.apiSummary.textContent, fail ? "API niedostępne" : "API dostępne");
+    assert.equal(view.apiSummary.textContent, fail ? "Błąd HTTP 503" : "API dostępne");
   }
 });
 
@@ -952,8 +952,8 @@ test("failed API diagnostics settle even when the adapter supplies no error deta
     assert.equal(view.apiStatus.classList.contains("status-ok"), false);
     assert.equal(view.apiStatus.classList.contains("status-unavailable"), true);
     assert.equal(view.apiStatus.textContent, "API nieosiągalne");
-    assert.equal(view.apiSummary.textContent, "API niedostępne");
-    assert.equal(view.apiSummaryDetail.textContent, "Nie udało się potwierdzić stanu serwera.");
+    assert.equal(view.apiSummary.textContent, "API nieosiągalne");
+    assert.equal(view.apiSummaryDetail.textContent, "Nie potwierdzono połączenia z API.");
   }
 });
 
@@ -1056,6 +1056,8 @@ test("API diagnostics show a visible explanation through errors and recovery", a
   await turn();
   assert.match(ui.apiDiagnosticDetail.textContent, /Serwer odpowiedział.*błąd HTTP/);
   assert.doesNotMatch(ui.apiDiagnosticDetail.textContent, /synthetic transport detail/);
+  assert.equal(ui.apiSummary.textContent, "Błąd HTTP 503");
+  assert.equal(ui.apiSummaryDetail.textContent, ui.apiDiagnosticDetail.textContent);
 
   ui.reopenApi.click();
   assert.equal(ui.apiDiagnosticDetail.textContent, "Kontrola dostępności usługi.");
@@ -1070,6 +1072,8 @@ test("API diagnostics show a visible explanation through errors and recovery", a
   ui.reopenApi.click();
   await turn();
   assert.match(ui.apiDiagnosticDetail.textContent, /Nie potwierdzono połączenia/);
+  assert.equal(ui.apiSummary.textContent, "API nieosiągalne");
+  assert.equal(ui.apiSummaryDetail.textContent, ui.apiDiagnosticDetail.textContent);
   assert.equal(loadMenu().apiDiagnosticDetail.textContent, "Nie można załadować klienta API.");
 
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
