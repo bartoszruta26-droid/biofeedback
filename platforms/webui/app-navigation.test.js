@@ -968,7 +968,7 @@ test("API diagnostics allow one manual retry without reloading or moving focus",
   });
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const button = html.match(/<button[^>]*id="retryApiStatus"[^>]*>/)?.[0];
-  assert.match(button ?? "", /aria-controls="apiStatus"/);
+  assert.match(button ?? "", /aria-controls="apiStatus apiDiagnosticDetail apiLastCheckTime"/);
   await turn();
   assert.equal(ui.apiStatus.textContent, "Błąd HTTP 503");
   ui.reopenApi.focus();
@@ -1103,4 +1103,19 @@ test("measurement and training refresh expose their targets and status before th
       assert.ok(section.indexOf(status) < section.indexOf('id="' + target + '"'), target);
     }
   }
+});
+
+test("diagnostics retry identifies all outputs after the trigger", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const section = html.split('id="page-diagnostics"')[1].split("</section>")[0];
+  const button = section.match(/<button[^>]*id="retryApiStatus"[^>]*>/)?.[0];
+  assert.ok(button);
+  const controlled = ["apiStatus", "apiDiagnosticDetail", "apiLastCheckTime"];
+  assert.deepEqual(button.match(/aria-controls="([^"]+)"/)?.[1]?.split(/\s+/), controlled);
+  for (const id of controlled) {
+    const target = 'id="' + id + '"';
+    assert.equal(section.split(target).length, 2);
+    assert.ok(section.indexOf(button) < section.indexOf(target), id);
+  }
+  assert.ok(button.includes('aria-describedby="apiDiagnosticDetail"'));
 });
