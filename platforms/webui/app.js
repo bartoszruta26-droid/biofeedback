@@ -642,10 +642,14 @@
       document.getElementById("apiSummary").textContent = "API dostępne";
       document.getElementById("apiSummaryDetail").textContent = label;
     } catch (error) {
-      settleApiStatus(error.status ? "Błąd HTTP " + error.status : "API nieosiągalne", false);
-      apiStatus.title = error.message;
+      const status = error?.status;
+      const message = typeof error?.message === "string" && error.message.trim()
+        ? error.message : "Nie udało się potwierdzić stanu serwera.";
+      const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
+      settleApiStatus(httpError ? "Błąd HTTP " + status : "API nieosiągalne", false);
+      apiStatus.title = message;
       document.getElementById("apiSummary").textContent = "API niedostępne";
-      document.getElementById("apiSummaryDetail").textContent = error.message;
+      document.getElementById("apiSummaryDetail").textContent = message;
       loginMessage.textContent = "Serwer API jest niedostępny.";
     }
   }
