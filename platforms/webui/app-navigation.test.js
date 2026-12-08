@@ -77,7 +77,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus) {
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
   return { focusCalls, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
-    apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
+    reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
     key: (key, defaultPrevented = false) => {
@@ -882,4 +882,34 @@ test("failed API diagnostics settle even when the adapter supplies no error deta
     assert.equal(view.apiSummary.textContent, "API niedostępne");
     assert.equal(view.apiSummaryDetail.textContent, "Nie udało się potwierdzić stanu serwera.");
   }
+});
+
+
+test("API diagnostics allow one manual retry without reloading or moving focus", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let calls = 0, finish;
+  const ui = loadMenu(undefined, "#diagnostics", async () => {
+    calls++;
+    if (calls === 1) throw { status: 503, message: "Fikcyjna awaria" };
+    return new Promise(resolve => { finish = resolve; });
+  });
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const button = html.match(/<button[^>]*id="retryApiStatus"[^>]*>/)?.[0];
+  assert.match(button ?? "", /aria-controls="apiStatus"/);
+  await turn();
+  assert.equal(ui.apiStatus.textContent, "Błąd HTTP 503");
+  ui.reopenApi.focus();
+  ui.reopenApi.click();
+  ui.reopenApi.click();
+  assert.equal(calls, 2);
+  assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "true");
+  assert.equal(ui.apiStatus.classList.contains("status-pending"), true);
+  assert.equal(ui.apiStatus.classList.contains("status-unavailable"), false);
+  assert.equal(ui.apiStatus.title, "");
+  finish({ status: "ready" });
+  await turn();
+  assert.equal(ui.apiStatus.textContent, "ready");
+  assert.equal(ui.apiSummary.textContent, "API dostępne");
+  assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
+  assert.equal(ui.active(), "retryApiStatus");
 });
