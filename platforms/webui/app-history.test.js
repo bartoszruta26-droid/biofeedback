@@ -521,12 +521,17 @@ test("measurement and training records use list semantics only when records are 
     getGameSessions: empty, getGameResults: empty,
   });
   const panels = ["measurementRecords", "trainingSessions"];
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  for (const id of [...panels, "trainingResults", "gameSessions", "gameResults"]) {
+    assert.equal((html.match(new RegExp('<h2 id="' + id + 'Title">', "g")) || []).length, 1);
+  }
   const refresh = () => Promise.all([view.refreshMeasurements(), view.refresh()]);
   const running = refresh();
   for (const id of panels) assert.equal(view.attr(id, "role"), undefined);
   await running;
   for (const id of panels) {
     assert.equal(view.attr(id, "role"), "list");
+    assert.equal(view.attr(id, "aria-labelledby"), id + "Title");
     assert.equal(view.itemRole(id, 0), "listitem");
     assert.equal(view.itemRole(id, 1), "listitem");
   }
@@ -543,11 +548,13 @@ test("measurement and training records use list semantics only when records are 
   for (const id of panels) {
     assert.equal(view.attr(id, "role"), undefined);
     assert.match(view.text(id), /Brak zapisanych rekordów/);
+    assert.equal(view.attr(id, "aria-labelledby"), undefined);
   }
   records = null;
   await refresh();
   for (const id of panels) {
     assert.equal(view.attr(id, "role"), undefined);
     assert.match(view.text(id), /Nie udało się odświeżyć/);
+    assert.equal(view.attr(id, "aria-labelledby"), undefined);
   }
 });

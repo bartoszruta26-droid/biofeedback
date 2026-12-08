@@ -301,6 +301,7 @@
     container.replaceChildren();
     if (!items.length) {
       container.removeAttribute("role");
+      container.removeAttribute("aria-labelledby");
       const empty = document.createElement("p");
       empty.className = "muted";
       empty.textContent = "Brak zapisanych rekordów.";
@@ -308,6 +309,8 @@
       return;
     }
     container.setAttribute("role", "list");
+    const titleId = containerId + "Title";
+    if (document.getElementById(titleId)) container.setAttribute("aria-labelledby", titleId);
     items.forEach((record) => {
       const card = document.createElement("div");
       card.setAttribute("role", "listitem");
@@ -443,6 +446,7 @@
     const container = document.getElementById(id);
     if (!container) return;
     container.removeAttribute("role");
+    container.removeAttribute("aria-labelledby");
     const message = document.createElement("p");
     message.className = "muted";
     message.textContent = text;
