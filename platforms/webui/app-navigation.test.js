@@ -88,8 +88,14 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge) {
     },
     clickOutside: (node, defaultPrevented = false) => keys.click?.({ target: node, defaultPrevented }),
     focusIn: node => { node.focus(); keys.focusin?.({ target: node }); }, active: () => focus, breadcrumb: element("breadcrumb"), window,
-    receivePreference: (key, newValue, storageArea = window.localStorage) =>
-      events.storage?.({ key, newValue, storageArea }),
+    receivePreference: (key, newValue, storageArea = window.localStorage) => {
+      if ((key === "biofeedback-theme" || key === null) && storageArea === window.localStorage) {
+        savedTheme = newValue;
+      }
+      events.storage?.({ key, newValue, storageArea });
+    },
+    deliverQueuedPreference: (key, newValue) =>
+      events.storage?.({ key, newValue, storageArea: window.localStorage }),
     themeWrites: () => themeWrites,
     changeStoredTheme: value => { savedTheme = value; },
     useUnavailableStorage: () => { window.localStorage.getItem = () => { throw Error('unavailable'); }; },
@@ -406,7 +412,8 @@ test("a theme change in another tab updates both controls without saving it agai
   assert.equal(view.themeState(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
   assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
-  assert.equal(view.savedTheme(), "dark");
+  assert.equal(view.savedTheme(), "light");
+  assert.equal(view.themeWrites(), 0);
   view.receivePreference("unrelated", "dark");
   view.receivePreference("biofeedback-theme", "invalid");
   view.receivePreference("biofeedback-theme", "dark", {});
@@ -414,6 +421,19 @@ test("a theme change in another tab updates both controls without saving it agai
   view.receivePreference("biofeedback-theme", "dark");
   assert.equal(view.themeState(), "dark");
   assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+});
+
+test("queued theme notifications cannot overwrite a more recent local choice", () => {
+  for (const [key, queuedValue] of [["biofeedback-theme", "dark"], [null, null]]) {
+    const view = loadMenu("dark");
+    view.theme.click();
+    assert.equal(view.savedTheme(), "light");
+    view.deliverQueuedPreference(key, queuedValue);
+    assert.equal(view.themeState(), "light");
+    assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+    assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+    assert.equal(view.themeWrites(), 1);
+  }
 });
 
 test("compact menu does not consume Escape already handled by a child control", () => {
@@ -525,7 +545,8 @@ test("removing the persisted theme in another tab restores the default in both c
     assert.equal(view.themeState(), undefined);
     assert.equal(view.theme.getAttribute("aria-pressed"), "false");
     assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
-    assert.equal(view.savedTheme(), "light");
+    assert.equal(view.savedTheme(), null);
+    assert.equal(view.themeWrites(), 0);
   }
 });
 
