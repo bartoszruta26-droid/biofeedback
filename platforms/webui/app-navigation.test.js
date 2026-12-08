@@ -54,6 +54,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
   const brand = element("brand"), module = element("module");
   brand.tagName = "A";
   brand.dataset.open = "dashboard";
+  module.tagName = "A";
   module.dataset.open = "measurements";
   const document = {
     get activeElement() { return focus === null ? null : element(focus); },
@@ -739,7 +740,7 @@ test("refresh controls keep their visible label and identify what they refresh",
 
 test("dashboard shortcuts hide decorative symbols without hiding their text", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-  const controls = [...html.matchAll(/<button class="module-link" data-open="([^"]+)">([\s\S]*?)<\/button>/g)];
+  const controls = [...html.matchAll(/<a class="module-link" href="#([^"]+)" data-open="\1">([\s\S]*?)<\/a>/g)];
   const labels = { measurements: "Pomiary", patients: "Pacjenci", training: "Trening", devices: "Urządzenia" };
   assert.deepEqual(controls.map(([, page]) => page), Object.keys(labels));
   for (const [, page, inner] of controls) {
@@ -1118,4 +1119,16 @@ test("diagnostics retry identifies all outputs after the trigger", () => {
     assert.ok(section.indexOf(button) < section.indexOf(target), id);
   }
   assert.ok(button.includes('aria-describedby="apiDiagnosticDetail"'));
+});
+
+test("dashboard links preserve native modified click and keep focus", () => {
+  for (const modifiers of [{ ctrlKey: true }, { metaKey: true },
+                           { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+    const view = loadMenu();
+    view.module.focus();
+    const event = view.module.click(modifiers);
+    assert.equal(event.defaultPrevented, false);
+    assert.equal(view.dashboard.classList.contains("active"), true);
+    assert.equal(view.active(), "module");
+  }
 });
