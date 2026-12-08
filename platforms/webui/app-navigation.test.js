@@ -1161,3 +1161,28 @@ test("cached WebUI keeps an open compact menu when the route has not changed", (
   assert.equal(ui.nav.getAttribute("aria-current"), "page");
   assert.equal(ui.active(), ui.nav.id);
 });
+
+test("queued hash notification does not close navigation reopened after cached restoration", () => {
+  const ui = loadMenu(undefined, "#dashboard");
+  ui.window.location.hash = "#measurements";
+  ui.showPage(true);
+  ui.menu.focus();
+  ui.menu.click();
+  const focusCalls = [...ui.focusCalls];
+  ui.restore("#measurements");
+  assert.equal(ui.sidebar.classList.contains("open"), true);
+  assert.equal(ui.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(ui.active(), ui.nav.id);
+  assert.deepEqual(ui.focusCalls, focusCalls);
+});
+
+test("fragment aliases for the dashboard do not close navigation on the same view", () => {
+  const ui = loadMenu(undefined, "#dashboard");
+  ui.menu.focus();
+  ui.menu.click();
+  const focused = ui.active();
+  ui.restore("#unknown");
+  assert.equal(ui.dashboard.classList.contains("active"), true);
+  assert.equal(ui.sidebar.classList.contains("open"), true);
+  assert.equal(ui.active(), focused);
+});

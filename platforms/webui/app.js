@@ -92,7 +92,12 @@
     if (closesOverlay) setMobileMenuOpen(false);
     if (hidesFocusedNavigation || hidesFocusedPage) breadcrumb.focus();
   }
-  window.addEventListener("hashchange", () => restorePage(true));
+  function reconcileHistoryPage() {
+    // A queued notification may describe a route already made visible.
+    const activePage = pages.find((page) => page.classList.contains("active"));
+    if (activePage?.id !== "page-" + requestedPageName()) restorePage(true);
+  }
+  window.addEventListener("hashchange", reconcileHistoryPage);
   restorePage();
 
   document.getElementById("skipToPage").addEventListener("click", () => {
@@ -169,8 +174,7 @@
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     restoreThemePreference();
-    const activePage = pages.find((page) => page.classList.contains("active"));
-    if (activePage?.id !== "page-" + requestedPageName()) restorePage(true);
+    reconcileHistoryPage();
     // A cached page may return with a different viewport before a change event.
     if (typeof compactLayout?.matches === "boolean") {
       handleCompactLayoutChange(compactLayout);
