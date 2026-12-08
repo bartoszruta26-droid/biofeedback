@@ -14,6 +14,7 @@ function element() {
     classList: { toggle() {}, remove() {}, add() {} },
     setAttribute(name, value) { attributes.set(name, value); },
     getAttribute(name) { return attributes.get(name); },
+    removeAttribute(name) { attributes.delete(name); },
     addEventListener(name, fn) { handlers[name] = fn; },
     invoke(name) { return handlers[name](); },
     replaceChildren(...nodes) { this.children = nodes; },
@@ -45,7 +46,8 @@ function page(api) {
   };
   const refreshMeasurements = () => document.getElementById("refreshMeasurements").invoke("click");
   const attr = (id, name) => document.getElementById(id).getAttribute(name);
-  return { refresh, refreshMeasurements, text, attr };
+  const itemRole = (id, index) => document.getElementById(id).children[index]?.getAttribute('role');
+  return { refresh, refreshMeasurements, text, attr, itemRole };
 }
 
 const failure = () => Promise.reject(new Error("synthetic transport error"));
@@ -505,4 +507,47 @@ test("history labels trim outside whitespace without changing internal spacing o
   assert.ok(view.text("gameResults").startsWith("item-14"));
   assert.ok(view.text("gameResults").endsWith("Sesja treningowa: TK  14"));
   assert.ok(view.text("measurementRecords").startsWith("PM  14"));
+});
+
+
+test("measurement and training records use list semantics only when records are available", async () => {
+  let records = { items: [{ id: "fixture-0" }, { id: "fixture-1" }] };
+  const load = async () => {
+    if (records === null) throw new Error("synthetic transport error");
+    return records;
+  };
+  const view = page({
+    listResources: load, getTrainingSessions: load, getTrainingResults: failure,
+    getGameSessions: empty, getGameResults: empty,
+  });
+  const panels = ["measurementRecords", "trainingSessions"];
+  const refresh = () => Promise.all([view.refreshMeasurements(), view.refresh()]);
+  const running = refresh();
+  for (const id of panels) assert.equal(view.attr(id, "role"), undefined);
+  await running;
+  for (const id of panels) {
+    assert.equal(view.attr(id, "role"), "list");
+    assert.equal(view.itemRole(id, 0), "listitem");
+    assert.equal(view.itemRole(id, 1), "listitem");
+  }
+  assert.equal(view.attr("trainingResults", "role"), undefined);
+  assert.equal(view.attr("gameSessions", "role"), undefined);
+
+  records = { items: [] };
+  const next = refresh();
+  for (const id of panels) {
+    assert.equal(view.attr(id, "role"), undefined);
+    assert.equal(view.itemRole(id, 0), undefined);
+  }
+  await next;
+  for (const id of panels) {
+    assert.equal(view.attr(id, "role"), undefined);
+    assert.match(view.text(id), /Brak zapisanych rekordów/);
+  }
+  records = null;
+  await refresh();
+  for (const id of panels) {
+    assert.equal(view.attr(id, "role"), undefined);
+    assert.match(view.text(id), /Nie udało się odświeżyć/);
+  }
 });
