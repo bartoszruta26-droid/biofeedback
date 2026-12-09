@@ -412,8 +412,9 @@
       });
       setMessage("patientMessage", "Pobrano kart: " + items.length);
       populatePatientSelectors();
-    } catch (error) {
-      setMessage("patientMessage", error.message || "Nie można pobrać kart pacjentów.");
+    } catch {
+      setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
+      setMessage("patientMessage", "Nie można pobrać kart pacjentów.");
     }
   }
 
