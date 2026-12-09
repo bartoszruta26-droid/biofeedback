@@ -471,7 +471,7 @@ void GraphWidget::wheelEvent(QWheelEvent *event)
         m_timeRangeSeconds = qMax(5, m_timeRangeSeconds - 5);
     } else {
         // Oddalenie
-        m_timeRangeSeconds = qMin(300, m_timeRangeSeconds + 5);
+        m_timeRangeSeconds = qMin(300, qMin(300, m_timeRangeSeconds) + 5);
     }
     
     pruneOldData();
@@ -733,7 +733,7 @@ void GraphWidget::drawLabels(QPainter& painter)
         int timeSteps = 6;
         QDateTime now = QDateTime::currentDateTime();
         for (int i = 0; i <= timeSteps; ++i) {
-            int seconds = -m_timeRangeSeconds * (timeSteps - i) / timeSteps;
+            const qint64 seconds = -static_cast<qint64>(m_timeRangeSeconds) * (timeSteps - i) / timeSteps;
             QTime time = now.addSecs(seconds).time();
             QString label = time.toString("hh:mm:ss");
             int x = static_cast<int>(area.left() + (area.width() * i / timeSteps));
@@ -807,7 +807,7 @@ QPointF GraphWidget::dataToScreen(const DataPoint& point) const
             ? m_renderNow : QDateTime::currentDateTime();
         const qint64 msNow = now.toMSecsSinceEpoch();
         qint64 msPoint = point.timestamp.toMSecsSinceEpoch();
-        qint64 msRange = m_timeRangeSeconds * 1000;
+        const qint64 msRange = static_cast<qint64>(m_timeRangeSeconds) * 1000;
         
         // Avoid division by zero
         if (msRange <= 0) {
@@ -859,7 +859,7 @@ QPointF GraphWidget::screenToData(const QPointF& screenPos) const
     
     QDateTime now = QDateTime::currentDateTime();
     qint64 msNow = now.toMSecsSinceEpoch();
-    qint64 msRange = m_timeRangeSeconds * 1000;
+    const qint64 msRange = static_cast<qint64>(m_timeRangeSeconds) * 1000;
     qint64 msPoint = msNow - msRange + static_cast<qint64>(xRatio * msRange);
     
     double value = m_yMin + yRatio * (m_yMax - m_yMin);
