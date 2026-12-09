@@ -1318,3 +1318,37 @@ test("session transitions move keyboard focus to the newly visible surface", asy
   assert.equal(ui.menu.getAttribute("aria-expanded"), "false");
   assert.equal(ui.active(), "loginUsername");
 });
+
+test("repeated logout activation only closes the current session once", async () => {
+  let calls = 0, release;
+  let pending = new Promise(resolve => { release = resolve; });
+  const ui = loadMenu(undefined, "#measurements", undefined, {
+    createApiClient: () => ({
+      getStatus: async () => ({ status: "ready" }),
+      logout: () => { calls++; return pending; },
+    })
+  });
+  ui.appShell.hidden = false;
+  ui.logout.focus();
+  const first = ui.logout.activate();
+  const duplicate = ui.logout.activate();
+  const callCount = calls;
+  const marker = ui.logout.getAttribute("aria-disabled");
+  const pendingFocus = ui.active();
+  release();
+  await Promise.all([first, duplicate]);
+  assert.equal(callCount, 1);
+  assert.equal(marker, "true");
+  assert.equal(pendingFocus, "logoutButton");
+  assert.equal(ui.authGate.hidden, false);
+  assert.equal(ui.appShell.hidden, true);
+  assert.deepEqual(ui.focusCalls, ["logoutButton", "loginUsername"]);
+  assert.equal(ui.logout.getAttribute("aria-disabled"), undefined);
+
+  await ui.logout.activate();
+  assert.equal(calls, 1, "a queued event from the hidden shell cannot close again");
+  ui.appShell.hidden = false;
+  pending = Promise.resolve();
+  await ui.logout.activate();
+  assert.equal(calls, 2, "the next visible session can be closed normally");
+});
