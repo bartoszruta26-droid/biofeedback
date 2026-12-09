@@ -412,7 +412,9 @@
         card.className = "resource-card";
         const content = document.createElement("div");
         const title = document.createElement("h3");
-        title.textContent = patientDisplayName(patient);
+        const name = patientDisplayName(patient);
+        const cardLabel = name + " · ID " + patient.id;
+        title.textContent = name;
         const detail = document.createElement("p");
         const version = historyLabel(patient.version) ?? "brak danych";
         detail.textContent = "Wersja " + version + " · ID " + patient.id;
@@ -423,6 +425,7 @@
         const edit = document.createElement("button");
         edit.type = "button";
         edit.textContent = "Edytuj";
+        edit.setAttribute("aria-label", "Edytuj kartę: " + cardLabel);
         edit.addEventListener("click", async () => {
           const firstName = window.prompt("Imię", patient.firstName || "");
           if (firstName === null) return;
@@ -445,6 +448,7 @@
         remove.type = "button";
         remove.className = "danger";
         remove.textContent = "Usuń";
+        remove.setAttribute("aria-label", "Usuń kartę: " + cardLabel);
         remove.addEventListener("click", async () => {
           if (!window.confirm("Usunąć tę kartę pacjenta?")) return;
           try {
