@@ -168,8 +168,14 @@ void TanGame::setAutomaticDifficulty(bool enabled)
 bool TanGame::automaticDifficulty() const { return m_automaticDifficulty; }
 void TanGame::setTangentSharpness(double sharpness)
 {
-    if (std::isfinite(sharpness))
-        m_tangentSharpness = qBound(0.25, sharpness, 1.5);
+    if (!std::isfinite(sharpness)) return;
+    m_tangentSharpness = qBound(0.25, sharpness, 1.5);
+    // Configuration changes invalidate the old presentation endpoints.
+    calculateTargetY(width() * 0.72);
+    m_previousPhase = m_phase;
+    m_previousCursorY = m_cursorY;
+    m_previousTargetY = m_targetY;
+    QWidget::update();
 }
 double TanGame::tangentSharpness() const { return m_tangentSharpness; }
 

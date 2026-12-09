@@ -137,6 +137,12 @@ void SinGame::setWaveformMode(int mode)
         QStringLiteral("impulsowa")
     };
     m_feedbackText = QStringLiteral("Tryb: fala %1").arg(modeNames.at(m_waveformMode));
+    // Configuration changes invalidate the old presentation endpoints.
+    calculateTargetY(width() * 0.72);
+    m_previousPhase = m_phase;
+    m_previousCursorY = m_cursorY;
+    m_previousTargetY = m_targetY;
+    QWidget::update();
 }
 
 int SinGame::waveformMode() const { return m_waveformMode; }
