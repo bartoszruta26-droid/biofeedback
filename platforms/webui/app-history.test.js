@@ -915,3 +915,37 @@ test("manual patient refresh never inserts the click event into status messages"
   await pending;
   assert.equal(view.text("patientMessage"), "Pobrano kart: 0");
 });
+
+test("a pending card deletion blocks another action on the same displayed card", async () => {
+  let reject, reads = 0, deletes = 0, confirmations = 0;
+  const pendingDelete = new Promise((resolve, fail) => { reject = fail; });
+  const view = page({
+    getPatients: async () => ({items: ++reads === 1 ? [{id: 42, version: 1}] : []}),
+    deletePatient: async (id, version) => {
+      assert.equal(id, 42);
+      assert.equal(version, 1);
+      if (++deletes === 1) return pendingDelete;
+    }
+  }, {confirm: () => { confirmations += 1; return true; }});
+  await view.refreshPatients();
+  const [edit, remove] = view.select("patientRecords").children[0].children[1].children;
+  const first = remove.invoke("click");
+  try {
+    await remove.invoke("click");
+    assert.equal(deletes, 1);
+    assert.equal(confirmations, 1);
+    assert.equal(edit.disabled, true);
+    assert.equal(remove.disabled, true);
+    await edit.invoke("click");
+  } finally {
+    reject(new Error("synthetic transport error"));
+    await first;
+  }
+  assert.equal(edit.disabled, false);
+  assert.equal(remove.disabled, false);
+  assert.equal(reads, 1);
+  await remove.invoke("click");
+  assert.equal(deletes, 2);
+  assert.equal(reads, 2);
+  assert.match(view.text("patientMessage"), /Karta została usunięta/);
+});

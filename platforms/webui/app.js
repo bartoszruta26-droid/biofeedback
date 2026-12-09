@@ -429,7 +429,24 @@
         edit.type = "button";
         edit.textContent = "Edytuj";
         edit.setAttribute("aria-label", "Edytuj kartę: " + cardLabel);
-        edit.addEventListener("click", async () => {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "danger";
+        remove.textContent = "Usuń";
+        remove.setAttribute("aria-label", "Usuń kartę: " + cardLabel);
+        let cardActionPending = false;
+        const withCardAction = (action) => async () => {
+          if (cardActionPending) return;
+          cardActionPending = true;
+          edit.disabled = remove.disabled = true;
+          try {
+            await action();
+          } finally {
+            cardActionPending = false;
+            edit.disabled = remove.disabled = false;
+          }
+        };
+        edit.addEventListener("click", withCardAction(async () => {
           const firstName = window.prompt("Imię", patient.firstName || "");
           if (firstName === null) return;
           const lastName = window.prompt("Nazwisko", patient.lastName || "");
@@ -445,13 +462,8 @@
           } catch (error) {
             setMessage("patientMessage", error.message || "Nie udało się zaktualizować karty.");
           }
-        });
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "danger";
-        remove.textContent = "Usuń";
-        remove.setAttribute("aria-label", "Usuń kartę: " + cardLabel);
-        remove.addEventListener("click", async () => {
+        }));
+        remove.addEventListener("click", withCardAction(async () => {
           if (!window.confirm("Usunąć kartę pacjenta: " + cardLabel + "?")) return;
           try {
             await api.deletePatient(patient.id, patient.version);
@@ -459,7 +471,7 @@
           } catch (error) {
             setMessage("patientMessage", error.message || "Nie udało się usunąć karty.");
           }
-        });
+        }));
         actions.append(edit, remove);
         card.append(content, actions);
         container.append(card);
