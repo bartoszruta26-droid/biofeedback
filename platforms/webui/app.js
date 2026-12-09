@@ -374,6 +374,8 @@
     const refreshId = ++patientRefreshId;
     const container = document.getElementById("patientRecords");
     container?.setAttribute("aria-busy", "true");
+    setCollectionStatus("patientRecords", "Pobieranie listy kart pacjentów…");
+    setMessage("patientMessage", "Odświeżanie kart pacjentów…");
     try {
       const response = await api.getPatients();
       if (refreshId !== patientRefreshId || !container) return;

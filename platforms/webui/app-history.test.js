@@ -862,3 +862,25 @@ test("cancelled patient removal names the selected card without deleting it", as
   assert.equal(reads, 1);
   assert.equal(view.select("patientRecords").children.length, 2);
 });
+
+test("refreshing patient cards shows a pending state before rendering the new list", async () => {
+  let calls = 0, release;
+  const newer = new Promise((resolve) => { release = resolve; });
+  const view = page({getPatients: () => (++calls === 1
+    ? Promise.resolve({items: [{id: 42, firstName: "Stara karta testowa"}]})
+    : newer)});
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Stara karta testowa/);
+  const pending = view.refreshPatients();
+  assert.equal(view.attr("patientRecords", "aria-busy"), "true");
+  assert.equal(view.attr("patientRecords", "role"), undefined);
+  assert.match(view.text("patientRecords"), /Pobieranie listy kart/);
+  assert.doesNotMatch(view.text("patientRecords"), /Stara karta testowa|Edytuj|Usuń/);
+  assert.match(view.text("patientMessage"), /Odświeżanie/);
+  release({items: [{id: 43, firstName: "Nowa karta testowa"}]});
+  await pending;
+  assert.equal(view.attr("patientRecords", "aria-busy"), "false");
+  assert.equal(view.attr("patientRecords", "role"), "list");
+  assert.match(view.text("patientRecords"), /Nowa karta testowa/);
+  assert.match(view.text("patientMessage"), /Pobrano kart: 1/);
+});
