@@ -253,6 +253,22 @@ struct GalagaGameTestAccess
 {
     static double elapsed(const GalagaGame& game) { return game.m_elapsed; }
     static void step(GalagaGame& game) { game.update(0.1); }
+    static bool disconnectCancelsGesture(GalagaGame& game)
+    {
+        game.handleSensorInput(98.0);
+        if (!game.m_specialGestureActive || !game.m_inputClock.isValid()) return false;
+        // Simulate a qualified hold without relying on wall-clock sleeps.
+        game.m_specialGestureSeconds = 0.6;
+        const int charges = game.specialCharges();
+        game.disconnectSerial();
+        const bool immediatelyCleared = !game.m_specialGestureActive &&
+            !game.m_inputClock.isValid() && !game.m_sensorInputValid &&
+            game.m_specialGestureSeconds == 0.0;
+        // A fresh low sample can arrive before the next simulation tick.
+        game.handleSensorInput(20.0);
+        return immediatelyCleared && game.specialCharges() == charges &&
+            !game.m_specialGestureActive && game.m_sensorInputValid;
+    }
 };
 struct ArcherGameTestAccess
 {
@@ -694,6 +710,11 @@ int main(int argc, char **argv)
     staleGalaga.handleSensorInput(20.0);
     REQUIRE(staleGalaga.specialCharges()==2);
     staleMario.stop(); staleGalaga.stop();
+    games::GalagaGame disconnectedGalaga;
+    disconnectedGalaga.resize(640, 480);
+    disconnectedGalaga.start();
+    REQUIRE(games::GalagaGameTestAccess::disconnectCancelsGesture(disconnectedGalaga));
+    disconnectedGalaga.stop();
 
     // BF-132/133/138/139: score the detected contact and freeze all motion during signal loss.
     games::ArcherGame staleArcher;
