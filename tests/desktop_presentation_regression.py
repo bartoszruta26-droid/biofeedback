@@ -321,6 +321,20 @@ assert 'const bool fromOutline = m_currentGameFromOutline;' in game_finished
 assert game_finished.index('stopGame();') < game_finished.index('m_outlineTab->onGameFinished(score);')
 assert 'if (m_currentGame == selectedGame) onGameFinished(score);' in main
 assert 'connect(m_outlineTab, &tab::OutlineTab::requestGameStop' in main
+# Failed game creation and a cancelled window must not leave the outline
+# session running or award exercise completion.
+start_game = main[main.index('void MainWindow::startGame('):main.index('void MainWindow::stopGame()')]
+failure = start_game[start_game.index('const auto failStart ='):start_game.index('if (gameId.trimmed().isEmpty()')]
+assert failure.index('m_outlineTab->stopSession();') < failure.index('QMessageBox::warning(')
+assert 'forOutline && m_outlineTab && m_outlineTab->isSessionActive()' in failure
+preflight = start_game[start_game.index('if (gameId.trimmed().isEmpty()'):start_game.index('// Every game receives')]
+assert preflight.count('failStart(') == preflight.count('return;') == 4
+assert 'QMessageBox::warning(' not in preflight
+cancel = start_game[start_game.index('connect(m_gameWindow, &QDialog::rejected'):start_game.index('const QRect available')]
+assert 'if (m_currentGame != selectedGame) return;' in cancel
+assert cancel.index('const bool fromOutline = m_currentGameFromOutline;') < cancel.index('stopGame();') < cancel.index('m_outlineTab->stopSession();')
+assert 'fromOutline && m_outlineTab && m_outlineTab->isSessionActive()' in cancel
+assert 'onGameFinished' not in cancel
 outline_finish = outline[outline.index('void OutlineTab::finishCurrentExercise()'):outline.index('void OutlineTab::moveToNextExercise()')]
 assert 'm_exerciseCompletionRecorded[m_currentExerciseIndex]' in outline_finish
 assert outline_finish.index('m_exerciseCompletionRecorded[m_currentExerciseIndex] = true;') < outline_finish.index('++m_completedExercises;')

@@ -901,29 +901,37 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
 
     stopGame();
 
+    const auto failStart = [this, forOutline](const QString& title, const QString& message) {
+        // End the active outline before displaying a modal warning.
+        // Do not count the failed exercise as completed.
+        if (forOutline && m_outlineTab && m_outlineTab->isSessionActive())
+            m_outlineTab->stopSession();
+        QMessageBox::warning(this, title, message);
+    };
+
     if (gameId.trimmed().isEmpty() || gameId == "-- Wybierz grę --") {
-        QMessageBox::warning(this, tr("Brak gry"),
+        failStart(tr("Brak gry"),
                              tr("Nie wybrano gry do uruchomienia."));
         return;
     }
 
     games::GameEngine* selectedGame = games::createGame(gameId, nullptr);
     if (!selectedGame) {
-        QMessageBox::warning(this, tr("Gra niedostępna"),
+        failStart(tr("Gra niedostępna"),
                              tr("Ta gra nie ma jeszcze aktywnej implementacji: %1").arg(gameId));
         return;
     }
 
     if (!m_serialPort || !m_serialPort->isConnected()) {
         delete selectedGame;
-        QMessageBox::warning(this, tr("Brak urządzenia"),
+        failStart(tr("Brak urządzenia"),
                              tr("Podłącz czujnik HX711 przed uruchomieniem gry."));
         return;
     }
 
     if (!m_measurementTab || !m_measurementTab->hasCalibrationProfile()) {
         delete selectedGame;
-        QMessageBox::warning(this, tr("Brak kalibracji"),
+        failStart(tr("Brak kalibracji"),
                              tr("Zapisz i wczytaj profil kalibracji czujnika przed uruchomieniem gry."));
         return;
     }
@@ -963,7 +971,12 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
                 if (m_currentGame == selectedGame) onGameFinished(score);
             });
     connect(m_gameWindow, &QDialog::rejected, this, [this, selectedGame]() {
-        if (m_currentGame == selectedGame) stopGame();
+        if (m_currentGame != selectedGame) return;
+        const bool fromOutline = m_currentGameFromOutline;
+        stopGame();
+        // Closing the window is cancellation, not successful completion.
+        if (fromOutline && m_outlineTab && m_outlineTab->isSessionActive())
+            m_outlineTab->stopSession();
     });
 
     const QRect available = QGuiApplication::primaryScreen()
