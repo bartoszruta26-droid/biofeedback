@@ -352,8 +352,18 @@
       const response = await api.getPatients();
       if (refreshId !== patientRefreshId || !container) return;
       const items = response?.items;
-      if (!Array.isArray(items) || items.some((item) =>
-        !item || typeof item !== "object" || Array.isArray(item))) {
+      const ids = new Set();
+      if (!Array.isArray(items) || items.some((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return true;
+        const id = item.id;
+        // A select serializes IDs as strings; numeric 42 and text "42"
+        // cannot identify two distinct options.
+        const usable = typeof id === "string" ? id.trim() !== "" : Number.isSafeInteger(id);
+        if (!usable || ids.has(String(id))) return true;
+        ids.add(String(id));
+        return false;
+      })) {
+        populatePatientSelectors([]);
         setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
         setMessage("patientMessage", "Nie można odczytać listy kart pacjentów.");
         return;
@@ -420,6 +430,7 @@
       populatePatientSelectors(items);
     } catch {
       if (refreshId !== patientRefreshId) return;
+      populatePatientSelectors([]);
       setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
       setMessage("patientMessage", "Nie można pobrać kart pacjentów.");
     } finally {

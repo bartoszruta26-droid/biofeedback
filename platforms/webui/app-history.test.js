@@ -685,3 +685,43 @@ test("patient cards and both selectors use the same validated request", async ()
     assert.equal(view.select(id).value, "");
   }
 });
+
+
+test("ambiguous patient identifiers clear cards and selectors until a valid refresh", async () => {
+  let response = {items: [{id: 42, firstName: "Synthetic previous fixture"}]};
+  const view = page({getPatients: async () => response}, {withSelectors: true});
+  const names = ["trainingPatient", "gamePatient"];
+  await view.refreshPatients();
+  for (const id of names) view.select(id).value = "42";
+
+  for (const invalid of [[{id: 42}, {id: "42"}], [{id: " "}], [{}]]) {
+    response = {items: invalid};
+    await view.refreshPatients();
+    assert.match(view.text("patientMessage"), /Nie można odczytać/);
+    assert.doesNotMatch(view.text("patientRecords"), /Synthetic previous fixture|Brak kart pacjentów/);
+    for (const id of names) {
+      assert.deepEqual(view.select(id).children.map(option => option.value), [""]);
+      assert.equal(view.select(id).value, "");
+    }
+  }
+  response = {items: [{id: "new-fixture"}]};
+  await view.refreshPatients();
+  assert.match(view.text("patientMessage"), /Pobrano kart: 1/);
+  for (const id of names) assert.deepEqual(view.select(id).children.map(option => option.value), ["", "new-fixture"]);
+});
+
+test("patient selectors do not retain earlier options after transport failure", async () => {
+  let reads = 0;
+  const view = page({getPatients: async () => {
+    if (++reads === 1) return {items: [{id: "previous-fixture"}]};
+    throw new Error("synthetic transport detail");
+  }}, {withSelectors: true});
+  await view.refreshPatients();
+  view.select("gamePatient").value = "previous-fixture";
+  await view.refreshPatients();
+  assert.match(view.text("patientMessage"), /Nie można pobrać/);
+  for (const id of ["trainingPatient", "gamePatient"]) {
+    assert.deepEqual(view.select(id).children.map(option => option.value), [""]);
+    assert.equal(view.select(id).value, "");
+  }
+});
