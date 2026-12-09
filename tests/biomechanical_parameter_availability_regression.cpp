@@ -135,6 +135,22 @@ int main()
     assert(std::string(BiomechanicalParams::parameterUnit(65)).empty());
     assert(std::string(BiomechanicalParams::parameterName(65)).empty());
 
+    // BF-052: classification is a stable contract for all 65 names, not
+    // just the presence of a label in the presentation source.
+    const std::set<std::string> elasticModelNames{
+        "W_total", "W_rep_avg", "v_avg", "P_peak", "P_rep_avg",
+        "P_set_avg", "E_total", "P_norm", "E_elastic", "SEI",
+        "TAI", "MEI", "LBI"
+    };
+    for (std::size_t i = 0; i < BiomechanicalParams::ParameterCount; ++i) {
+        const bool expected = elasticModelNames.count(BiomechanicalParams::parameterName(i)) != 0;
+        if (BiomechanicalParams::isElasticModelDerived(i) != expected)
+            std::abort();
+    }
+    if (BiomechanicalParams::isElasticModelDerived(BiomechanicalParams::ParameterCount) ||
+        BiomechanicalParams::isElasticModelDerived(std::numeric_limits<std::size_t>::max()))
+        std::abort();
+
     std::set<std::string> names;
     for (std::size_t i = 0; i < BiomechanicalParams::ParameterCount; ++i) {
         const std::string name = BiomechanicalParams::parameterName(i);
