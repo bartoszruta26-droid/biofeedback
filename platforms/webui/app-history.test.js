@@ -766,3 +766,18 @@ test("resetting a settled history clears the list's label association", async ()
   assert.equal(view.attr("measurementRecords", "role"), undefined);
   assert.equal(view.attr("measurementRecords", "aria-labelledby"), undefined);
 });
+
+
+test("patient cards retain real version zero and label malformed or absent versions", async () => {
+  for (const [version, expected] of [[0, "0"], [4, "4"], [" rev-2 ", "rev-2"],
+      [" ", "brak danych"], [null, "brak danych"], [undefined, "brak danych"],
+      [true, "brak danych"], [{}, "brak danych"]]) {
+    const view = page({ getPatients: async () => ({
+      items: [{ id: "synthetic-card-id", firstName: "Synthetic fixture", version }]
+    }) });
+    await view.refreshPatients();
+    assert.match(view.text("patientRecords"), /Synthetic fixture/);
+    assert.ok(view.text("patientRecords").includes("Wersja " + expected + " · ID synthetic-card-id"));
+    assert.doesNotMatch(view.text("patientRecords"), /undefined|null|\[object Object\]/);
+  }
+});
