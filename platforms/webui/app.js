@@ -345,8 +345,14 @@
       const response = await api.getPatients();
       const container = document.getElementById("patientRecords");
       if (!container) return;
+      const items = response?.items;
+      if (!Array.isArray(items) || items.some((item) =>
+        !item || typeof item !== "object" || Array.isArray(item))) {
+        setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
+        setMessage("patientMessage", "Nie można odczytać listy kart pacjentów.");
+        return;
+      }
       container.replaceChildren();
-      const items = Array.isArray(response.items) ? response.items : [];
       if (!items.length) {
         const empty = document.createElement("p");
         empty.className = "muted";

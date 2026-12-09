@@ -27,6 +27,7 @@ function page(api) {
   const document = {
     documentElement: element(),
     getElementById(id) {
+      if (id === "trainingPatient" || id === "gamePatient") return null;
       if (!elements.has(id)) elements.set(id, element());
       return elements.get(id);
     },
@@ -47,7 +48,8 @@ function page(api) {
   const refreshMeasurements = () => document.getElementById("refreshMeasurements").invoke("click");
   const attr = (id, name) => document.getElementById(id).getAttribute(name);
   const itemRole = (id, index) => document.getElementById(id).children[index]?.getAttribute('role');
-  return { refresh, refreshMeasurements, text, attr, itemRole };
+  const refreshPatients = () => document.getElementById("refreshPatients").invoke("click");
+  return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole };
 }
 
 const failure = () => Promise.reject(new Error("synthetic transport error"));
@@ -557,4 +559,21 @@ test("measurement and training records use list semantics only when records are 
     assert.match(view.text(id), /Nie udało się odświeżyć/);
     assert.equal(view.attr(id, "aria-labelledby"), undefined);
   }
+});
+
+test("an unreadable patient collection is not an empty or partially loaded list", async () => {
+  for (const response of [{}, null, { items: "invalid" }, { items: [{ id: "sample" }, null] }]) {
+    const view = page({ getPatients: async () => response });
+    await view.refreshPatients();
+    assert.match(view.text("patientRecords"), /Nie udało się odświeżyć tej listy/);
+    assert.doesNotMatch(view.text("patientRecords"), /Brak kart pacjentów|sample/);
+    assert.match(view.text("patientMessage"), /Nie można odczytać listy kart pacjentów/);
+  }
+});
+
+test("an explicitly empty patient collection still shows a successful zero count", async () => {
+  const view = page({ getPatients: empty });
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
+  assert.match(view.text("patientMessage"), /Pobrano kart: 0/);
 });
