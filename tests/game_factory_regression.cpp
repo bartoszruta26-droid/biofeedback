@@ -160,6 +160,24 @@ struct FunctionTrackGameTestAccess
     static double phase(const FunctionTrackGame& game) { return game.m_phase; }
     static double tolerance(const FunctionTrackGame& game) { return game.toleranceFraction(); }
     static bool stale(const FunctionTrackGame& game) { return game.inputStale(); }
+    static bool pauseRequiresNewSample(FunctionTrackGame& game)
+    {
+        game.handleSensorInput(50.0);
+        if (!game.m_lastValidInputClock.isValid()) return false;
+        const double elapsed = game.m_elapsed;
+        const double phase = game.m_phase;
+        const int score = game.getScore();
+        game.pause();
+        if (game.m_lastValidInputClock.isValid()) return false;
+        game.resume();
+        game.update(0.05);
+        if (!game.inputStale() || game.m_elapsed != elapsed ||
+            game.m_phase != phase || game.getScore() != score)
+            return false;
+        game.handleSensorInput(50.0);
+        game.update(0.05);
+        return !game.inputStale() && game.m_elapsed > elapsed;
+    }
     static bool gateStatesDistinct(FunctionTrackGame& game)
     {
         game.m_targetY = 240.0;
@@ -882,6 +900,7 @@ int main(int argc, char **argv)
         track.handleSensorInput(50.0);
         track.update(0.01);
         REQUIRE(TrackAccess::elapsed(track) > elapsed);
+        REQUIRE(TrackAccess::pauseRequiresNewSample(track));
         track.stop();
     }
 
