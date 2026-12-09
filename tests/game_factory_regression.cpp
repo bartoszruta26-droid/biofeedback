@@ -1446,19 +1446,27 @@ int main(int argc, char **argv)
     games::BalanceTowerGameTestAccess::advance(*balance, 0.01);
     REQUIRE(!balance->hasFreshSignal());
     REQUIRE(balance->awaitingNeutral());
+    const int blocksBeforeStalePlacement = balance->placedBlocks();
+    games::BalanceTowerGameTestAccess::placeBlock(*balance);
+    REQUIRE(balance->placedBlocks() == blocksBeforeStalePlacement);
     balance->handleSensorInput(20.0);
     REQUIRE(!balance->awaitingNeutral());
     balance->handleSensorInput(std::numeric_limits<double>::quiet_NaN());
     REQUIRE(balance->hasFreshSignal());
-    // Complete the three-round campaign with centred placements.
-    for (int block = 0; block < 11; ++block)
-        games::BalanceTowerGameTestAccess::placeBlock(*balance);
-    REQUIRE(balance->placedBlocks() == 1);
-    for (int block = 0; block < 12; ++block)
-        games::BalanceTowerGameTestAccess::placeBlock(*balance);
-    REQUIRE(balance->placedBlocks() == 1);
-    for (int block = 0; block < 12; ++block)
-        games::BalanceTowerGameTestAccess::placeBlock(*balance);
+    // Campaign progression assumes a live sensor stream. Refresh the actual
+    // input through the public entry point before each placement; QSettings
+    // persistence and a loaded CI runner can exceed the 350 ms freshness window.
+    for (int round = 0; round < 3; ++round) {
+        const int remaining = round == 0 ? 11 : 12;
+        for (int block = 0; block < remaining; ++block) {
+            balance->handleSensorInput(20.0);
+            REQUIRE(balance->hasFreshSignal());
+            const int before = balance->placedBlocks();
+            games::BalanceTowerGameTestAccess::placeBlock(*balance);
+            const bool last = block + 1 == remaining;
+            REQUIRE(balance->placedBlocks() == (last && round < 2 ? 1 : before + 1));
+        }
+    }
     REQUIRE(balance->roundCompleted());
     REQUIRE(balance->hasAchievement(QStringLiteral("tower_master")));
     balance->stop();
