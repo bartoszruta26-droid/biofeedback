@@ -103,5 +103,28 @@ int main(int argc, char** argv)
         std::cerr << "Cleared sample must not remain highlighted in the new dataset\n";
         return 8;
     }
+    // The marker must also disappear when retention removes its sample.
+    next.clear();
+    next.addDataPoint(50.0, middle);
+    QApplication::sendEvent(&next, &hoverEvent);
+    if (!hasHoverMarker()) return 9;
+    next.addDataPoint(10.0, QDateTime::currentDateTime());
+    next.setTimeRange(60);
+    if (next.dataPointCount() != 1 || hasHoverMarker()) {
+        std::cerr << "Pruning must remove the expired hover marker\n";
+        return 10;
+    }
+    next.clear();
+    next.setTimeRange(300);
+    next.addDataPoint(50.0, middle);
+    QApplication::sendEvent(&next, &hoverEvent);
+    if (!hasHoverMarker()) return 11;
+    const auto recent = QDateTime::currentDateTime();
+    for (int i = 0; i < 32000; ++i)
+        next.addDataPoint(10.0, recent);
+    if (next.dataPointCount() != 32000 || hasHoverMarker()) {
+        std::cerr << "Buffer eviction must remove the evicted hover marker\n";
+        return 12;
+    }
     return 0;
 }
