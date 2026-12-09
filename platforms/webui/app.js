@@ -230,6 +230,7 @@
     appShell.hidden = false;
     currentUser.textContent = user.username + " · " + user.role;
     setLoginMessage("");
+    breadcrumb.focus();
     refreshSharedData();
   }
 
@@ -266,12 +267,14 @@
     appShell.hidden = true;
     authGate.hidden = false;
     currentUser.textContent = "";
+    setMobileMenuOpen(false);
     clearResourceViews();
     setMessage("patientMessage", "");
     setMessage("measurementMessage", "");
     setMessage("trainingMessage", "");
     document.getElementById("loginPassword").value = "";
     setLoginMessage("Sesja została zakończona. Zaloguj się ponownie.");
+    document.getElementById("loginUsername").focus();
   });
 
   function setMessage(id, message) {

@@ -8,13 +8,14 @@ const vm = require("node:vm");
 
 function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false) {
   const elements = new Map(), keys = {};
-  let focus = null, themeWrites = 0;
+  let focus = null, themeWrites = 0, created = 0;
   const focusCalls = [];
   function element(id) {
     if (elements.has(id)) return elements.get(id);
     const listeners = {}, classes = new Set(), attrs = new Map();
     const node = {
       id, dataset: {}, textContent: "",
+      replaceChildren() {}, append() {}, add() {},
       classList: {
         add: value => classes.add(value),
         remove: value => classes.delete(value),
@@ -29,6 +30,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       getAttribute: name => attrs.get(name),
       removeAttribute: name => attrs.delete(name),
       addEventListener: (name, fn) => { listeners[name] = fn; },
+      async activate() { return listeners.click?.({ button: 0 }); },
       submit: () => listeners.submit?.({ preventDefault() {} }),
       click: (overrides = {}) => {
         const event = { button: 0, defaultPrevented: false,
@@ -62,6 +64,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
     documentElement: element("document"),
     querySelectorAll: selector => selector === "[data-page]" ? [nav] : selector === ".page" ? [dashboard, measurements] : selector === "[data-open]" ? [brand, module] : [],
     getElementById: element,
+    createElement: () => element("created-" + (++created)),
     addEventListener: (name, fn) => { keys[name] = fn; }
   };
   const events = {}, queries = {}, mediaLists = {};
@@ -89,10 +92,11 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       return list;
     },
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window, Option: function(text, value) { this.text = text; this.value = value; } });
   return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     apiLastCheckTime: element("apiLastCheckTime"),
     loginMessage: element("loginMessage"), loginForm: element("loginForm"),
+    authGate: element("authGate"), appShell: element("appShell"), logout: element("logoutButton"),
     apiDiagnosticDetail: element("apiDiagnosticDetail"),
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
@@ -1282,4 +1286,35 @@ test("an unreadable successful API response is not a connection failure", async 
     assert.equal(ui.apiSummary.textContent, "API dostępne");
     assert.equal(ui.loginMessage.textContent, "");
   }
+});
+
+test("session transitions move keyboard focus to the newly visible surface", async () => {
+  const empty = async () => ({ items: [] });
+  const ui = loadMenu(undefined, "#measurements", undefined, {
+    createApiClient: () => ({
+      getStatus: async () => ({ status: "ready" }),
+      login: async () => {},
+      getCurrentUser: async () => ({ username: "synthetic", role: "fixture" }),
+      logout: async () => { throw new Error("offline fixture"); },
+      listResources: empty, getPatients: empty, getTrainingSessions: empty, getTrainingResults: empty,
+      getGameSessions: empty, getGameResults: empty
+    })
+  });
+  ui.appShell.hidden = true;
+  ui.loginForm.focus();
+  await ui.loginForm.submit();
+  assert.equal(ui.authGate.hidden, true);
+  assert.equal(ui.appShell.hidden, false);
+  assert.equal(ui.active(), ui.breadcrumb.id);
+  assert.equal(ui.breadcrumb.textContent, "Pomiary");
+
+  ui.menu.focus();
+  ui.menu.click();
+  ui.logout.focus();
+  await ui.logout.activate();
+  assert.equal(ui.appShell.hidden, true);
+  assert.equal(ui.authGate.hidden, false);
+  assert.equal(ui.sidebar.classList.contains("open"), false);
+  assert.equal(ui.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(ui.active(), "loginUsername");
 });
