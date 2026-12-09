@@ -42,6 +42,26 @@
 namespace games {
 struct SinGameTestAccess
 {
+    static bool configurationSynchronizesGeometry(SinGame& game)
+    {
+        game.pause();
+        game.m_phase = 0.6 - game.width() * 0.72 * game.m_frequency;
+        game.setWaveformMode(0);
+        game.calculateTargetY(game.width() * 0.72);
+        const double before = game.m_targetY;
+        game.m_previousPhase = game.m_phase - 0.1;
+        game.m_previousCursorY = game.m_cursorY + 1.0;
+        game.setWaveformMode(1);
+        const double configured = game.m_targetY;
+        game.calculateTargetY(game.width() * 0.72);
+        const bool correct = std::abs(configured - before) > 1e-6 &&
+            std::abs(configured - game.m_targetY) < 1e-8 &&
+            game.m_previousPhase == game.m_phase &&
+            game.m_previousCursorY == game.m_cursorY &&
+            game.m_previousTargetY == game.m_targetY && game.inputStale();
+        game.resume();
+        return correct;
+    }
     static bool pauseRequiresNewSample(SinGame& game)
     {
         game.handleSensorInput(50.0);
@@ -91,6 +111,26 @@ struct SinGameTestAccess
 
 struct TanGameTestAccess
 {
+    static bool configurationSynchronizesGeometry(TanGame& game)
+    {
+        game.pause();
+        game.m_phase = 0.6 - game.width() * 0.72 * game.m_frequency;
+        game.setTangentSharpness(0.25);
+        game.calculateTargetY(game.width() * 0.72);
+        const double before = game.m_targetY;
+        game.m_previousPhase = game.m_phase - 0.1;
+        game.m_previousCursorY = game.m_cursorY + 1.0;
+        game.setTangentSharpness(1.5);
+        const double configured = game.m_targetY;
+        game.calculateTargetY(game.width() * 0.72);
+        const bool correct = std::abs(configured - before) > 1e-6 &&
+            std::abs(configured - game.m_targetY) < 1e-8 &&
+            game.m_previousPhase == game.m_phase &&
+            game.m_previousCursorY == game.m_cursorY &&
+            game.m_previousTargetY == game.m_targetY && game.inputStale();
+        game.resume();
+        return correct;
+    }
     static bool pauseRequiresNewSample(TanGame& game)
     {
         game.handleSensorInput(50.0);
@@ -1055,6 +1095,7 @@ int main(int argc, char **argv)
         meterSin.start();
         REQUIRE(games::SinGameTestAccess::hidesStaleForceMeter(meterSin));
         REQUIRE(games::SinGameTestAccess::pauseRequiresNewSample(meterSin));
+        REQUIRE(games::SinGameTestAccess::configurationSynchronizesGeometry(meterSin));
         meterSin.stop();
         games::TanGame gateTan;
         gateTan.resize(640, 480);
@@ -1062,6 +1103,7 @@ int main(int argc, char **argv)
         REQUIRE(games::TanGameTestAccess::hidesStaleForceMeter(gateTan));
         REQUIRE(games::TanGameTestAccess::gateStatesDistinct(gateTan));
         REQUIRE(games::TanGameTestAccess::pauseRequiresNewSample(gateTan));
+        REQUIRE(games::TanGameTestAccess::configurationSynchronizesGeometry(gateTan));
         gateTan.stop();
         Track gateTrack(Track::Mode::Cotangent);
         gateTrack.resize(640, 480);
