@@ -269,6 +269,12 @@ assert 'ExercisePrescription::fromJson(exerciseObj, exercise.prescription,' in o
 assert 'outline = parsedOutline;' in outline_parser
 assert outline_parser.index('ExercisePrescription::fromJson(') < outline_parser.index('outline = parsedOutline;')
 assert 'outline.clinicalProtocolHtml =' not in outline_parser
+# Unsupported games must not be silently treated as successfully assigned.
+assert 'if (!gameValue.isUndefined() && !gameValue.isString())' in outline_parser
+assert outline_parser.index('!gameValue.isString()') < outline_parser.index('exercise.gameId = gameValue.toString().trimmed();')
+setup = outline[outline.index('bool OutlineTab::validateCurrentSetup()'):outline.index('void OutlineTab::finishCurrentExercise()')]
+assert 'games::canonicalGameId(exercise.gameId).isEmpty()' in setup
+assert setup.index('games::canonicalGameId(exercise.gameId).isEmpty()') < setup.index('QMessageBox::question(')
 # Both clinical outlines must be valid, non-empty, executable JSON plans.
 import json
 for outline_path in (
