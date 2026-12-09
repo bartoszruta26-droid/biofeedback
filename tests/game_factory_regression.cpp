@@ -637,6 +637,26 @@ struct ScorchedEarthGameTestAccess
 };
 struct PongGameTestAccess
 {
+    static bool pauseRequiresFreshSample(PongGame& game)
+    {
+        game.handleSensorInput(50.0);
+        game.m_serveDelayRemaining = 0.0;
+        game.m_ballPos = QPointF(game.width() * 0.5, game.height() * 0.5);
+        game.m_ballVel = QPointF(100.0, 0.0);
+        const auto position = game.m_ballPos;
+        const int score = game.getScore();
+        if (!game.hasFreshSensorInput()) return false;
+        game.pause();
+        game.update(0.05);
+        if (game.hasFreshSensorInput() || game.m_ballPos != position ||
+            game.getScore() != score) return false;
+        game.resume();
+        game.update(0.05);
+        if (game.m_ballPos != position || game.getScore() != score) return false;
+        game.handleSensorInput(50.0);
+        game.update(0.05);
+        return game.hasFreshSensorInput() && game.m_ballPos.x() > position.x();
+    }
     static bool preservesMatchOnDifficultyChange(PongGame& game)
     {
         game.m_playerScore = 3;
@@ -1146,6 +1166,7 @@ int main(int argc, char **argv)
     configuredPong.resize(640, 480);
     configuredPong.start();
     REQUIRE(games::PongGameTestAccess::preservesMatchOnDifficultyChange(configuredPong));
+    REQUIRE(games::PongGameTestAccess::pauseRequiresFreshSample(configuredPong));
     configuredPong.stop();
 
     // BF-104/105/107: all mathematical modes remain within the reachable

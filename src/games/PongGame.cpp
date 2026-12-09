@@ -46,6 +46,14 @@ PongGame::PongGame(QWidget *parent)
     , m_serveDelayRemaining(kServeDelaySeconds)
 {
     setMinimumSize(180, 120);
+    connect(this, &GameEngine::gamePaused, this, [this]() {
+        m_hasSensorSample = false;
+        m_sensorClock.invalidate();
+        m_previousBallPos = m_ballPos;
+        m_previousLeftPaddleY = m_leftPaddleY;
+        m_previousRightPaddleY = m_rightPaddleY;
+        QWidget::update();
+    });
 }
 
 PongGame::~PongGame()
@@ -383,7 +391,7 @@ void PongGame::checkCollisions(const QPointF& previousBallPos)
 
 void PongGame::update(double deltaTime)
 {
-    if (!isRunning() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
+    if (!isRunning() || isPaused() || !std::isfinite(deltaTime) || deltaTime <= 0.0)
         return;
 
     adaptToSize();
@@ -446,7 +454,7 @@ void PongGame::renderInterpolated(QPainter& painter, double alpha)
     // visual delay and can smear a ball across a collision. Extrapolation from
     // the latest collision-resolved state keeps the ball aligned with its
     // current velocity while leaving authoritative physics untouched.
-    if (sensorInputFresh() && m_serveDelayRemaining <= 0.0) {
+    if (!isPaused() && sensorInputFresh() && m_serveDelayRemaining <= 0.0) {
         const double presentationLead = alpha * kFixedSimulationStepSeconds;
         m_ballPos = currentBall + m_ballVel * presentationLead;
         const double radius = static_cast<double>(m_ballRadius);
