@@ -258,23 +258,34 @@
     }
   });
 
-  document.getElementById("logoutButton").addEventListener("click", async () => {
+  const logoutButton = document.getElementById("logoutButton");
+  let logoutPending = false;
+  logoutButton.addEventListener("click", async () => {
+    if (logoutPending || appShell.hidden) return;
+    logoutPending = true;
+    // Keep keyboard focus on the control until the form becomes available.
+    logoutButton.setAttribute("aria-disabled", "true");
     try {
-      if (api) await api.logout();
-    } catch (_) {
-      // Local token is cleared by the client even if the server is unreachable.
+      try {
+        if (api) await api.logout();
+      } catch (_) {
+        // Local token is cleared by the client even if the server is unreachable.
+      }
+      appShell.hidden = true;
+      authGate.hidden = false;
+      currentUser.textContent = "";
+      setMobileMenuOpen(false);
+      clearResourceViews();
+      setMessage("patientMessage", "");
+      setMessage("measurementMessage", "");
+      setMessage("trainingMessage", "");
+      document.getElementById("loginPassword").value = "";
+      setLoginMessage("Sesja została zakończona. Zaloguj się ponownie.");
+      document.getElementById("loginUsername").focus();
+    } finally {
+      logoutPending = false;
+      logoutButton.removeAttribute("aria-disabled");
     }
-    appShell.hidden = true;
-    authGate.hidden = false;
-    currentUser.textContent = "";
-    setMobileMenuOpen(false);
-    clearResourceViews();
-    setMessage("patientMessage", "");
-    setMessage("measurementMessage", "");
-    setMessage("trainingMessage", "");
-    document.getElementById("loginPassword").value = "";
-    setLoginMessage("Sesja została zakończona. Zaloguj się ponownie.");
-    document.getElementById("loginUsername").focus();
   });
 
   function setMessage(id, message) {
