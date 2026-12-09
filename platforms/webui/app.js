@@ -340,9 +340,13 @@
     });
   }
 
+  let patientRefreshId = 0;
+
   async function refreshPatients() {
+    const refreshId = ++patientRefreshId;
     try {
       const response = await api.getPatients();
+      if (refreshId !== patientRefreshId) return;
       const container = document.getElementById("patientRecords");
       if (!container) return;
       const items = response?.items;
@@ -413,6 +417,7 @@
       setMessage("patientMessage", "Pobrano kart: " + items.length);
       populatePatientSelectors();
     } catch {
+      if (refreshId !== patientRefreshId) return;
       setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
       setMessage("patientMessage", "Nie można pobrać kart pacjentów.");
     }
