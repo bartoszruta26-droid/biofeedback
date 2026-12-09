@@ -144,7 +144,8 @@ int TanGame::getDifficultyLevel() const
 
 void TanGame::setForceCalibration(double minimum, double maximum)
 {
-    if (!std::isfinite(minimum) || !std::isfinite(maximum) || maximum <= minimum)
+    if (!std::isfinite(minimum) || !std::isfinite(maximum) || maximum <= minimum ||
+        !std::isfinite(maximum - minimum))
         return;
     m_calibrationMinimum = minimum;
     m_calibrationMaximum = maximum;
@@ -241,13 +242,15 @@ bool TanGame::handleInput(double value)
     if (!std::isfinite(value))
         return false;
 
-    m_lastRawForce = value;
     const double span = m_calibrationMaximum - m_calibrationMinimum;
     if (!std::isfinite(span) || span <= 0.0)
         return false;
     // TrainingTab normally provides a percentage. The calibration interval
     // can also be captured from raw force values for a dedicated sensor range.
-    m_currentForce = qBound(0.0, (value - m_calibrationMinimum) / span, 1.0);
+    const double normalizedForce = (value - m_calibrationMinimum) / span;
+    if (!std::isfinite(normalizedForce)) return false;
+    m_lastRawForce = value;
+    m_currentForce = qBound(0.0, normalizedForce, 1.0);
     m_inputAge = 0.0;
     m_lastValidInputClock.start();
     return true;
