@@ -724,7 +724,7 @@ void GraphWidget::drawLabels(QPainter& painter)
 
         int gridLines = 5;
         for (int i = 0; i <= gridLines; ++i) {
-            double value = m_yMax - (m_yMax - m_yMin) * i / gridLines;
+            double value = m_yMax - (m_yMax - m_yMin) * (static_cast<double>(i) / gridLines);
             
             // Validate value before displaying
             if (std::isnan(value) || std::isinf(value)) {
@@ -732,7 +732,9 @@ void GraphWidget::drawLabels(QPainter& painter)
                 continue;
             }
             
-            QString label = QString::number(value, 'f', 1);
+            const double span = m_yMax - m_yMin;
+            QString label = (span < 1.0 || std::abs(value) >= 1e9)
+                ? QString::number(value, 'g', 17) : QString::number(value, 'f', 1);
             int y = static_cast<int>(area.top() + (area.height() * i / gridLines));
             painter.drawText(5, y + 3, label);
         }
@@ -828,14 +830,14 @@ QPointF GraphWidget::dataToScreen(const DataPoint& point) const
         xRatio = qBound(0.0, xRatio, 1.0);
         
         // Avoid division by zero for Y-axis
-        double yRange = m_yMax - m_yMin;
-        if (std::abs(yRange) < 0.0001) {
+        const double yRange = m_yMax - m_yMin;
+        if (!std::isfinite(yRange) || yRange <= 0.0)
+            return QPointF(0, 0);
 
-            yRange = 100.0;
-        }
-        
-        double yRatio = (point.value - m_yMin) / yRange;
-        yRatio = qBound(0.0, yRatio, 1.0);
+        // Respect every valid fixed range. Clamp before subtraction to
+        // avoid overflow from finite samples far outside the viewport.
+        const double boundedValue = qBound(m_yMin, point.value, m_yMax);
+        const double yRatio = qBound(0.0, (boundedValue - m_yMin) / yRange, 1.0);
         
         double x = area.left() + xRatio * area.width();
         double y = area.bottom() - yRatio * area.height();
