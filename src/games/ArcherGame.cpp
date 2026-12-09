@@ -132,6 +132,9 @@ void ArcherGame::fireArrow()
             [](const Arrow& candidate) { return !candidate.active; }), m_arrows.end());
     }
     m_arrows.push_back(arrow);
+    // Membership changed, so positional indices no longer identify the same
+    // arrows (even if another arrow exits during this simulation step).
+    m_previousArrowPositions.clear();
     ++m_shotsFired;
     m_fireCooldown = m_autoFireInterval;
 }
@@ -220,8 +223,11 @@ void ArcherGame::update(double deltaTime)
             arrow.position.y() < -20.0) { arrow.active = false; ++m_missedShots; }
     }
 
+    const auto previousCount = m_arrows.size();
     m_arrows.erase(std::remove_if(m_arrows.begin(), m_arrows.end(),
         [](const Arrow& arrow) { return !arrow.active; }), m_arrows.end());
+    if (m_arrows.size() != previousCount)
+        m_previousArrowPositions.clear();
 }
 
 void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
