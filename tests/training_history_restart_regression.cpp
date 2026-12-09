@@ -312,6 +312,64 @@ int main(int argc, char** argv)
         assert(caseNumber == 30);
     }
 
+    // BF-096: counters and one-based record indices must not silently default
+    // to zero or accept negative, fractional or out-of-range values.
+    {
+        QFile source(historyPath);
+        assert(source.open(QIODevice::ReadOnly));
+        const auto original = QJsonDocument::fromJson(source.readAll()).array();
+        assert(original.size() == 1);
+        const QJsonValue badValues[] = {QJsonValue(-1), QJsonValue(1.5),
+            QJsonValue(static_cast<double>(std::numeric_limits<int>::max()) + 1.0),
+            QJsonValue(QStringLiteral("1")), QJsonValue(QJsonValue::Null),
+            QJsonValue(QJsonValue::Undefined), QJsonValue(0)};
+        const QStringList counterKeys = {QStringLiteral("completed_series"),
+            QStringLiteral("completed_repetitions")};
+        const QStringList indexKeys = {QStringLiteral("series_index"),
+            QStringLiteral("repetition_index")};
+        int caseNumber = 0;
+        for (bool recordIndex : {false, true}) {
+            const auto& keys = recordIndex ? indexKeys : counterKeys;
+            for (const auto& key : keys) {
+                for (const auto& bad : badValues) {
+                    if (!recordIndex && bad.isDouble() && bad.toDouble() == 0.0) continue;
+                    auto entry = original.first().toObject();
+                    auto exercises = entry.value("exercises").toArray();
+                    auto exercise = exercises.first().toObject();
+                    if (recordIndex) {
+                        auto reps = exercise.value("repetitions").toArray();
+                        auto rep = reps.first().toObject();
+                        if (bad.isUndefined()) rep.remove(key);
+                        else rep.insert(key, bad);
+                        reps.replace(0, rep);
+                        exercise.insert("repetitions", reps);
+                    } else {
+                        if (bad.isUndefined()) exercise.remove(key);
+                        else exercise.insert(key, bad);
+                    }
+                    exercises.replace(0, exercise);
+                    entry.insert("exercises", exercises);
+                    const auto payload = QJsonDocument(QJsonArray{entry}).toJson();
+                    const auto path = temporary.filePath(QStringLiteral("bad_index_%1.json").arg(caseNumber++));
+                    QFile file(path);
+                    assert(file.open(QIODevice::WriteOnly));
+                    assert(file.write(payload) == payload.size());
+                    file.close();
+                    TrainingAnalyticsWidget analytics;
+                    analytics.setHistoryFilePath(path);
+                    QJsonObject recovered;
+                    assert(!analytics.recoverPendingSession(recovered));
+                    assert(recovered.isEmpty() && analytics.currentStats().isEmpty());
+                    assert(!analytics.beginSession());
+                    assert(!analytics.saveSessionCheckpoint());
+                    assert(file.open(QIODevice::ReadOnly));
+                    assert(file.readAll() == payload);
+                }
+            }
+        }
+        assert(caseNumber == 26);
+    }
+
     // A corrupt new patient's history must never expose or recover the
     // previously loaded patient's in-progress session.
     {

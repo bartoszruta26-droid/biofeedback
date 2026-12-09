@@ -43,6 +43,15 @@ bool readUnsigned(const QJsonValue& value, UInt& output)
     return true;
 }
 
+bool readNonnegativeInt(const QJsonValue& value, int& output)
+{
+    unsigned int number = 0;
+    if (!readUnsigned(value, number) ||
+        number > static_cast<unsigned int>(std::numeric_limits<int>::max())) return false;
+    output = static_cast<int>(number);
+    return true;
+}
+
 bool readFinite(const QJsonValue& value, double& output)
 {
     if (!value.isDouble() || !std::isfinite(value.toDouble())) return false;
@@ -321,8 +330,9 @@ bool TrainingAnalyticsWidget::restoreHistoryEntry(int row) {
         if (!object.value("series").isArray() || !object.value("repetitions").isArray()) return invalid();
         ExerciseStats exercise;
         exercise.exerciseName = object.value("exercise_name").toString();
-        exercise.completedSeries = object.value("completed_series").toInt();
-        exercise.completedReps = object.value("completed_repetitions").toInt();
+        if (!readNonnegativeInt(object.value("completed_series"), exercise.completedSeries) ||
+            !readNonnegativeInt(object.value("completed_repetitions"), exercise.completedReps))
+            return invalid();
         if (!readFinite(object.value("average_peak_force_n"), exercise.avgPeakForce) ||
             !readFinite(object.value("maximum_peak_force_n"), exercise.maxPeakForce) ||
             !readFinite(object.value("average_time_to_peak_seconds"), exercise.avgReactionTime) ||
@@ -357,8 +367,10 @@ bool TrainingAnalyticsWidget::restoreHistoryEntry(int row) {
             if (!repetitionValue.isObject()) return invalid();
             const QJsonObject repetitionObject = repetitionValue.toObject();
             TrainingRepetitionRecord record;
-            record.seriesIndex = repetitionObject.value("series_index").toInt();
-            record.repetitionIndex = repetitionObject.value("repetition_index").toInt();
+            if (!readNonnegativeInt(repetitionObject.value("series_index"), record.seriesIndex) ||
+                !readNonnegativeInt(repetitionObject.value("repetition_index"), record.repetitionIndex) ||
+                record.seriesIndex == 0 || record.repetitionIndex == 0)
+                return invalid();
             if (!readUnsigned(repetitionObject.value("start_timestamp_ms"), record.measurement.startTimestampMs) ||
                 !readUnsigned(repetitionObject.value("end_timestamp_ms"), record.measurement.endTimestampMs) ||
                 !readUnsigned(repetitionObject.value("duration_ms"), record.measurement.durationMs) ||
