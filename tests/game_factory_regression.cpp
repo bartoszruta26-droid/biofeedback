@@ -64,6 +64,24 @@ struct SinGameTestAccess
         game.update(0.05);
         return !game.inputStale() && game.m_validSignalSeconds > valid;
     }
+    static bool rejectsCalibrationOverflow(SinGame& game)
+    {
+        const double limit = std::numeric_limits<double>::max();
+        game.setForceCalibration(0.0, 100.0);
+        game.handleSensorInput(50.0);
+        game.setForceCalibration(-limit, limit);
+        if (game.forceCalibrationMinimum() != 0.0 ||
+            game.forceCalibrationMaximum() != 100.0 ||
+            game.normalizedForce() != 0.5 || game.inputStale())
+            return false;
+        // A finite calibration interval can still overflow on subtraction
+        // of a finite input outside the interval.
+        game.setForceCalibration(-limit, -limit / 2.0);
+        if (game.handleInput(limit) || !game.inputStale()) return false;
+        game.setForceCalibration(0.0, 100.0);
+        return game.handleInput(25.0) && !game.inputStale() &&
+            game.normalizedForce() == 0.25;
+    }
     static bool hidesStaleForceMeter(SinGame& game)
     {
         game.m_currentForce = 0.75;
@@ -111,6 +129,24 @@ struct TanGameTestAccess
         game.handleSensorInput(50.0);
         game.update(0.05);
         return !game.inputStale() && game.m_validSignalSeconds > valid;
+    }
+    static bool rejectsCalibrationOverflow(TanGame& game)
+    {
+        const double limit = std::numeric_limits<double>::max();
+        game.setForceCalibration(0.0, 100.0);
+        game.handleSensorInput(50.0);
+        game.setForceCalibration(-limit, limit);
+        if (game.forceCalibrationMinimum() != 0.0 ||
+            game.forceCalibrationMaximum() != 100.0 ||
+            game.normalizedForce() != 0.5 || game.inputStale())
+            return false;
+        // A finite calibration interval can still overflow on subtraction
+        // of a finite input outside the interval.
+        game.setForceCalibration(-limit, -limit / 2.0);
+        if (game.handleInput(limit) || !game.inputStale()) return false;
+        game.setForceCalibration(0.0, 100.0);
+        return game.handleInput(25.0) && !game.inputStale() &&
+            game.normalizedForce() == 0.25;
     }
     static bool hidesStaleForceMeter(TanGame& game)
     {
@@ -1514,6 +1550,19 @@ int main(int argc, char **argv)
     sinusGame->handleSensorInput(std::numeric_limits<double>::infinity());
     REQUIRE(sinusGame->isRunning());
     sinusGame->stop();
+
+    // Calibration rejection is transactional, and arithmetic overflow is
+    // not reported as a successful force sample.
+    {
+        games::SinGame calibrationSin;
+        calibrationSin.start();
+        REQUIRE(games::SinGameTestAccess::rejectsCalibrationOverflow(calibrationSin));
+        calibrationSin.stop();
+        games::TanGame calibrationTan;
+        calibrationTan.start();
+        REQUIRE(games::TanGameTestAccess::rejectsCalibrationOverflow(calibrationTan));
+        calibrationTan.stop();
+    }
 
     // BF-098: a stalled GUI cannot extend a force sample's freshness.
     // Block event delivery, then execute only a small simulation step.
