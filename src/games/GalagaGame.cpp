@@ -143,10 +143,16 @@ void GalagaGame::resizeEvent(QResizeEvent* event)
             enemy.rect.moveLeft(qBound(6.0, enemy.rect.left(),
                 qMax(6.0, static_cast<double>(newSize.width()) - 6.0 - enemy.rect.width())));
         }
-        for (Projectile& projectile : m_projectiles)
+        // Preserve normalized trajectories when an active viewport changes size.
+        for (Projectile& projectile : m_projectiles) {
             scaleRect(projectile.rect);
-        for (PowerUp& powerUp : m_powerUps)
+            projectile.velocityX *= scaleX;
+            projectile.velocityY *= scaleY;
+        }
+        for (PowerUp& powerUp : m_powerUps) {
             scaleRect(powerUp.rect);
+            powerUp.velocity *= scaleY;
+        }
         m_player.moveLeft(qBound(6.0, m_player.left(),
             qMax(6.0, static_cast<double>(newSize.width()) - 6.0 - m_player.width())));
         m_player.moveTop(qBound(8.0, m_player.top(),
