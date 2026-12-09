@@ -42,6 +42,28 @@
 namespace games {
 struct SinGameTestAccess
 {
+    static bool pauseRequiresNewSample(SinGame& game)
+    {
+        game.handleSensorInput(50.0);
+        if (!game.m_lastValidInputClock.isValid()) return false;
+        game.m_comboSeconds = 3.0;
+        game.m_combo = 2;
+        game.m_isHit = true;
+        game.m_perfectSeconds = 4.0;
+        const double valid = game.m_validSignalSeconds;
+        const int score = game.getScore();
+        game.pause();
+        if (game.m_lastValidInputClock.isValid() || game.m_isHit ||
+            game.m_comboSeconds != 0.0 || game.m_combo != 0 || game.m_perfectSeconds != 0.0)
+            return false;
+        game.resume();
+        game.update(0.05);
+        if (!game.inputStale() || game.m_validSignalSeconds != valid ||
+            game.getScore() != score) return false;
+        game.handleSensorInput(50.0);
+        game.update(0.05);
+        return !game.inputStale() && game.m_validSignalSeconds > valid;
+    }
     static bool hidesStaleForceMeter(SinGame& game)
     {
         game.m_currentForce = 0.75;
@@ -69,6 +91,27 @@ struct SinGameTestAccess
 
 struct TanGameTestAccess
 {
+    static bool pauseRequiresNewSample(TanGame& game)
+    {
+        game.handleSensorInput(50.0);
+        if (!game.m_lastValidInputClock.isValid()) return false;
+        game.m_trackingSeconds = 3.0;
+        game.m_combo = 2;
+        game.m_isHit = true;
+        const double valid = game.m_validSignalSeconds;
+        const int score = game.getScore();
+        game.pause();
+        if (game.m_lastValidInputClock.isValid() || game.m_isHit ||
+            game.m_trackingSeconds != 0.0 || game.m_combo != 0)
+            return false;
+        game.resume();
+        game.update(0.05);
+        if (!game.inputStale() || game.m_validSignalSeconds != valid ||
+            game.getScore() != score) return false;
+        game.handleSensorInput(50.0);
+        game.update(0.05);
+        return !game.inputStale() && game.m_validSignalSeconds > valid;
+    }
     static bool hidesStaleForceMeter(TanGame& game)
     {
         game.m_currentForce = 0.75;
@@ -1011,12 +1054,14 @@ int main(int argc, char **argv)
         meterSin.resize(640, 480);
         meterSin.start();
         REQUIRE(games::SinGameTestAccess::hidesStaleForceMeter(meterSin));
+        REQUIRE(games::SinGameTestAccess::pauseRequiresNewSample(meterSin));
         meterSin.stop();
         games::TanGame gateTan;
         gateTan.resize(640, 480);
         gateTan.start();
         REQUIRE(games::TanGameTestAccess::hidesStaleForceMeter(gateTan));
         REQUIRE(games::TanGameTestAccess::gateStatesDistinct(gateTan));
+        REQUIRE(games::TanGameTestAccess::pauseRequiresNewSample(gateTan));
         gateTan.stop();
         Track gateTrack(Track::Mode::Cotangent);
         gateTrack.resize(640, 480);

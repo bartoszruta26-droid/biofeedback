@@ -43,6 +43,16 @@ SinGame::SinGame(QWidget *parent)
     , m_serialPort(nullptr)
     , m_ownSerial(false)
 {
+    connect(this, &GameEngine::gamePaused, this, [this]() {
+        // Resume requires a new sample, not the force measured before pause.
+        m_lastValidInputClock.invalidate();
+        m_inputAge = 1.0;
+        m_isHit = false;
+        m_comboSeconds = 0.0;
+        m_combo = 0;
+        m_perfectSeconds = 0.0;
+        m_feedbackText = QStringLiteral("Oczekiwanie na sygnał z czujnika");
+    });
 }
 
 SinGame::~SinGame()
