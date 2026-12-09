@@ -93,7 +93,18 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
         }
         m_dataPoints.append(DataPoint(timestamp, value));
         if (m_dataPoints.size() > MaximumGraphPoints) {
-            m_dataPoints.remove(0, m_dataPoints.size() - MaximumGraphPoints);
+            const int evicted = m_dataPoints.size() - MaximumGraphPoints;
+            if (m_isHovering) {
+                for (int i = 0; i < evicted; ++i) {
+                    const auto& point = m_dataPoints.at(i);
+                    if (point.timestamp == m_hoveredPoint.timestamp && point.value == m_hoveredPoint.value) {
+                        m_isHovering = false;
+                        m_hoveredPoint = DataPoint{};
+                        break;
+                    }
+                }
+            }
+            m_dataPoints.remove(0, evicted);
         }
         m_totalDataPointsAdded++;
 
@@ -239,6 +250,10 @@ void GraphWidget::pruneOldData()
     }
 
     if (removeCount > 0) {
+        if (m_isHovering && m_hoveredPoint.timestamp < cutoff) {
+            m_isHovering = false;
+            m_hoveredPoint = DataPoint{};
+        }
         if (m_autoScaleY) {
             calculateAutoScale();
             m_samplesSinceAutoScale = 0;
