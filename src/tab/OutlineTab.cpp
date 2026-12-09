@@ -1327,7 +1327,11 @@ bool OutlineTab::parseOutlineFile(const QString& filename, OutlineData& outline,
     parsedOutline.description = root.value(QStringLiteral("description")).toString();
     parsedOutline.author = root.value(QStringLiteral("author")).toString();
     parsedOutline.category = root.value(QStringLiteral("category")).toString();
-    parsedOutline.estimatedDurationMinutes = root.value(QStringLiteral("estimatedDurationMinutes")).toInt(0);
+    QString numericError;
+    if (!ExercisePrescription::readOptionalNonnegativeInteger(
+            root, QStringLiteral("estimatedDurationMinutes"),
+            parsedOutline.estimatedDurationMinutes, &numericError))
+        return fail(numericError);
     parsedOutline.clinicalProtocolHtml = root.value(QStringLiteral("clinicalProtocolHtml")).toString();
 
     const QJsonArray exercisesArray = root.value(QStringLiteral("exercises")).toArray();
@@ -1347,8 +1351,11 @@ bool OutlineTab::parseOutlineFile(const QString& filename, OutlineData& outline,
         exercise.gameId = exerciseObj.value(QStringLiteral("gameId")).toString();
         if (exercise.gameId == QStringLiteral("scored_earth"))
             exercise.gameId = QStringLiteral("scorched_earth");
-        exercise.durationSeconds = exerciseObj.value(QStringLiteral("durationSeconds")).toInt(0);
-        exercise.targetRepetitions = exerciseObj.value(QStringLiteral("targetRepetitions")).toInt(0);
+        if (!ExercisePrescription::readOptionalNonnegativeInteger(
+                exerciseObj, QStringLiteral("durationSeconds"), exercise.durationSeconds, &numericError) ||
+            !ExercisePrescription::readOptionalNonnegativeInteger(
+                exerciseObj, QStringLiteral("targetRepetitions"), exercise.targetRepetitions, &numericError))
+            return fail(QObject::tr("Ćwiczenie %1: %2").arg(index + 1).arg(numericError));
         exercise.difficulty = exerciseObj.value(QStringLiteral("difficulty")).toString(QStringLiteral("medium"));
 
         QString prescriptionError;
