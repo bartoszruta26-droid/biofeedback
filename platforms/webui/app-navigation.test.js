@@ -1096,9 +1096,10 @@ test("API diagnostics show a visible explanation through errors and recovery", a
 });
 
 
-test("measurement and training refresh expose their targets and status before the results", () => {
+test("patient and history refresh controls expose their targets before the results", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const fixtures = [
+    ["patients", "refreshPatients", "patientMessage", ["patientRecords"]],
     ["measurements", "refreshMeasurements", "measurementMessage", ["measurementRecords"]],
     ["training", "refreshTraining", "trainingMessage",
       ["trainingSessions", "trainingResults", "gameSessions", "gameResults"]]
@@ -1117,6 +1118,15 @@ test("measurement and training refresh expose their targets and status before th
       assert.ok(section.indexOf(status) < section.indexOf('id="' + target + '"'), target);
     }
   }
+});
+
+test("the patient records panel is named by its own visible heading", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const section = html.split('id="page-patients"')[1].split("</section>")[0];
+  const panel = section.split('<article class="panel" aria-labelledby="patientRecordsTitle">')[1];
+  assert.ok(panel && panel.includes('<h2 id="patientRecordsTitle">Karty pacjentów</h2>'));
+  assert.ok(panel.includes('id="patientRecords"'));
+  assert.equal(section.split('id="patientRecordsTitle"').length, 2);
 });
 
 test("diagnostics retry identifies all outputs after the trigger", () => {
