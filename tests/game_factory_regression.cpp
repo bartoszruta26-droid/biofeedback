@@ -317,6 +317,54 @@ struct ArcherGameTestAccess
 struct ScorchedEarthGameTestAccess
 {
     static void step(ScorchedEarthGame& game) { game.update(0.1); }
+    static void injectHit(ScorchedEarthGame& game, bool playerOwned)
+    {
+        game.handleSensorInput(50.0);
+        game.m_gravity = 0.0;
+        game.m_wind = 0.0;
+        game.m_playerTurn = false;
+        const QPointF target = playerOwned ? game.m_enemyTank.center() : game.m_playerTank.center();
+        game.m_projectiles.clear();
+        game.m_projectiles.append(ScorchedEarthGame::Projectile{target, QPointF(), playerOwned, true});
+        game.update(0.01);
+    }
+    static bool advancesRoundOnce(ScorchedEarthGame& game)
+    {
+        game.m_playerHealth = 90;
+        const int initialScore = game.getScore();
+        for (int i = 1; i <= 3; ++i) {
+            injectHit(game, true);
+            if (game.currentRound() != 1 || game.enemyHealth() != 100 - 25 * i ||
+                game.getScore() != initialScore + 25 * i || game.activeProjectileCount() != 0)
+                return false;
+        }
+        injectHit(game, true);
+        if (game.currentRound() != 2 || game.enemyHealth() != 100 ||
+            game.playerHealth() != 100 || game.getScore() != initialScore + 200 ||
+            game.activeProjectileCount() != 0 || game.m_playerTurn ||
+            std::abs(game.m_wind - std::sin(1.4) * 34.0) > 1e-8)
+            return false;
+        // A later tick cannot score the same shell again.
+        game.update(0.01);
+        return game.currentRound() == 2 && game.getScore() == initialScore + 200;
+    }
+    static bool terminalHitClearsBeforeEndSignal(ScorchedEarthGame& game)
+    {
+        game.m_playerHealth = 25;
+        int ended = 0;
+        bool clean = false;
+        const auto connection = QObject::connect(&game, &GameEngine::gameEnded, &game,
+            [&](int) {
+                ++ended;
+                clean = game.activeProjectileCount() == 0 &&
+                        game.m_previousProjectilePositions.isEmpty() && game.playerHealth() == 0;
+            });
+        injectHit(game, false);
+        game.update(0.01);
+        QObject::disconnect(connection);
+        return ended == 1 && clean && !game.isRunning() &&
+               game.activeProjectileCount() == 0;
+    }
     static double delay(const ScorchedEarthGame& game) { return game.m_playerShotDelay; }
     static bool ballisticStep(ScorchedEarthGame& game) {
         game.m_projectiles.clear();
@@ -735,6 +783,15 @@ int main(int argc, char **argv)
     REQUIRE(games::ArcherGameTestAccess::movingTargetContact(staleArcher));
     REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
     staleArcher.stop(); staleArtillery.stop();
+    games::ScorchedEarthGame roundArtillery;
+    roundArtillery.resize(640, 480);
+    roundArtillery.start();
+    REQUIRE(games::ScorchedEarthGameTestAccess::advancesRoundOnce(roundArtillery));
+    roundArtillery.stop();
+    games::ScorchedEarthGame terminalArtillery;
+    terminalArtillery.resize(640, 480);
+    terminalArtillery.start();
+    REQUIRE(games::ScorchedEarthGameTestAccess::terminalHitClearsBeforeEndSignal(terminalArtillery));
 
     // BF-111/116/134/137: stall the real clock, not the simulation step.
     games::ArkanoidGame staleArkanoid;
