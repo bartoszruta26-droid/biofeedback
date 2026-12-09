@@ -417,7 +417,7 @@
         container.append(card);
       });
       setMessage("patientMessage", "Pobrano kart: " + items.length);
-      populatePatientSelectors();
+      populatePatientSelectors(items);
     } catch {
       if (refreshId !== patientRefreshId) return;
       setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
@@ -549,7 +549,6 @@
   function refreshSharedData() {
     if (!api) return;
     refreshPatients();
-    populatePatientSelectors();
     refreshMeasurements();
     refreshTraining();
   }
@@ -578,25 +577,18 @@
     });
   }
 
-  async function populatePatientSelectors() {
+  function populatePatientSelectors(patients) {
     const selectors = ["trainingPatient", "gamePatient"]
       .map((id) => document.getElementById(id)).filter(Boolean);
-    if (!selectors.length || !api) return;
-    try {
-      const response = await api.getPatients();
-      const patients = Array.isArray(response.items) ? response.items : [];
-      selectors.forEach((select) => {
-        const selected = select.value;
-        select.replaceChildren(new Option("Wybierz pacjenta", ""));
-        patients.forEach((patient) => {
-          const label = [patient.firstName, patient.lastName].filter(Boolean).join(" ") || "Pacjent";
-          select.add(new Option(label + " · " + patient.id, patient.id));
-        });
-        if (patients.some((patient) => patient.id === selected)) select.value = selected;
+    selectors.forEach((select) => {
+      const selected = select.value;
+      select.replaceChildren(new Option("Wybierz pacjenta", ""));
+      patients.forEach((patient) => {
+        const label = [patient.firstName, patient.lastName].filter(Boolean).join(" ") || "Pacjent";
+        select.add(new Option(label + " · " + patient.id, patient.id));
       });
-    } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie można pobrać listy pacjentów.");
-    }
+      if (patients.some((patient) => String(patient.id) === selected)) select.value = selected;
+    });
   }
 
   const trainingEntryForm = document.getElementById("trainingEntryForm");

@@ -22,12 +22,22 @@ function element() {
   };
 }
 
-function page(api) {
+function page(api, { withSelectors = false } = {}) {
   const elements = new Map();
   const document = {
     documentElement: element(),
     getElementById(id) {
-      if (id === "trainingPatient" || id === "gamePatient") return null;
+      if (id === "trainingPatient" || id === "gamePatient") {
+        if (!withSelectors) return null;
+        if (!elements.has(id)) {
+          elements.set(id, {
+            children: [], value: "",
+            add(option) { this.children.push(option); },
+            replaceChildren(...options) { this.children = options; this.value = options[0].value; }
+          });
+        }
+        return elements.get(id);
+      }
       if (!elements.has(id)) elements.set(id, element());
       return elements.get(id);
     },
@@ -39,7 +49,9 @@ function page(api) {
     location: { hash: "" }, addEventListener() {},
     BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), {
+    document, window, Option: function(text, value) { this.text = text; this.value = String(value); }
+  });
   const refresh = () => document.getElementById("refreshTraining").invoke("click");
   const text = (id) => {
     const walk = (n) => [n.textContent, ...n.children.flatMap(walk)].filter(Boolean);
@@ -49,7 +61,8 @@ function page(api) {
   const attr = (id, name) => document.getElementById(id).getAttribute(name);
   const itemRole = (id, index) => document.getElementById(id).children[index]?.getAttribute('role');
   const refreshPatients = () => document.getElementById("refreshPatients").invoke("click");
-  return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole };
+  return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
+    select: id => document.getElementById(id) };
 }
 
 const failure = () => Promise.reject(new Error("synthetic transport error"));
@@ -643,4 +656,32 @@ test("patient-card region stays busy until the current request settles", async (
   await retry;
   assert.equal(view.attr("patientRecords", "aria-busy"), "false");
   assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
+});
+
+test("patient cards and both selectors use the same validated request", async () => {
+  let calls = 0;
+  let items = [{id: 42, firstName: "Synthetic fixture"}];
+  const view = page({getPatients: async () => { calls++; return {items}; }}, {withSelectors: true});
+  await view.refreshPatients();
+  assert.equal(calls, 1);
+  assert.match(view.text("patientRecords"), /Synthetic fixture/);
+  const names = ["trainingPatient", "gamePatient"];
+  for (const id of names) {
+    const select = view.select(id);
+    assert.deepEqual(select.children.map(option => option.value), ["", "42"]);
+    select.value = "42";
+  }
+
+  await view.refreshPatients();
+  assert.equal(calls, 2);
+  assert.deepEqual(names.map(id => view.select(id).value), ["42", "42"]);
+
+  items = [];
+  await view.refreshPatients();
+  assert.equal(calls, 3);
+  assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
+  for (const id of names) {
+    assert.deepEqual(view.select(id).children.map(option => option.value), [""]);
+    assert.equal(view.select(id).value, "");
+  }
 });
