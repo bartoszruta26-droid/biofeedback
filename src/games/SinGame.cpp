@@ -111,7 +111,8 @@ int SinGame::getDifficultyLevel() const
 
 void SinGame::setForceCalibration(double minimum, double maximum)
 {
-    if (!std::isfinite(minimum) || !std::isfinite(maximum) || maximum <= minimum)
+    if (!std::isfinite(minimum) || !std::isfinite(maximum) || maximum <= minimum ||
+        !std::isfinite(maximum - minimum))
         return;
     m_calibrationMinimum = minimum;
     m_calibrationMaximum = maximum;
@@ -266,22 +267,23 @@ void SinGame::onConnectionStatusChanged(bool connected, const std::string& messa
     }
 }
 
-void SinGame::normalizeForceValue(double rawValue)
+bool SinGame::normalizeForceValue(double rawValue)
 {
     if (!std::isfinite(rawValue))
-        return;
+        return false;
 
-    m_lastRawForce = rawValue;
     const double span = m_calibrationMaximum - m_calibrationMinimum;
     if (!std::isfinite(span) || span <= 0.0)
-        return;
+        return false;
     const double normalizedForce = (rawValue - m_calibrationMinimum) / span;
     if (!std::isfinite(normalizedForce))
-        return;
+        return false;
 
+    m_lastRawForce = rawValue;
     m_currentForce = qBound(0.0, normalizedForce, 1.0);
     m_inputAge = 0.0;
     m_lastValidInputClock.start();
+    return true;
 }
 
 bool SinGame::handleInput(double value)
@@ -291,8 +293,7 @@ bool SinGame::handleInput(double value)
 
     // TrainingTab supplies force as a percentage of the exercise target.
     // 0..100 therefore maps to the full vertical control range.
-    normalizeForceValue(value);
-    return true;
+    return normalizeForceValue(value);
 }
 
 void SinGame::calculateTargetY(double x)
