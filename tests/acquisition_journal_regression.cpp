@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QTemporaryDir>
 
@@ -121,6 +122,54 @@ int main(int argc, char** argv) {
         biofeedback::data::AcquisitionJournal invalidBudget(budgetPath,key);
         assert(!invalidBudget.isReady());
     }
+    {
+        const QString invalidPath = temporary.filePath(QStringLiteral("nonregular-batch"));
+        const QString batch = QDir(invalidPath).filePath(
+            QStringLiteral("00000000000000000001-00000000000000000001.bfj"));
+        {
+            biofeedback::data::AcquisitionJournal journal(invalidPath, key);
+            assert(journal.isReady());
+            assert(QDir().mkpath(batch));
+            QString error;
+            bool more = true;
+            assert(journal.readAfterPage(0, 1, more, &error).isEmpty());
+            assert(error == QStringLiteral("JOURNAL_BATCH_INVALID") && !more);
+        }
+        biofeedback::data::AcquisitionJournal reopened(invalidPath, key);
+        assert(!reopened.isReady());
+        assert(reopened.initializationError() == QStringLiteral("JOURNAL_BATCH_INVALID"));
+        assert(QFileInfo(batch).isDir());
+    }
+#ifdef Q_OS_UNIX
+    {
+        const QString actual = temporary.filePath(QStringLiteral("real-journal-directory"));
+        const QString alias = temporary.filePath(QStringLiteral("journal-alias"));
+        assert(QDir().mkpath(actual));
+        assert(QFile::link(actual, alias));
+        assert(QFileInfo(alias).isSymLink());
+        biofeedback::data::AcquisitionJournal aliased(alias, key);
+        assert(!aliased.isReady());
+        assert(aliased.initializationError() == QStringLiteral("JOURNAL_DIRECTORY_UNAVAILABLE"));
+        assert(!QFileInfo(QDir(actual).filePath(QStringLiteral(".journal-writer.lock"))).exists());
+    }
+    {
+        const QString invalidPath = temporary.filePath(QStringLiteral("dangling-batch"));
+        assert(QDir().mkpath(invalidPath));
+        const QString link = QDir(invalidPath).filePath(
+            QStringLiteral("00000000000000000001-00000000000000000001.bfj"));
+        const QString missing = temporary.filePath(QStringLiteral("absent-batch-target"));
+        // Create the link while its target exists, then make it dangling.
+        QFile target(missing);
+        assert(target.open(QIODevice::WriteOnly));
+        target.close();
+        assert(QFile::link(missing, link));
+        assert(target.remove());
+        assert(QFileInfo(link).isSymLink());
+        biofeedback::data::AcquisitionJournal journal(invalidPath, key);
+        assert(!journal.isReady());
+        assert(journal.initializationError() == QStringLiteral("JOURNAL_BATCH_INVALID"));
+    }
+#endif
     {
         biofeedback::data::AcquisitionJournal wrongKey(path, QString(64, QLatin1Char('Z')));
         assert(!wrongKey.isReady());
