@@ -16,7 +16,7 @@ function element() {
     getAttribute(name) { return attributes.get(name); },
     removeAttribute(name) { attributes.delete(name); },
     addEventListener(name, fn) { handlers[name] = fn; },
-    invoke(name) { return handlers[name](); },
+    invoke(name, ...args) { return handlers[name](...args); },
     focus() {},
     replaceChildren(...nodes) { this.children = nodes; },
     append(...nodes) { this.children.push(...nodes); }
@@ -903,4 +903,15 @@ test("successful deletion does not hide a failed refresh or display earlier card
   assert.doesNotMatch(view.text("patientRecords"), /Przykładowa karta/);
   await view.refreshPatients();
   assert.match(view.text("patientMessage"), /^Pobrano kart: 0$/);
+});
+
+test("manual patient refresh never inserts the click event into status messages", async () => {
+  let release;
+  const view = page({getPatients: () => new Promise(resolve => { release = resolve; })});
+  const click = {type: "click", toString: () => "[object MouseEvent]"};
+  const pending = view.select("refreshPatients").invoke("click", click);
+  assert.equal(view.text("patientMessage"), "Odświeżanie kart pacjentów…");
+  release({items: []});
+  await pending;
+  assert.equal(view.text("patientMessage"), "Pobrano kart: 0");
 });

@@ -712,7 +712,7 @@
     }
   });
 
-  document.getElementById("refreshPatients")?.addEventListener("click", refreshPatients);
+  document.getElementById("refreshPatients")?.addEventListener("click", () => refreshPatients());
   document.getElementById("refreshMeasurements")?.addEventListener("click", refreshMeasurements);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
 
