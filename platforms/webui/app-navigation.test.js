@@ -95,7 +95,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window, Option: function(text, value) { this.text = text; this.value = value; } });
   return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
     apiLastCheckTime: element("apiLastCheckTime"),
-    loginMessage: element("loginMessage"), loginForm: element("loginForm"),
+    loginMessage: element("loginMessage"), loginForm: element("loginForm"), loginButton: element("loginButton"),
     authGate: element("authGate"), appShell: element("appShell"), logout: element("logoutButton"),
     apiDiagnosticDetail: element("apiDiagnosticDetail"),
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
@@ -1385,4 +1385,31 @@ test("repeated login submissions do not overlap and a failed attempt can be retr
   assert.equal(ui.active(), ui.breadcrumb.id);
   await ui.loginForm.submit();
   assert.equal(calls, 2, "a queued event from the hidden form cannot start another login");
+});
+
+
+test("pending login keeps the focused submit button and restores its availability on failure", async () => {
+  let reject;
+  const pending = new Promise((_, fail) => { reject = fail; });
+  const ui = loadMenu(undefined, "#measurements", undefined, {
+    createApiClient: () => ({
+      getStatus: async () => ({ status: "ready" }),
+      login: () => pending,
+    })
+  });
+  ui.appShell.hidden = true;
+  ui.authGate.hidden = false;
+  ui.loginButton.focus();
+  const attempt = ui.loginForm.submit();
+  const marker = ui.loginButton.getAttribute("aria-disabled");
+  const nativeDisabled = ui.loginButton.disabled;
+  const pendingFocus = ui.active();
+  reject(new Error("Fikcyjna nieudana próba."));
+  await attempt;
+  assert.equal(marker, "true");
+  assert.notEqual(nativeDisabled, true, "native disabling can remove keyboard focus");
+  assert.equal(pendingFocus, "loginButton");
+  assert.equal(ui.loginButton.getAttribute("aria-disabled"), undefined);
+  assert.equal(ui.active(), "loginButton");
+  assert.equal(ui.loginMessage.textContent, "Fikcyjna nieudana próba.");
 });

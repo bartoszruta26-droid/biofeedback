@@ -243,7 +243,8 @@
       return;
     }
     loginPending = true;
-    loginButton.disabled = true;
+    // The pending guard suppresses duplicate submits without dropping focus.
+    loginButton.setAttribute("aria-disabled", "true");
     setLoginMessage("Trwa uwierzytelnianie…");
     try {
       await api.login(
@@ -258,7 +259,7 @@
       document.getElementById("loginPassword").value = "";
     } finally {
       loginPending = false;
-      loginButton.disabled = false;
+      loginButton.removeAttribute("aria-disabled");
     }
   });
 
