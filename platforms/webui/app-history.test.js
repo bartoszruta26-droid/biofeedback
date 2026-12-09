@@ -23,7 +23,7 @@ function element() {
   };
 }
 
-function page(api, { withSelectors = false } = {}) {
+function page(api, { withSelectors = false, confirm = () => false } = {}) {
   const elements = new Map();
   const document = {
     documentElement: element(),
@@ -47,7 +47,7 @@ function page(api, { withSelectors = false } = {}) {
     createElement() { return element(); }
   };
   const window = {
-    location: { hash: "" }, addEventListener() {},
+    location: { hash: "" }, addEventListener() {}, confirm,
     BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), {
@@ -838,4 +838,27 @@ test("repeated patient card controls have action and record context in their acc
     ["Edytuj kartę: Przykład Testowy · ID 43", "Usuń kartę: Przykład Testowy · ID 43"],
     ["Edytuj kartę: Pacjent · ID synthetic-blank", "Usuń kartę: Pacjent · ID synthetic-blank"],
   ]);
+});
+
+test("cancelled patient removal names the selected card without deleting it", async () => {
+  const prompts = [];
+  let deleteCalls = 0;
+  let reads = 0;
+  const view = page({
+    getPatients: async () => {
+      reads += 1;
+      return {items: [
+        {id: 42, firstName: "Przykład", lastName: "Testowy"},
+        {id: 43, firstName: "Przykład", lastName: "Testowy"}
+      ]};
+    },
+    deletePatient: async () => { deleteCalls += 1; }
+  }, {confirm: (message) => { prompts.push(message); return false; }});
+  await view.refreshPatients();
+  const button = view.select("patientRecords").children[1].children[1].children[1];
+  await button.invoke("click");
+  assert.deepEqual(prompts, ["Usunąć kartę pacjenta: Przykład Testowy · ID 43?"]);
+  assert.equal(deleteCalls, 0);
+  assert.equal(reads, 1);
+  assert.equal(view.select("patientRecords").children.length, 2);
 });

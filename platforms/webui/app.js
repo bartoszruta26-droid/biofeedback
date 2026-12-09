@@ -450,7 +450,7 @@
         remove.textContent = "Usuń";
         remove.setAttribute("aria-label", "Usuń kartę: " + cardLabel);
         remove.addEventListener("click", async () => {
-          if (!window.confirm("Usunąć tę kartę pacjenta?")) return;
+          if (!window.confirm("Usunąć kartę pacjenta: " + cardLabel + "?")) return;
           try {
             await api.deletePatient(patient.id, patient.version);
             await refreshPatients();
