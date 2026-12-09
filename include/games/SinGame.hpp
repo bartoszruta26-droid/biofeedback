@@ -98,7 +98,7 @@ private:
 
     void calculateTargetY(double x);
     QColor getDifficultyColor() const;
-    void normalizeForceValue(double rawValue);
+    bool normalizeForceValue(double rawValue);
     double waveformValue(double phase) const;
     void refreshGeometryParameters();
     void updateAutomaticDifficulty(double deltaTime);
