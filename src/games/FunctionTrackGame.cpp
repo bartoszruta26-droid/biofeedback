@@ -50,6 +50,23 @@ void FunctionTrackGame::initialize()
     m_previousTargetY = m_targetY;
 }
 
+void FunctionTrackGame::resizeEvent(QResizeEvent* event)
+{
+    const int oldHeight = event->oldSize().height();
+    const int newHeight = event->size().height();
+    if (newHeight > 0) {
+        if (oldHeight > 0)
+            m_cursorY *= static_cast<double>(newHeight) / oldHeight;
+        m_cursorY = qBound(0.0, m_cursorY, static_cast<double>(newHeight));
+        updateTarget();
+        // Both snapshots now refer to the same viewport and frozen phase.
+        m_previousCursorY = m_cursorY;
+        m_previousTargetY = m_targetY;
+        m_previousPhase = m_phase;
+    }
+    GameEngine::resizeEvent(event);
+}
+
 void FunctionTrackGame::setDifficultyLevel(int level)
 {
     m_difficulty = qBound(1, level, 5);
