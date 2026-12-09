@@ -57,7 +57,8 @@ void GalagaGame::setSerialConnection(std::shared_ptr<sensor::SerialCommunication
 void GalagaGame::disconnectSerial()
 {
     m_serialPort.reset();
-    m_sensorInputValid = false;
+    // Cancel a gesture immediately; a reconnect sample can precede update().
+    invalidateSignal();
     m_sensorInputAge = 1.0;
 }
 
