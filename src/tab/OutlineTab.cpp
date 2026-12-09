@@ -1348,7 +1348,10 @@ bool OutlineTab::parseOutlineFile(const QString& filename, OutlineData& outline,
         exercise.description = exerciseObj.value(QStringLiteral("description")).toString();
         exercise.imagePath = exerciseObj.value(QStringLiteral("imagePath")).toString();
         exercise.videoPath = exerciseObj.value(QStringLiteral("videoPath")).toString();
-        exercise.gameId = exerciseObj.value(QStringLiteral("gameId")).toString();
+        const QJsonValue gameValue = exerciseObj.value(QStringLiteral("gameId"));
+        if (!gameValue.isUndefined() && !gameValue.isString())
+            return fail(QObject::tr("Ćwiczenie %1: pole „gameId” musi być tekstem.").arg(index + 1));
+        exercise.gameId = gameValue.toString().trimmed();
         if (exercise.gameId == QStringLiteral("scored_earth"))
             exercise.gameId = QStringLiteral("scorched_earth");
         if (!ExercisePrescription::readOptionalNonnegativeInteger(
@@ -1758,7 +1761,14 @@ bool OutlineTab::validateCurrentSetup()
     
     // Sprawdź czy wszystkie ćwiczenia mają przypisaną grę (opcjonalne)
     for (int i = 0; i < m_currentOutline.exercises.size(); ++i) {
-        if (m_currentOutline.exercises[i].gameId.isEmpty()) {
+        const ExerciseData& exercise = m_currentOutline.exercises[i];
+        if (!exercise.gameId.isEmpty() && games::canonicalGameId(exercise.gameId).isEmpty()) {
+            QMessageBox::warning(this, tr("Nieobsługiwana gra"),
+                tr("Ćwiczenie %1 ma nieobsługiwany identyfikator gry. Wybierz dostępną grę przed rozpoczęciem sesji.")
+                    .arg(i + 1));
+            return false;
+        }
+        if (exercise.gameId.isEmpty()) {
             QMessageBox::StandardButton reply = QMessageBox::question(
                 this, tr("Brak gry"),
                 tr("Ćwiczenie '%1' nie ma przypisanej gry. Czy na pewno kontynuować?")

@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "fe9df8bcf1b8a5a12861474a57cd225067c78f06",
-  "checkpointRevision": 56,
+  "head": "1c542d48acc71d6a2466ff828106391c27083bdb",
+  "checkpointRevision": 57,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -1548,7 +1548,11 @@
         "Archer analytic ballistics gap isolated in PR #399, e9f1acd8053d63852dea0810352935b4495ac28f; current Scorched Earth analytic motion and tangent shortest phase already present. Do not restore legacy stale-sensor or timing behavior. Review of remaining differences is open.",
         "Recovered moving-target sweep, functional-game tolerance and outline session ownership in #409–412. Archived #276 content already present. Do not restore legacy stale-input behavior or 120 Hz physics.",
         "Remaining legacy timing/sensor changes explicitly rejected: 120 Hz physics and continuing Pong motion on stale sensor would regress current safety/240 Hz profile; unbounded tangent phase and changed smoothing constants not justified. Current shortest-path tangent interpolation, analytic projectiles, tolerance gate and stale-input tests retained. Multi-resolution raster test recovered in #422; initial CI detected missing frame counter in two custom paint paths; fix 6e8e4535cff097dcfa3f4d9fbd04059e4e743eae awaits CI.",
-        "PR #441 exact head 21609cefc320f522bd7a34ca935de2ab3bf2a955: all five workflows passed (47608975209, 47608975166, 47608975110, 47608975068, 47608975098); merged fe9df8bcf1b8a5a12861474a57cd225067c78f06; independent main and identical tree readback c9bdfe228cc9d8930229ff989fe5e58258c5664a. Software scope only; post-merge push CI, physical hardware and clinical qualification not asserted. Broader acceptance remains open."
+        "PR #441 exact head 21609cefc320f522bd7a34ca935de2ab3bf2a955: all five workflows passed (47608975209, 47608975166, 47608975110, 47608975068, 47608975098); merged fe9df8bcf1b8a5a12861474a57cd225067c78f06; independent main and identical tree readback c9bdfe228cc9d8930229ff989fe5e58258c5664a. Software scope only; post-merge push CI, physical hardware and clinical qualification not asserted. Broader acceptance remains open.",
+        "2026-12-09: PR #563 legacy outline numeric validation merged b2cb3707d3ecac3bffbaeb80e4a98eea84b240e4; PR #567 Archer interpolation and integrated regressions merged ce4c1964c1e91cda1c1207f9d080101ef258e8f7, exact-head CI 5/5; obsolete #564 closed after identical source and regression readback.",
+        "PR #569 FunctionTrack resize merged 2dc79da66c3c47c5ae375d760253237ad80161a6 and #570 Sin/Tan fresh sample after pause merged 5a5b1a89d904ad2e381d419cbdb24d5f6680e078; both exact-head CI 5/5. Maintain existing 240 Hz and stale-signal policies.",
+        "Graph axis overflow #571 merged e26ab317894542509c7f978927bb1012da83576f and fixed range #572 merged 1c542d48acc71d6a2466ff828106391c27083bdb, each exact-head CI 5/5. These are additional repairs, not proof of complete legacy PR coverage.",
+        "Checkpoint head denotes observed integration baseline, not a fully certified post-merge build. Remaining semantic reconciliation of #286, hardware and clinical acceptance remain open. No task state promoted in this revision; historical timeBudget retained."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:recovery-286-legacy-game-review",
       "commitSha": "25880bbc68feac02c5a3a5234f3f70e3e284387d",
