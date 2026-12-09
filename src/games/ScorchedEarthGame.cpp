@@ -248,8 +248,12 @@ void ScorchedEarthGame::update(double deltaTime)
         const QPointF acceleration(m_wind * 0.08 * scaleX, m_gravity);
         projectile.velocity = oldVelocity + acceleration * deltaTime;
         const QPointF displacement = oldVelocity * deltaTime + acceleration * (0.5 * deltaTime * deltaTime);
-        const int samples = qBound(1, static_cast<int>(std::ceil(
-            std::hypot(displacement.x(), displacement.y()) / maxSegmentLength)), 256);
+        // Endpoint displacement can vanish at the apex of a curved sweep.
+        // Constant acceleration bounds speed by its maximum at either end.
+        const double maxSpeed = qMax(std::hypot(oldVelocity.x(), oldVelocity.y()),
+                                     std::hypot(projectile.velocity.x(), projectile.velocity.y()));
+        const double requiredSamples = std::ceil(maxSpeed * deltaTime / maxSegmentLength);
+        const int samples = static_cast<int>(qBound(1.0, requiredSamples, 256.0));
         bool impacted = false;
 
         for (int sample = 1; sample <= samples; ++sample) {
