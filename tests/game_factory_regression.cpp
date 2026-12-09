@@ -253,6 +253,56 @@ struct GalagaGameTestAccess
 {
     static double elapsed(const GalagaGame& game) { return game.m_elapsed; }
     static void step(GalagaGame& game) { game.update(0.1); }
+    static bool resizeScalesMovingActors(GalagaGame& game)
+    {
+        game.m_projectiles = {
+            {QRectF(100, 120, 4, 12), 80.0, -440.0, true},
+            {QRectF(200, 150, 5, 11), -60.0, 190.0, false}};
+        game.m_powerUps = {{QRectF(300, 180, 16, 16), 1, 80.0}};
+        const auto oldShots = game.m_projectiles;
+        const auto oldPowerUp = game.m_powerUps.first();
+        const QSize old = game.size();
+        game.resize(1280, 720);
+        QResizeEvent event(game.size(), old);
+        game.resizeEvent(&event);
+        for (int i = 0; i < oldShots.size(); ++i) {
+            const auto& before = oldShots.at(i);
+            const auto& after = game.m_projectiles.at(i);
+            if (after.rect != QRectF(before.rect.x() * 2.0, before.rect.y() * 1.5,
+                                    before.rect.width() * 2.0, before.rect.height() * 1.5) ||
+                after.velocityX != before.velocityX * 2.0 ||
+                after.velocityY != before.velocityY * 1.5 ||
+                after.fromPlayer != before.fromPlayer)
+                return false;
+        }
+        const auto& item = game.m_powerUps.first();
+        return item.rect == QRectF(600, 270, 32, 24) &&
+               item.velocity == oldPowerUp.velocity * 1.5 &&
+               item.type == oldPowerUp.type;
+    }
+    static bool protectsAgainstMultipleHits(GalagaGame& game)
+    {
+        game.m_fireCooldown = 10.0;
+        game.m_enemyFireCooldown = 10.0;
+        auto hit = [&game](int count) {
+            game.handleSensorInput(50.0);
+            const QRectF contact(game.m_player.center() - QPointF(2, 2), QSizeF(4, 4));
+            for (int i = 0; i < count; ++i)
+                game.m_projectiles.append(GalagaGame::Projectile{contact, 0.0, 0.0, false});
+            game.update(0.1);
+        };
+        hit(2);
+        if (game.livesRemaining() != 2 || game.hitProtectionRemaining() <= 0.0) return false;
+        hit(1);
+        if (game.livesRemaining() != 2) return false;
+        for (int i = 0; i < 13; ++i) {
+            game.handleSensorInput(50.0);
+            game.update(0.1);
+        }
+        if (game.hitProtectionRemaining() != 0.0) return false;
+        hit(1);
+        return game.livesRemaining() == 1 && game.isRunning();
+    }
     static bool disconnectCancelsGesture(GalagaGame& game)
     {
         game.handleSensorInput(98.0);
@@ -715,6 +765,16 @@ int main(int argc, char **argv)
     disconnectedGalaga.start();
     REQUIRE(games::GalagaGameTestAccess::disconnectCancelsGesture(disconnectedGalaga));
     disconnectedGalaga.stop();
+    games::GalagaGame resizedGalaga;
+    resizedGalaga.resize(640, 480);
+    resizedGalaga.start();
+    REQUIRE(games::GalagaGameTestAccess::resizeScalesMovingActors(resizedGalaga));
+    resizedGalaga.stop();
+    games::GalagaGame protectedGalaga;
+    protectedGalaga.resize(640, 480);
+    protectedGalaga.start();
+    REQUIRE(games::GalagaGameTestAccess::protectsAgainstMultipleHits(protectedGalaga));
+    protectedGalaga.stop();
 
     // BF-132/133/138/139: score the detected contact and freeze all motion during signal loss.
     games::ArcherGame staleArcher;
