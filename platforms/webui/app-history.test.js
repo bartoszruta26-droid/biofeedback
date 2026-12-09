@@ -622,3 +622,25 @@ test("late patient-list failure cannot hide a recently loaded card", async () =>
   assert.match(view.text("patientRecords"), /current-synthetic-card/);
   assert.match(view.text("patientMessage"), /Pobrano kart: 1/);
 });
+
+test("patient-card region stays busy until the current request settles", async () => {
+  let calls = 0, releaseOld, rejectCurrent;
+  const old = new Promise((resolve) => { releaseOld = resolve; });
+  const current = new Promise((_, reject) => { rejectCurrent = reject; });
+  const view = page({getPatients: () => (++calls === 1 ? old : calls === 2 ? current : empty())});
+  const first = view.refreshPatients();
+  assert.equal(view.attr("patientRecords", "aria-busy"), "true");
+  const second = view.refreshPatients();
+  releaseOld({items: []});
+  await first;
+  assert.equal(view.attr("patientRecords", "aria-busy"), "true");
+  rejectCurrent(new Error("synthetic transport error"));
+  await second;
+  assert.equal(view.attr("patientRecords", "aria-busy"), "false");
+  assert.match(view.text("patientRecords"), /Nie udało się odświeżyć/);
+  const retry = view.refreshPatients();
+  assert.equal(view.attr("patientRecords", "aria-busy"), "true");
+  await retry;
+  assert.equal(view.attr("patientRecords", "aria-busy"), "false");
+  assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
+});

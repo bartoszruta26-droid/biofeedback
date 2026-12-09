@@ -280,6 +280,8 @@
   }
 
   function clearResourceViews() {
+    patientRefreshId += 1;
+    document.getElementById("patientRecords")?.removeAttribute("aria-busy");
     measurementRefreshId += 1;
     trainingRefreshId += 1;
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
@@ -344,11 +346,11 @@
 
   async function refreshPatients() {
     const refreshId = ++patientRefreshId;
+    const container = document.getElementById("patientRecords");
+    container?.setAttribute("aria-busy", "true");
     try {
       const response = await api.getPatients();
-      if (refreshId !== patientRefreshId) return;
-      const container = document.getElementById("patientRecords");
-      if (!container) return;
+      if (refreshId !== patientRefreshId || !container) return;
       const items = response?.items;
       if (!Array.isArray(items) || items.some((item) =>
         !item || typeof item !== "object" || Array.isArray(item))) {
@@ -420,6 +422,8 @@
       if (refreshId !== patientRefreshId) return;
       setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
       setMessage("patientMessage", "Nie można pobrać kart pacjentów.");
+    } finally {
+      if (refreshId === patientRefreshId) container?.setAttribute("aria-busy", "false");
     }
   }
 
