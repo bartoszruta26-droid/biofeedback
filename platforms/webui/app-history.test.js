@@ -597,3 +597,28 @@ test("a failed patient refresh does not present previous cards as current", asyn
   assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
   assert.equal(view.text("patientMessage"), "Pobrano kart: 0");
 });
+
+test("late patient-list success cannot undo more recent empty result", async () => {
+  let calls = 0, releaseOld;
+  const old = new Promise((resolve) => { releaseOld = resolve; });
+  const view = page({getPatients: () => (++calls === 1 ? old : empty())});
+  const first = view.refreshPatients();
+  await view.refreshPatients();
+  releaseOld({items: [{id: "stale-synthetic-card", firstName: "Stale fixture", version: 1}]});
+  await first;
+  assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
+  assert.doesNotMatch(view.text("patientRecords"), /stale-synthetic-card/);
+  assert.match(view.text("patientMessage"), /Pobrano kart: 0/);
+});
+
+test("late patient-list failure cannot hide a recently loaded card", async () => {
+  let calls = 0, rejectOld;
+  const old = new Promise((_, reject) => { rejectOld = reject; });
+  const view = page({getPatients: () => (++calls === 1 ? old : withId("current-synthetic-card")())});
+  const first = view.refreshPatients();
+  await view.refreshPatients();
+  rejectOld(new Error("synthetic stale error"));
+  await first;
+  assert.match(view.text("patientRecords"), /current-synthetic-card/);
+  assert.match(view.text("patientMessage"), /Pobrano kart: 1/);
+});
