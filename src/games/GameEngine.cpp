@@ -140,6 +140,7 @@ void GameEngine::resume()
         return; // Gra nie trwa lub nie jest spauzowana
     }
     
+    ++m_simulationRevision;
     // Aktualizacja czasu ostatniej klatki
     m_monotonicClock.start();
     m_lastFrameTime = 0;
@@ -195,6 +196,7 @@ QString GameEngine::getGameStats() const
 
 void GameEngine::resetGameStats()
 {
+    ++m_simulationRevision;
     setScore(0);
     m_accumulatedSessionMs = 0;
     m_frameCount = 0;
@@ -220,6 +222,7 @@ void GameEngine::resetGameStats()
 
 void GameEngine::reset()
 {
+    ++m_simulationRevision;
     // Invalidate queued sensor callbacks from any previous game instance.
     setSensorAdmission(false);
 
@@ -285,8 +288,12 @@ void GameEngine::gameLoop()
     QElapsedTimer simulationTimer;
     simulationTimer.start();
     int steps = 0;
+    const quint64 revision = m_simulationRevision;
     while (m_simulationAccumulator >= fixedStep && steps < 24 && m_isRunning && !m_isPaused) {
         update(fixedStep);
+        // Synchronous callbacks may restart/reset the game or resume it.
+        // The new timing state must not inherit work from this old pump.
+        if (revision != m_simulationRevision) return;
         m_simulationAccumulator -= fixedStep;
         ++steps;
     }

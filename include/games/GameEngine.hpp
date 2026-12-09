@@ -243,6 +243,8 @@ protected:
     std::atomic<quint64> m_sensorDispatchGeneration{0};
 
 private:
+    // GUI-thread revision: an interrupted pump must not mutate reset timing state.
+    quint64 m_simulationRevision{0};
     // Protect admission and generation changes as a single transaction.
     std::mutex m_sensorMailboxMutex;
     bool m_acceptSensorInput{false};
