@@ -577,3 +577,23 @@ test("an explicitly empty patient collection still shows a successful zero count
   assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
   assert.match(view.text("patientMessage"), /Pobrano kart: 0/);
 });
+
+test("a failed patient refresh does not present previous cards as current", async () => {
+  let calls = 0;
+  const view = page({
+    getPatients: async () => {
+      if (++calls === 1) return { items: [{ id: "synthetic-card", version: 1 }] };
+      if (calls === 2) throw new Error("synthetic transport detail");
+      return { items: [] };
+    },
+  });
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /synthetic-card/);
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Nie udało się odświeżyć tej listy/);
+  assert.doesNotMatch(view.text("patientRecords"), /synthetic-card|Brak kart pacjentów/);
+  assert.equal(view.text("patientMessage"), "Nie można pobrać kart pacjentów.");
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
+  assert.equal(view.text("patientMessage"), "Pobrano kart: 0");
+});
