@@ -884,3 +884,23 @@ test("refreshing patient cards shows a pending state before rendering the new li
   assert.match(view.text("patientRecords"), /Nowa karta testowa/);
   assert.match(view.text("patientMessage"), /Pobrano kart: 1/);
 });
+
+test("successful deletion does not hide a failed refresh or display earlier cards", async () => {
+  let reads = 0, deletes = 0;
+  const view = page({
+    getPatients: async () => {
+      reads += 1;
+      if (reads === 2) throw new Error("synthetic transport error");
+      return {items: reads === 1 ? [{id: 42, firstName: "Przykładowa karta"}] : []};
+    },
+    deletePatient: async (id) => { assert.equal(id, 42); deletes += 1; }
+  }, {confirm: () => true});
+  await view.refreshPatients();
+  await view.select("patientRecords").children[0].children[1].children[1].invoke("click");
+  assert.equal(deletes, 1);
+  assert.match(view.text("patientMessage"), /Karta została usunięta[.] Nie można pobrać kart pacjentów/);
+  assert.match(view.text("patientRecords"), /Nie udało się odświeżyć/);
+  assert.doesNotMatch(view.text("patientRecords"), /Przykładowa karta/);
+  await view.refreshPatients();
+  assert.match(view.text("patientMessage"), /^Pobrano kart: 0$/);
+});

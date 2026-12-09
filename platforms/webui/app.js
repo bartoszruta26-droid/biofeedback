@@ -370,12 +370,13 @@
 
   let patientRefreshId = 0;
 
-  async function refreshPatients() {
+  async function refreshPatients(savedMessage = "") {
+    const refreshMessage = (message) => savedMessage ? savedMessage + " " + message : message;
     const refreshId = ++patientRefreshId;
     const container = document.getElementById("patientRecords");
     container?.setAttribute("aria-busy", "true");
     setCollectionStatus("patientRecords", "Pobieranie listy kart pacjentów…");
-    setMessage("patientMessage", "Odświeżanie kart pacjentów…");
+    setMessage("patientMessage", refreshMessage("Odświeżanie kart pacjentów…"));
     try {
       const response = await api.getPatients();
       if (refreshId !== patientRefreshId || !container) return;
@@ -393,7 +394,7 @@
       })) {
         populatePatientSelectors([]);
         setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
-        setMessage("patientMessage", "Nie można odczytać listy kart pacjentów.");
+        setMessage("patientMessage", refreshMessage("Nie można odczytać listy kart pacjentów."));
         return;
       }
       container.replaceChildren();
@@ -440,8 +441,7 @@
               firstName, lastName, pesel: patient.pesel || "", medicalHistory,
               birthDate: patient.birthDate || "", gender: patient.gender || ""
             });
-            await refreshPatients();
-            setMessage("patientMessage", "Karta została zaktualizowana.");
+            await refreshPatients("Karta została zaktualizowana.");
           } catch (error) {
             setMessage("patientMessage", error.message || "Nie udało się zaktualizować karty.");
           }
@@ -455,8 +455,7 @@
           if (!window.confirm("Usunąć kartę pacjenta: " + cardLabel + "?")) return;
           try {
             await api.deletePatient(patient.id, patient.version);
-            await refreshPatients();
-            setMessage("patientMessage", "Karta została usunięta.");
+            await refreshPatients("Karta została usunięta.");
           } catch (error) {
             setMessage("patientMessage", error.message || "Nie udało się usunąć karty.");
           }
@@ -465,13 +464,13 @@
         card.append(content, actions);
         container.append(card);
       });
-      setMessage("patientMessage", "Pobrano kart: " + items.length);
+      setMessage("patientMessage", refreshMessage("Pobrano kart: " + items.length));
       populatePatientSelectors(items);
     } catch {
       if (refreshId !== patientRefreshId) return;
       populatePatientSelectors([]);
       setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
-      setMessage("patientMessage", "Nie można pobrać kart pacjentów.");
+      setMessage("patientMessage", refreshMessage("Nie można pobrać kart pacjentów."));
     } finally {
       if (refreshId === patientRefreshId) container?.setAttribute("aria-busy", "false");
     }
@@ -617,8 +616,7 @@
           medicalHistory: document.getElementById("patientMedicalHistory").value
         });
         patientForm.reset();
-        await refreshPatients();
-        setMessage("patientMessage", "Karta została utworzona.");
+        await refreshPatients("Karta została utworzona.");
       } catch (error) {
         setMessage("patientMessage", error.message || "Nie udało się utworzyć karty.");
       } finally {
