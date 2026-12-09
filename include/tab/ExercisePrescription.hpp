@@ -27,6 +27,30 @@ struct ExercisePrescription {
     QString painPolicyId;
     QString progressionRuleId;
 
+    // Legacy optional numeric fields: only absence means the default value.
+    // Do not silently coerce invalid or unrepresentable exercise parameters.
+    static bool readOptionalNonnegativeInteger(const QJsonObject& object,
+                                               const QString& key,
+                                               int& result,
+                                               QString* error = nullptr)
+    {
+        const QJsonValue value = object.value(key);
+        if (value.isUndefined()) {
+            result = 0;
+            if (error) error->clear();
+            return true;
+        }
+        const double n = value.toDouble(std::numeric_limits<double>::quiet_NaN());
+        if (!value.isDouble() || !std::isfinite(n) || std::floor(n) != n ||
+            n < 0.0 || n > std::numeric_limits<int>::max()) {
+            if (error) *error = key + QStringLiteral(" must be a nonnegative integer");
+            return false;
+        }
+        result = static_cast<int>(n);
+        if (error) error->clear();
+        return true;
+    }
+
     static bool fromJson(const QJsonObject& object,
                          ExercisePrescription& result,
                          QString* error = nullptr)
