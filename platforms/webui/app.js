@@ -281,7 +281,6 @@
 
   function clearResourceViews() {
     patientRefreshId += 1;
-    document.getElementById("patientRecords")?.removeAttribute("aria-busy");
     measurementRefreshId += 1;
     trainingRefreshId += 1;
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
@@ -290,6 +289,8 @@
       if (element) {
         element.replaceChildren();
         element.removeAttribute("role");
+        element.removeAttribute("aria-labelledby");
+        element.removeAttribute("aria-busy");
       }
     });
   }

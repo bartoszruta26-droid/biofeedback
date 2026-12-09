@@ -62,6 +62,7 @@ function page(api, { withSelectors = false } = {}) {
   const itemRole = (id, index) => document.getElementById(id).children[index]?.getAttribute('role');
   const refreshPatients = () => document.getElementById("refreshPatients").invoke("click");
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
+    logout: () => document.getElementById("logoutButton").invoke("click"),
     select: id => document.getElementById(id) };
 }
 
@@ -724,4 +725,43 @@ test("patient selectors do not retain earlier options after transport failure", 
     assert.deepEqual(view.select(id).children.map(option => option.value), [""]);
     assert.equal(view.select(id).value, "");
   }
+});
+
+
+test("resetting the session clears history loading attributes independently of pending reads", async () => {
+  let finish;
+  const waiting = new Promise((resolve) => { finish = resolve; });
+  const view = page({
+    logout: async () => {},
+    listResources: () => waiting,
+    getTrainingSessions: () => waiting,
+    getTrainingResults: () => waiting,
+    getGameSessions: () => waiting,
+    getGameResults: () => waiting
+  });
+  const inFlight = [view.refreshMeasurements(), view.refresh()];
+  const panels = ["measurementRecords", "trainingSessions", "trainingResults",
+                  "gameSessions", "gameResults"];
+  for (const id of panels) assert.equal(view.attr(id, "aria-busy"), "true");
+  try {
+    await view.logout();
+    for (const id of panels) {
+      assert.equal(view.attr(id, "aria-busy"), undefined);
+      assert.equal(view.attr(id, "aria-labelledby"), undefined);
+    }
+  } finally {
+    finish({items: []});
+    await Promise.all(inFlight);
+  }
+  for (const id of panels) assert.equal(view.attr(id, "aria-busy"), undefined);
+});
+
+
+test("resetting a settled history clears the list's label association", async () => {
+  const view = page({listResources: withId("example-session"), logout: async () => {}});
+  await view.refreshMeasurements();
+  assert.equal(view.attr("measurementRecords", "aria-labelledby"), "measurementRecordsTitle");
+  await view.logout();
+  assert.equal(view.attr("measurementRecords", "role"), undefined);
+  assert.equal(view.attr("measurementRecords", "aria-labelledby"), undefined);
 });
