@@ -254,6 +254,64 @@ int main(int argc, char** argv)
         }
     }
 
+    // BF-096: malformed cached summary metrics cannot silently become zero.
+    // The original checkpoint must remain intact, just as for malformed raw measurements.
+    {
+        QFile source(historyPath);
+        assert(source.open(QIODevice::ReadOnly));
+        const auto original = QJsonDocument::fromJson(source.readAll()).array();
+        assert(original.size() == 1);
+        const QJsonValue invalidMetrics[] = {QJsonValue(QStringLiteral("42.5")),
+            QJsonValue(QJsonValue::Null), QJsonValue(QJsonValue::Undefined)};
+        const QStringList exerciseKeys = {QStringLiteral("average_peak_force_n"),
+            QStringLiteral("maximum_peak_force_n"), QStringLiteral("average_time_to_peak_seconds"),
+            QStringLiteral("consistency_score_percent")};
+        const QStringList seriesKeys = {QStringLiteral("average_peak_force_n"),
+            QStringLiteral("maximum_peak_force_n"), QStringLiteral("average_duration_ms"),
+            QStringLiteral("average_time_to_peak_ms"), QStringLiteral("target_achievement_percent"),
+            QStringLiteral("peak_force_cv_percent")};
+        int caseNumber = 0;
+        for (bool seriesMetric : {false, true}) {
+            const auto& keys = seriesMetric ? seriesKeys : exerciseKeys;
+            for (const auto& key : keys) {
+                for (const auto& bad : invalidMetrics) {
+                    auto entry = original.first().toObject();
+                    auto exercises = entry.value("exercises").toArray();
+                    auto exercise = exercises.first().toObject();
+                    if (seriesMetric) {
+                        auto series = exercise.value("series").toArray();
+                        auto summary = series.first().toObject();
+                        if (bad.isUndefined()) summary.remove(key);
+                        else summary.insert(key, bad);
+                        series.replace(0, summary);
+                        exercise.insert("series", series);
+                    } else {
+                        if (bad.isUndefined()) exercise.remove(key);
+                        else exercise.insert(key, bad);
+                    }
+                    exercises.replace(0, exercise);
+                    entry.insert("exercises", exercises);
+                    const auto payload = QJsonDocument(QJsonArray{entry}).toJson();
+                    const auto path = temporary.filePath(QStringLiteral("bad_summary_%1.json").arg(caseNumber++));
+                    QFile file(path);
+                    assert(file.open(QIODevice::WriteOnly));
+                    assert(file.write(payload) == payload.size());
+                    file.close();
+                    TrainingAnalyticsWidget analytics;
+                    analytics.setHistoryFilePath(path);
+                    QJsonObject recovered;
+                    assert(!analytics.recoverPendingSession(recovered));
+                    assert(recovered.isEmpty() && analytics.currentStats().isEmpty());
+                    assert(!analytics.beginSession());
+                    assert(!analytics.saveSessionCheckpoint());
+                    assert(file.open(QIODevice::ReadOnly));
+                    assert(file.readAll() == payload);
+                }
+            }
+        }
+        assert(caseNumber == 30);
+    }
+
     // A corrupt new patient's history must never expose or recover the
     // previously loaded patient's in-progress session.
     {
