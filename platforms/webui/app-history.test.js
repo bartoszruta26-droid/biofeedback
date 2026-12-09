@@ -801,3 +801,23 @@ test("patient cards form a named list only while current records are available",
   assert.equal(view.attr("patientRecords", "role"), "list");
   assert.equal(view.itemRole("patientRecords", 0), "listitem");
 });
+
+test("patient cards and selector labels agree when names are absent or malformed", async () => {
+  const view = page({getPatients: async () => ({items: [
+    {id: "synthetic-1", firstName: {}, lastName: "  Przykładowa  "},
+    {id: "synthetic-2", firstName: true, lastName: "   "},
+    {id: "synthetic-3", firstName: "  Jan  ", lastName: " Testowy "},
+  ]})}, {withSelectors: true});
+  await view.refreshPatients();
+  const text = view.text("patientRecords");
+  assert.match(text, /Przykładowa/);
+  assert.match(text, /Pacjent Wersja/);
+  assert.match(text, /Jan Testowy/);
+  assert.doesNotMatch(text, /\[object Object\]|\btrue\b/);
+  for (const id of ["trainingPatient", "gamePatient"]) {
+    assert.deepEqual(view.select(id).children.map(option => option.text), [
+      "Wybierz pacjenta", "Przykładowa · synthetic-1", "Pacjent · synthetic-2",
+      "Jan Testowy · synthetic-3"
+    ]);
+  }
+});

@@ -331,6 +331,12 @@
     return "Rekord bez tytułu";
   }
 
+  function patientDisplayName(patient) {
+    return [patient.firstName, patient.lastName]
+      .filter((name) => typeof name === "string")
+      .map((name) => name.trim()).filter(Boolean).join(" ") || "Pacjent";
+  }
+
   function renderSimpleCollection(containerId, items, titleFor, detailFor) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -406,7 +412,7 @@
         card.className = "resource-card";
         const content = document.createElement("div");
         const title = document.createElement("h3");
-        title.textContent = [patient.firstName, patient.lastName].filter(Boolean).join(" ") || "Pacjent";
+        title.textContent = patientDisplayName(patient);
         const detail = document.createElement("p");
         const version = historyLabel(patient.version) ?? "brak danych";
         detail.textContent = "Wersja " + version + " · ID " + patient.id;
@@ -622,7 +628,7 @@
       const selected = select.value;
       select.replaceChildren(new Option("Wybierz pacjenta", ""));
       patients.forEach((patient) => {
-        const label = [patient.firstName, patient.lastName].filter(Boolean).join(" ") || "Pacjent";
+        const label = patientDisplayName(patient);
         select.add(new Option(label + " · " + patient.id, patient.id));
       });
       if (patients.some((patient) => String(patient.id) === selected)) select.value = selected;
