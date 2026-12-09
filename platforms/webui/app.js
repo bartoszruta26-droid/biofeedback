@@ -300,6 +300,7 @@
 
   function clearResourceViews() {
     patientRefreshId += 1;
+    patientCardActions.clear();
     measurementRefreshId += 1;
     trainingRefreshId += 1;
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
@@ -369,6 +370,7 @@
   }
 
   let patientRefreshId = 0;
+  const patientCardActions = new Map();
 
   async function refreshPatients(savedMessage = "") {
     const refreshMessage = (message) => savedMessage ? savedMessage + " " + message : message;
@@ -434,22 +436,35 @@
         remove.className = "danger";
         remove.textContent = "Usuń";
         remove.setAttribute("aria-label", "Usuń kartę: " + cardLabel);
-        let cardActionPending = false;
-        const withCardAction = (action) => async () => {
-          if (cardActionPending) return;
-          cardActionPending = true;
-          // Keep the focused action reachable; the lock guards both click handlers.
-          edit.setAttribute("aria-disabled", "true");
-          remove.setAttribute("aria-disabled", "true");
-          try {
-            await action();
-          } finally {
-            cardActionPending = false;
-            edit.removeAttribute("aria-disabled");
-            remove.removeAttribute("aria-disabled");
+        const actionKey = String(patient.id);
+        const markPending = (pending) => {
+          for (const button of [edit, remove]) {
+            if (pending) button.setAttribute("aria-disabled", "true");
+            else button.removeAttribute("aria-disabled");
           }
         };
-        edit.addEventListener("click", withCardAction(async () => {
+        const previousAction = patientCardActions.get(actionKey);
+        if (previousAction) {
+          previousAction.markCurrent = markPending;
+          markPending(true);
+        }
+        const withCardAction = (action) => async () => {
+          if (refreshId !== patientRefreshId || patientCardActions.has(actionKey)) return;
+          const state = { markCurrent: markPending };
+          const isCurrentSession = () => patientCardActions.get(actionKey) === state;
+          patientCardActions.set(actionKey, state);
+          markPending(true);
+          try {
+            await action(isCurrentSession);
+          } finally {
+            if (isCurrentSession()) {
+              patientCardActions.delete(actionKey);
+              state.markCurrent(false);
+            }
+            markPending(false);
+          }
+        };
+        edit.addEventListener("click", withCardAction(async (isCurrentSession) => {
           const firstName = window.prompt("Imię", patient.firstName || "");
           if (firstName === null) return;
           const lastName = window.prompt("Nazwisko", patient.lastName || "");
@@ -461,18 +476,18 @@
               firstName, lastName, pesel: patient.pesel || "", medicalHistory,
               birthDate: patient.birthDate || "", gender: patient.gender || ""
             });
-            await refreshPatients("Karta została zaktualizowana.");
+            if (isCurrentSession()) await refreshPatients("Karta została zaktualizowana.");
           } catch (error) {
-            setMessage("patientMessage", error.message || "Nie udało się zaktualizować karty.");
+            if (isCurrentSession()) setMessage("patientMessage", error.message || "Nie udało się zaktualizować karty.");
           }
         }));
-        remove.addEventListener("click", withCardAction(async () => {
+        remove.addEventListener("click", withCardAction(async (isCurrentSession) => {
           if (!window.confirm("Usunąć kartę pacjenta: " + cardLabel + "?")) return;
           try {
             await api.deletePatient(patient.id, patient.version);
-            await refreshPatients("Karta została usunięta.");
+            if (isCurrentSession()) await refreshPatients("Karta została usunięta.");
           } catch (error) {
-            setMessage("patientMessage", error.message || "Nie udało się usunąć karty.");
+            if (isCurrentSession()) setMessage("patientMessage", error.message || "Nie udało się usunąć karty.");
           }
         }));
         actions.append(edit, remove);

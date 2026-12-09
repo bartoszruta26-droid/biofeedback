@@ -951,3 +951,38 @@ test("a pending card deletion blocks another action on the same displayed card",
   assert.equal(reads, 2);
   assert.match(view.text("patientMessage"), /Karta została usunięta/);
 });
+
+test("refreshing a patient card keeps its pending action locked", async () => {
+  let reject, deletions = 0, approvals = 0;
+  const waiting = new Promise((_, fail) => { reject = fail; });
+  const view = page({
+    getPatients: async () => ({items: [{id: 42, version: 1}, {id: 43, version: 2}]}),
+    deletePatient: async (id) => {
+      assert.equal(id, 42);
+      if (++deletions === 1) return waiting;
+    },
+  }, {confirm: () => { approvals++; return true; }});
+  await view.refreshPatients();
+  const original = view.select("patientRecords").children[0].children[1].children[1];
+  const pending = original.invoke("click");
+  let next;
+  try {
+    await view.refreshPatients();
+    const [replaced, other] = view.select("patientRecords").children;
+    next = replaced.children[1].children[1];
+    assert.notEqual(next, original);
+    assert.equal(next.getAttribute("aria-disabled"), "true");
+    assert.equal(other.children[1].children[1].getAttribute("aria-disabled"), undefined);
+    await next.invoke("click");
+    assert.equal(approvals, 1);
+    assert.equal(deletions, 1);
+  } finally {
+    reject(new Error("synthetic transport error"));
+    await pending;
+  }
+  assert.equal(next.getAttribute("aria-disabled"), undefined);
+  await original.invoke("click");
+  assert.equal(deletions, 1, "an older, detached button must not start a new change");
+  await next.invoke("click");
+  assert.equal(deletions, 2);
+});
