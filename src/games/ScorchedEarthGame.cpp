@@ -195,8 +195,8 @@ void ScorchedEarthGame::resolveImpact(const QPointF& point, bool playerOwned)
     } else if (!playerOwned && m_playerTank.adjusted(-5, -5, 5, 5).contains(point)) {
         m_playerHealth -= 25;
         if (m_playerHealth <= 0) {
-            stop();
-            return;
+            m_playerHealth = 0;
+            return; // update() publishes the terminal state after projectile cleanup.
         }
     }
     applyCrater(point.x());
@@ -282,8 +282,13 @@ void ScorchedEarthGame::update(double deltaTime)
                 projectile.position = current;
                 projectile.active = false;
                 resolveImpact(current, projectile.playerOwned);
-                if (!isRunning())
+                if (m_playerHealth <= 0) {
+                    // Finalize the scene before gameEnded observers read it.
+                    m_projectiles.clear();
+                    m_previousProjectilePositions.clear();
+                    stop();
                     return;
+                }
                 impacted = true;
                 break;
             }
