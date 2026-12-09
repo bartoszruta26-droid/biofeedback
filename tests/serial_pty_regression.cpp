@@ -573,11 +573,36 @@ int main() {
         frameIntegrityOk = false;
     }
 
+    // BF-064: multiple FORCE records must not attach ambiguous calibration
+    // to either binary frame, even when both refer to the same observation.
+    const auto conflicting = readMixed(
+        "FORCE:25.00g,RAW:200,TS:1012ms,CAL:1\r\n"
+        "FORCE:99.00g,RAW:200,TS:1012ms,CAL:1\r\n[DATA_SENT]\r\n");
+    const auto multiple = readMixed(
+        "FORCE:12.00g,RAW:100,TS:1000ms,CAL:1\r\n"
+        "FORCE:25.00g,RAW:200,TS:1012ms,CAL:1\r\n[DATA_SENT]\r\n");
+    for (const auto* batch : {&conflicting, &multiple}) {
+        if (batch->size() != 2 || !(*batch)[0].isValid || !(*batch)[1].isValid ||
+            (*batch)[0].hasCalibratedValue || (*batch)[1].hasCalibratedValue ||
+            (*batch)[0].value != 100 || (*batch)[1].value != 200) {
+            std::cerr << "BF-064: ambiguous FORCE metadata changed binary samples\n";
+            frameIntegrityOk = false;
+        }
+    }
+
     // BF-065: field conversions must consume the entire token and fit its type.
     const auto readText = [&](const std::string& text) {
         auto batch = readResponse(std::vector<uint8_t>(text.begin(), text.end()));
         return batch.empty() ? sensor::SensorData{} : batch.front();
     };
+    const auto ambiguousText = readText(
+        "FORCE:25.00g,RAW:12,TS:12ms,CAL:1\r\n"
+        "FORCE:99.00g,RAW:12,TS:12ms,CAL:1\r\n");
+    if (ambiguousText.isValid || ambiguousText.hasCalibratedValue ||
+        ambiguousText.hasTimestamp || !ambiguousText.hasFrame) {
+        std::cerr << "BF-064: ambiguous text-only response accepted\n";
+        frameIntegrityOk = false;
+    }
     const auto malformedRaw = readText("FORCE:25.00g,RAW:bad,TS:12ms,CAL:1\r\n");
     const auto partialRaw = readText("FORCE:25.00g,RAW:12junk,TS:12ms,CAL:1\r\n");
     const auto negativeTs = readText("FORCE:25.00g,RAW:12,TS:-1ms,CAL:1\r\n");

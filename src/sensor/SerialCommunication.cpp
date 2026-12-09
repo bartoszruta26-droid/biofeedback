@@ -939,7 +939,17 @@ std::vector<SensorData> SerialCommunication::readDataBatch(int timeout) {
     // an unrelated binary frame or borrow fields from another text line.
     const std::string response(rawData.begin(), rawData.end());
     const std::size_t forcePos = response.find("FORCE:");
-    if (forcePos != std::string::npos) {
+    if (forcePos != std::string::npos &&
+        response.find("FORCE:", forcePos + 6) != std::string::npos) {
+        // A DATA transaction describes one calibrated observation. Multiple
+        // FORCE records are ambiguous; retain CRC-valid binary frames only.
+        // Without binary evidence expose a rejected response, not a sample.
+        if (samples.empty()) {
+            SensorData responseOnly;
+            responseOnly.hasFrame = true;
+            samples.push_back(responseOnly);
+        }
+    } else if (forcePos != std::string::npos) {
         SensorData fallback;
         fallback.hasFrame = true;
         const auto lineEnd = response.find_first_of("\r\n", forcePos);
