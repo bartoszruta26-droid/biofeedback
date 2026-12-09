@@ -160,6 +160,29 @@ struct FunctionTrackGameTestAccess
     static double phase(const FunctionTrackGame& game) { return game.m_phase; }
     static double tolerance(const FunctionTrackGame& game) { return game.toleranceFraction(); }
     static bool stale(const FunctionTrackGame& game) { return game.inputStale(); }
+    static bool resizePreservesFrozenGeometry(FunctionTrackGame& game)
+    {
+        game.pause();
+        game.m_cursorY = game.height() * 0.75;
+        game.m_previousCursorY = game.height() * 0.70;
+        const double phase = game.m_phase;
+        const double elapsed = game.m_elapsed;
+        const int score = game.getScore();
+        const QSize old = game.size();
+        game.resize(320, 240);
+        QResizeEvent event(game.size(), old);
+        game.resizeEvent(&event);
+        const double target = game.targetAt(game.width() * 0.72);
+        const bool correct = std::abs(game.m_cursorY - 180.0) < 1e-8 &&
+            game.m_previousCursorY == game.m_cursorY &&
+            std::abs(game.m_targetY - target) < 1e-8 &&
+            game.m_previousTargetY == game.m_targetY &&
+            game.m_previousPhase == phase &&
+            game.m_phase == phase && game.m_elapsed == elapsed &&
+            game.getScore() == score && game.inputStale() && game.isPaused();
+        game.resume();
+        return correct;
+    }
     static bool pauseRequiresNewSample(FunctionTrackGame& game)
     {
         game.handleSensorInput(50.0);
@@ -1043,6 +1066,7 @@ int main(int argc, char **argv)
         track.update(0.01);
         REQUIRE(TrackAccess::elapsed(track) > elapsed);
         REQUIRE(TrackAccess::pauseRequiresNewSample(track));
+        REQUIRE(TrackAccess::resizePreservesFrozenGeometry(track));
         track.stop();
     }
 
