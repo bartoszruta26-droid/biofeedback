@@ -58,11 +58,7 @@ void FunctionTrackGame::resizeEvent(QResizeEvent* event)
         if (oldHeight > 0)
             m_cursorY *= static_cast<double>(newHeight) / oldHeight;
         m_cursorY = qBound(0.0, m_cursorY, static_cast<double>(newHeight));
-        updateTarget();
-        // Both snapshots now refer to the same viewport and frozen phase.
-        m_previousCursorY = m_cursorY;
-        m_previousTargetY = m_targetY;
-        m_previousPhase = m_phase;
+        synchronizePresentationGeometry();
     }
     GameEngine::resizeEvent(event);
 }
@@ -80,21 +76,24 @@ void FunctionTrackGame::setTrackWidth(double normalizedWidth)
     if (!std::isfinite(normalizedWidth)) return;
     m_trackWidth = qBound(0.12, normalizedWidth, 0.48);
     m_sinusWidth = m_tangentWidth = m_trapezoidWidth = m_trackWidth;
-    updateTarget();
+    synchronizePresentationGeometry();
 }
 
 double FunctionTrackGame::trackWidth() const { return m_trackWidth; }
 void FunctionTrackGame::setSinusWidth(double value) {
-    if (std::isfinite(value)) m_sinusWidth = qBound(0.12, value, 0.48);
-    updateTarget();
+    if (!std::isfinite(value)) return;
+    m_sinusWidth = qBound(0.12, value, 0.48);
+    synchronizePresentationGeometry();
 }
 void FunctionTrackGame::setTangentWidth(double value) {
-    if (std::isfinite(value)) m_tangentWidth = qBound(0.12, value, 0.48);
-    updateTarget();
+    if (!std::isfinite(value)) return;
+    m_tangentWidth = qBound(0.12, value, 0.48);
+    synchronizePresentationGeometry();
 }
 void FunctionTrackGame::setTrapezoidWidth(double value) {
-    if (std::isfinite(value)) m_trapezoidWidth = qBound(0.12, value, 0.48);
-    updateTarget();
+    if (!std::isfinite(value)) return;
+    m_trapezoidWidth = qBound(0.12, value, 0.48);
+    synchronizePresentationGeometry();
 }
 
 double FunctionTrackGame::toleranceFraction() const
@@ -206,6 +205,16 @@ double FunctionTrackGame::targetAt(double x) const
 void FunctionTrackGame::updateTarget()
 {
     m_targetY = targetAt(width() * 0.72);
+}
+
+void FunctionTrackGame::synchronizePresentationGeometry()
+{
+    updateTarget();
+    // Geometry changes invalidate old interpolation endpoints.
+    m_previousPhase = m_phase;
+    m_previousCursorY = m_cursorY;
+    m_previousTargetY = m_targetY;
+    QWidget::update();
 }
 
 void FunctionTrackGame::update(double deltaTime)
