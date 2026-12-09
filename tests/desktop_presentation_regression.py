@@ -351,4 +351,19 @@ assert 'for (const auto& game : games::gameCatalog())' in training
 assert 'for (const auto& game : games::gameCatalog())' in outline
 assert 'unavailableIndexes' not in outline
 assert 'const QSignalBlocker blocker(m_gameCombo);' in outline
+# Preview navigation must not complete exercises or start/stop games.
+for name, following in (('onPreviousExerciseClicked', 'onNextExerciseClicked'),
+                        ('onNextExerciseClicked', 'onGameSelectionChanged')):
+    navigation = outline[outline.index('void OutlineTab::' + name + '()'):
+                         outline.index('void OutlineTab::' + following + '(')]
+    preview = navigation[navigation.index('if (!m_isSessionActive) {'):
+                         navigation.index('emit requestGameStop();')]
+    assert 'setCurrentExerciseIndex(' in preview
+    assert 'return;' in preview
+    assert 'finishCurrentExercise();' not in preview
+    assert 'requestGameStart' not in preview
+assert 'const bool canNavigate = !m_isSessionActive || !m_isPaused;' in outline
+assert 'm_isSessionActive ? total : total - 1' in outline
+assert 'exercise.gameId.isEmpty() ? 0' in outline
+assert 'm_gameCombo->setCurrentIndex(gameIndex);' in outline
 print("desktop_presentation_regression: PASS")

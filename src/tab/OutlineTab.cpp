@@ -1555,10 +1555,11 @@ void OutlineTab::updateExerciseDisplay()
     
     // Resolve legacy IDs without rewriting the outline merely by displaying it.
     const QString canonical = games::canonicalGameId(exercise.gameId);
-    const int gameIndex = canonical.isEmpty() ? 0 : m_gameCombo->findData(canonical);
+    const int gameIndex = exercise.gameId.isEmpty() ? 0
+        : (canonical.isEmpty() ? -1 : m_gameCombo->findData(canonical));
     {
         const QSignalBlocker blocker(m_gameCombo);
-        m_gameCombo->setCurrentIndex(qMax(0, gameIndex));
+        m_gameCombo->setCurrentIndex(gameIndex);
     }
     m_configureGameButton->setEnabled(!m_isSessionActive && gameIndex > 0);
     
@@ -1570,6 +1571,8 @@ void OutlineTab::updateProgressIndicators()
     if (m_currentOutline.exercises.isEmpty()) {
         m_sessionProgress->setValue(0);
         m_currentExerciseLabel->setText(tr("Ćwiczenie: - / -"));
+        m_prevButton->setEnabled(false);
+        m_nextButton->setEnabled(false);
         return;
     }
     
@@ -1582,9 +1585,12 @@ void OutlineTab::updateProgressIndicators()
     m_currentExerciseLabel->setText(tr("Ćwiczenie: %1 / %2").arg(current).arg(total));
     
     // Aktualizuj dostępność przycisków nawigacji
-    m_prevButton->setEnabled(m_currentExerciseIndex > 0 && m_isSessionActive && !m_isPaused);
-    m_nextButton->setEnabled(m_currentExerciseIndex >= 0 && m_currentExerciseIndex < total && m_isSessionActive && !m_isPaused);
-    m_nextButton->setText(m_currentExerciseIndex == total - 1 ? tr("Zakończ ćwiczenie") : tr("Dalej ▶"));
+    const bool canNavigate = !m_isSessionActive || !m_isPaused;
+    const int nextLimit = m_isSessionActive ? total : total - 1;
+    m_prevButton->setEnabled(canNavigate && m_currentExerciseIndex > 0);
+    m_nextButton->setEnabled(canNavigate && m_currentExerciseIndex >= 0 && m_currentExerciseIndex < nextLimit);
+    m_nextButton->setText(m_isSessionActive && m_currentExerciseIndex == total - 1
+        ? tr("Zakończ ćwiczenie") : tr("Dalej ▶"));
 }
 
 void OutlineTab::onStartSessionClicked()
@@ -1656,7 +1662,12 @@ void OutlineTab::onPauseResumeClicked()
 
 void OutlineTab::onPreviousExerciseClicked()
 {
-    if (!m_isSessionActive || m_isPaused) return;
+    if (!m_isSessionActive) {
+        if (m_currentExerciseIndex > 0)
+            setCurrentExerciseIndex(m_currentExerciseIndex - 1);
+        return;
+    }
+    if (m_isPaused) return;
     if (m_currentExerciseIndex > 0) {
         emit requestGameStop();
         setCurrentExerciseIndex(m_currentExerciseIndex - 1);
@@ -1667,7 +1678,12 @@ void OutlineTab::onPreviousExerciseClicked()
 
 void OutlineTab::onNextExerciseClicked()
 {
-    if (!m_isSessionActive || m_isPaused) return;
+    if (!m_isSessionActive) {
+        if (m_currentExerciseIndex >= 0 && m_currentExerciseIndex + 1 < m_currentOutline.exercises.size())
+            setCurrentExerciseIndex(m_currentExerciseIndex + 1);
+        return;
+    }
+    if (m_isPaused) return;
     if (m_currentExerciseIndex >= 0 && m_currentExerciseIndex < m_currentOutline.exercises.size()) {
         emit requestGameStop();
         finishCurrentExercise();
@@ -1854,8 +1870,7 @@ void OutlineTab::endSession()
     m_startButton->setEnabled(true);
     m_stopButton->setEnabled(false);
     m_pauseResumeButton->setEnabled(false);
-    m_prevButton->setEnabled(false);
-    m_nextButton->setEnabled(false);
+    updateProgressIndicators();
     
     emit sessionEnded(m_completedExercises);
     
