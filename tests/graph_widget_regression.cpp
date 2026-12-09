@@ -103,6 +103,25 @@ int main(int argc, char** argv)
         std::cerr << "Cleared sample must not remain highlighted in the new dataset\n";
         return 8;
     }
+    // Clearing sample history must not change a manually configured force axis.
+    next.clear();
+    next.setYRange(0.0, 200.0);
+    next.clear();
+    next.addDataPoint(100.0, middle);
+    hovered = false;
+    QApplication::sendEvent(&next, &hoverEvent);
+    if (next.isAutoScaling() || !hovered || !hasHoverMarker()) {
+        std::cerr << "Clear must preserve manual Y-axis range\n";
+        return 14;
+    }
+    // A malformed fixed range must not silently disable automatic scaling.
+    next.setYRange(0.0, 100.0, true);
+    next.setYRange(100.0, 0.0, false);
+    if (!next.isAutoScaling()) {
+        std::cerr << "Rejected Y-axis range must preserve scaling mode\n";
+        return 15;
+    }
+    next.setYRange(0.0, 100.0);
     // The marker must also disappear when retention removes its sample.
     next.clear();
     next.addDataPoint(50.0, middle);
