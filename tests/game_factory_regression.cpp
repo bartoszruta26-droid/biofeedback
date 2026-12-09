@@ -203,6 +203,33 @@ struct FunctionTrackGameTestAccess
     static double phase(const FunctionTrackGame& game) { return game.m_phase; }
     static double tolerance(const FunctionTrackGame& game) { return game.toleranceFraction(); }
     static bool stale(const FunctionTrackGame& game) { return game.inputStale(); }
+    static bool widthChangesSynchronizePresentation(FunctionTrackGame& game)
+    {
+        game.pause();
+        game.m_phase = 0.0;
+        game.m_elapsed = 1.0;
+        game.setTrackWidth(0.12);
+        const double before = game.m_targetY;
+        game.setTrackWidth(0.48);
+        const auto synchronized = [&]() {
+            return std::abs(game.m_targetY - game.targetAt(game.width() * 0.72)) < 1e-8 &&
+                game.m_previousTargetY == game.m_targetY &&
+                game.m_previousCursorY == game.m_cursorY &&
+                game.m_previousPhase == game.m_phase;
+        };
+        bool correct = std::abs(game.m_targetY - before) > 1e-6 && synchronized();
+        game.setSinusWidth(0.22);
+        correct = correct && synchronized();
+        game.setTangentWidth(0.24);
+        correct = correct && synchronized();
+        game.setTrapezoidWidth(0.26);
+        correct = correct && synchronized();
+        const double target = game.m_targetY;
+        game.setTrackWidth(std::numeric_limits<double>::quiet_NaN());
+        correct = correct && game.m_targetY == target && synchronized() && game.inputStale();
+        game.resume();
+        return correct;
+    }
     static bool resizePreservesFrozenGeometry(FunctionTrackGame& game)
     {
         game.pause();
@@ -1112,6 +1139,7 @@ int main(int argc, char **argv)
         REQUIRE(TrackAccess::elapsed(track) > elapsed);
         REQUIRE(TrackAccess::pauseRequiresNewSample(track));
         REQUIRE(TrackAccess::resizePreservesFrozenGeometry(track));
+        REQUIRE(TrackAccess::widthChangesSynchronizePresentation(track));
         track.stop();
     }
 
