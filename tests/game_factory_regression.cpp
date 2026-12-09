@@ -42,12 +42,54 @@
 namespace games {
 struct SinGameTestAccess
 {
+    static bool hidesStaleForceMeter(SinGame& game)
+    {
+        game.m_currentForce = 0.75;
+        const int w = game.width(), h = game.height();
+        const int margin = qMax(14, w / 80);
+        const int meterW = qMax(12, qMin(22, w / 45));
+        const int meterX = w - margin - meterW;
+        const int meterY = margin + 8;
+        const int meterH = qMax(80, h - 2 * margin - 92);
+        const auto sample = [&]() {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            { QPainter painter(&frame); game.render(painter); }
+            return frame.pixelColor(meterX + meterW / 2, meterY + 3 * meterH / 4);
+        };
+        game.m_lastValidInputClock.start();
+        const QColor fresh = sample();
+        game.m_lastValidInputClock.invalidate();
+        const QColor stale = sample();
+        return fresh == QColor(245, 190, 75) && stale == QColor(28, 39, 54);
+    }
     static bool staleAfterStall(SinGame& game) { return game.m_inputAge > 0.35; }
     static double coverage(const SinGame& game) { return game.m_validSignalSeconds / game.m_sessionSeconds; }
 };
 
 struct TanGameTestAccess
 {
+    static bool hidesStaleForceMeter(TanGame& game)
+    {
+        game.m_currentForce = 0.75;
+        const int w = game.width(), h = game.height();
+        const int margin = qMax(14, w / 80);
+        const int meterW = qMax(12, qMin(22, w / 45));
+        const int meterX = w - margin - meterW;
+        const int meterY = margin + 8;
+        const int meterH = qMax(80, h - 2 * margin - 92);
+        const auto sample = [&]() {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            { QPainter painter(&frame); game.render(painter); }
+            return frame.pixelColor(meterX + meterW / 2, meterY + 3 * meterH / 4);
+        };
+        game.m_lastValidInputClock.start();
+        const QColor fresh = sample();
+        game.m_lastValidInputClock.invalidate();
+        const QColor stale = sample();
+        return fresh == QColor(245, 190, 75) && stale == QColor(28, 39, 54);
+    }
     static double coverage(const TanGame& game) { return game.m_validSignalSeconds / game.m_sessionSeconds; }
     static bool gateStatesDistinct(TanGame& game)
     {
@@ -761,9 +803,15 @@ int main(int argc, char **argv)
     using Track = games::FunctionTrackGame;
     using TrackAccess = games::FunctionTrackGameTestAccess;
     {
+        games::SinGame meterSin;
+        meterSin.resize(640, 480);
+        meterSin.start();
+        REQUIRE(games::SinGameTestAccess::hidesStaleForceMeter(meterSin));
+        meterSin.stop();
         games::TanGame gateTan;
         gateTan.resize(640, 480);
         gateTan.start();
+        REQUIRE(games::TanGameTestAccess::hidesStaleForceMeter(gateTan));
         REQUIRE(games::TanGameTestAccess::gateStatesDistinct(gateTan));
         gateTan.stop();
         Track gateTrack(Track::Mode::Cotangent);
