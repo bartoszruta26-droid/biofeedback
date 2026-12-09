@@ -325,6 +325,14 @@ outline_finish = outline[outline.index('void OutlineTab::finishCurrentExercise()
 assert 'm_exerciseCompletionRecorded[m_currentExerciseIndex]' in outline_finish
 assert outline_finish.index('m_exerciseCompletionRecorded[m_currentExerciseIndex] = true;') < outline_finish.index('++m_completedExercises;')
 assert 'm_exerciseCompletionRecorded.fill(false, m_currentOutline.exercises.size());' in outline
+# Selecting a new outline clears transient session progress even when deselecting.
+outline_selection = outline[outline.index('void OutlineTab::onOutlineSelected(int index)'):outline.index('void OutlineTab::setCurrentExerciseIndex(int index)')]
+for reset in ('m_completedExercises = 0;', 'm_exerciseScores.clear();',
+              'm_exerciseCompletionRecorded.clear();', 'm_sessionStartTime = 0;'):
+    assert outline_selection.index('if (m_isSessionActive) return;') < outline_selection.index(reset) < outline_selection.index('if (index <= 0')
+assert 'm_currentExerciseIndex = -1;' in outline_selection
+assert 'updateExerciseDisplay();' in outline_selection
+assert 'updateProgressIndicators();' in outline_selection
 assert 'if (!m_isSessionActive || m_isPaused) return;' in outline
 
 # Outline pause is delegated to the game owner; a signal-loss pause is
