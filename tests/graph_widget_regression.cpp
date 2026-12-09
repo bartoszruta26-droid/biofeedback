@@ -7,6 +7,19 @@
 #include <iostream>
 #include <limits>
 
+namespace {
+class PaintCounter : public QObject
+{
+public:
+    int count{0};
+    bool eventFilter(QObject* object, QEvent* event) override
+    {
+        if (event->type() == QEvent::Paint) ++count;
+        return QObject::eventFilter(object, event);
+    }
+};
+}
+
 int main(int argc, char** argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -69,6 +82,33 @@ int main(int argc, char** argv)
     if (presentation->isActive() || graph.dataPointCount() != 0) {
         std::cerr << "Clear must cancel pending sample repaint and empty the graph\\n";
         return 6;
+    }
+    // A stopped acquisition stream must still repaint on entering a hover.
+    {
+        gui::GraphWidget idle;
+        idle.resize(800, 420);
+        idle.setTimeRange(300);
+        idle.setYRange(0.0, 100.0);
+        idle.addDataPoint(50.0, QDateTime::currentDateTime().addSecs(-150));
+        idle.findChild<QTimer*>(QStringLiteral("graphPresentationTimer"))->stop();
+        PaintCounter paintCounter;
+        idle.installEventFilter(&paintCounter);
+        idle.show();
+        QApplication::processEvents();
+        QApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+        const int before = paintCounter.count;
+        bool hit = false;
+        QObject::connect(&idle, &gui::GraphWidget::hovered, &idle,
+                         [&](const gui::DataPoint&, const QPointF&) { hit = true; });
+        QMouseEvent idleHover(QEvent::MouseMove, QPointF(420.0, 205.0),
+                              Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&idle, &idleHover);
+        QApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+        QApplication::processEvents();
+        if (!hit || paintCounter.count <= before) {
+            std::cerr << "Hover must schedule a repaint without incoming samples\n";
+            return 17;
+        }
     }
     // A hover marker from a cleared dataset must not reappear when a new
     // sample arrives. Verify both the real hover path and the rendered result.

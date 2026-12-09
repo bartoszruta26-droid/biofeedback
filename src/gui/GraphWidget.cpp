@@ -459,9 +459,9 @@ void GraphWidget::mouseMoveEvent(QMouseEvent *event)
             }
         }
     }    
-    if (!m_isHovering) {
-        update();
-    }
+    // Hover transitions need a paint even while acquisition is idle.
+    // QWidget coalesces repeated mouse-driven update requests.
+    update();
 }
 
 void GraphWidget::mouseReleaseEvent(QMouseEvent *event)
