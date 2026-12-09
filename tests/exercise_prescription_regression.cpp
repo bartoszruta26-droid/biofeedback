@@ -79,5 +79,27 @@ int main()
         QJsonObject{{QStringLiteral("setsTarget"), true}}, full, &error));
     REQUIRE(tab::ExercisePrescription::fromJson(QJsonObject{}, full, &error));
     REQUIRE(error.isEmpty() && full.orderIndex == -1 && full.rpeTarget == -1.0);
+    // Legacy numeric fields must distinguish missing values from malformed data.
+    for (const QString& key : {QStringLiteral("durationSeconds"),
+                               QStringLiteral("targetRepetitions"),
+                               QStringLiteral("estimatedDurationMinutes")}) {
+        int value = 99;
+        REQUIRE(tab::ExercisePrescription::readOptionalNonnegativeInteger(
+            QJsonObject{}, key, value, &error));
+        REQUIRE(value == 0 && error.isEmpty());
+        REQUIRE(tab::ExercisePrescription::readOptionalNonnegativeInteger(
+            QJsonObject{{key, 42}}, key, value, &error));
+        REQUIRE(value == 42 && error.isEmpty());
+        for (const QJsonValue& invalid : {QJsonValue(-1), QJsonValue(0.5),
+                 QJsonValue(true), QJsonValue(QStringLiteral("42")),
+                 QJsonValue(QJsonValue::Null), QJsonValue(2147483648.0)}) {
+            REQUIRE(!tab::ExercisePrescription::readOptionalNonnegativeInteger(
+                QJsonObject{{key, invalid}}, key, value, &error));
+            REQUIRE(value == 42 && error.contains(key));
+        }
+        REQUIRE(tab::ExercisePrescription::readOptionalNonnegativeInteger(
+            QJsonObject{{key, 0}}, key, value, &error));
+        REQUIRE(value == 0 && error.isEmpty());
+    }
     return 0;
 }
