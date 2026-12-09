@@ -213,5 +213,16 @@ int main(int argc, char** argv)
             return 16;
         }
     }
+    // A valid small fixed axis must use its own span, not an arbitrary
+    // 100-unit fallback. The middle sample remains at the vertical midpoint.
+    next.clear();
+    next.setYRange(0.0, 0.000002, false);
+    next.addDataPoint(0.000001, QDateTime::currentDateTime().addSecs(-150));
+    hovered = false;
+    QApplication::sendEvent(&next, &hoverEvent);
+    if (!hovered || !hasHoverMarker()) {
+        std::cerr << "Narrow manual axis must preserve coordinate accuracy\n";
+        return 18;
+    }
     return 0;
 }
