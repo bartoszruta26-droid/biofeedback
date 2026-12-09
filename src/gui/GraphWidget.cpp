@@ -108,8 +108,9 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
         }
         m_totalDataPointsAdded++;
 
-        // At 80 SPS this bounds full-buffer autoscaling to about 10 calculations/s.
-        if (m_autoScaleY && (++m_samplesSinceAutoScale >= 8)) {
+        // Initialize the axis from the first sample, then amortize subsequent
+        // full-buffer autoscaling to about 10 calculations/s at 80 SPS.
+        if (m_autoScaleY && (m_dataPoints.size() == 1 || ++m_samplesSinceAutoScale >= 8)) {
             calculateAutoScale();
             m_samplesSinceAutoScale = 0;
         }

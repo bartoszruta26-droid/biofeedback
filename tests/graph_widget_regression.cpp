@@ -159,5 +159,19 @@ int main(int argc, char** argv)
         std::cerr << "Long time range must support valid coordinate conversion and hit-testing\n";
         return 13;
     }
+    // The very first sample in a new automatic range must be visible at
+    // its actual position, rather than clipped to the default 0..100 scale.
+    next.setTimeRange(300);
+    next.setYRange(0.0, 100.0, true);
+    for (double initial : {-500.0, 500.0}) {
+        next.clear();
+        next.addDataPoint(initial, QDateTime::currentDateTime().addSecs(-150));
+        hovered = false;
+        QApplication::sendEvent(&next, &hoverEvent);
+        if (!hovered || !hasHoverMarker()) {
+            std::cerr << "Initial automatic axis must include the first sample\n";
+            return 16;
+        }
+    }
     return 0;
 }
