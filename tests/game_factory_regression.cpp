@@ -274,6 +274,26 @@ struct ArcherGameTestAccess
 {
     static QRectF target(const ArcherGame& game) { return game.m_target; }
     static void step(ArcherGame& game) { game.update(0.1); }
+    static bool replacementDoesNotInterpolateOldArrow(ArcherGame& game)
+    {
+        game.handleSensorInput(50.0);
+        game.m_arrows.clear();
+        // One arrow exits and a different arrow is fired in the same step.
+        game.m_arrows.push_back(ArcherGame::Arrow{
+            QPointF(game.width() - 1.0, 100.0), QPointF(100.0, 0.0), true});
+        game.m_fireCooldown = 0.0;
+        game.update(0.01 * 2.0);
+        if (game.m_arrows.size() != 1 || game.m_previousArrowPositions.size() != 0 ||
+            game.shotsFired() != 1 || game.missedShots() != 1)
+            return false;
+        const QPointF current = game.m_arrows.first().position;
+        if (current.x() >= game.width() * 0.5) return false;
+        // The next stable step restores normal interpolation.
+        game.handleSensorInput(50.0);
+        game.update(0.01);
+        return game.m_arrows.size() == 1 && game.m_previousArrowPositions.size() == 1 &&
+            game.m_previousArrowPositions.first() == current;
+    }
     static bool ballisticStep(ArcherGame& game) {
         game.m_target = QRectF(500,190,20,20);
         game.m_targetSpeed = 0.0;
@@ -735,6 +755,11 @@ int main(int argc, char **argv)
     REQUIRE(games::ArcherGameTestAccess::movingTargetContact(staleArcher));
     REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
     staleArcher.stop(); staleArtillery.stop();
+    games::ArcherGame replacementArcher;
+    replacementArcher.resize(640, 480);
+    replacementArcher.start();
+    REQUIRE(games::ArcherGameTestAccess::replacementDoesNotInterpolateOldArrow(replacementArcher));
+    replacementArcher.stop();
 
     // BF-111/116/134/137: stall the real clock, not the simulation step.
     games::ArkanoidGame staleArkanoid;
