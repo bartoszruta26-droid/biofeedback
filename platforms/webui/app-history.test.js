@@ -17,6 +17,7 @@ function element() {
     removeAttribute(name) { attributes.delete(name); },
     addEventListener(name, fn) { handlers[name] = fn; },
     invoke(name) { return handlers[name](); },
+    focus() {},
     replaceChildren(...nodes) { this.children = nodes; },
     append(...nodes) { this.children.push(...nodes); }
   };
