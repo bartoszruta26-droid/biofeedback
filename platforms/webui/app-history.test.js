@@ -821,3 +821,21 @@ test("patient cards and selector labels agree when names are absent or malformed
     ]);
   }
 });
+
+test("repeated patient card controls have action and record context in their accessible names", async () => {
+  const view = page({getPatients: async () => ({items: [
+    {id: 42, firstName: "Przykład", lastName: "Testowy"},
+    {id: 43, firstName: "Przykład", lastName: "Testowy"},
+    {id: "synthetic-blank", firstName: {}},
+  ]})});
+  await view.refreshPatients();
+  const buttons = view.select("patientRecords").children.map(card => card.children[1].children);
+  const names = buttons.map(pair => pair.map(button => button.getAttribute("aria-label")));
+  assert.deepEqual(buttons.map(pair => pair.map(button => button.textContent)),
+    [["Edytuj", "Usuń"], ["Edytuj", "Usuń"], ["Edytuj", "Usuń"]]);
+  assert.deepEqual(names, [
+    ["Edytuj kartę: Przykład Testowy · ID 42", "Usuń kartę: Przykład Testowy · ID 42"],
+    ["Edytuj kartę: Przykład Testowy · ID 43", "Usuń kartę: Przykład Testowy · ID 43"],
+    ["Edytuj kartę: Pacjent · ID synthetic-blank", "Usuń kartę: Pacjent · ID synthetic-blank"],
+  ]);
+});
