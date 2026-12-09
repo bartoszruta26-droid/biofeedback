@@ -145,8 +145,10 @@ void GraphWidget::clear()
     unsetCursor();
     m_samplesSinceAutoScale = 0;
     m_timestampsMonotonic = true;
-    m_yMin = 0.0;
-    m_yMax = 100.0;
+    if (m_autoScaleY) {
+        m_yMin = 0.0;
+        m_yMax = 100.0;
+    }
     m_cacheValid = false;
     update();
 }
@@ -163,14 +165,20 @@ void GraphWidget::setTimeRange(int seconds)
 
 void GraphWidget::setYRange(double min, double max, bool autoScale)
 {
+    if (!autoScale && (!std::isfinite(min) || !std::isfinite(max) ||
+                       min >= max || !std::isfinite(max - min)))
+        return;
+
     m_autoScaleY = autoScale;
-    
-    if (!autoScale && min < max) {
+    if (autoScale) {
+        calculateAutoScale();
+        m_samplesSinceAutoScale = 0;
+    } else {
         m_yMin = min;
         m_yMax = max;
-        m_cacheValid = false;
-        update();
     }
+    m_cacheValid = false;
+    update();
 }
 
 void GraphWidget::setTitle(const QString& title)
