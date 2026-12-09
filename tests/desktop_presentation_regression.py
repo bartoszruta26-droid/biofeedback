@@ -296,6 +296,7 @@ assert "rawToNewtons(raw, forceNewtons) || forceNewtons < 0.0" not in measuremen
 # and preserve the same metadata in saved measurement records.
 assert 'BiomechanicalParams::isElasticModelDerived(i)' in measurement
 assert 'Oszacowano (model Hooke' in measurement
+assert 'sztywność niezwalidowana' in measurement
 assert 'Nie jest to bezpośredni pomiar ruchu kończyny' in measurement
 assert 'BiomechanicalParams::parameterDefinition(i)' in measurement
 assert 'root["biomechanicalModel"] = QStringLiteral("hooke_linear_elastic_estimate")' in measurement
