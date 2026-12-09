@@ -402,7 +402,8 @@
         const title = document.createElement("h3");
         title.textContent = [patient.firstName, patient.lastName].filter(Boolean).join(" ") || "Pacjent";
         const detail = document.createElement("p");
-        detail.textContent = "Wersja " + patient.version + " · ID " + patient.id;
+        const version = historyLabel(patient.version) ?? "brak danych";
+        detail.textContent = "Wersja " + version + " · ID " + patient.id;
         content.append(title, detail);
 
         const actions = document.createElement("div");
