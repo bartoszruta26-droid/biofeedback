@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QMouseEvent>
 #include <iostream>
+#include <limits>
 
 int main(int argc, char** argv)
 {
@@ -125,6 +126,19 @@ int main(int argc, char** argv)
     if (next.dataPointCount() != 32000 || hasHoverMarker()) {
         std::cerr << "Buffer eviction must remove the evicted hover marker\n";
         return 12;
+    }
+    // Public time ranges can exceed the signed 32-bit millisecond range.
+    next.clear();
+    const int longRange = std::numeric_limits<int>::max();
+    next.setTimeRange(longRange);
+    next.setYRange(0.0, 100.0);
+    const auto longMiddle = QDateTime::currentDateTime().addSecs(-static_cast<qint64>(longRange) / 2);
+    next.addDataPoint(50.0, longMiddle);
+    hovered = false;
+    QApplication::sendEvent(&next, &hoverEvent);
+    if (next.timeRange() != longRange || !hovered || !hasHoverMarker()) {
+        std::cerr << "Long time range must support valid coordinate conversion and hit-testing\n";
+        return 13;
     }
     return 0;
 }
