@@ -234,12 +234,15 @@
     refreshSharedData();
   }
 
+  let loginPending = false;
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (loginPending || authGate.hidden) return;
     if (!api) {
       setLoginMessage("Klient API jest niedostępny.");
       return;
     }
+    loginPending = true;
     loginButton.disabled = true;
     setLoginMessage("Trwa uwierzytelnianie…");
     try {
@@ -254,6 +257,7 @@
       setLoginMessage(error.message || "Logowanie nie powiodło się.");
       document.getElementById("loginPassword").value = "";
     } finally {
+      loginPending = false;
       loginButton.disabled = false;
     }
   });

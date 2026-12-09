@@ -1352,3 +1352,37 @@ test("repeated logout activation only closes the current session once", async ()
   await ui.logout.activate();
   assert.equal(calls, 2, "the next visible session can be closed normally");
 });
+
+
+test("repeated login submissions do not overlap and a failed attempt can be retried", async () => {
+  const empty = async () => [];
+  let calls = 0, rejectFirst;
+  const pending = new Promise((_, reject) => { rejectFirst = reject; });
+  const ui = loadMenu(undefined, "#measurements", undefined, {
+    createApiClient: () => ({
+      getStatus: async () => ({ status: "ready" }),
+      login: () => ++calls === 1 ? pending : Promise.resolve(),
+      getCurrentUser: async () => ({ username: "fixture", role: "fixture" }),
+      listResources: empty, getPatients: empty, getTrainingSessions: empty, getTrainingResults: empty,
+      getGameSessions: empty, getGameResults: empty
+    })
+  });
+  ui.appShell.hidden = true;
+  ui.authGate.hidden = false;
+  const first = ui.loginForm.submit();
+  const duplicate = ui.loginForm.submit();
+  const pendingCalls = calls;
+  rejectFirst(new Error("Fikcyjna nieudana próba."));
+  await Promise.all([first, duplicate]);
+  assert.equal(pendingCalls, 1);
+  assert.equal(ui.authGate.hidden, false);
+  assert.equal(ui.loginMessage.textContent, "Fikcyjna nieudana próba.");
+
+  await ui.loginForm.submit();
+  assert.equal(calls, 2);
+  assert.equal(ui.authGate.hidden, true);
+  assert.equal(ui.appShell.hidden, false);
+  assert.equal(ui.active(), ui.breadcrumb.id);
+  await ui.loginForm.submit();
+  assert.equal(calls, 2, "a queued event from the hidden form cannot start another login");
+});
