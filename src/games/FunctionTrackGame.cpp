@@ -18,6 +18,12 @@ double smoothClamp(double value) { return std::tanh(value * 1.35); }
 FunctionTrackGame::FunctionTrackGame(Mode mode, QWidget* parent)
     : GameEngine(parent), m_mode(mode)
 {
+    connect(this, &GameEngine::gamePaused, this, [this]() {
+        // A sample from before pause cannot authorize a resumed simulation.
+        m_lastValidInputClock.invalidate();
+        m_hitTime = 0.0;
+        m_feedback = QStringLiteral("Oczekiwanie na sygnał z tensometru");
+    });
 }
 
 QString FunctionTrackGame::gameName() const
