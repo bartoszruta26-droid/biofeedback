@@ -29,6 +29,7 @@ protected:
     void initialize() override;
     void render(QPainter& painter) override;
     void renderInterpolated(QPainter& painter, double alpha) override;
+    void resizeEvent(QResizeEvent* event) override;
     bool handleInput(double value) override;
 
 private:
