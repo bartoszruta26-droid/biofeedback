@@ -334,6 +334,14 @@ private:
         assert(stats.avgPeakForce == 60.0 && stats.maxPeakForce == 60.0);
         assert(std::abs(stats.avgReactionTime - 0.05) < 1e-9);
 
+        // BF-096: persisted/cached series summaries must not override validated
+        // repetition records in either export format.
+        stats.series[0].averagePeakForceN = 1000000.0;
+        stats.series[0].maximumPeakForceN = 1000000.0;
+        stats.series[0].excludedRepetitionCount = 0;
+        stats.series[0].targetAchievementPercent = 0.0;
+        stats.series[0].peakForceCoefficientOfVariationPercent = 999.0;
+
         const auto csvPath = QDir(root).filePath(QStringLiteral("metric-interpretation.csv"));
         assert(training.exportResultsToCSV(csvPath));
         QFile csv(csvPath);
@@ -347,6 +355,12 @@ private:
         assert(header[14] == QStringLiteral("Interpretacja_celu"));
         assert(header[15] == QStringLiteral("Wykluczone_serii"));
         assert(header[16] == QStringLiteral("Rekord_prawidłowy"));
+        for (const auto& row : {row1, row2}) {
+            assert(row[9].toDouble() == 60.0);
+            assert(row[10].toDouble() == 60.0);
+            assert(row[11].toDouble() == 100.0);
+            assert(row[12].toDouble() == 0.0);
+        }
         assert(row1[8] == QStringLiteral("tak"));
         assert(row2[8] == QStringLiteral("n/d"));
         assert(row1[14] == QStringLiteral("peak_at_or_above_target"));
@@ -369,6 +383,15 @@ private:
         assert(result.value("maximum_peak_force_n").toDouble() == 60.0);
         assert(result.value("average_reaction_time_ms").toDouble() == 50.0);
         assert(result.value("average_time_to_peak_ms").toDouble() == 50.0);
+        const auto exportedSeries = result.value("series").toArray();
+        assert(exportedSeries.size() == 1);
+        const auto summary = exportedSeries.first().toObject();
+        assert(summary.value("repetition_count").toInt() == 1);
+        assert(summary.value("excluded_repetition_count").toInt() == 1);
+        assert(summary.value("average_peak_force_n").toDouble() == 60.0);
+        assert(summary.value("maximum_peak_force_n").toDouble() == 60.0);
+        assert(summary.value("target_achievement_percent").toDouble() == 100.0);
+        assert(summary.value("peak_force_cv_percent").toDouble() == 0.0);
         const auto repetitions = result.value("repetitions").toArray();
         assert(repetitions.size() == 2);
         assert(repetitions[0].toObject().value("record_valid").toBool());

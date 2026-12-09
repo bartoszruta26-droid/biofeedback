@@ -71,6 +71,26 @@ bool validTrainingExercise(const tab::TrainingExercise& exercise)
         std::floor(exercise.restTime) == exercise.restTime;
 }
 
+// Preserve the existing completed-series boundary, but never trust cached
+// numerical summaries when exporting measurement records.
+QVector<biofeedback::training::SeriesSummary> validatedCompletedSeries(
+    const tab::ExerciseStats& stats, double targetForce)
+{
+    using biofeedback::training::RepetitionRecord;
+    std::vector<std::vector<RepetitionRecord>> recordsBySeries(
+        static_cast<std::size_t>(stats.series.size()));
+    for (const auto& repetition : stats.repetitions) {
+        if (repetition.seriesIndex > 0 && repetition.seriesIndex <= stats.series.size())
+            recordsBySeries[static_cast<std::size_t>(repetition.seriesIndex - 1)]
+                .push_back(repetition.measurement);
+    }
+    QVector<biofeedback::training::SeriesSummary> summaries;
+    summaries.reserve(stats.series.size());
+    for (const auto& records : recordsBySeries)
+        summaries.append(biofeedback::training::summarizeSeries(records, targetForce));
+    return summaries;
+}
+
 class ProportionalWorkspaceSplitter final : public QSplitter {
 public:
     explicit ProportionalWorkspaceSplitter(QWidget* parent = nullptr)
@@ -1242,7 +1262,7 @@ QJsonObject TrainingTab::buildSharedTrainingRecord(const QString& patientUuid) c
         const auto validated = biofeedback::training::summarizeSeries(recorded, exercise.targetForce);
 
         QJsonArray series;
-        for (const biofeedback::training::SeriesSummary& summary : stats.series) {
+        for (const auto& summary : validatedCompletedSeries(stats, exercise.targetForce)) {
             series.append(QJsonObject{
                 {QStringLiteral("repetition_count"), static_cast<qint64>(summary.repetitionCount)},
                 {QStringLiteral("excluded_repetition_count"), static_cast<double>(summary.excludedRepetitionCount)},
@@ -1335,6 +1355,7 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
         const auto& stats = m_exerciseStats[exerciseIndex];
         const double targetForce = exerciseIndex < m_exercisePlan.size()
             ? m_exercisePlan[exerciseIndex].targetForce : 0.0;
+        const auto validatedSeries = validatedCompletedSeries(stats, targetForce);
         QString escapedName = stats.exerciseName;
         escapedName.replace("\"", "\"\"");
         for (const auto& item : stats.repetitions) {
@@ -1343,10 +1364,9 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
             const bool targetDefined = std::isfinite(targetForce) && targetForce > 0.0;
             const char* targetResult = (!recordValid || !targetDefined) ? "n/d"
                 : (rep.peakForceN >= targetForce ? "tak" : "nie");
-            const int seriesOffset = item.seriesIndex - 1;
-            const bool hasSeriesSummary = seriesOffset >= 0 && seriesOffset < stats.series.size();
+            const bool hasSeriesSummary = item.seriesIndex > 0 && item.seriesIndex <= validatedSeries.size();
             const auto seriesSummary = hasSeriesSummary
-                ? stats.series[seriesOffset] : biofeedback::training::SeriesSummary{};
+                ? validatedSeries[item.seriesIndex - 1] : biofeedback::training::SeriesSummary{};
             out << "\"" << escapedName << "\"" << ","
                 << item.seriesIndex << "," << item.repetitionIndex << ","
                 << rep.durationMs << "," << rep.timeToPeakMs << ","

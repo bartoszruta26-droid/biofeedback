@@ -622,6 +622,25 @@ struct ScorchedEarthGameTestAccess
         return ended == 1 && clean && !game.isRunning() &&
                game.activeProjectileCount() == 0;
     }
+    static bool detectsCurvedSweepWithZeroChord(ScorchedEarthGame& game)
+    {
+        // Deliberately exaggerated synthetic curvature: endpoints coincide,
+        // but the midpoint passes through the target. No gameplay setting changes.
+        game.handleSensorInput(50.0);
+        game.m_wind = 0.0;
+        game.m_gravity = 16000.0;
+        game.m_enemyTank = QRectF(280.0, 100.0, 40.0, 20.0);
+        game.m_terrain.clear();
+        game.m_terrain << QPointF(0.0, 400.0) << QPointF(640.0, 400.0);
+        game.m_playerTurn = false;
+        game.m_projectiles.clear();
+        game.m_projectiles.append(ScorchedEarthGame::Projectile{
+            QPointF(300.0, 134.0), QPointF(0.0, -800.0), true, true});
+        const int score = game.getScore();
+        game.update(0.1);
+        return game.activeProjectileCount() == 0 &&
+            game.enemyHealth() == 75 && game.getScore() == score + 25;
+    }
     static double delay(const ScorchedEarthGame& game) { return game.m_playerShotDelay; }
     static bool ballisticStep(ScorchedEarthGame& game) {
         game.m_projectiles.clear();
@@ -1075,6 +1094,12 @@ int main(int argc, char **argv)
     replacementArcher.start();
     REQUIRE(games::ArcherGameTestAccess::replacementDoesNotInterpolateOldArrow(replacementArcher));
     replacementArcher.stop();
+    games::ScorchedEarthGame curvedArtillery;
+    curvedArtillery.resize(640, 480);
+    curvedArtillery.start();
+    REQUIRE(games::ScorchedEarthGameTestAccess::detectsCurvedSweepWithZeroChord(curvedArtillery));
+    curvedArtillery.stop();
+
     games::ScorchedEarthGame roundArtillery;
     roundArtillery.resize(640, 480);
     roundArtillery.start();

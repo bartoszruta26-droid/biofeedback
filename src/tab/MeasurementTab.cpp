@@ -2098,7 +2098,7 @@ void MeasurementTab::updateBiomechanicalTable()
         case ParameterAvailability::Available:
             statusText = i == 54 ? tr("Heurystyka (niezwalidowana)")
                 : BiomechanicalParams::isElasticModelDerived(i)
-                    ? tr("Oszacowano (model Hooke'a)") : tr("Obliczono");
+                    ? tr("Oszacowano (model Hooke'a) — sztywność niezwalidowana") : tr("Obliczono");
             break;
         case ParameterAvailability::RequiresCalibration: statusText = tr("Wymaga kalibracji"); break;
         case ParameterAvailability::RequiresAdditionalSensor: statusText = tr("Wymaga dodatkowego czujnika"); break;
