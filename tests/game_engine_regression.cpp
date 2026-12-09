@@ -307,8 +307,17 @@ int main(int argc, char **argv)
     REQUIRE(readStat(clockStats, QStringLiteral("simulation_max_ns")) == readStat(clockStats, QStringLiteral("simulation_total_ns")));
     REQUIRE(readStat(clockStats, QStringLiteral("render_total_ns")) >= readStat(clockStats, QStringLiteral("render_max_ns")));
     REQUIRE(readStat(clockStats, QStringLiteral("discarded_catchup_steps")) >= 0);
+    // Derived diagnostic means must agree with the exact underlying counters.
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_steps")) ==
+            readStat(clockStats, QStringLiteral("frames")));
+    REQUIRE(readStat(clockStats, QStringLiteral("render_avg_ns")) ==
+            readStat(clockStats, QStringLiteral("render_total_ns")) /
+                readStat(clockStats, QStringLiteral("render_frames")));
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_avg_ns")) ==
+            readStat(clockStats, QStringLiteral("simulation_total_ns")) /
+                readStat(clockStats, QStringLiteral("timer_pumps")));
     clockGame.resetGameStats();
-    for (const auto* key : {"timer_pumps", "render_frames", "simulation_total_ns", "simulation_max_ns", "render_total_ns", "render_max_ns", "discarded_catchup_steps"}) {
+    for (const auto* key : {"simulation_steps", "render_avg_ns", "simulation_avg_ns", "timer_pumps", "render_frames", "simulation_total_ns", "simulation_max_ns", "render_total_ns", "render_max_ns", "discarded_catchup_steps"}) {
         REQUIRE(readStat(clockGame.getGameStats(), QString::fromLatin1(key)) == 0);
     }
     REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("simulation_ms")) == 0);
