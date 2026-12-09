@@ -323,10 +323,11 @@ bool TrainingAnalyticsWidget::restoreHistoryEntry(int row) {
         exercise.exerciseName = object.value("exercise_name").toString();
         exercise.completedSeries = object.value("completed_series").toInt();
         exercise.completedReps = object.value("completed_repetitions").toInt();
-        exercise.avgPeakForce = object.value("average_peak_force_n").toDouble();
-        exercise.maxPeakForce = object.value("maximum_peak_force_n").toDouble();
-        exercise.avgReactionTime = object.value("average_time_to_peak_seconds").toDouble();
-        exercise.consistencyScore = object.value("consistency_score_percent").toDouble();
+        if (!readFinite(object.value("average_peak_force_n"), exercise.avgPeakForce) ||
+            !readFinite(object.value("maximum_peak_force_n"), exercise.maxPeakForce) ||
+            !readFinite(object.value("average_time_to_peak_seconds"), exercise.avgReactionTime) ||
+            !readFinite(object.value("consistency_score_percent"), exercise.consistencyScore))
+            return invalid();
         exercise.gameScore = object.value("game_points").toInt();
         exercise.isCompleted = object.value("is_completed").toBool(false);
 
@@ -341,12 +342,13 @@ bool TrainingAnalyticsWidget::restoreHistoryEntry(int row) {
             if (seriesObject.contains("excluded_repetition_count") &&
                 !readUnsigned(seriesObject.value("excluded_repetition_count"), summary.excludedRepetitionCount))
                 return invalid();
-            summary.averagePeakForceN = seriesObject.value("average_peak_force_n").toDouble();
-            summary.maximumPeakForceN = seriesObject.value("maximum_peak_force_n").toDouble();
-            summary.averageDurationMs = seriesObject.value("average_duration_ms").toDouble();
-            summary.averageTimeToPeakMs = seriesObject.value("average_time_to_peak_ms").toDouble();
-            summary.targetAchievementPercent = seriesObject.value("target_achievement_percent").toDouble();
-            summary.peakForceCoefficientOfVariationPercent = seriesObject.value("peak_force_cv_percent").toDouble();
+            if (!readFinite(seriesObject.value("average_peak_force_n"), summary.averagePeakForceN) ||
+                !readFinite(seriesObject.value("maximum_peak_force_n"), summary.maximumPeakForceN) ||
+                !readFinite(seriesObject.value("average_duration_ms"), summary.averageDurationMs) ||
+                !readFinite(seriesObject.value("average_time_to_peak_ms"), summary.averageTimeToPeakMs) ||
+                !readFinite(seriesObject.value("target_achievement_percent"), summary.targetAchievementPercent) ||
+                !readFinite(seriesObject.value("peak_force_cv_percent"), summary.peakForceCoefficientOfVariationPercent))
+                return invalid();
             exercise.series.append(summary);
         }
 
