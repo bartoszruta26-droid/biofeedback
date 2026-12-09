@@ -389,14 +389,20 @@
         return;
       }
       container.replaceChildren();
-      if (!items.length) {
+      if (items.length) {
+        container.setAttribute("role", "list");
+        container.setAttribute("aria-labelledby", "patientRecordsTitle");
+      } else {
+        container.removeAttribute("role");
+        container.removeAttribute("aria-labelledby");
         const empty = document.createElement("p");
         empty.className = "muted";
         empty.textContent = "Brak kart pacjentów.";
         container.append(empty);
       }
       items.forEach((patient) => {
-        const card = document.createElement("article");
+        const card = document.createElement("div");
+        card.setAttribute("role", "listitem");
         card.className = "resource-card";
         const content = document.createElement("div");
         const title = document.createElement("h3");

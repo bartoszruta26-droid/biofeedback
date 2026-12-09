@@ -781,3 +781,23 @@ test("patient cards retain real version zero and label malformed or absent versi
     assert.doesNotMatch(view.text("patientRecords"), /undefined|null|\[object Object\]/);
   }
 });
+
+test("patient cards form a named list only while current records are available", async () => {
+  let response = {items: [{id: "synthetic-1"}, {id: "synthetic-2"}]};
+  const view = page({getPatients: async () => response});
+  await view.refreshPatients();
+  assert.equal(view.attr("patientRecords", "role"), "list");
+  assert.equal(view.attr("patientRecords", "aria-labelledby"), "patientRecordsTitle");
+  for (const index of [0, 1]) assert.equal(view.itemRole("patientRecords", index), "listitem");
+
+  for (response of [{items: []}, {}]) {
+    await view.refreshPatients();
+    assert.equal(view.attr("patientRecords", "role"), undefined);
+    assert.equal(view.attr("patientRecords", "aria-labelledby"), undefined);
+    assert.equal(view.itemRole("patientRecords", 0), undefined);
+  }
+  response = {items: [{id: "synthetic-3"}]};
+  await view.refreshPatients();
+  assert.equal(view.attr("patientRecords", "role"), "list");
+  assert.equal(view.itemRole("patientRecords", 0), "listitem");
+});
