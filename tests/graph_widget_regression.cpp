@@ -69,5 +69,39 @@ int main(int argc, char** argv)
         std::cerr << "Clear must cancel pending sample repaint and empty the graph\\n";
         return 6;
     }
+    // A hover marker from a cleared dataset must not reappear when a new
+    // sample arrives. Verify both the real hover path and the rendered result.
+    gui::GraphWidget next;
+    next.resize(800, 420);
+    next.setTimeRange(300);
+    next.setYRange(0.0, 100.0);
+    const QDateTime middle = QDateTime::currentDateTime().addSecs(-150);
+    next.addDataPoint(50.0, middle);
+    bool hovered = false;
+    QObject::connect(&next, &gui::GraphWidget::hovered, &next,
+                     [&](const gui::DataPoint&, const QPointF&) { hovered = true; });
+    QMouseEvent hoverEvent(QEvent::MouseMove, QPointF(420.0, 205.0),
+                           Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(&next, &hoverEvent);
+    const auto hasHoverMarker = [&next]() {
+        QImage image(next.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        next.render(&image);
+        const QRgb marker = qRgb(255, 100, 100);
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                if (image.pixel(x, y) == marker) return true;
+        return false;
+    };
+    if (!hovered || !hasHoverMarker()) {
+        std::cerr << "Regression setup must highlight a real old sample\n";
+        return 7;
+    }
+    next.clear();
+    next.addDataPoint(10.0, middle);
+    if (hasHoverMarker()) {
+        std::cerr << "Cleared sample must not remain highlighted in the new dataset\n";
+        return 8;
+    }
     return 0;
 }
