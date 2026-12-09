@@ -498,11 +498,14 @@ void SinGame::render(QPainter& painter)
     painter.setPen(QPen(QColor(180, 195, 215), 1));
     painter.setBrush(QColor(28, 39, 54));
     painter.drawRoundedRect(QRect(meterX, meterY, meterW, meterH), 5, 5);
-    const int fillH = static_cast<int>(m_currentForce * meterH);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(245, 190, 75));
-    painter.drawRoundedRect(QRect(meterX + 2, meterY + meterH - fillH,
-                                  meterW - 4, qMax(0, fillH - 2)), 3, 3);
+    // An expired sample is unavailable, not a current measured force.
+    const int fillH = inputStale() ? 0 : static_cast<int>(m_currentForce * meterH);
+    if (fillH > 2) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(245, 190, 75));
+        painter.drawRoundedRect(QRect(meterX + 2, meterY + meterH - fillH,
+                                      meterW - 4, fillH - 2), 3, 3);
+    }
     painter.restore();
 }
 
