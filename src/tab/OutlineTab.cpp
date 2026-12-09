@@ -1442,9 +1442,17 @@ void OutlineTab::populateGameCombo()
 void OutlineTab::onOutlineSelected(int index)
 {
     if (m_isSessionActive) return;
+
+    // Selection starts a new transient exercise plan, not a continuation
+    // of the previous session. Persisted clinical records are unaffected.
+    m_completedExercises = 0;
+    m_exerciseScores.clear();
+    m_exerciseCompletionRecorded.clear();
+    m_sessionStartTime = 0;
     if (index <= 0 || index > m_outlines.size()) {
         m_currentOutline = OutlineData();
         m_currentOutlineIndex = -1;
+        m_currentExerciseIndex = -1;
         
         // Wyczyść wyświetlanie
         m_outlineNameLabel->setText(tr("Nazwa: -"));
@@ -1454,6 +1462,13 @@ void OutlineTab::onOutlineSelected(int index)
         m_outlineAuthorLabel->setText(tr("Autor: -"));
         m_outlineDurationLabel->setText(tr("Czas: -"));
         m_outlineExerciseCountLabel->setText(tr("Ćwiczenia: 0"));
+        {
+            const QSignalBlocker blocker(m_gameCombo);
+            m_gameCombo->setCurrentIndex(0);
+        }
+        m_configureGameButton->setEnabled(false);
+        updateExerciseDisplay();
+        updateProgressIndicators();
         
         m_startButton->setEnabled(false);
         return;
