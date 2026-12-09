@@ -934,15 +934,17 @@ test("a pending card deletion blocks another action on the same displayed card",
     await remove.invoke("click");
     assert.equal(deletes, 1);
     assert.equal(confirmations, 1);
-    assert.equal(edit.disabled, true);
-    assert.equal(remove.disabled, true);
+    assert.equal(edit.getAttribute("aria-disabled"), "true");
+    assert.equal(remove.getAttribute("aria-disabled"), "true");
+    assert.notEqual(edit.disabled, true);
+    assert.notEqual(remove.disabled, true, "native disabling can move keyboard focus");
     await edit.invoke("click");
   } finally {
     reject(new Error("synthetic transport error"));
     await first;
   }
-  assert.equal(edit.disabled, false);
-  assert.equal(remove.disabled, false);
+  assert.equal(edit.getAttribute("aria-disabled"), undefined);
+  assert.equal(remove.getAttribute("aria-disabled"), undefined);
   assert.equal(reads, 1);
   await remove.invoke("click");
   assert.equal(deletes, 2);

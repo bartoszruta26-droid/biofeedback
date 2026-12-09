@@ -438,12 +438,15 @@
         const withCardAction = (action) => async () => {
           if (cardActionPending) return;
           cardActionPending = true;
-          edit.disabled = remove.disabled = true;
+          // Keep the focused action reachable; the lock guards both click handlers.
+          edit.setAttribute("aria-disabled", "true");
+          remove.setAttribute("aria-disabled", "true");
           try {
             await action();
           } finally {
             cardActionPending = false;
-            edit.disabled = remove.disabled = false;
+            edit.removeAttribute("aria-disabled");
+            remove.removeAttribute("aria-disabled");
           }
         };
         edit.addEventListener("click", withCardAction(async () => {
