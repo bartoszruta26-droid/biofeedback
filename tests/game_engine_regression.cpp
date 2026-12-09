@@ -34,15 +34,25 @@ public:
     int inputCount() const { return m_inputCount; }
     int initializeCount() const { return m_initializeCount; }
     void award(int points) { addScore(points); }
+    void restartOnUpdate() { m_restartOnUpdate = true; }
+    double accumulator() const { return m_simulationAccumulator; }
 protected:
     void initialize() override { m_lastDelta = 0.0; ++m_initializeCount; }
-    void update(double deltaTime) override { m_lastDelta = deltaTime; }
+    void update(double deltaTime) override {
+        m_lastDelta = deltaTime;
+        if (m_restartOnUpdate) {
+            m_restartOnUpdate = false;
+            stop();
+            start();
+        }
+    }
     void render(QPainter&) override {}
     bool handleInput(double value) override { ++m_inputCount; return value != -123.0; }
 private:
     double m_lastDelta = 0.0;
     int m_inputCount = 0;
     int m_initializeCount = 0;
+    bool m_restartOnUpdate = false;
 };
 
 static void waitForEvents(int milliseconds)
@@ -314,6 +324,20 @@ int main(int argc, char **argv)
     REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("simulation_ms")) == 0);
     REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("clamped_ms")) == 0);
     clockGame.stop();
+
+    // A synchronous stop/start within a simulation step must not attribute
+    // old accumulator debt or timing counters to the freshly reset game.
+    TestGame restartedPump;
+    restartedPump.start();
+    restartedPump.restartOnUpdate();
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    restartedPump.gameLoop();
+    REQUIRE(restartedPump.isRunning() && restartedPump.initializeCount() == 2);
+    REQUIRE(restartedPump.accumulator() == 0.0);
+    REQUIRE(readStat(restartedPump.getGameStats(), QStringLiteral("frames")) == 0);
+    REQUIRE(readStat(restartedPump.getGameStats(), QStringLiteral("timer_pumps")) == 0);
+    REQUIRE(readStat(restartedPump.getGameStats(), QStringLiteral("simulation_total_ns")) == 0);
+    restartedPump.stop();
 
     // BF-088: explicit stop is the result-delivery boundary. A base destructor
     // must not invoke application callbacks after derived state is destroyed.
