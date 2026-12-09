@@ -38,6 +38,7 @@ private:
     double toleranceFraction() const;
     double targetAt(double x) const;
     void updateTarget();
+    void synchronizePresentationGeometry();
     Mode m_mode;
     int m_difficulty{1};
     double m_trackWidth{0.30};
