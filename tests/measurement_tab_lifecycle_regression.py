@@ -107,6 +107,17 @@ if "m_sampleJournal.write(" in source or "m_sampleJournal.flush(" in source:
     raise SystemExit("Disk I/O must be owned by SampleJournalWriter, not the GUI thread")
 if "m_sampleJournalPendingWrites" in source or "QFile m_sampleJournal" in header:
     raise SystemExit("Legacy synchronous sample journal state remains in MeasurementTab")
+# Recovery of an already-loaded session must stop at its validated header.
+# Do not read its entire sample stream or materialize another archive.
+journal_recovery = source[source.index("bool MeasurementTab::recoverSampleJournals("):
+                          source.index("void MeasurementTab::ensureSessionClockStarted()")]
+assert journal_recovery.index("loadedIds.insert(existing.sessionId)") < journal_recovery.index("for (const QString& fileName : journals)")
+assert journal_recovery.index("session.patientId != m_patientId") < journal_recovery.index("if (loadedIds.contains(session.sessionId)) break;") < journal_recovery.index("validHeader = true;")
+assert journal_recovery.index("if (loadedIds.contains(session.sessionId)) break;") < journal_recovery.index("RecordedMeasurementSample sample;")
+assert journal_recovery.index("if (!validHeader || malformed || session.samples.isEmpty()) continue;") < journal_recovery.index("QSaveFile recoveredFile(recoveredPath)")
+assert journal_recovery.index("loadedIds.insert(session.sessionId)") < journal_recovery.index("m_patientSessions.append(std::move(session));")
+assert "std::any_of(" not in journal_recovery
+
 writer_source = Path("src/tab/SampleJournalWriter.cpp").read_text(encoding="utf-8")
 for required in (
     "std::thread(&SampleJournalWriter::run, this)",
