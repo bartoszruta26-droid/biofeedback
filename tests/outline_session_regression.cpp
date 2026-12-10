@@ -60,6 +60,11 @@ int main(int argc, char** argv)
     auto* maxY = outline.findChild<QDoubleSpinBox*>("outlineGraphYMax");
     auto* graph = outline.findChild<gui::GraphWidget*>();
     REQUIRE(settings && controls && graphSettings && start && stop && pause && video && clear && exportGraph && range && automatic && minY && maxY && graph);
+    REQUIRE(start->property("buttonRole").toString() == "primary");
+    REQUIRE(stop->property("buttonRole").toString() == "stop");
+    REQUIRE(pause->property("buttonRole").toString() == "secondary");
+    REQUIRE(clear->property("buttonRole").toString() == "destructive");
+    REQUIRE(exportGraph->property("buttonRole").toString() == "secondary");
     REQUIRE(!settings->isAncestorOf(controls));
     REQUIRE(settings->indexOf(graphSettings) >= 0);
     REQUIRE(graphSettings->isAncestorOf(range) && graphSettings->isAncestorOf(automatic));

@@ -1,4 +1,5 @@
 #include "tab/MeasurementTab.hpp"
+#include "gui/NavigationStyle.hpp"
 #include <utility>
 #include <chrono>
 #include <vector>
@@ -1045,10 +1046,13 @@ void MeasurementTab::setupUI()
     m_btnStartStop->setMinimumHeight(34);
     m_btnStartStop->setToolTip(tr("Rozpocznij lub zatrzymaj rejestrację pomiaru"));
     m_btnStartStop->setFont(QFont("Arial", 7, QFont::Bold));
-    m_btnStartStop->setStyleSheet("background-color: #4CAF50; color: white;");
+    gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     connect(m_btnStartStop, &QPushButton::clicked, this, &MeasurementTab::onToggleMeasurement);
     
     m_btnReadManual = new QPushButton("ODCZYT", this);
+    gui::navigation::configureButton(*m_btnReadManual, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("view-refresh"), QStyle::SP_BrowserReload);
     m_btnReadManual->setMinimumHeight(30);
     m_btnReadManual->setToolTip(tr("Wczytaj jedną próbkę z czujnika"));
     m_btnReadManual->setFont(QFont("Arial", 7));
@@ -1057,6 +1061,8 @@ void MeasurementTab::setupUI()
     // One visible control per intent; the formats remain separate actions.
     m_btnFileSave = new QToolButton(this);
     m_btnFileSave->setObjectName(QStringLiteral("measurementSaveMenu"));
+    gui::navigation::configureButton(*m_btnFileSave, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnFileSave->setText(tr("Zapisz…"));
     m_btnFileSave->setMinimumHeight(30);
     m_btnFileSave->setToolTip(tr("Eksport statystyk lub zapis sesji w kartotece"));
@@ -1074,6 +1080,8 @@ void MeasurementTab::setupUI()
 
     m_btnFileLoad = new QToolButton(this);
     m_btnFileLoad->setObjectName(QStringLiteral("measurementLoadMenu"));
+    gui::navigation::configureButton(*m_btnFileLoad, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("document-open"), QStyle::SP_DialogOpenButton);
     m_btnFileLoad->setText(tr("Wczytaj…"));
     m_btnFileLoad->setMinimumHeight(30);
     m_btnFileLoad->setToolTip(tr("Wczytaj statystyki CSV lub sesję JSON"));
@@ -1086,6 +1094,8 @@ void MeasurementTab::setupUI()
     m_btnFileLoad->setMenu(loadMenu);
 
     m_btnReset = new QPushButton("RESET SESJI", this);
+    gui::navigation::configureButton(*m_btnReset, gui::navigation::ButtonRole::Destructive,
+        QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_btnReset->setMinimumHeight(30);
     m_btnReset->setToolTip(tr("Wyczyść bieżącą sesję pomiarową"));
     m_btnReset->setFont(QFont("Arial", 7));
@@ -1468,7 +1478,8 @@ void MeasurementTab::startMeasurement()
     m_btnFileLoad->setEnabled(false);
     m_btnReset->setEnabled(false);
     m_btnStartStop->setText("STOP");
-    m_btnStartStop->setStyleSheet("background-color: #f44336; color: white;");
+    gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Stop,
+        QStringLiteral("media-playback-stop"), QStyle::SP_MediaStop);
     m_lblStatus->setText("Status: REJESTRACJA...");
     m_lblStatus->setStyleSheet("color: red; font-weight: bold;");
     
@@ -1526,7 +1537,8 @@ void MeasurementTab::stopMeasurement()
     m_btnFileLoad->setEnabled(true);
     m_btnReset->setEnabled(true);
     m_btnStartStop->setText("START");
-    m_btnStartStop->setStyleSheet("background-color: #4CAF50; color: white;");
+    gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     m_lblStatus->setText("Status: ZATRZYMANO");
     m_lblStatus->setStyleSheet("color: orange; font-weight: bold;");
     if (!journalFlushed) {

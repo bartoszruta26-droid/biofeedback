@@ -5,6 +5,9 @@
 #include <QStyle>
 #include <QIcon>
 #include <QWidget>
+#include <QAbstractButton>
+#include <QToolButton>
+#include <QVariant>
 
 namespace gui::navigation {
 
@@ -40,10 +43,14 @@ inline QString styleSheet(bool comfortable, bool dark)
         "QPushButton{background:#087f82;color:white;border:1px solid transparent;"
         "border-radius:6px;padding:3px 5px;font-size:8pt;font-weight:600;}"
         "QPushButton:hover{background:#06696c;}"
-        "QPushButton:focus{border:1px solid #152e50;}"
+        "QPushButton:pressed{background:#055558;}"
+        "QPushButton:focus{border:2px solid #152e50;}"
         "QPushButton:disabled{background:#e3e8ef;color:#536176;}"
         "QToolButton{background:#e9eef5;color:#24364d;border:1px solid #cbd5e1;border-radius:6px;padding:4px;}"
-        "QToolButton:hover{background:#dce7f1;} QToolButton:disabled{color:#64748b;}");
+        "QToolButton:hover{background:#dce7f1;}"
+        "QToolButton:pressed{background:#cbd9e7;}"
+        "QToolButton:focus{border:2px solid #152e50;}"
+        "QToolButton:disabled{background:#e3e8ef;color:#536176;}");
 
     // Placeholders are replaced by named tokens so the color roles stay
     // synchronized across menu bars, popup menus and the primary tab bar.
@@ -71,8 +78,19 @@ inline QString styleSheet(bool comfortable, bool dark)
         "QWidget#navigationDashboard QComboBox QAbstractItemView{background:@surface@;color:@text@;selection-background-color:@hover@;selection-color:@accent@;}"
         "QPushButton[buttonRole=\"secondary\"]{background:#e9eef5;color:#24364d;border:1px solid #cbd5e1;}"
         "QPushButton[buttonRole=\"secondary\"]:hover{background:#dce7f1;}"
-        "QPushButton[buttonRole=\"secondary\"]:focus{border:1px solid #152e50;}"
-        "QPushButton[buttonRole=\"secondary\"]:disabled{background:#e3e8ef;color:#536176;}")
+        "QPushButton[buttonRole=\"secondary\"]:pressed{background:#cbd9e7;}"
+        "QPushButton[buttonRole=\"secondary\"]:focus{border:2px solid #152e50;}"
+        "QPushButton[buttonRole=\"secondary\"]:disabled{background:#e3e8ef;color:#536176;}"
+        "QPushButton[buttonRole=\"stop\"]{background:#fce8e6;color:#90231d;border:1px solid #b42318;}"
+        "QPushButton[buttonRole=\"stop\"]:hover{background:#f8d3cf;}"
+        "QPushButton[buttonRole=\"stop\"]:pressed{background:#f3b8b2;}"
+        "QPushButton[buttonRole=\"stop\"]:focus{border:2px solid #152e50;}"
+        "QPushButton[buttonRole=\"stop\"]:disabled{background:#e3e8ef;color:#536176;border:1px solid #cbd5e1;}"
+        "QPushButton[buttonRole=\"destructive\"]{background:#a8221c;color:white;border:1px solid #8a1b16;}"
+        "QPushButton[buttonRole=\"destructive\"]:hover{background:#921e18;}"
+        "QPushButton[buttonRole=\"destructive\"]:pressed{background:#771811;}"
+        "QPushButton[buttonRole=\"destructive\"]:focus{border:2px solid white;}"
+        "QPushButton[buttonRole=\"destructive\"]:disabled{background:#e3e8ef;color:#536176;border:1px solid #cbd5e1;}")
         .arg(font).arg(vertical).arg(horizontal);
     navigation.replace(QStringLiteral("@surface@"), dark ? QStringLiteral("#182435") : QStringLiteral("#ffffff"));
     navigation.replace(QStringLiteral("@canvas@"), dark ? QStringLiteral("#111b29") : QStringLiteral("#f3f6fb"));
@@ -91,6 +109,41 @@ inline QIcon icon(const QWidget& widget, const QString& themeName, QStyle::Stand
 {
     const QIcon standard = widget.style()->standardIcon(fallback, nullptr, &widget);
     return QIcon::fromTheme(themeName, standard);
+}
+
+// Roles describe intent, not the current enabled state. Qt retains
+// ownership of click delivery, shortcuts, focus and disabled behavior.
+enum class ButtonRole { Primary, Secondary, Stop, Destructive };
+
+inline QString roleName(ButtonRole role)
+{
+    switch (role) {
+    case ButtonRole::Primary: return QStringLiteral("primary");
+    case ButtonRole::Secondary: return QStringLiteral("secondary");
+    case ButtonRole::Stop: return QStringLiteral("stop");
+    case ButtonRole::Destructive: return QStringLiteral("destructive");
+    }
+    return QStringLiteral("secondary");
+}
+
+inline void setButtonRole(QAbstractButton& button, ButtonRole role)
+{
+    const QString name = roleName(role);
+    if (button.property("buttonRole").toString() == name) return;
+    button.setProperty("buttonRole", name);
+    // Refresh only the changed control, not the entire workspace.
+    button.style()->unpolish(&button);
+    button.style()->polish(&button);
+    button.update();
+}
+
+inline void configureButton(QAbstractButton& button, ButtonRole role,
+                            const QString& themeName, QStyle::StandardPixmap fallback)
+{
+    setButtonRole(button, role);
+    button.setIcon(icon(button, themeName, fallback));
+    if (auto* tool = qobject_cast<QToolButton*>(&button))
+        tool->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 }
 
 } // namespace gui::navigation
