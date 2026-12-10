@@ -42,6 +42,8 @@
 #include <limits>
 #include <QPainterPath>
 #include <QListWidget>
+#include <QSettings>
+#include <QSignalBlocker>
 
 
 namespace {
@@ -706,6 +708,7 @@ void OutlineTab::setupUI()
     timeRangeCombo->addItem(tr("120 s"), 120);
     timeRangeCombo->addItem(tr("300 s"), 300);
     timeRangeCombo->setCurrentIndex(1);
+    timeRangeCombo->setToolTip(tr("Zmiana okna bufora jest dostępna tylko poza sesją, gdy wykres nie zawiera próbek."));
     auto* autoScaleCheck = new QCheckBox(tr("Autoskalowanie Y"), graphSettings);
     autoScaleCheck->setObjectName(QStringLiteral("outlineGraphAutoScale"));
     autoScaleCheck->setChecked(true);
@@ -723,15 +726,30 @@ void OutlineTab::setupUI()
     yMinSpin->setValue(0.0);
     yMaxSpin->setValue(100.0);
     auto* gridCheck = new QCheckBox(tr("Siatka"), graphSettings);
-    gridCheck->setChecked(true);
-    auto* valuesCheck = new QCheckBox(tr("Wartości"), graphSettings);
-    valuesCheck->setChecked(false);
-    graphSettingsLayout->addRow(tr("Okno czasu:"), timeRangeCombo);
+    gridCheck->setObjectName(QStringLiteral("outlineGraphGrid"));
+    auto* valuesCheck = new QCheckBox(tr("Etykiety wartości"), graphSettings);
+    valuesCheck->setObjectName(QStringLiteral("outlineGraphValues"));
+    // Store only non-destructive presentation choices, never samples,
+    // manual clinical scale or buffer retention.
+    QSettings viewPreferences(QSettings::IniFormat, QSettings::UserScope,
+                              QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));
+    viewPreferences.setFallbacksEnabled(false);
+    gridCheck->setChecked(viewPreferences.value(QStringLiteral("graph/grid"), true).toBool());
+    valuesCheck->setChecked(viewPreferences.value(QStringLiteral("graph/values"), false).toBool());
+    m_forceGraph->setShowGrid(gridCheck->isChecked());
+    m_forceGraph->setShowValues(valuesCheck->isChecked());
+    auto* resetView = new QPushButton(tr("Domyślna prezentacja"), graphSettings);
+    resetView->setObjectName(QStringLiteral("outlineGraphResetView"));
+    gui::navigation::configureButton(*resetView, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton);
+    resetView->setToolTip(tr("Przywróć siatkę, etykiety i autoskalowanie. Nie zmienia okna bufora i nie usuwa próbek."));
+    graphSettingsLayout->addRow(tr("Okno bufora:"), timeRangeCombo);
     graphSettingsLayout->addRow(autoScaleCheck);
     graphSettingsLayout->addRow(tr("Y min [N]:"), yMinSpin);
     graphSettingsLayout->addRow(tr("Y max [N]:"), yMaxSpin);
     graphSettingsLayout->addRow(gridCheck);
     graphSettingsLayout->addRow(valuesCheck);
+    graphSettingsLayout->addRow(resetView);
     settingsTabs->addTab(graphSettings, tr("Wykres"));
 
     auto* exportGraphButton = new QPushButton(tr("Eksport przebiegu CSV…"), graphGroup);
@@ -928,8 +946,16 @@ void OutlineTab::setupUI()
     graphLayout->addWidget(analysisTabs);
     connect(timeRangeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this, timeRangeCombo](int index) {
-                if (m_forceGraph && index >= 0)
-                    m_forceGraph->setTimeRange(timeRangeCombo->itemData(index).toInt());
+                if (!m_forceGraph || index < 0) return;
+                // GraphWidget::setTimeRange prunes older data. The UI must
+                // not invoke it on a live or nonempty trace, including a
+                // programmatic selection change before the status timer.
+                if (m_isSessionActive || m_forceGraph->dataPointCount() > 0) {
+                    const QSignalBlocker blocker(timeRangeCombo);
+                    timeRangeCombo->setCurrentIndex(timeRangeCombo->findData(m_forceGraph->timeRange()));
+                    return;
+                }
+                m_forceGraph->setTimeRange(timeRangeCombo->itemData(index).toInt());
             });
     connect(autoScaleCheck, &QCheckBox::toggled, this,
             [this, yMinSpin, yMaxSpin](bool enabled) {
@@ -956,12 +982,29 @@ void OutlineTab::setupUI()
             this, [applyManualYRange](double) { applyManualYRange(); });
     connect(yMaxSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
             this, [applyManualYRange](double) { applyManualYRange(); });
+    auto savePresentation = [this, gridCheck, valuesCheck]() {
+        QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                           QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));
+        settings.setFallbacksEnabled(false);
+        settings.setValue(QStringLiteral("graph/grid"), gridCheck->isChecked());
+        settings.setValue(QStringLiteral("graph/values"), valuesCheck->isChecked());
+    };
     connect(gridCheck, &QCheckBox::toggled, m_forceGraph, &gui::GraphWidget::setShowGrid);
     connect(valuesCheck, &QCheckBox::toggled, m_forceGraph, &gui::GraphWidget::setShowValues);
-    auto updateGraphActions = [this, exportGraphButton, clearGraphButton]() {
+    connect(gridCheck, &QCheckBox::toggled, this, savePresentation);
+    connect(valuesCheck, &QCheckBox::toggled, this, savePresentation);
+    connect(resetView, &QPushButton::clicked, this, [autoScaleCheck, yMinSpin, yMaxSpin, gridCheck, valuesCheck]() {
+        autoScaleCheck->setChecked(true);
+        yMinSpin->setValue(0.0);
+        yMaxSpin->setValue(100.0);
+        gridCheck->setChecked(true);
+        valuesCheck->setChecked(false);
+    });
+    auto updateGraphActions = [this, exportGraphButton, clearGraphButton, timeRangeCombo]() {
         const bool hasSamples = m_forceGraph && m_forceGraph->dataPointCount() > 0;
         exportGraphButton->setEnabled(hasSamples);
         clearGraphButton->setEnabled(hasSamples && !m_isSessionActive);
+        timeRangeCombo->setEnabled(!hasSamples && !m_isSessionActive);
     };
     connect(this, &OutlineTab::sessionStarted, this, updateGraphActions);
     connect(this, &OutlineTab::sessionEnded, this, updateGraphActions);
