@@ -123,4 +123,50 @@ int main(int argc, char** argv)
     respond(QMessageBox::Yes, false);
     remove->click();
     assert(deleted == QStringList({a}) && card.patientCount() == 1 && rowFor(b) >= 0);
+
+    // Round-trip all six fields, including multiline and quoted notes.
+    const QString roundTripPath = storage.filePath("round-trip.csv");
+    const QString multiline = QStringLiteral("Zażółć, \"cytat\"\nDruga linia");
+    tab::PatientTab source;
+    source.addPatient("fixture-c", "A, B", "Quoted \"name\"", QDate(2001,2,3), "K", multiline);
+    source.addPatient("fixture-d", "Empty", "Note", QDate(2002,3,4), "M", QStringLiteral(""));
+    assert(source.exportToCSV(roundTripPath));
+    tab::PatientTab destination;
+    auto* destNotes = destination.findChild<QTextEdit*>("patientNotes");
+    auto* destTable = destination.findChild<QTableWidget*>("patientTable");
+    assert(destNotes && destTable);
+    destNotes->setPlainText("unrelated form text");
+    int imported = 0;
+    QObject::connect(&destination, &tab::PatientTab::patientRecordChanged, [&] { ++imported; });
+    assert(destination.importFromCSV(roundTripPath));
+    assert(destination.patientCount() == 2 && imported == 2);
+    for (int row = 0; row < destTable->rowCount(); ++row) {
+        const auto key = destTable->item(row, 0)->text();
+        if (key == "fixture-c") {
+            assert(destTable->item(row, 1)->text() == "A, B");
+            assert(destTable->item(row, 2)->text() == "Quoted \"name\"");
+            assert(destTable->item(row, 5)->text() == multiline);
+        } else {
+            assert(key == "fixture-d" && destTable->item(row, 5)->text().isEmpty());
+        }
+    }
+    assert(!destination.importFromCSV(roundTripPath)); // duplicate identities
+    assert(destination.patientCount() == 2 && imported == 2);
+    const auto reject = [&](const QByteArray& payload) {
+        const QString malformed = storage.filePath("malformed.csv");
+        QFile f(malformed);
+        assert(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        assert(f.write(payload) == payload.size());
+        f.close();
+        assert(!destination.importFromCSV(malformed));
+        assert(destination.patientCount() == 2 && imported == 2);
+    };
+    const QByteArray header = "PESEL,Imie,Nazwisko,Data_Urodzenia,Plec,Uwagi\r\n";
+    const QByteArray validRow = "fixture-e,First,Last,2000-01-01,M,\r\n";
+    reject(header + validRow + "fixture-f,First,Last,2000-01-01,M,\"unterminated");
+    reject(header + validRow + validRow);
+    reject(header + validRow + "fixture-f,First,Last,invalid-date,M,\r\n");
+    reject(header + validRow + "fixture-c,First,Last,2000-01-01,M,\r\n");
+    reject(header + validRow + "fixture-f,First,Last,2000-01-01,M,\"closed\"junk\r\n");
+
 }

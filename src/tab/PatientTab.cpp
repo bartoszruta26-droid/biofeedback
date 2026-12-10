@@ -5,6 +5,9 @@
 #include "core/RuntimePaths.hpp"
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QTextCodec>
+#include <QSet>
+#include <QVector>
 #include <QTextStream>
 #include <QDateTime>
 #include <QUuid>
@@ -19,6 +22,78 @@
 #include <QDateTime>
 #include <QJsonObject>
 #include <QJsonArray>
+
+namespace {
+
+constexpr int MaximumPatientCsvBytes = 16 * 1024 * 1024;
+constexpr int MaximumPatientCsvRows = 100000;
+
+QString csvField(QString field)
+{
+    if (!field.contains(',') && !field.contains('"') &&
+        !field.contains('\n') && !field.contains('\r')) return field;
+    field.replace(QStringLiteral("\""), QStringLiteral("\"\""));
+    return QStringLiteral("\"") + field + QStringLiteral("\"");
+}
+
+// Strict CSV state machine: escaped quotes and embedded line breaks belong
+// to the same field. Reject malformed records instead of partially importing.
+bool parsePatientCsv(QString text, QVector<QStringList>& rows)
+{
+    if (text.startsWith(QChar(0xfeff))) text.remove(0, 1);
+    enum class State { Start, Bare, Quoted, Closed };
+    State state = State::Start;
+    QString field = QStringLiteral("");
+    QStringList row;
+    const auto finishField = [&]() {
+        row.append(field);
+        field = QStringLiteral("");
+        state = State::Start;
+        return row.size() <= 6;
+    };
+    const auto finishRow = [&]() {
+        if (!finishField()) return false;
+        if (!(row.size() == 1 && row.first().isEmpty())) {
+            if (rows.size() >= MaximumPatientCsvRows + 1) return false;
+            rows.append(row);
+        }
+        row.clear();
+        return true;
+    };
+    for (int i = 0; i < text.size(); ++i) {
+        const QChar ch = text.at(i);
+        if (state == State::Quoted) {
+            if (ch == '"') {
+                if (i + 1 < text.size() && text.at(i + 1) == '"') {
+                    field.append('"');
+                    ++i;
+                } else state = State::Closed;
+            } else field.append(ch);
+            continue;
+        }
+        if (ch == ',') {
+            if (!finishField()) return false;
+        } else if (ch == '\r' || ch == '\n') {
+            if (ch == '\r' && i + 1 < text.size() && text.at(i + 1) == '\n') ++i;
+            if (!finishRow()) return false;
+        } else if (state == State::Closed) {
+            return false;
+        } else if (ch == '"') {
+            if (state != State::Start) return false;
+            state = State::Quoted;
+        } else {
+            field.append(ch);
+            state = State::Bare;
+        }
+    }
+    if (state == State::Quoted) return false;
+    if (state != State::Start || !row.isEmpty() || !field.isEmpty()) {
+        if (!finishRow()) return false;
+    }
+    return !rows.isEmpty();
+}
+
+} // namespace
 
 namespace tab {
 
@@ -730,11 +805,8 @@ bool PatientTab::exportToCSV(const QString& filename)
         QString notes = m_patientTable->item(row, 5) ? 
                        m_patientTable->item(row, 5)->text() : "";
         
-        // Escapowanie przecinków w danych
-        notes.replace("\"", "\"\"");
-        
-        out << pesel << "," << firstName << "," << lastName << ","
-            << birthDate << "," << gender << ",\"" << notes << "\"\n";
+        out << csvField(pesel) << "," << csvField(firstName) << "," << csvField(lastName) << ","
+            << csvField(birthDate) << "," << csvField(gender) << "," << csvField(notes) << "\n";
     }
     
     out.flush();
@@ -746,42 +818,45 @@ bool PatientTab::importFromCSV(const QString& filename)
 {
     if (m_isEditMode) return false;
     QFile file(filename);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return false;
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    const QByteArray bytes = file.read(MaximumPatientCsvBytes + 1);
+    if (file.error() != QFileDevice::NoError || bytes.size() > MaximumPatientCsvBytes ||
+        !file.atEnd()) return false;
+    QTextCodec::ConverterState conversion;
+    const QString text = QTextCodec::codecForName("UTF-8")->toUnicode(
+        bytes.constData(), bytes.size(), &conversion);
+    if (conversion.invalidChars || conversion.remainingChars) return false;
+
+    QVector<QStringList> rows;
+    if (!parsePatientCsv(text, rows) || rows.size() < 2) return false;
+    const QStringList legacyHeader{"PESEL", "Imie", "Nazwisko", "Data_Urodzenia", "Plec"};
+    QStringList fullHeader = legacyHeader;
+    fullHeader.append(QStringLiteral("Uwagi"));
+    const int columns = rows.first().size();
+    if (rows.first() != fullHeader && rows.first() != legacyHeader) return false;
+    QSet<QString> identifiers;
+    // Validate the entire input before changing the table or emitting any
+    // persistence signal. Existing identities are never overwritten by import.
+    for (int i = 1; i < rows.size(); ++i) {
+        auto& fields = rows[i];
+        if (fields.size() != columns) return false;
+        fields[0] = fields.at(0).trimmed();
+        if (fields.at(0).isEmpty() || fields.at(1).trimmed().isEmpty() ||
+            fields.at(2).trimmed().isEmpty() || identifiers.contains(fields.at(0)) ||
+            findPatientByPesel(fields.at(0)) >= 0) return false;
+        const QString date = fields.at(3).trimmed();
+        if (!date.isEmpty() && !QDate::fromString(date, Qt::ISODate).isValid()) return false;
+        identifiers.insert(fields.at(0));
     }
-    
-    QTextStream in(&file);
-    in.setCodec("UTF-8");
-    
-    // Pominięcie nagłówka
-    QString line = in.readLine();
-    
-    int importedCount = 0;
-    
-    while (!in.atEnd()) {
-        line = in.readLine();
-        if (line.isEmpty())
-            continue;
-        
-        // Proste parsowanie CSV (zakłada brak przecinków w polach)
-        QStringList fields = line.split(',');
-        
-        if (fields.size() >= 5) {
-            QString pesel = fields[0].trimmed();
-            QString firstName = fields[1].trimmed();
-            QString lastName = fields[2].trimmed();
-            QDate birthDate = QDate::fromString(fields[3].trimmed(), "yyyy-MM-dd");
-            QString gender = fields[4].trimmed();
-            
-            if (!pesel.isEmpty() && !firstName.isEmpty() && !lastName.isEmpty()) {
-                addPatient(pesel, firstName, lastName, birthDate, gender);
-                importedCount++;
-            }
-        }
+    for (int i = 1; i < rows.size(); ++i) {
+        const auto& fields = rows.at(i);
+        // An explicitly empty note must not fall back to the edit form.
+        const QString note = columns == 6 && !fields.at(5).isEmpty()
+            ? fields.at(5) : QStringLiteral("");
+        addPatient(fields.at(0), fields.at(1), fields.at(2),
+                   QDate::fromString(fields.at(3).trimmed(), Qt::ISODate), fields.at(4), note);
     }
-    
-    file.close();
-    return importedCount > 0;
+    return true;
 }
 
 void PatientTab::openAddPatientDialog()
