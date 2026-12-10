@@ -362,5 +362,15 @@ int main(int argc, char** argv)
     QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
     REQUIRE(graph->dataPointCount() == 1);
     REQUIRE(graph->getData().constLast().value == 44.0);
+    // Cancelling the confirmation retains the displayed trace.
+    REQUIRE(QMetaObject::invokeMethod(clearStatusTimer, "timeout", Qt::DirectConnection));
+    REQUIRE(clear->isEnabled());
+    QTimer::singleShot(0, &outline, [&] {
+        auto* dialog = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        REQUIRE(dialog && dialog->button(QMessageBox::No));
+        dialog->button(QMessageBox::No)->click();
+    });
+    clear->click();
+    REQUIRE(graph->dataPointCount() == 1 && graph->getData().constLast().value == 44.0);
     return 0;
 }

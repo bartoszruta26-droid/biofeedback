@@ -28,6 +28,19 @@ int main() {
         expect(TuiModel::visibleWindowStart(12, 4, 0) == 0, "first list page");
         expect(TuiModel::visibleWindowStart(12, 4, 7) == 4, "selected row remains visible");
         expect(TuiModel::visibleWindowStart(12, 4, 99) == 8, "clamp invalid selection");
+        for (std::size_t count = 1; count <= 32; ++count) {
+            for (std::size_t capacity = 1; capacity <= 32; ++capacity) {
+                for (std::size_t selected = 0; selected <= count + 1; ++selected) {
+                    const auto first = TuiModel::visibleWindowStart(count, capacity, selected);
+                    const auto clamped = selected < count ? selected : count - 1;
+                    expect(first <= clamped && clamped - first < capacity, "window contains selection");
+                    expect(first <= (count > capacity ? count - capacity : 0), "window stays bounded");
+                }
+            }
+        }
+        const auto maximum = std::numeric_limits<std::size_t>::max();
+        expect(TuiModel::visibleWindowStart(maximum, 1, maximum) == maximum - 1,
+               "maximum selection remains bounded");
         expect(TuiModel::visibleWindowStart(12, 0, 7) == 0, "zero capacity");
         expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
         expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
