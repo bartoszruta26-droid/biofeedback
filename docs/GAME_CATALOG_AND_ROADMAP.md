@@ -303,6 +303,8 @@ Wszystkie nowe gry mają korzystać z istniejącego wspólnego potoku siły i si
 
 ### 4.6. Space Docking — dokowanie statku
 
+**Zakres pierwszej implementacji:** pięć dokowań, trzy próby, dwie osie wybierane gestem, hamowanie z bezwładnością, punktacja precyzji, zamrożenie przy utracie sygnału i rejestracja w katalogu. Testy CI oraz odbiór sprzętowy wymagają osobnego potwierdzenia.
+
 - **Grafika:** statek, stacja kosmiczna, port dokujący, znaczniki prędkości i odległości.
 - **Funkcje:** precyzyjne podejście, hamowanie, ustawianie statku i seria coraz trudniejszych dokowań.
 - **Tensometr:** siła steruje prędkością podejścia lub położeniem w osi aktywnej. Tryb sterowania przełącza się gestem długiego przytrzymania. Zwolnienie do strefy spoczynku oznacza hamowanie.

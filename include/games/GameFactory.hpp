@@ -10,6 +10,7 @@
 #include "games/ForceMazeGame.hpp"
 #include "games/BalanceTowerGame.hpp"
 #include "games/ReactionForceGame.hpp"
+#include "games/SpaceDockingGame.hpp"
 #include "games/ArkanoidGame.hpp"
 #include "games/FlappyBirdGame.hpp"
 #include "games/GalagaGame.hpp"
@@ -80,6 +81,9 @@ inline GameEngine* createGame(const QString& gameId, QWidget* parent = nullptr)
 
     if (id == QStringLiteral("reaction_force"))
         return new ReactionForceGame(parent);
+
+    if (id == QStringLiteral("space_docking"))
+        return new SpaceDockingGame(parent);
 
     return nullptr;
 }

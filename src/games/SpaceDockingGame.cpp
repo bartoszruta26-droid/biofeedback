@@ -1,0 +1,238 @@
+#include "games/SpaceDockingGame.hpp"
+
+#include <QPainter>
+#include <QPaintEvent>
+#include <QPolygonF>
+#include <QFont>
+#include <algorithm>
+#include <cmath>
+
+namespace games {
+namespace {
+constexpr double kNeutral = 18.0;
+constexpr double kSwitchForce = 85.0;
+constexpr double kSignalTimeout = 0.35;
+constexpr int kMissionCount = 5;
+}
+
+SpaceDockingGame::SpaceDockingGame(QWidget* parent) : GameEngine(parent)
+{
+    setMinimumSize(320, 240);
+    connect(this, &GameEngine::gamePaused, this, &SpaceDockingGame::invalidateInput);
+}
+
+QString SpaceDockingGame::gameName() const
+{
+    return QStringLiteral("Space Docking — Dokowanie statku");
+}
+
+void SpaceDockingGame::initialize()
+{
+    m_docked = 0;
+    m_lives = 3;
+    m_feedback.clear();
+    resetApproach();
+    setScore(0);
+}
+
+void SpaceDockingGame::resetApproach()
+{
+    m_axis = Axis::Alignment;
+    m_distance = m_previousDistance = 0.92;
+    m_offset = m_previousOffset = (m_docked % 2 == 0 ? -1.0 : 1.0) *
+        (0.24 + 0.02 * m_docked);
+    invalidateInput();
+}
+
+void SpaceDockingGame::invalidateInput()
+{
+    m_inputClock.invalidate();
+    m_armed = false;
+    m_hold = m_interrupted = false;
+    m_holdSeconds = m_force = 0.0;
+    m_approachSpeed = m_alignmentSpeed = 0.0;
+    m_previousDistance = m_distance;
+    m_previousOffset = m_offset;
+}
+
+bool SpaceDockingGame::hasFreshSignal() const
+{
+    return m_armed && m_inputClock.isValid() &&
+        m_inputClock.nsecsElapsed() / 1.0e9 <= kSignalTimeout;
+}
+
+bool SpaceDockingGame::handleInput(double value)
+{
+    if (!isRunning() || isPaused() || !std::isfinite(value))
+        return false;
+    if (!hasFreshSignal()) invalidateInput();
+    m_inputClock.start();
+    m_force = qBound(0.0, value, 100.0);
+    if (!m_armed) {
+        m_armed = m_force <= kNeutral;
+        return true;
+    }
+    if (m_hold) {
+        if (m_force <= kNeutral) {
+            if (!m_interrupted && m_holdSeconds >= 0.65 && m_holdSeconds <= 2.0) {
+                m_axis = m_axis == Axis::Alignment ? Axis::Approach : Axis::Alignment;
+                m_feedback = QStringLiteral("Zmieniono oś sterowania");
+            }
+            m_hold = m_interrupted = false;
+            m_holdSeconds = 0.0;
+        } else if (m_force < kSwitchForce) {
+            m_interrupted = true;
+        }
+    } else if (m_force >= kSwitchForce) {
+        m_hold = true;
+        m_interrupted = false;
+        m_holdSeconds = 0.0;
+    }
+    return true;
+}
+
+double SpaceDockingGame::tolerance() const
+{
+    return 0.09 - 0.009 * m_docked;
+}
+
+double SpaceDockingGame::speedLimit() const
+{
+    return 0.12 - 0.008 * m_docked;
+}
+
+void SpaceDockingGame::update(double dt)
+{
+    if (!isRunning() || isPaused() || !std::isfinite(dt) || dt <= 0.0)
+        return;
+    if (!hasFreshSignal()) {
+        invalidateInput();
+        return;
+    }
+    dt = qMin(dt, 0.1);
+    m_previousDistance = m_distance;
+    m_previousOffset = m_offset;
+    if (m_hold && !m_interrupted)
+        m_holdSeconds = qMin(3.0, m_holdSeconds + dt);
+
+    // Inactive axis and neutral/gesture input brake, with simulated inertia.
+    double desiredApproach = 0.0, desiredAlignment = 0.0;
+    if (!m_hold && m_force > kNeutral && m_force < kSwitchForce) {
+        if (m_axis == Axis::Approach)
+            desiredApproach = 0.30 * (m_force - kNeutral) / (kSwitchForce - kNeutral);
+        else
+            desiredAlignment = 0.30 * qBound(-1.0, (m_force - 50.0) / 32.0, 1.0);
+    }
+    const double gain = 1.0 - std::exp(-4.5 * dt);
+    m_approachSpeed += (desiredApproach - m_approachSpeed) * gain;
+    m_alignmentSpeed += (desiredAlignment - m_alignmentSpeed) * gain;
+    m_distance = qMax(0.0, m_distance - m_approachSpeed * dt);
+    m_offset = qBound(-0.5, m_offset + m_alignmentSpeed * dt, 0.5);
+
+    if (m_distance > 0.035) return;
+
+    // Contact is resolved once, using the current simulated position/velocity.
+    if (std::abs(m_offset) <= tolerance() && m_approachSpeed <= speedLimit() &&
+        std::abs(m_alignmentSpeed) <= speedLimit()) {
+        const int bonus = qRound(50.0 * (1.0 - std::abs(m_offset) / tolerance()));
+        ++m_docked;
+        addScore(100 + bonus);
+        m_feedback = QStringLiteral("Dokowanie udane");
+        if (m_docked >= kMissionCount) {
+            invalidateInput();
+            stop();
+            return;
+        }
+    } else {
+        --m_lives;
+        m_feedback = QStringLiteral("Nieudane podejście — wyrównaj i zwolnij");
+        if (m_lives <= 0) {
+            invalidateInput();
+            stop();
+            return;
+        }
+    }
+    resetApproach();
+}
+
+void SpaceDockingGame::render(QPainter& painter)
+{
+    drawScene(painter, m_distance, m_offset);
+}
+
+void SpaceDockingGame::renderInterpolated(QPainter& painter, double alpha)
+{
+    alpha = qBound(0.0, alpha, 1.0);
+    drawScene(painter,
+        m_previousDistance + (m_distance - m_previousDistance) * alpha,
+        m_previousOffset + (m_offset - m_previousOffset) * alpha);
+}
+
+void SpaceDockingGame::paintEvent(QPaintEvent* event)
+{
+    Q_UNUSED(event);
+    QPainter painter(this);
+    if (isRunning()) renderMeasured(painter, renderInterpolationAlpha());
+    else render(painter);
+}
+
+void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offset)
+{
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.fillRect(rect(), QColor(9, 19, 39));
+    const double w = width(), h = height();
+    if (w <= 0 || h <= 0) return;
+    const double u = qMin(w / 640.0, h / 480.0);
+    const QPointF port(w * 0.80, h * 0.52);
+    const QPointF ship(port.x() - distance * w * 0.66, port.y() + offset * h * 0.60);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(144, 178, 215));
+    for (int i = 0; i < 36; ++i)
+        painter.drawEllipse(QPointF(w * ((i * 73 + 19) % 211) / 211.0,
+                                    h * ((i * 97 + 31) % 197) / 197.0),
+                            qMax(1.0, u), qMax(1.0, u));
+    painter.setPen(QPen(QColor(75, 181, 190, 130), 1.0, Qt::DashLine));
+    const double corridor = tolerance() * h * 0.60;
+    painter.drawLine(QPointF(w * 0.10, port.y() - corridor), QPointF(port.x(), port.y() - corridor));
+    painter.drawLine(QPointF(w * 0.10, port.y() + corridor), QPointF(port.x(), port.y() + corridor));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(70, 95, 125));
+    painter.drawRoundedRect(QRectF(port.x(), port.y() - 70*u, 55*u, 140*u), 6*u, 6*u);
+    painter.setBrush(QColor(72, 152, 205));
+    painter.drawRect(QRectF(port.x()+10*u, port.y()-60*u, 36*u, 32*u));
+    painter.drawRect(QRectF(port.x()+10*u, port.y()+28*u, 36*u, 32*u));
+    painter.setPen(QPen(QColor(79, 226, 179), 3*u));
+    painter.setBrush(QColor(18, 42, 60));
+    painter.drawEllipse(port, 7*u, qMax(7*u, corridor));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(110, 211, 251));
+    QPolygonF hull;
+    hull << ship + QPointF(16*u, 0) << ship + QPointF(-11*u, -9*u)
+         << ship + QPointF(-7*u, 0) << ship + QPointF(-11*u, 9*u);
+    painter.drawPolygon(hull);
+    if (m_approachSpeed > 0.03) {
+        painter.setBrush(QColor(250, 169, 69));
+        painter.drawEllipse(ship + QPointF(-14*u, 0), 5*u, 3*u);
+    }
+
+    painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, qRound(13*u)), QFont::Bold));
+    painter.setPen(Qt::white);
+    painter.drawText(QRectF(8, 4, w-16, 28*u), Qt::AlignLeft|Qt::AlignVCenter,
+        QStringLiteral("SPACE DOCKING  •  %1/5  •  Życia %2  •  %3 pkt").arg(m_docked).arg(m_lives).arg(getScore()));
+    painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(11*u))));
+    painter.drawText(QRectF(8, 32*u, w-16, 25*u), Qt::AlignLeft|Qt::AlignVCenter,
+        QStringLiteral("Oś: %1  |  Dystans: %2%  |  Prędkość: %3 / %4")
+            .arg(m_axis == Axis::Alignment ? QStringLiteral("wyrównanie") : QStringLiteral("podejście"))
+            .arg(qRound(distance * 100)).arg(m_approachSpeed, 0, 'f', 2).arg(speedLimit(), 0, 'f', 2));
+    const QString status = m_docked >= kMissionCount ? QStringLiteral("MISJA UKOŃCZONA") :
+        m_lives <= 0 ? QStringLiteral("KONIEC MISJI") :
+        !hasFreshSignal() ? QStringLiteral("Wstrzymano — zwolnij nacisk do 18%") :
+        m_hold ? QStringLiteral("Zmiana osi — przytrzymaj, następnie zwolnij") : m_feedback;
+    painter.setPen(QColor(116, 229, 204));
+    painter.drawText(QRectF(8, h-66*u, w-16, 25*u), Qt::AlignCenter, status);
+    painter.setPen(Qt::white);
+    painter.drawText(QRectF(8, h-42*u, w-16, 40*u), Qt::AlignCenter|Qt::TextWordWrap,
+        QStringLiteral("Zwolnij: hamowanie. Przytrzymaj ≥85% przez 0,65–2 s i zwolnij: zmiana osi."));
+}
+
+} // namespace games
