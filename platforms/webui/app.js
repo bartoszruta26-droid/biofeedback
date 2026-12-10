@@ -327,6 +327,7 @@
   function clearResourceViews() {
     patientRefreshId += 1;
     patientCardActions.clear();
+    discardPatientSearch(true);
     measurementRefreshId += 1;
     discardMeasurementHistory(true);
     trainingRefreshId += 1;
@@ -414,10 +415,49 @@
 
   let patientRefreshId = 0;
   const patientCardActions = new Map();
+  // Keep the existing card nodes only for the current validated list.
+  let patientSearchRows = null;
+
+  function patientSearchKey(value) {
+    return value.trim().toLowerCase().normalize("NFD")
+      .replace(/\p{M}/gu, "").replace(/ł/g, "l");
+  }
+
+  function discardPatientSearch(clearQuery = false) {
+    patientSearchRows = null;
+    const search = document.getElementById("patientSearch");
+    if (search) {
+      search.disabled = true;
+      if (clearQuery) search.value = "";
+    }
+    setMessage("patientSearchMessage", "");
+  }
+
+  function renderPatientSearch() {
+    if (patientSearchRows === null) return;
+    const container = document.getElementById("patientRecords");
+    if (!container) return;
+    const query = patientSearchKey(document.getElementById("patientSearch")?.value || "");
+    const terms = query ? query.split(/\s+/) : [];
+    const shown = terms.length ? patientSearchRows.filter(row =>
+      terms.every(term => row.searchText.includes(term))) : patientSearchRows;
+    if (!shown.length) {
+      setCollectionStatus("patientRecords", patientSearchRows.length
+        ? "Nie znaleziono pasujących kart pacjentów." : "Brak kart pacjentów.");
+    } else {
+      container.replaceChildren();
+      container.setAttribute("role", "list");
+      container.setAttribute("aria-labelledby", "patientRecordsTitle");
+      shown.forEach(row => container.append(row.card));
+    }
+    setMessage("patientSearchMessage", terms.length
+      ? "Widoczne: " + shown.length + "/" + patientSearchRows.length + " pobranych kart." : "");
+  }
 
   async function refreshPatients(savedMessage = "") {
     const refreshMessage = (message) => savedMessage ? savedMessage + " " + message : message;
     const refreshId = ++patientRefreshId;
+    discardPatientSearch();
     const container = document.getElementById("patientRecords");
     container?.setAttribute("aria-busy", "true");
     setCollectionStatus("patientRecords", "Pobieranie listy kart pacjentów…");
@@ -442,18 +482,7 @@
         setMessage("patientMessage", refreshMessage("Nie można odczytać listy kart pacjentów."));
         return;
       }
-      container.replaceChildren();
-      if (items.length) {
-        container.setAttribute("role", "list");
-        container.setAttribute("aria-labelledby", "patientRecordsTitle");
-      } else {
-        container.removeAttribute("role");
-        container.removeAttribute("aria-labelledby");
-        const empty = document.createElement("p");
-        empty.className = "muted";
-        empty.textContent = "Brak kart pacjentów.";
-        container.append(empty);
-      }
+      const rows = [];
       items.forEach((patient) => {
         const card = document.createElement("div");
         card.setAttribute("role", "listitem");
@@ -535,12 +564,17 @@
         }));
         actions.append(edit, remove);
         card.append(content, actions);
-        container.append(card);
+        rows.push({ card, searchText: patientSearchKey(name + " " + patient.id) });
       });
+      patientSearchRows = rows;
+      const search = document.getElementById("patientSearch");
+      if (search) search.disabled = false;
+      renderPatientSearch();
       setMessage("patientMessage", refreshMessage("Pobrano kart: " + items.length));
       populatePatientSelectors(items);
     } catch {
       if (refreshId !== patientRefreshId) return;
+      discardPatientSearch();
       populatePatientSelectors([]);
       setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
       setMessage("patientMessage", refreshMessage("Nie można pobrać kart pacjentów."));
@@ -930,6 +964,7 @@
       render();
     });
   }
+  bindHistorySearch("patientSearch", renderPatientSearch);
   bindHistorySearch("measurementSearch", renderMeasurementHistory);
   document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
