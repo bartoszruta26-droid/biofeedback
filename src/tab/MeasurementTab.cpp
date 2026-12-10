@@ -591,8 +591,7 @@ MeasurementTab::MeasurementTab(QWidget *parent)
     m_lastSensorData = sensor::SensorData();
     // RAW polarity affects presentation only. Signed calibration determines
     // physical force polarity; the acquisition journal preserves raw ADC.
-    QString ignoredCalibrationError;
-    loadCalibrationProfile(&ignoredCalibrationError);
+    loadCalibrationProfile();
     m_repetitionDetector.setTargetForce(m_targetForce);
     
     // Device discovery and connection are owned by MainWindow's explicit device controls.
@@ -1139,6 +1138,18 @@ void MeasurementTab::setupUI()
     viewLayout->addWidget(unitLabel);
     viewLayout->addWidget(m_unitSelector);
     viewLayout->addWidget(m_chkShowTrends);
+
+    m_calibrationStatusLabel = new QLabel(viewSettings);
+    m_calibrationStatusLabel->setObjectName(QStringLiteral("measurementCalibrationStatus"));
+    m_calibrationStatusLabel->setTextFormat(Qt::PlainText);
+    m_calibrationStatusLabel->setWordWrap(true);
+    viewLayout->addWidget(m_calibrationStatusLabel);
+    auto* calibrationDetails = new QPushButton(tr("Szczegóły profilu…"), viewSettings);
+    calibrationDetails->setObjectName(QStringLiteral("measurementCalibrationDetails"));
+    calibrationDetails->setToolTip(tr("Pokaż wynik ostatniego wczytania profilu bez jego przeładowywania"));
+    connect(calibrationDetails, &QPushButton::clicked, this, &MeasurementTab::showCalibrationDetails);
+    viewLayout->addWidget(calibrationDetails);
+    updateCalibrationStatus();
     optionsLayout->addWidget(viewSettings);
     
     // Panel żywy z wykresem
@@ -3513,7 +3524,42 @@ double MeasurementTab::convertForce(double newtons, ForceUnit targetUnit) const
     }
 }
 
+void MeasurementTab::updateCalibrationStatus()
+{
+    if (!m_calibrationStatusLabel) return;
+    m_calibrationStatusLabel->setText(m_hasCalibrationProfile
+        ? tr("Profil kalibracji: wczytany")
+        : tr("Profil kalibracji: brak poprawnego profilu"));
+}
+
+void MeasurementTab::showCalibrationDetails()
+{
+    // This is a read-only snapshot of the last load. Do not reload a profile,
+    // clear the training engine or change the unit in a presentation action.
+    QMessageBox dialog(QMessageBox::Information, tr("Profil kalibracji"),
+        m_hasCalibrationProfile
+            ? tr("Ostatnio wczytany profil przeszedł walidację programu.")
+            : tr("Brak poprawnego profilu kalibracji. Dostępny pozostaje tryb RAW."),
+        QMessageBox::Ok, this);
+    dialog.setTextFormat(Qt::PlainText);
+    dialog.setInformativeText(tr("Wynik dotyczy ostatniego wczytania pliku, nie bieżącej zawartości dysku ani potwierdzenia zgodności z fizycznym czujnikiem. "
+        "Nie jest potwierdzeniem dokładności pomiaru."));
+    dialog.setDetailedText(tr("Plik: %1\nWynik: %2").arg(m_calibrationProfilePath,
+        m_calibrationLoadError.isEmpty() ? tr("Brak błędu walidacji") : m_calibrationLoadError));
+    dialog.exec();
+}
+
 bool MeasurementTab::loadCalibrationProfile(QString* error)
+{
+    QString loadError;
+    const bool loaded = readCalibrationProfile(&loadError);
+    m_calibrationLoadError = loadError;
+    if (error) *error = loadError;
+    updateCalibrationStatus();
+    return loaded;
+}
+
+bool MeasurementTab::readCalibrationProfile(QString* error)
 {
     const QString configPath = QDir(biofeedback::runtime::appConfigDirectory())
         .filePath(QStringLiteral("config.json"));
@@ -3537,6 +3583,7 @@ bool MeasurementTab::loadCalibrationProfile(QString* error)
         }
     }
 
+    m_calibrationProfilePath = profilePath;
     QFile profileFile(profilePath);
     if (!profileFile.exists()) {
         // Provision a safe, explicit uncalibrated starter profile on first run.
