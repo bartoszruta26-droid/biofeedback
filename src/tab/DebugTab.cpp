@@ -14,6 +14,7 @@
 #include <QTextCursor>
 #include <QTextCharFormat>
 #include <limits>
+#include <utility>
 #include <QThread>
 #include <QShowEvent>
 #include <QHideEvent>
@@ -250,6 +251,11 @@ void DebugTab::appendVisibleEntry(const LogEntry& entry)
 {
     QTextCursor cursor(m_debugTerminal->document());
     cursor.movePosition(QTextCursor::End);
+    appendVisibleEntry(cursor, entry);
+}
+
+void DebugTab::appendVisibleEntry(QTextCursor& cursor, const LogEntry& entry)
+{
     if (m_visibleCount != 0) cursor.insertBlock();
     QTextCharFormat format;
     format.setForeground(getMessageColor(entry.type));
@@ -284,8 +290,12 @@ void DebugTab::rebuildFilteredView()
 {
     m_debugTerminal->clear();
     m_visibleCount = 0;
-    for (const auto& entry : m_logEntries)
-        if (matchesFilter(entry)) appendVisibleEntry(entry);
+    QTextCursor cursor(m_debugTerminal->document());
+    cursor.movePosition(QTextCursor::End);
+    cursor.beginEditBlock();
+    for (const auto& entry : std::as_const(m_logEntries))
+        if (matchesFilter(entry)) appendVisibleEntry(cursor, entry);
+    cursor.endEditBlock();
     updateLogControls();
 }
 
