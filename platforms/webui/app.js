@@ -637,6 +637,14 @@
     let unavailable = 0;
     let nonempty = 0;
     const receivedCounts = new Map();
+    const unavailableIds = new Set();
+    const describeCounts = () => [
+      ["trainingSessions", "Sesje treningowe"],
+      ["trainingResults", "Wyniki ćwiczeń"],
+      ["gameSessions", "Sesje gier"],
+      ["gameResults", "Wyniki gier"]
+    ].map(([id, label]) => label + ": " + (receivedCounts.get(id) ??
+      (unavailableIds.has(id) ? "niedostępne" : "oczekiwanie"))).join("; ");
     await Promise.all(collections.map(async ([id, load, titleFor, detailFor, emptyText]) => {
       let items;
       try {
@@ -654,12 +662,14 @@
       } else {
         setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
         unavailable += 1;
+        unavailableIds.add(id);
       }
       document.getElementById(id)?.setAttribute("aria-busy", "false");
       settled += 1;
       if (settled < collections.length) {
         setMessage("trainingMessage", "Odświeżanie historii… Sprawdzono listy: " +
-          settled + "/" + collections.length + ". Niepobrane: " + unavailable + ".");
+          settled + "/" + collections.length + ". Niepobrane: " + unavailable +
+          ". Pobrane rekordy — " + describeCounts() + ".");
       }
     }));
     if (refreshId !== trainingRefreshId) return;
@@ -667,15 +677,9 @@
       ? (nonempty === 0 ? "Brak zapisanych treningów i gier." : "Historia została odświeżona.")
       : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
       : "Odświeżono część historii. Niepobrane listy są oznaczone.";
-    const counts = [
-      ["trainingSessions", "Sesje treningowe"],
-      ["trainingResults", "Wyniki ćwiczeń"],
-      ["gameSessions", "Sesje gier"],
-      ["gameResults", "Wyniki gier"]
-    ].map(([id, label]) => label + ": " + (receivedCounts.get(id) ?? "niedostępne"));
     setMessage("trainingMessage", message + " Pobrane listy: " +
       (collections.length - unavailable) + "/" + collections.length +
-      ". Niepobrane: " + unavailable + ". Pobrane rekordy — " + counts.join("; ") + ".");
+      ". Niepobrane: " + unavailable + ". Pobrane rekordy — " + describeCounts() + ".");
   }
 
   function refreshSharedData() {

@@ -369,11 +369,17 @@ test("history summary reports settled lists while an independent request is pend
     assert.match(view.text("trainingMessage"), /Sprawdzono listy: 3\/4/);
     assert.match(view.text("trainingMessage"), /Niepobrane: 1/);
     assert.match(view.text("gameResults"), /Pobieranie tej listy/);
+    assert.match(view.text("trainingMessage"), /Sesje treningowe: 1/);
+    assert.match(view.text("trainingMessage"), /Wyniki ćwiczeń: niedostępne/);
+    assert.match(view.text("trainingMessage"), /Sesje gier: 0/);
+    assert.match(view.text("trainingMessage"), /Wyniki gier: oczekiwanie/);
   } finally {
     finish({ items: [] });
     await pending;
   }
   assert.match(view.text("trainingMessage"), /Odświeżono część historii/);
+  assert.match(view.text("trainingMessage"), /Wyniki gier: 0/);
+  assert.doesNotMatch(view.text("trainingMessage"), /oczekiwanie/);
 });
 
 test("the completed history summary keeps final counts for successful and failed lists", async () => {
