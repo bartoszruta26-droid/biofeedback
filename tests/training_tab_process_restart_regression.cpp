@@ -500,6 +500,37 @@ private:
         assert(!training.exportResultsToCSV(exportedPath));
         assert(exported.open(QIODevice::ReadOnly));
         assert(exported.readAll() == savedBytes);
+        exported.close();
+
+        assert(training.m_stateMachine.restore(SessionState::Idle));
+        training.clearPlan();
+        auto quoted = initial[0];
+        quoted.name = QStringLiteral("Ścisk, \"lewa ręka\"");
+        training.addExercise(quoted);
+        assert(training.exportTrainingPlan(exportedPath));
+        assert(exported.open(QIODevice::ReadOnly));
+        const auto quotedBytes = exported.readAll();
+        assert(quotedBytes.contains("\"Ścisk, \"\"lewa ręka\"\"\""));
+        exported.close();
+        assert(training.importTrainingPlan(exportedPath));
+        assert(training.getExercisePlan().size() == 1);
+        assert(training.getExercisePlan()[0].name == quoted.name);
+
+        for (const auto& malformed : {
+                 QStringLiteral("\"unclosed,3,8,50,60,none\n"),
+                 QStringLiteral("\"name\"tail,3,8,50,60,none\n"),
+                 QStringLiteral("bad\"quote,3,8,50,60,none\n")}) {
+            writeCsv(malformed);
+            assert(!training.importTrainingPlan(csv));
+            assert(training.getExercisePlan().size() == 1);
+            assert(training.getExercisePlan()[0].name == quoted.name);
+        }
+        auto multiline = quoted;
+        multiline.name = QStringLiteral("line one\nline two");
+        training.addExercise(multiline);
+        assert(!training.exportTrainingPlan(exportedPath));
+        assert(exported.open(QIODevice::ReadOnly));
+        assert(exported.readAll() == quotedBytes);
         return 0;
     }
 
