@@ -60,6 +60,41 @@ int main(int argc, char** argv)
         if (paintCounter.count <= beforeRefresh || style.dataRevision() != revision) return 56;
     }
 
+    // Horizontal input, scroll phases and saturated wheel steps are no-ops.
+    {
+        gui::GraphWidget wheelGraph;
+        wheelGraph.setTimeRange(60);
+        int notifications = 0;
+        QObject::connect(&wheelGraph, &gui::GraphWidget::yRangeChanged, &wheelGraph,
+                         [&](double, double) { ++notifications; });
+        const auto sendWheel = [&](QPoint delta, Qt::ScrollPhase phase = Qt::NoScrollPhase) {
+            QWheelEvent event(QPointF(100, 100), QPointF(100, 100), QPoint(), delta,
+                              Qt::NoButton, Qt::NoModifier, phase, false);
+            QApplication::sendEvent(&wheelGraph, &event);
+        };
+        const auto revision = wheelGraph.dataRevision();
+        sendWheel(QPoint(120, 0));
+        sendWheel(QPoint(), Qt::ScrollBegin);
+        sendWheel(QPoint(), Qt::ScrollEnd);
+        if (wheelGraph.timeRange() != 60 || notifications != 0 ||
+            wheelGraph.dataRevision() != revision) return 58;
+        sendWheel(QPoint(0, 120));
+        if (wheelGraph.timeRange() != 55 || notifications != 1) return 59;
+        sendWheel(QPoint(0, -120));
+        if (wheelGraph.timeRange() != 60 || notifications != 2) return 60;
+        wheelGraph.setTimeRange(5);
+        sendWheel(QPoint(0, 120));
+        wheelGraph.setTimeRange(300);
+        sendWheel(QPoint(0, -120));
+        if (wheelGraph.timeRange() != 300 || notifications != 2) return 61;
+        wheelGraph.setTimeRange(600);
+        sendWheel(QPoint(0, -120));
+        if (wheelGraph.timeRange() != 600 || notifications != 2) return 62;
+        wheelGraph.setTimeRange(1);
+        sendWheel(QPoint(0, 120));
+        if (wheelGraph.timeRange() != 1 || notifications != 2) return 63;
+    }
+
     // Revision must track changes to the content, not just its size or paint count.
     {
         gui::GraphWidget revisionGraph;
