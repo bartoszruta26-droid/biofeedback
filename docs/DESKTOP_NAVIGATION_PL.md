@@ -4,7 +4,7 @@ Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `9eb783b90ef15da3b886f
 
 | Chcę… | Gdzie szukać | Co robi ta opcja |
 |---|---|---|
-| Zmienić motyw lub rozmiar elementów | **Aplikacja → Ustawienia programu → Wygląd i nawigacja** | Motyw obejmuje menu, główne zakładki i pulpit. Nie zmienia kolorów wykresów ani ustawień pomiaru. **Anuluj** nie zapisuje zmian. |
+| Zmienić motyw lub rozmiar elementów | **Aplikacja → Ustawienia programu → Wygląd i nawigacja** | Motyw obejmuje menu, główne zakładki i pulpit. Nie zmienia kolorów wykresów ani ustawień pomiaru. W polskim oknie ustawień **Alt+R** kieruje fokus do pola rozmiaru menu i kart, a **Alt+M** do pola motywu. **Anuluj** nie zapisuje zmian. |
 | Włączyć pełny ekran głównego okna | **Widok → Pełny ekran** lub **F11** | Skrót dotyczy głównego okna. |
 | Zobaczyć stan profilu kalibracji | **Pomiary → Ustawienia karty → Szczegóły profilu…** | Pokazuje wynik ostatniego wczytania. Nie wczytuje ponownie pliku i nie potwierdza dokładności czujnika. |
 | Wczytać plik pomiaru | **Pomiary → Wczytaj… → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Zatrzymaj pomiar, zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje istniejących danych. CSV i JSON mają odrębne polecenia. |
@@ -24,7 +24,7 @@ Gdy **Diagnostyka** jest ukryta, karta nie odświeża widoku. Po powrocie może 
 
 ## Kontrola po zmianie menu
 
-1. W testowym profilu otwórz **Ustawienia programu**, zmień motyw i kliknij **Anuluj**. Po ponownym otwarciu poprzedni wybór powinien pozostać bez zmian.
+1. W testowym profilu otwórz polskie **Ustawienia programu**. Sprawdź kolejno **Alt+R** i **Alt+M**: każdy skrót powinien przenieść fokus do właściwego pola, nie zmieniając wyboru. Zmień motyw i kliknij **Anuluj**. Po ponownym otwarciu poprzedni wybór powinien pozostać bez zmian.
 2. Przejdź do karty **Pomiary** i sprawdź, czy menu **Wczytaj…** wyraźnie odróżnia CSV od JSON. Nie używaj rzeczywistych danych.
 3. Na fikcyjnych wpisach diagnostycznych sprawdź, czy zmiana filtra zmienia liczbę widocznych wpisów, a nie liczbę wszystkich zachowanych wpisów.
 
