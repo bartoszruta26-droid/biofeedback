@@ -26,6 +26,27 @@ int main() {
     good.completedDoseRatio = 1.0;
     good.movementQualityAcceptable = true;
 
+    // BF-RPI-C11: test the existing approval gate, not clinical efficacy.
+    for (const auto decision : {ProgressionDecision::NotEvaluable, ProgressionDecision::Hold,
+                               ProgressionDecision::Review, ProgressionDecision::SuggestProgress,
+                               ProgressionDecision::RegressionReview}) {
+        const ProgressionAssessment assessment{decision, "synthetic", true};
+        for (bool authenticated : {false, true})
+            for (bool approved : {false, true})
+                REQUIRE(ProgressionRules::clinicianMayApprove(assessment, authenticated, approved)
+                    == (decision == ProgressionDecision::SuggestProgress && authenticated && approved));
+    }
+    for (int flag = 0; flag < 3; ++flag) {
+        auto unsafe = good;
+        unsafe.redFlag = flag == 0;
+        unsafe.adverseEvent = flag == 1;
+        unsafe.postOperativeRestrictionConflict = flag == 2;
+        const auto assessment = ProgressionRules::evaluate(unsafe, 5, policy);
+        REQUIRE(assessment.decision == ProgressionDecision::Review);
+        REQUIRE(assessment.requiresClinicianApproval);
+        REQUIRE(!ProgressionRules::clinicianMayApprove(assessment, true, true));
+    }
+
     auto first = ProgressionRules::evaluate(good, 0, policy);
     REQUIRE(first.decision == ProgressionDecision::Hold);
     REQUIRE(!ProgressionRules::clinicianMayApprove(first, true, true));

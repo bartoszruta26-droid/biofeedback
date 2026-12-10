@@ -247,3 +247,30 @@ test("WebSocket reports a rejected async message handler without dropping the ne
   assert.deepEqual(calls, ["first", "second"]);
   assert.deepEqual(states, [{ state: "handler-error", error: handlerError }]);
 });
+
+test("WebSocket does not report a late handler failure after close", async (t) => {
+  for (const localClose of [true, false]) {
+    await t.test(localClose ? "local close requested" : "remote close received", async () => {
+      const callbacks = {};
+      class FixtureSocket {
+        addEventListener(name, callback) { callbacks[name] = callback; }
+        close() {}
+      }
+
+      const api = createApiClient({ WebSocketImpl: FixtureSocket });
+      const states = [];
+      let rejectHandler;
+      const outcome = new Promise((resolve, reject) => { rejectHandler = reject; });
+      const subscription = api.subscribeEvents(() => outcome, state => states.push(state));
+
+      callbacks.message({ data: '{"label":"synthetic"}' });
+      if (localClose) subscription.close();
+      else callbacks.close({ code: 1000 });
+      rejectHandler(new Error("synthetic stale callback"));
+      await new Promise(resolve => setImmediate(resolve));
+      if (localClose) callbacks.close({ code: 1000 });
+
+      assert.deepEqual(states, [{ state: "disconnected", code: 1000 }]);
+    });
+  }
+});

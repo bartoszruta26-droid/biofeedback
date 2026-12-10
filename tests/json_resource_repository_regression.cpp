@@ -8,6 +8,9 @@
 #include <limits>
 #include <QTemporaryDir>
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -34,6 +37,29 @@ int main(int argc, char** argv) {
     assert(!id.isEmpty());
     assert(created.value(QStringLiteral("version")).toInt() == 1);
     assert(created.value(QStringLiteral("pesel")).toString() == QStringLiteral("TEST-PATIENT-001"));
+
+    // BF-RPI-C14: game result updates persist; stale writes leave the result intact.
+    {
+        const QString gameRoot = directory.filePath(QStringLiteral("game-result-roundtrip"));
+        const QString collection = QStringLiteral("game-results");
+        biofeedback::data::JsonResourceRepository games(gameRoot, key, true);
+        QJsonObject payload{{QStringLiteral("game_id"), QStringLiteral("synthetic-game")},
+                            {QStringLiteral("score"), 42}};
+        QJsonObject saved, loaded, updated, rejected;
+        assert(games.create(collection, payload, saved, &error));
+        const auto gameId = saved.value(QStringLiteral("id")).toString();
+        assert(!gameId.isEmpty() && saved.value(QStringLiteral("version")).toInt() == 1);
+        assert(games.get(collection, gameId, loaded, &error) && loaded == saved);
+        payload.insert(QStringLiteral("score"), 73);
+        assert(games.update(collection, gameId, 1, payload, updated, &error));
+        assert(updated.value(QStringLiteral("version")).toInt() == 2);
+        assert(updated.value(QStringLiteral("score")).toInt() == 73);
+        payload.insert(QStringLiteral("score"), 99);
+        assert(!games.update(collection, gameId, 1, payload, rejected, &error));
+        assert(games.get(collection, gameId, loaded, &error) && loaded == updated);
+        biofeedback::data::JsonResourceRepository reopened(gameRoot, key, true);
+        assert(reopened.get(collection, gameId, loaded, &error) && loaded == updated);
+    }
 
     QJsonObject validMeasurement{
         {QStringLiteral("patient_id"), id},

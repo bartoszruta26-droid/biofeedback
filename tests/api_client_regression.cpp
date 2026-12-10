@@ -10,6 +10,9 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <iostream>
 #include <memory>
@@ -54,6 +57,27 @@ int main(int argc, char** argv) {
     assert(client.login(QStringLiteral("api-client-test"),
                         QStringLiteral("client-password-123"), &error));
     assert(client.isAuthenticated());
+    // BF-RPI-C17: invalid local arguments must not contact a test listener.
+    {
+        QTcpServer listener;
+        assert(listener.listen(QHostAddress::LocalHost, 0));
+        biofeedback::api::HttpApiClient offline(
+            QUrl(QStringLiteral("http://127.0.0.1:%1").arg(listener.serverPort())), 100);
+        QJsonArray rows;
+        QJsonObject record;
+        assert(!offline.listResources(QStringLiteral("unsupported"), rows, &error));
+        assert(error == QStringLiteral("UNSUPPORTED_COLLECTION"));
+        assert(!offline.getResource(QStringLiteral("patients"), QString(), record, &error));
+        assert(error == QStringLiteral("INVALID_RESOURCE_PATH"));
+        assert(!offline.updateResource(QStringLiteral("patients"), QStringLiteral("fixture"),
+                                       0, {}, record, &error));
+        assert(error == QStringLiteral("INVALID_RESOURCE_UPDATE"));
+        assert(!offline.deleteResource(QStringLiteral("patients"), QString(), 1, &error));
+        assert(error == QStringLiteral("INVALID_RESOURCE_DELETE"));
+        assert(!listener.waitForNewConnection(0) && !listener.hasPendingConnections());
+        assert(client.listResources(QStringLiteral("patients"), rows, &error));
+        assert(rows.isEmpty() && error.isEmpty());
+    }
     assert(client.supportsCreateReplay(&error));
     // The full HTTP boundary must preserve create replay and distinguish a conflict.
     {

@@ -112,6 +112,7 @@
       const socketUrl = new URL(path, base || "http://localhost");
       socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
       const socket = new config.WebSocketImpl(socketUrl.toString());
+      let closed = false;
       socket.addEventListener("open", () => onState && onState({ state: "connected" }));
       socket.addEventListener("message", (event) => {
         let payload;
@@ -120,7 +121,9 @@
           onState?.({ state: "invalid-message", error });
           return;
         }
-        const reportHandlerError = (error) => onState?.({ state: "handler-error", error });
+        const reportHandlerError = (error) => {
+          if (!closed) onState?.({ state: "handler-error", error });
+        };
         try {
           const outcome = onMessage(payload);
           if (outcome && typeof outcome.then === "function") {
@@ -131,8 +134,14 @@
         }
       });
       socket.addEventListener("error", () => onState && onState({ state: "error" }));
-      socket.addEventListener("close", (event) => onState && onState({ state: "disconnected", code: event.code }));
-      return { close: () => socket.close() };
+      socket.addEventListener("close", (event) => {
+        closed = true;
+        onState?.({ state: "disconnected", code: event.code });
+      });
+      return { close: () => {
+        closed = true;
+        socket.close();
+      } };
     }
 
     return Object.freeze({

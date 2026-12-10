@@ -212,6 +212,40 @@ int main(int argc, char** argv)
         assert(historyB.first().toObject().value("repetition_count").toInt() == 3);
     }
 
+    // BF-RPI-C23: invalid history selection is a no-op in the idle viewer.
+    {
+        const auto path = temporary.filePath(QStringLiteral("history-selection.json"));
+        {
+            TrainingAnalyticsWidget writer;
+            writer.setHistoryFilePath(path);
+            assert(writer.beginSession());
+            writer.setStats({makeStats(3)}, 36, 27);
+            writer.setSessionCompleted(true);
+            assert(writer.saveSessionAutomatically());
+        }
+        const auto readHistory = [&]() {
+            QFile file(path);
+            assert(file.open(QIODevice::ReadOnly));
+            return file.readAll();
+        };
+        const auto before = readHistory();
+        TrainingAnalyticsWidget viewer;
+        viewer.setHistoryFilePath(path);
+        viewer.setStats({makeStats(1)}, 12, 9);
+        for (int row : {-1, 1, std::numeric_limits<int>::max()}) {
+            assert(QMetaObject::invokeMethod(&viewer, "onHistoryEntryActivated",
+                Qt::DirectConnection, Q_ARG(int, row), Q_ARG(int, 0)));
+            assert(viewer.currentStats().size() == 1);
+            assert(viewer.currentStats().first().completedReps == 1);
+            assert(readHistory() == before);
+        }
+        assert(QMetaObject::invokeMethod(&viewer, "onHistoryEntryActivated",
+            Qt::DirectConnection, Q_ARG(int, 0), Q_ARG(int, 0)));
+        assert(viewer.currentStats().size() == 1);
+        assert(viewer.currentStats().first().completedReps == 3);
+        assert(readHistory() == before);
+    }
+
     // Well-formed JSON can still contain invalid numeric representations.
     // The entire pending session must be rejected transactionally, with its
     // original bytes intact and no replacement checkpoint permitted.
