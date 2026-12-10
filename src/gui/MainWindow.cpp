@@ -210,18 +210,6 @@ void MainWindow::setupTabs()
             this, [this](double value, double, bool isRaw) {
                 updateWeightDisplay(value, isRaw);
             });
-    connect(m_trainingTab, &tab::TrainingTab::trainingStarted,
-            m_patientTab, [this]() {
-                m_patientTab->setEnabled(false);
-                m_measurementTab->setEnabled(false);
-            });
-    connect(m_trainingTab, &tab::TrainingTab::trainingStopped,
-            m_patientTab, [this]() {
-                if (!m_measurementTab->isMeasurementActive()) {
-                    m_patientTab->setEnabled(true);
-                    m_measurementTab->setEnabled(true);
-                }
-            });
     connect(m_measurementTab, &tab::MeasurementTab::measurementStarted,
             this, [this]() {
                 m_isCollectingData = true;
@@ -235,18 +223,6 @@ void MainWindow::setupTabs()
                 if (m_dashboardMeasurementValue)
                     m_dashboardMeasurementValue->setText(tr("Bezczynny"));
                 emit dataCollectionStopped();
-            });
-    connect(m_measurementTab, &tab::MeasurementTab::measurementStarted,
-            m_patientTab, [this]() {
-                m_patientTab->setEnabled(false);
-                m_trainingTab->setEnabled(false);
-            });
-    connect(m_measurementTab, &tab::MeasurementTab::measurementStopped,
-            m_patientTab, [this]() {
-                if (!m_trainingTab->isTrainingActive() && !m_trainingTab->isTrainingPaused()) {
-                    m_patientTab->setEnabled(true);
-                    m_trainingTab->setEnabled(true);
-                }
             });
     
     QWidget* dashboard = new QWidget(m_tabWidget);
@@ -354,9 +330,31 @@ void MainWindow::setupTabs()
     m_tabWidget->addTab(m_outlineTab, navigation::icon(*this, QStringLiteral("document-open"), QStyle::SP_DirOpenIcon), tr("Konspekty"));
     m_tabWidget->addTab(m_trainingTab, navigation::icon(*this, QStringLiteral("applications-games"), QStyle::SP_MediaPlay), tr("Gry"));
     m_tabWidget->addTab(m_debugTab, navigation::icon(*this, QStringLiteral("utilities-terminal"), QStyle::SP_MessageBoxInformation), tr("Diagnostyka"));
-    connect(patientsButton, &QPushButton::clicked, this, [this]() { m_tabWidget->setCurrentWidget(m_patientTab); });
-    connect(measurementsButton, &QPushButton::clicked, this, [this]() { m_tabWidget->setCurrentWidget(m_measurementTab); });
-    connect(trainingButton, &QPushButton::clicked, this, [this]() { m_tabWidget->setCurrentWidget(m_trainingTab); });
+    // Keep the tab bar and dashboard shortcuts in the same session state.
+    const auto refreshSessionNavigation = [this, patientsButton, measurementsButton, trainingButton]() {
+        const bool measuring = m_measurementTab->isMeasurementActive();
+        const bool training = m_trainingTab->isTrainingActive() || m_trainingTab->isTrainingPaused();
+        const auto setAvailable = [this](QWidget* page, QPushButton* button, bool available) {
+            m_tabWidget->setTabEnabled(m_tabWidget->indexOf(page), available);
+            button->setEnabled(available);
+        };
+        setAvailable(m_patientTab, patientsButton, !measuring && !training);
+        setAvailable(m_measurementTab, measurementsButton, !training);
+        setAvailable(m_trainingTab, trainingButton, !measuring);
+    };
+    connect(m_trainingTab, &tab::TrainingTab::trainingStarted, this, refreshSessionNavigation);
+    connect(m_trainingTab, &tab::TrainingTab::trainingStopped, this, refreshSessionNavigation);
+    connect(m_measurementTab, &tab::MeasurementTab::measurementStarted, this, refreshSessionNavigation);
+    connect(m_measurementTab, &tab::MeasurementTab::measurementStopped, this, refreshSessionNavigation);
+    const auto openAvailableTab = [this](QWidget* page) {
+        const int index = m_tabWidget->indexOf(page);
+        if (index >= 0 && m_tabWidget->isTabEnabled(index))
+            m_tabWidget->setCurrentWidget(page);
+    };
+    connect(patientsButton, &QPushButton::clicked, this, [this, openAvailableTab]() { openAvailableTab(m_patientTab); });
+    connect(measurementsButton, &QPushButton::clicked, this, [this, openAvailableTab]() { openAvailableTab(m_measurementTab); });
+    connect(trainingButton, &QPushButton::clicked, this, [this, openAvailableTab]() { openAvailableTab(m_trainingTab); });
+    refreshSessionNavigation();
     m_tabWidget->setCurrentWidget(dashboard);
 }
 

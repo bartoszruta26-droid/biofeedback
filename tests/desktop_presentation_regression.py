@@ -165,6 +165,21 @@ assert "m_outlineTab->setMeasurementEngine(m_measurementTab->trainingMeasurement
 assert 'm_tabWidget->addTab(m_outlineTab, navigation::icon' in main and 'tr("Konspekty")' in main
 assert 'm_tabWidget->addTab(m_trainingTab, navigation::icon' in main and 'tr("Gry")' in main
 assert 'new QPushButton(tr("Gry"), dashboard)' in main
+# Session navigation has one availability policy shared by tab bar and shortcuts.
+session_navigation = main[main.index("const auto refreshSessionNavigation"):
+                          main.index("m_tabWidget->setCurrentWidget(dashboard);")]
+assert "m_trainingTab->isTrainingActive() || m_trainingTab->isTrainingPaused()" in session_navigation
+assert "m_tabWidget->setTabEnabled(m_tabWidget->indexOf(page), available);" in session_navigation
+assert "button->setEnabled(available);" in session_navigation
+assert "setAvailable(m_patientTab, patientsButton, !measuring && !training);" in session_navigation
+assert "setAvailable(m_measurementTab, measurementsButton, !training);" in session_navigation
+assert "setAvailable(m_trainingTab, trainingButton, !measuring);" in session_navigation
+for signal in ("trainingStarted", "trainingStopped", "measurementStarted", "measurementStopped"):
+    assert f"::{signal}, this, refreshSessionNavigation);" in session_navigation
+assert "if (index >= 0 && m_tabWidget->isTabEnabled(index))" in session_navigation
+for page in ("m_patientTab", "m_measurementTab", "m_trainingTab"):
+    assert f"openAvailableTab({page});" in session_navigation
+assert "refreshSessionNavigation();" in session_navigation
 assert 'tr("🎮 Trening (Gry)")' not in main
 assert 'tr("🎮 Trening (Outline)")' not in main
 # The rehabilitation workspace receives the repository UUID, not the PESEL
@@ -174,14 +189,19 @@ patient_context = outline[outline.index("void OutlineTab::setCurrentPatientConte
                           outline.index("void OutlineTab::setResourceRepository(")]
 assert "const QString nextPatient = patientUuid.trimmed();" in patient_context
 assert "m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0" in patient_context
-assert patient_context.index("if (m_isSessionActive) endSession();") < patient_context.index("m_forceSeriesAdmissionNs =") < patient_context.index("m_currentPatientUuid = nextPatient;") < patient_context.index("emit forceSeriesContextChanged();")
+assert patient_context.index("if (m_isSessionActive) endSession();") < patient_context.index("retirePendingForceSamples();") < patient_context.index("m_currentPatientUuid = nextPatient;") < patient_context.index("emit forceSeriesContextChanged();")
 outline_samples = outline[outline.index("void OutlineTab::setMeasurementEngine("):
                           outline.index("bool OutlineTab::isSerialConnected()")]
 assert "enqueueForceSample({std::abs(sample.value), timestamp, sample.ingestMonotonicNs});" in outline_samples
 assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) continue;") < outline_samples.index("m_forceGraph->addDataPoint(sample.value, sample.timestamp)")
 assert "if (!m_forceDrainScheduled)" in outline_samples
-assert "std::lock_guard<std::mutex> lock(m_forceQueueMutex);" in patient_context
-assert "m_forceQueue.erase(std::remove_if(" in patient_context
+retire_samples = outline[outline.index("void OutlineTab::retirePendingForceSamples()"):
+                         outline.index("void OutlineTab::enqueueForceSample(")]
+assert "std::lock_guard<std::mutex> lock(m_forceQueueMutex);" in retire_samples
+assert "m_forceQueue.erase(std::remove_if(" in retire_samples
+assert retire_samples.index("m_forceSeriesAdmissionNs =") < retire_samples.index("m_forceQueue.erase(")
+clear_graph = outline[outline.index("connect(clearGraphButton,"):outline.index("connect(exportGraphButton,")]
+assert clear_graph.index("if (m_isSessionActive || patient != m_currentPatientUuid) return;") < clear_graph.index("retirePendingForceSamples();") < clear_graph.index("m_forceGraph->clear();")
 assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) return;") < outline_samples.index("m_forceQueue.push_back(std::move(sample));")
 assert "batch.size() < MaximumBatch" in outline_samples
 assert "m_forceDrainScheduled = false;" in outline_samples

@@ -417,6 +417,7 @@ private:
     std::mutex m_forceQueueMutex;
     std::deque<PendingForceSample> m_forceQueue;
     bool m_forceDrainScheduled{false}; // guarded by m_forceQueueMutex
+    void retirePendingForceSamples();
     void enqueueForceSample(PendingForceSample sample);
     void drainForceSamples();
     

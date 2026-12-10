@@ -15,6 +15,8 @@
 #include <QSettings>
 #include <QTextDocument>
 #include <QTimer>
+#include <QMessageBox>
+#include <QAbstractButton>
 #include "gui/GraphWidget.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -330,5 +332,35 @@ int main(int argc, char** argv)
     REQUIRE(graph->dataPointCount() == 1);
     REQUIRE(graph->getData().constLast().value == 42.0);
     outline.removeEventFilter(&counter);
+
+    // Reapplying the same engine must not discard queued samples.
+    input.deviceTimestampMs = 1207;
+    input.value = 43.0;
+    REQUIRE(engine->ingest(input).isValid());
+    outline.setMeasurementEngine(engine);
+    QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
+    REQUIRE(graph->dataPointCount() == 2);
+    // Queue another sample inside the confirmation dialog, immediately before
+    // accepting. The confirmed clear must retire this pending presentation.
+    auto* clearStatusTimer = outline.findChild<QTimer*>("outlineGraphStatusTimer");
+    REQUIRE(clearStatusTimer);
+    REQUIRE(QMetaObject::invokeMethod(clearStatusTimer, "timeout", Qt::DirectConnection));
+    REQUIRE(clear->isEnabled());
+    QTimer::singleShot(0, &outline, [&] {
+        auto* dialog = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        REQUIRE(dialog);
+        input.deviceTimestampMs = 1208;
+        REQUIRE(engine->ingest(input).isValid());
+        dialog->button(QMessageBox::Yes)->click();
+    });
+    clear->click();
+    QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
+    REQUIRE(graph->dataPointCount() == 0);
+    input.deviceTimestampMs = 1209;
+    input.value = 44.0;
+    REQUIRE(engine->ingest(input).isValid());
+    QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
+    REQUIRE(graph->dataPointCount() == 1);
+    REQUIRE(graph->getData().constLast().value == 44.0);
     return 0;
 }
