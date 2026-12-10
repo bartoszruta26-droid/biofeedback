@@ -535,6 +535,10 @@ void GraphWidget::mouseReleaseEvent(QMouseEvent *event)
 
 void GraphWidget::wheelEvent(QWheelEvent *event)
 {
+    if (!m_wheelTimeRangeEnabled) {
+        event->ignore();
+        return;
+    }
     // Zoomowanie za pomocą kółka myszy
     if (event->angleDelta().y() > 0) {
         // Przybliżenie

@@ -208,6 +208,18 @@ int main(int argc, char** argv)
     graph->addDataPoint(3.0);
     const int buffered = graph->dataPointCount();
     REQUIRE(buffered > 0);
+    const auto verifyWheelRetention = [&] {
+        const auto revision = graph->dataRevision();
+        const int count = graph->dataPointCount();
+        for (const int delta : {120, -120}) {
+            QWheelEvent wheel(QPointF(100, 100), QPointF(100, 100), QPoint(), QPoint(0, delta),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(graph, &wheel);
+            REQUIRE(graph->timeRange() == 60 && range->currentData().toInt() == 60);
+            REQUIRE(graph->dataPointCount() == count && graph->dataRevision() == revision);
+        }
+    };
+    verifyWheelRetention();
     // Even before the periodic button update, the handler refuses a
     // potentially destructive buffer change.
     range->setCurrentIndex(range->findData(10));
@@ -220,6 +232,7 @@ int main(int argc, char** argv)
     REQUIRE(grid->isChecked() && !values->isChecked() && graph->isAutoScaling());
     start->click();
     REQUIRE(outline.isSessionActive());
+    verifyWheelRetention();
     REQUIRE(!start->isEnabled() && stop->isEnabled() && pause->isEnabled());
     REQUIRE(!clear->isEnabled() && exportGraph->isEnabled() && !range->isEnabled());
     REQUIRE(!saveSeries->isEnabled() && !compareSeries->isEnabled());
