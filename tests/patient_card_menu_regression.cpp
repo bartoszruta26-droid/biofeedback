@@ -7,6 +7,7 @@
 #include <QAbstractItemModel>
 #include <QTimer>
 #include <QMessageBox>
+#include <QShortcut>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -77,6 +78,13 @@ int main(int argc, char** argv)
     auto* searchStatus = card.findChild<QLabel*>("patientSearchStatus");
     auto* findPrevious = card.findChild<QPushButton*>("patientFindPrevious");
     assert(findPrevious && !findPrevious->isEnabled());
+    auto* nextShortcut = search->findChild<QShortcut*>("patientSearchNextShortcut");
+    auto* previousShortcut = search->findChild<QShortcut*>("patientSearchPreviousShortcut");
+    assert(nextShortcut && previousShortcut);
+    assert(nextShortcut->context() == Qt::WidgetShortcut && previousShortcut->context() == Qt::WidgetShortcut);
+    assert(nextShortcut->key() == QKeySequence(Qt::Key_F3));
+    assert(previousShortcut->key() == QKeySequence(Qt::SHIFT | Qt::Key_F3));
+    assert(!nextShortcut->autoRepeat() && !previousShortcut->autoRepeat());
     assert(search && findNext && searchStatus && !findNext->isEnabled());
     search->setText("  zULu first  ");
     assert(findNext->isEnabled() && card.getCurrentPatientPesel().isEmpty());
@@ -98,6 +106,10 @@ int main(int argc, char** argv)
     findPrevious->click();
     assert(card.getCurrentPatientPesel() == a);
     findPrevious->click();
+    assert(card.getCurrentPatientPesel() == b);
+    assert(QMetaObject::invokeMethod(previousShortcut, "activated", Qt::DirectConnection));
+    assert(card.getCurrentPatientPesel() == a);
+    assert(QMetaObject::invokeMethod(nextShortcut, "activated", Qt::DirectConnection));
     assert(card.getCurrentPatientPesel() == b);
     table->clearSelection();
     findPrevious->click();
