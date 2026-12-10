@@ -835,6 +835,13 @@ bool PatientTab::importFromCSV(const QString& filename)
     const int columns = rows.first().size();
     if (rows.first() != fullHeader && rows.first() != legacyHeader) return false;
     QSet<QString> identifiers;
+    // Index the existing table once instead of scanning it for every input
+    // record. The same set detects duplicates within the imported file.
+    identifiers.reserve(m_patientTable->rowCount() + rows.size() - 1);
+    for (int row = 0; row < m_patientTable->rowCount(); ++row) {
+        const auto* item = m_patientTable->item(row, 0);
+        if (item) identifiers.insert(item->text());
+    }
     // Validate the entire input before changing the table or emitting any
     // persistence signal. Existing identities are never overwritten by import.
     for (int i = 1; i < rows.size(); ++i) {
@@ -842,8 +849,7 @@ bool PatientTab::importFromCSV(const QString& filename)
         if (fields.size() != columns) return false;
         fields[0] = fields.at(0).trimmed();
         if (fields.at(0).isEmpty() || fields.at(1).trimmed().isEmpty() ||
-            fields.at(2).trimmed().isEmpty() || identifiers.contains(fields.at(0)) ||
-            findPatientByPesel(fields.at(0)) >= 0) return false;
+            fields.at(2).trimmed().isEmpty() || identifiers.contains(fields.at(0))) return false;
         const QString date = fields.at(3).trimmed();
         if (!date.isEmpty() && !QDate::fromString(date, Qt::ISODate).isValid()) return false;
         identifiers.insert(fields.at(0));
