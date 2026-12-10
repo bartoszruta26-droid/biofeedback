@@ -196,6 +196,7 @@ signals:
      * @param exerciseData Dane ćwiczenia kontekstowego
      */
     void requestGameStart(const QString& gameId, const ExerciseData& exerciseData);
+    void forceSeriesContextChanged();
     void requestGameStop();
     void requestGamePause(bool paused);
 
@@ -272,6 +273,8 @@ private:
     QPushButton* m_saveForceSeriesButton{nullptr};
     QLabel* m_patientContextLabel{nullptr};
     QString m_currentPatientUuid;
+    // GUI-thread admission boundary for queued calibrated samples.
+    std::uint64_t m_forceSeriesAdmissionNs{0};
     QString m_currentEpisodeUuid;
     std::shared_ptr<biofeedback::data::JsonResourceRepository> m_resourceRepository;
     QLineEdit* m_episodeDiagnosisEdit{nullptr};
