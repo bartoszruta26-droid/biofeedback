@@ -879,7 +879,7 @@ void OutlineTab::setupUI()
             tr("Zapisano %1 próbek w repozytorium pomiarów pacjenta.").arg(samples.size()));
     });
     connect(compareSeriesButton, &QPushButton::clicked, this,
-            [this, savedSeriesList, overlay, metricsBrowser, comparisonBrowser]() {
+            [this, savedSeriesList, overlay, comparisonBrowser]() {
         comparisonBrowser->clear();
         // One immutable snapshot for all parts of this comparison. QVector
         // shares its backing storage until mutation; no repeated buffer reads.
@@ -955,9 +955,9 @@ void OutlineTab::setupUI()
             comparisonBrowser->setHtml(report);
         }
         if (selected.isEmpty()) {
-            metricsBrowser->append(tr("<p>Brak poprawnych przebiegów do porównania.</p>"));
+            comparisonBrowser->append(tr("<p>Brak poprawnych przebiegów do porównania.</p>"));
         } else {
-            metricsBrowser->append(tr("<p>Nałożono %1 przebiegów/powtórzeń. Każda seria jest wyrównana do początku próby; zachowano wspólną skalę siły.</p>")
+            comparisonBrowser->append(tr("<p>Nałożono %1 przebiegów/powtórzeń. Każda seria jest wyrównana do początku próby; zachowano wspólną skalę siły.</p>")
                                    .arg(selected.size()));
         }
     });
