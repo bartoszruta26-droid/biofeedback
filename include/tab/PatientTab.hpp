@@ -171,6 +171,7 @@ public slots:
 
 private slots:
     void onSelectionChanged();
+    void findNextPatient();
     void onTableRowDoubleClicked(int row, int column);
     void openIcfAssessmentDialog();
     void openIcfAssessmentHistoryDialog();
@@ -219,6 +220,9 @@ private:
     // Tabela pacjentów
     QGroupBox* m_tableGroup;
     QTableWidget* m_patientTable;
+    QLineEdit* m_searchEdit{nullptr};
+    QPushButton* m_findNextButton{nullptr};
+    QLabel* m_searchStatus{nullptr};
     
     // Przyciski akcji
     QHBoxLayout* m_actionButtonsLayout;
