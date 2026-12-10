@@ -184,3 +184,12 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 
 - **Odświeżanie i skalowanie:** symulacja korzysta ze stałego kroku 120 Hz, a precyzyjny zegar interfejsu pracuje z interwałem 8 ms (do około 125 aktualizacji na sekundę). Grafika jest rysowana w układzie proporcjonalnym, z perspektywą 2,5D i skalowaniem elementów dla małych, szerokich, wysokich, HD i 4K okien. Monitor 90 Hz lub szybszy może prezentować ponad 90 klatek/s, jeśli pozwalają na to tryb ekranu, kompozytor i wydajność urządzenia; sam monitor nie zmienia tempa symulacji ani pomiaru wejścia.
 - **Osiągnięcia i statystyki:** oprócz osiągnięć za pierwsze trafienie, perfekcyjną reakcję i serie, gra przyznaje odznaki za celność 80/90/100%, 10/15 reakcji perfekcyjnych, bezbłędną rundę, brak falstartów, poziom 5, wynik 2500 pkt i nowy rekord. Zapisuje rekord wyniku, serii, reakcji i celności oraz sumaryczne statystyki rund, trafień i pudeł.
+
+### Space Docking — Dokowanie statku
+
+- Jedyny kontroler: wspólny strumień skalibrowanej siły 0–100%. Po starcie, pauzie lub utracie sygnału wymagane jest zwolnienie do 18% lub mniej.
+- Wyrównanie: siła w zakresie 18–85% reguluje kierunek i prędkość poprzeczną; około 50% oznacza środek, a strefa spoczynku hamuje.
+- Podejście: siła reguluje prędkość zbliżania się. Zwolnienie nacisku hamuje z bezwładnością; przed kontaktem należy zmniejszyć prędkość.
+- Zmiana osi: przytrzymanie ≥85% przez 0,65–2 s i zwolnienie do ≤18%; w trakcie gestu statek hamuje. Przerwany lub zbyt długi gest nie przełącza osi.
+- Pięć dokowań, trzy próby, 100–150 punktów za udane dokowanie, rosnąca trudność przez zwężenie tolerancji położenia i prędkości. Brak świeżej próbki przez 350 ms zamraża ruch i anuluje gest.
+- Gra rozrywkowa; wartości prędkości to jednostki symulacji, nie parametry kliniczne. Korzysta ze wspólnej symulacji 240 Hz i interpolacji renderowania.

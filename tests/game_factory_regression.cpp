@@ -914,6 +914,21 @@ static bool waitForCondition(const std::function<bool()>& condition, int timeout
     return condition();
 }
 
+namespace games {
+struct SpaceDockingGameTestAccess {
+    static void tick(SpaceDockingGame& game, double force, int count) {
+        for (int i = 0; i < count; ++i) {
+            game.handleSensorInput(force);
+            game.update(0.02);
+        }
+    }
+    static void expire(SpaceDockingGame& game) {
+        game.m_inputClock.invalidate();
+        game.update(0.02);
+    }
+};
+}
+
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
@@ -936,7 +951,8 @@ int main(int argc, char **argv)
         QStringLiteral("rhythm_force"),
         QStringLiteral("force_maze"),
         QStringLiteral("balance_tower"),
-        QStringLiteral("reaction_force")
+        QStringLiteral("reaction_force"),
+        QStringLiteral("space_docking")
     };
 
     // Every visible catalog entry and every historical alias must construct
@@ -963,6 +979,53 @@ int main(int argc, char **argv)
     REQUIRE(games::canonicalGameId(QStringLiteral("  SIN_GAME  ")) == QStringLiteral("sin"));
     REQUIRE(games::canonicalGameId(QStringLiteral("unknown-game")).isEmpty());
 
+    // Space Docking: real public force input controls only the active axis.
+    {
+        using Dock = games::SpaceDockingGame;
+        using Step = games::SpaceDockingGameTestAccess;
+        std::unique_ptr<games::GameEngine> base(games::createGame(QStringLiteral("space-docking")));
+        auto* dock = dynamic_cast<Dock*>(base.get());
+        REQUIRE(dock != nullptr);
+        dock->resize(640, 480);
+        dock->start();
+        const double initialDistance = dock->distance(), initialOffset = dock->offset();
+        Step::tick(*dock, 75.0, 25); // first high input cannot arm
+        REQUIRE(!dock->hasFreshSignal() && dock->offset() == initialOffset);
+        Step::tick(*dock, 0.0, 1);
+        REQUIRE(dock->hasFreshSignal());
+        Step::tick(*dock, 75.0, 50);
+        Step::tick(*dock, 0.0, 40);
+        REQUIRE(std::abs(dock->offset()) < 0.04);
+        REQUIRE(dock->distance() == initialDistance);
+        Step::tick(*dock, 90.0, 10); // short impulse must not switch
+        Step::tick(*dock, 0.0, 1);
+        REQUIRE(dock->activeAxis() == Dock::Axis::Alignment);
+        Step::tick(*dock, 90.0, 40);
+        Step::tick(*dock, 0.0, 1);
+        REQUIRE(dock->activeAxis() == Dock::Axis::Approach);
+        Step::tick(*dock, 39.0, 100);
+        REQUIRE(dock->distance() < initialDistance && dock->approachSpeed() > 0);
+        Step::expire(*dock);
+        const double frozenDistance = dock->distance();
+        Step::tick(*dock, 90.0, 40);
+        REQUIRE(!dock->hasFreshSignal() && dock->distance() == frozenDistance);
+        REQUIRE(dock->activeAxis() == Dock::Axis::Approach);
+        Step::tick(*dock, 0.0, 1);
+        Step::tick(*dock, 39.0, 550);
+        REQUIRE(dock->docked() == 1 && dock->lives() == 3 && dock->getScore() >= 100);
+        REQUIRE(dock->activeAxis() == Dock::Axis::Alignment && !dock->hasFreshSignal());
+        dock->reset();
+        REQUIRE(dock->docked() == 0 && dock->lives() == 3 && dock->getScore() == 0);
+        dock->stop();
+        dock->start();
+        Step::tick(*dock, 0.0, 1);
+        Step::tick(*dock, 90.0, 40);
+        Step::tick(*dock, 0.0, 1);
+        Step::tick(*dock, 80.0, 250); // fast, unaligned approach
+        REQUIRE(dock->docked() == 0 && dock->lives() == 2 && dock->getScore() == 0);
+        dock->stop();
+    }
+
     // BF-131/136: the same elapsed interval yields the same filter response.
     for (double gain : {0.45,0.65}) {
         REQUIRE(std::abs(games::forceSmoothingGain(gain,games::nominalForceSampleSeconds())-gain)<1e-12);
@@ -978,7 +1041,7 @@ int main(int argc, char **argv)
     const QVector<RenderFixture> newEntities{{2,18},{3,99}};
     REQUIRE(games::previousEntity(oldEntities,newEntities[0])->x==20);
     REQUIRE(games::previousEntity(oldEntities,newEntities[1])==oldEntities.cend());
-    REQUIRE(ids.size() == 18);
+    REQUIRE(ids.size() == 19);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));
         REQUIRE(game != nullptr);
