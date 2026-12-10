@@ -579,3 +579,10 @@ for name in ("dates", "avgForces", "maxForces"):
     assert name + ".reserve(seriesCount);" in trends_view
 assert trends_view.index("trendsTable->setItem(row, 3,") < trends_view.index("maxForces.append(maxPeak);") < trends_view.index("++row;")
 assert trends_view.index("dates.append(row);") < trends_view.index("++row;") < trends_view.index("trendsPlot->setData(dates, avgForces, maxForces);")
+
+
+# Read-only presentation and imported elapsed time must not detach the shared sample buffer.
+assert "m_recordedSamples.at(static_cast<int>(index))" in source
+assert "m_recordedSamples[static_cast<int>(index)]" not in source
+assert "m_recordedSamples.constLast().elapsedTimeSeconds" in json_import
+assert "m_recordedSamples.last().elapsedTimeSeconds" not in json_import
