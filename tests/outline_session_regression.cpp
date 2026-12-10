@@ -12,7 +12,6 @@
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QSettings>
-#include <QTimer>
 #include "gui/GraphWidget.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -166,6 +165,8 @@ int main(int argc, char** argv)
     outline.nextExercise();
     REQUIRE(completed.size() == 2 && completed.last() == 1);
     REQUIRE(starts.last() == QStringLiteral("scorched_earth"));
+    graph->addDataPoint(4.0);
+    graph->addDataPoint(5.0);
     outline.nextExercise();
     REQUIRE(!outline.isSessionActive());
     REQUIRE(start->isEnabled() && !stop->isEnabled() && !pause->isEnabled());
@@ -175,13 +176,6 @@ int main(int argc, char** argv)
     outline.stopSession();
     outline.onGameFinished(100);
     REQUIRE(ended == 1 && completed.size() == 3);
-    graph->addDataPoint(4.0);
-    graph->addDataPoint(5.0);
-    // Existing status timer reconciles availability without a second timer.
-    for (auto* timer : outline.findChildren<QTimer*>()) {
-        if (timer->isActive() && timer->interval() == 1000)
-            QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection);
-    }
     REQUIRE(compareSeries->isEnabled() && !saveSeries->isEnabled());
     return 0;
 }
