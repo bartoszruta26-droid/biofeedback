@@ -193,4 +193,32 @@ int main(int argc, char** argv)
     assert(!lastData->text().contains("---"));
     tab.hide();
     assert(!sampleTimer->isActive());
+
+    // Replacing a service must clear both displayed and pending data.
+    // These serial objects remain disconnected; no physical port is used.
+    auto first = std::make_shared<sensor::SerialCommunication>();
+    auto second = std::make_shared<sensor::SerialCommunication>();
+    tab.setSerialConnection(first);
+    tab.onConnectionStatusChanged(true, QStringLiteral("fixture connection"));
+    tab.onSensorDataReceived(sample);
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(tab.isArduinoConnected() && !lastData->text().contains("---"));
+    const QString firstReceipt = lastData->text();
+    tab.setSerialConnection(first);
+    assert(tab.isArduinoConnected() && lastData->text() == firstReceipt);
+    tab.onSensorDataReceived(sample);
+    tab.setSerialConnection(second);
+    assert(!tab.isArduinoConnected() && lastData->text().contains("---"));
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(lastData->text().contains("---"));
+
+    tab.onConnectionStatusChanged(true, QStringLiteral("second fixture connection"));
+    tab.onSensorDataReceived(sample);
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(!lastData->text().contains("---"));
+    tab.onSensorDataReceived(sample);
+    tab.setSerialConnection(nullptr);
+    assert(!tab.isArduinoConnected() && lastData->text().contains("---"));
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(lastData->text().contains("---"));
 }
