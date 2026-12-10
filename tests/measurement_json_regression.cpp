@@ -74,6 +74,22 @@ int main()
     verifyArchive(legacyArchive("UTF-32LE", "fffe0000"));
     verifyArchive(legacyArchive("UTF-32BE", "0000feff"));
 
+    // Finalized history must not accept duplicate session IDs or data from
+    // a different patient, even when archive filenames are misplaced.
+    QSet<QString> seen;
+    using tab::measurementjson::admitHistorySession;
+    assert(!admitHistorySession("same", "other", "selected", seen));
+    assert(!admitHistorySession("same", "", "selected", seen));
+    assert(!admitHistorySession("same", "", "", seen));
+    assert(!admitHistorySession("  ", "selected", "selected", seen));
+    assert(seen.isEmpty());
+    assert(admitHistorySession("same", "selected", "selected", seen));
+    assert(!admitHistorySession("same", "selected", "selected", seen));
+    assert(admitHistorySession("next", "selected", "selected", seen));
+    assert(seen.size() == 2);
+    seen.clear();
+    assert(admitHistorySession("same", "other", "other", seen));
+
     // Compare the bounded presentation window to the original full scan.
     struct Sample { QString unit; };
     using tab::measurementview::visibleSuffixStart;
