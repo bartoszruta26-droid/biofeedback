@@ -324,8 +324,6 @@ private:
     QPushButton* m_btnStartStop;
     QPushButton* m_btnPauseResume;
     QPushButton* m_btnSave;
-    QPushButton* m_btnLoad;
-    QPushButton* m_btnExport;
     
     // Panel postępu
     QGroupBox* m_progressBox;
