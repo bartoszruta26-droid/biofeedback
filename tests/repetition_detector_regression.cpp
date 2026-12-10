@@ -1,5 +1,8 @@
 #include "training/RepetitionDetector.hpp"
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -37,6 +40,41 @@ std::size_t excludedCount(const Summary&, long) {
 }
 
 int main() {
+    // BF-RPI-C10: exact synthetic time boundaries and one millisecond outside.
+    for (std::uint32_t duration : {249u, 250u, 1000u, 1001u}) {
+        RepetitionDetector boundary({50.0, 0.20, 0.10, 2.0, 250, 1000, 500});
+        RepetitionRecord record;
+        assert(!boundary.process(0, 0.0, true, record));
+        assert(!boundary.process(100, 30.0, true, record));
+        assert(boundary.isActive());
+        for (std::uint32_t offset = 200; offset < duration; offset += 200)
+            assert(!boundary.process(100 + offset, 30.0, true, record));
+        const bool accepted = boundary.process(100 + duration, 0.0, true, record);
+        assert(accepted == (duration >= 250 && duration <= 1000));
+        assert(!boundary.isActive());
+        if (accepted) assert(record.durationMs == duration);
+        if (duration > 1000) {
+            assert(!boundary.process(1200, 30.0, true, record) && !boundary.isActive());
+            assert(!boundary.process(1300, 0.0, true, record) && !boundary.isActive());
+            assert(!boundary.process(1400, 30.0, true, record) && boundary.isActive());
+        }
+    }
+    for (std::uint32_t gap : {500u, 501u}) {
+        RepetitionDetector boundary({50.0, 0.20, 0.10, 2.0, 250, 1000, 500});
+        RepetitionRecord record;
+        assert(!boundary.process(0, 0.0, true, record));
+        assert(!boundary.process(100, 30.0, true, record));
+        assert(!boundary.process(100 + gap, 30.0, true, record));
+        assert(boundary.isActive() == (gap == 500));
+        if (gap == 500) {
+            assert(boundary.process(700, 0.0, true, record) && record.durationMs == 600);
+        } else {
+            assert(!boundary.process(700, 30.0, true, record) && !boundary.isActive());
+            assert(!boundary.process(800, 0.0, true, record) && !boundary.isActive());
+            assert(!boundary.process(900, 30.0, true, record) && boundary.isActive());
+        }
+    }
+
     RepetitionDetector detector({50.0, 0.20, 0.10, 2.0, 250, 30000, 500});
     RepetitionRecord rep;
 
