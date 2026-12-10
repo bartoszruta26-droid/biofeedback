@@ -41,6 +41,13 @@ int main(int argc, char** argv)
     auto* count = tab.findChild<QLabel*>("diagnosticMessageCount");
     auto* scroll = tab.findChild<QCheckBox*>("diagnosticAutoScroll");
     assert(filter && log && clear && exportButton && count && scroll);
+    const auto labels = tab.findChildren<QLabel*>();
+    bool filterMnemonicFound = false;
+    for (const auto* label : labels) {
+        if (label->buddy() == filter && label->text().startsWith(QStringLiteral("&F")))
+            filterMnemonicFound = true;
+    }
+    assert(filterMnemonicFound);
     assert(!scroll->isChecked());
     assert(filter->currentData().toString() == QStringLiteral("ALL"));
     clear->click();
