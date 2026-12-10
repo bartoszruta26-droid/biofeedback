@@ -96,6 +96,8 @@ public:
      * @return true jeśli autoskalowanie jest aktywne
      */
     bool isAutoScaling() const { return m_autoScaleY; }
+    double yMinimum() const { return m_yMin; }
+    double yMaximum() const { return m_yMax; }
 
     /**
      * @brief Ustawia tytuł wykresu
@@ -203,6 +205,7 @@ protected:
 
 private:
     void calculateAutoScale();
+    void invalidateRemovedExtremum(double value);
     void drawGrid(QPainter& painter);
     void drawAxes(QPainter& painter);
     void drawDataLine(QPainter& painter);
@@ -223,6 +226,10 @@ private:
     QVector<DataPoint> m_dataPoints;
     quint64 m_dataRevision{0};
     int m_samplesSinceAutoScale{0};
+    // Exact cached extrema of the retained buffer (not the displayed axis).
+    bool m_extremaValid{false};
+    double m_cachedMin{0.0};
+    double m_cachedMax{0.0};
     QTimer* m_presentationTimer{nullptr};
     QTimer* m_pruneTimer{nullptr};
     mutable QDateTime m_renderNow;

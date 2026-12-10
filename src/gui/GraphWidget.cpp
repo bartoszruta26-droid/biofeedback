@@ -95,6 +95,13 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
             m_timestampsMonotonic = false;
         }
         m_dataPoints.append(DataPoint(timestamp, value));
+        if (m_dataPoints.size() == 1) {
+            m_cachedMin = m_cachedMax = value;
+            m_extremaValid = true;
+        } else if (m_extremaValid) {
+            m_cachedMin = std::min(m_cachedMin, value);
+            m_cachedMax = std::max(m_cachedMax, value);
+        }
         ++m_dataRevision;
         if (!m_pruneTimer->isActive()) m_pruneTimer->start();
         if (m_dataPoints.size() > MaximumGraphPoints) {
@@ -109,6 +116,8 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
                     }
                 }
             }
+            for (int i = 0; i < evicted && m_extremaValid; ++i)
+                invalidateRemovedExtremum(m_dataPoints.at(i).value);
             m_dataPoints.remove(0, evicted);
         }
         m_totalDataPointsAdded++;
@@ -146,6 +155,7 @@ void GraphWidget::clear()
     m_pruneTimer->stop();
     if (!m_dataPoints.isEmpty()) ++m_dataRevision;
     m_dataPoints.clear();
+    m_extremaValid = false;
     // Never carry a highlighted sample or drag interaction into a new dataset.
     m_isHovering = false;
     m_hoveredPoint = DataPoint{};
@@ -250,6 +260,7 @@ void GraphWidget::pruneOldData()
         // Fast path: monotonic acquisition timestamps form an expired prefix.
         while (removeCount < m_dataPoints.size() &&
                m_dataPoints.at(removeCount).timestamp < cutoff) {
+            invalidateRemovedExtremum(m_dataPoints.at(removeCount).value);
             ++removeCount;
         }
         if (removeCount > 0) {
@@ -271,10 +282,15 @@ void GraphWidget::pruneOldData()
         removeCount = static_cast<int>(std::distance(newEnd, m_dataPoints.end()));
         if (removeCount > 0) {
             m_dataPoints.erase(newEnd, m_dataPoints.end());
+            // Out-of-order expiry can remove arbitrary positions.
+            m_extremaValid = false;
         }
     }
 
-    if (m_dataPoints.isEmpty()) m_pruneTimer->stop();
+    if (m_dataPoints.isEmpty()) {
+        m_pruneTimer->stop();
+        m_extremaValid = false;
+    }
     if (removeCount > 0) {
         ++m_dataRevision;
         if (m_isHovering && m_hoveredPoint.timestamp < cutoff) {
@@ -290,6 +306,12 @@ void GraphWidget::pruneOldData()
     }
 }
 
+void GraphWidget::invalidateRemovedExtremum(double value)
+{
+    if (m_extremaValid && (value == m_cachedMin || value == m_cachedMax))
+        m_extremaValid = false;
+}
+
 void GraphWidget::calculateAutoScale()
 {
     try {
@@ -299,17 +321,20 @@ void GraphWidget::calculateAutoScale()
             return;
         }
         
-        double minVal = std::numeric_limits<double>::max();
-        double maxVal = std::numeric_limits<double>::lowest();
-        
-        for (const DataPoint& point : std::as_const(m_dataPoints)) {
-            // Skip invalid values
-            if (std::isnan(point.value) || std::isinf(point.value)) {
-                continue;
+        // Appends maintain exact extrema; rebuild only when an extremum
+        // may have been removed. Keep the existing axis update cadence.
+        if (!m_extremaValid) {
+            m_cachedMin = std::numeric_limits<double>::max();
+            m_cachedMax = std::numeric_limits<double>::lowest();
+            for (const DataPoint& point : std::as_const(m_dataPoints)) {
+                if (!std::isfinite(point.value)) continue;
+                m_cachedMin = std::min(m_cachedMin, point.value);
+                m_cachedMax = std::max(m_cachedMax, point.value);
             }
-            if (point.value < minVal) minVal = point.value;
-            if (point.value > maxVal) maxVal = point.value;
+            m_extremaValid = true;
         }
+        const double minVal = m_cachedMin;
+        const double maxVal = m_cachedMax;
         
         // Dodaj margines 10%
         double range = maxVal - minVal;

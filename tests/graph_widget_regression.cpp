@@ -310,5 +310,49 @@ int main(int argc, char** argv)
             || readOnly.dataPointCount() != 3
             || readOnly.getData().constData() == snapshot.constData()) return 38;
     }
+    // Compare every explicit autoscale with a full scan of the retained data.
+    {
+        gui::GraphWidget extrema;
+        extrema.setTimeRange(300);
+        const auto now = QDateTime::currentDateTime();
+        const auto verifyRange = [&]() {
+            extrema.setYRange(0.0, 100.0, true);
+            const auto samples = extrema.getData();
+            if (samples.isEmpty())
+                return extrema.yMinimum() == 0.0 && extrema.yMaximum() == 100.0;
+            double lo = samples.constFirst().value, hi = lo;
+            for (const auto& point : samples) {
+                lo = std::min(lo, point.value);
+                hi = std::max(hi, point.value);
+            }
+            const double span = hi - lo < 0.001 ? 100.0 : hi - lo;
+            return extrema.yMinimum() == lo - 0.1 * span
+                && extrema.yMaximum() == hi + 0.1 * span;
+        };
+        extrema.addDataPoint(-100.0, now.addSecs(-120));
+        extrema.addDataPoint(3.0, now.addSecs(-100));
+        extrema.addDataPoint(50.0, now);
+        if (!verifyRange()) return 39;
+        extrema.setTimeRange(60);
+        if (!verifyRange() || extrema.dataPointCount() != 1) return 40;
+        extrema.setYRange(-200.0, 200.0, false);
+        extrema.addDataPoint(-20.0, now);
+        extrema.addDataPoint(500.0, now.addSecs(-120)); // out of order
+        if (!verifyRange()) return 41;
+        extrema.pruneOldData();
+        if (!verifyRange() || extrema.dataPointCount() != 2) return 42;
+        extrema.clear();
+        if (!verifyRange()) return 43;
+        extrema.setTimeRange(300);
+        extrema.addDataPoint(-1000.0, now);
+        for (int i = 0; i < 32000; ++i)
+            extrema.addDataPoint(1.0 + i % 11, now);
+        if (extrema.dataPointCount() != 32000 || !verifyRange()) return 44;
+        extrema.clear();
+        extrema.addDataPoint(-500.0, now);
+        for (int i = 0; i < 8; ++i) extrema.addDataPoint(500.0, now);
+        if (extrema.yMinimum() != -600.0 || extrema.yMaximum() != 600.0)
+            return 45; // existing eight-sample autoscale cadence
+    }
     return 0;
 }
