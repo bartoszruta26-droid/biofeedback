@@ -1455,3 +1455,19 @@ test("compact menu dismissal after widening never focuses the hidden toggle", ()
   assert.equal(queuedClick.menu.getAttribute("aria-expanded"), "false");
   assert.equal(queuedClick.active(), "breadcrumb");
 });
+
+
+test("dismissal after widening rescues focus from the now hidden menu button", () => {
+  for (const dismiss of ["Escape", "outside"]) {
+    const view = loadMenu();
+    view.menu.click();
+    view.focusIn(view.menu);
+    view.viewport(false, false);
+    if (dismiss === "Escape") assert.equal(view.key("Escape").defaultPrevented, false);
+    else view.clickOutside(view.module);
+    assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+    assert.equal(view.active(), "breadcrumb", dismiss);
+    view.deliverQueuedViewport(false);
+    assert.deepEqual(view.focusCalls, ["mobileMenu", "breadcrumb"]);
+  }
+});
