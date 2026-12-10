@@ -370,6 +370,16 @@ assert 'emit requestGamePause(m_isPaused);' in outline
 assert 'onSessionTimerTick' not in outline
 assert 'm_sessionTimer' not in outline
 assert 'm_sessionTimer' not in read('include/tab/OutlineTab.hpp')
+# A comparison uses one coherent snapshot rather than fetching the graph repeatedly.
+comparison = outline[outline.index("connect(compareSeriesButton, &QPushButton::clicked"):
+                     outline.index("analysisTabs->addTab(new QLabel")]
+assert comparison.count("m_forceGraph->getData()") == 1
+assert "extractForceRepetitions(currentSamples)" in comparison
+assert "calculateForceMetrics(currentSamples)" in comparison
+status_update = outline[outline.index("auto updateGraphStatus ="):
+                        outline.index("auto* graphStatusTimer =")]
+assert "!graphStatusLabel->isVisible()" in status_update
+assert "graphStatusLabel->text() != status" in status_update
 assert 'm_currentGame->resume()' not in outline
 pause_owner = main[main.index('void MainWindow::setOutlineGamePaused(bool paused)'):main.index('void MainWindow::pauseGameForSignalLoss()')]
 assert 'm_gameSignalLost || !m_serialPort' in pause_owner
