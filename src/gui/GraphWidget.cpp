@@ -201,42 +201,49 @@ void GraphWidget::setYRange(double min, double max, bool autoScale)
 
 void GraphWidget::setTitle(const QString& title)
 {
+    if (m_title == title) return;
     m_title = title;
     update();
 }
 
 void GraphWidget::setYLabel(const QString& label)
 {
+    if (m_yLabel == label) return;
     m_yLabel = label;
     update();
 }
 
 void GraphWidget::setUnit(const QString& unit)
 {
+    if (m_unit == unit) return;
     m_unit = unit;
     update();
 }
 
 void GraphWidget::setLineColor(const QColor& color)
 {
+    if (m_lineColor == color) return;
     m_lineColor = color;
     update();
 }
 
 void GraphWidget::setFillColor(const QColor& color)
 {
+    if (m_fillColor == color) return;
     m_fillColor = color;
     update();
 }
 
 void GraphWidget::setShowGrid(bool enabled)
 {
+    if (m_showGrid == enabled) return;
     m_showGrid = enabled;
     update();
 }
 
 void GraphWidget::setShowValues(bool enabled)
 {
+    if (m_showValues == enabled) return;
     m_showValues = enabled;
     update();
 }
