@@ -1,0 +1,96 @@
+#pragma once
+
+#include <QPalette>
+#include <QString>
+#include <QStyle>
+#include <QIcon>
+#include <QWidget>
+
+namespace gui::navigation {
+
+// A separate shell theme: clinical panels and their calibrated plots retain
+// their established presentation until they pass a full contrast review.
+inline QString normalizedTheme(const QString& value)
+{
+    if (value == QStringLiteral("dark") || value == QStringLiteral("system"))
+        return value;
+    return QStringLiteral("light");
+}
+
+inline bool useDarkNavigation(const QString& preference, const QPalette& system)
+{
+    const QString mode = normalizedTheme(preference);
+    return mode == QStringLiteral("dark") ||
+        (mode == QStringLiteral("system") && system.color(QPalette::Window).lightness() < 128);
+}
+
+inline QString styleSheet(bool comfortable, bool dark)
+{
+    const int font = comfortable ? 11 : 9;
+    const int vertical = comfortable ? 9 : 5;
+    const int horizontal = comfortable ? 16 : 9;
+    const QString base = QStringLiteral(
+        "QMainWindow{background:#f3f6fb;color:#18263a;font-size:8pt;}"
+        "QWidget{font-size:8pt;}"
+        "QTabWidget::pane{border:1px solid #dce4ef;background:white;border-radius:8px;}"
+        "QTabBar::tab{background:#e9eef5;color:#40516a;padding:3px 5px;font-size:8pt;}"
+        "QTabBar::tab:selected{background:white;color:#087f82;font-weight:700;}"
+        "QFrame#dashboardCard{background:white;border:1px solid #dce4ef;border-radius:10px;}"
+        "QLabel#dashboardValue{color:#14243a;font-size:10pt;font-weight:700;}"
+        "QPushButton{background:#087f82;color:white;border:1px solid transparent;"
+        "border-radius:6px;padding:3px 5px;font-size:8pt;font-weight:600;}"
+        "QPushButton:hover{background:#06696c;}"
+        "QPushButton:focus{border:1px solid #152e50;}"
+        "QPushButton:disabled{background:#e3e8ef;color:#536176;}"
+        "QToolButton{background:#e9eef5;color:#24364d;border:1px solid #cbd5e1;border-radius:6px;padding:4px;}"
+        "QToolButton:hover{background:#dce7f1;} QToolButton:disabled{color:#64748b;}");
+
+    // Placeholders are replaced by named tokens so the color roles stay
+    // synchronized across menu bars, popup menus and the primary tab bar.
+    QString navigation = QStringLiteral(
+        "QMenuBar{background:@surface@;color:@text@;border-bottom:1px solid @border@;font-size:%1pt;}"
+        "QMenuBar::item{padding:%2px %3px;background:transparent;}"
+        "QMenuBar::item:selected,QMenuBar::item:pressed{background:@hover@;color:@accent@;}"
+        "QMenu{background:@surface@;color:@text@;border:1px solid @border@;padding:4px;font-size:%1pt;}"
+        "QMenu::item{padding:%2px %3px;}"
+        "QMenu::item:selected{background:@hover@;color:@accent@;}"
+        "QMenu::item:disabled{color:@muted@;}"
+        "QMenu::separator{height:1px;background:@border@;margin:3px 5px;}"
+        "QTabBar#mainNavigationBar::tab{background:@inactive@;color:@text@;font-size:%1pt;padding:%2px %3px;border:0;border-bottom:2px solid transparent;}"
+        "QTabBar#mainNavigationBar::tab:selected{background:@surface@;color:@accent@;border-bottom:2px solid @accent@;font-weight:700;}"
+        "QTabBar#mainNavigationBar::tab:hover:!selected{background:@hover@;}"
+        "QTabBar#mainNavigationBar::tab:disabled{color:@muted@;background:@inactive@;}"
+        "QWidget#navigationDashboard{background:@canvas@;color:@text@;}"
+        "QWidget#navigationDashboard QFrame#dashboardCard{background:@surface@;border:1px solid @border@;border-radius:10px;}"
+        "QWidget#navigationDashboard QLabel{color:@text@;background:transparent;}"
+        "QWidget#navigationDashboard QLabel#dashboardTitle{font-size:14pt;font-weight:700;}"
+        "QWidget#navigationDashboard QLabel#dashboardValue{font-size:12pt;font-weight:700;}"
+        "QWidget#navigationDashboard QLabel[dashboardRole=\"heading\"]{color:@muted@;font-weight:600;}"
+        "QWidget#navigationDashboard QLabel[dashboardRole=\"detail\"]{color:@muted@;}"
+        "QWidget#navigationDashboard QComboBox{background:@surface@;color:@text@;border:1px solid @border@;border-radius:6px;padding:4px;}"
+        "QWidget#navigationDashboard QComboBox QAbstractItemView{background:@surface@;color:@text@;selection-background-color:@hover@;selection-color:@accent@;}"
+        "QPushButton[buttonRole=\"secondary\"]{background:#e9eef5;color:#24364d;border:1px solid #cbd5e1;}"
+        "QPushButton[buttonRole=\"secondary\"]:hover{background:#dce7f1;}"
+        "QPushButton[buttonRole=\"secondary\"]:focus{border:1px solid #152e50;}"
+        "QPushButton[buttonRole=\"secondary\"]:disabled{background:#e3e8ef;color:#536176;}")
+        .arg(font).arg(vertical).arg(horizontal);
+    navigation.replace(QStringLiteral("@surface@"), dark ? QStringLiteral("#182435") : QStringLiteral("#ffffff"));
+    navigation.replace(QStringLiteral("@canvas@"), dark ? QStringLiteral("#111b29") : QStringLiteral("#f3f6fb"));
+    navigation.replace(QStringLiteral("@text@"), dark ? QStringLiteral("#e5edf7") : QStringLiteral("#18263a"));
+    navigation.replace(QStringLiteral("@border@"), dark ? QStringLiteral("#415168") : QStringLiteral("#cbd5e1"));
+    navigation.replace(QStringLiteral("@hover@"), dark ? QStringLiteral("#294b51") : QStringLiteral("#dcefeb"));
+    navigation.replace(QStringLiteral("@accent@"), dark ? QStringLiteral("#9fe4df") : QStringLiteral("#075e61"));
+    navigation.replace(QStringLiteral("@inactive@"), dark ? QStringLiteral("#253347") : QStringLiteral("#e9eef5"));
+    navigation.replace(QStringLiteral("@muted@"), dark ? QStringLiteral("#b1bed0") : QStringLiteral("#64748b"));
+    return base + navigation;
+}
+
+// Standard Qt icons work without a downloaded icon theme or emoji fonts.
+// A themed icon is optional; the native standard pixmap is the fallback.
+inline QIcon icon(const QWidget& widget, const QString& themeName, QStyle::StandardPixmap fallback)
+{
+    const QIcon standard = widget.style()->standardIcon(fallback, nullptr, &widget);
+    return QIcon::fromTheme(themeName, standard);
+}
+
+} // namespace gui::navigation

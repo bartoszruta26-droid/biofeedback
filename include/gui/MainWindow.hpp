@@ -212,6 +212,7 @@ signals:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void changeEvent(QEvent* event) override;
 
 private slots:
     void onSamplingRateChanged(int rate);
@@ -282,6 +283,8 @@ private:
     // Dialog ustawień
     QDialog* m_settingsWidget;
     QComboBox* m_navigationDensityCombo{nullptr};
+    QComboBox* m_navigationThemeCombo{nullptr};
+    QString m_navigationTheme{QStringLiteral("light")};
     bool m_comfortableNavigation{false};
     
     // Stan aplikacji
