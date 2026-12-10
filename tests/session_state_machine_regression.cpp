@@ -1,4 +1,7 @@
 #include "training/SessionStateMachine.hpp"
+#ifdef NDEBUG
+#undef NDEBUG // Keep regression assertions active in Release.
+#endif
 #include <cassert>
 using biofeedback::training::SessionState;
 using biofeedback::training::SessionStateMachine;
@@ -30,6 +33,20 @@ int main() {
     assert(recovered.resume() && recovered.state() == SessionState::Resting);
     assert(recovered.endRest() && recovered.state() == SessionState::Active);
     assert(recovered.restTarget() == RestTarget::NextSeries);
+
+    // Persist the actual getters after resuming rest, then restore and repeat.
+    assert(machine.pause() && machine.resume());
+    SessionStateMachine roundTrip;
+    assert(roundTrip.restore(machine.state(), machine.resumeState(), machine.restTarget()));
+    assert(roundTrip.state() == SessionState::Resting);
+    assert(roundTrip.restTarget() == RestTarget::NextExercise);
+    assert(roundTrip.endRest() && roundTrip.state() == SessionState::Active);
+    assert(roundTrip.beginRest(RestTarget::NextSeries));
+    assert(roundTrip.pause() && roundTrip.resume());
+    assert(recovered.restore(roundTrip.state(), roundTrip.resumeState(), roundTrip.restTarget()));
+    assert(recovered.state() == SessionState::Resting);
+    assert(recovered.restTarget() == RestTarget::NextSeries);
+    assert(recovered.endRest());
 
     assert(machine.interrupt() && machine.state() == SessionState::Interrupted && machine.canStart());
     assert(!machine.interrupt() && !machine.complete());
