@@ -666,6 +666,7 @@
     patientForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = document.getElementById("savePatientButton");
+      if (button.disabled) return;
       button.disabled = true;
       try {
         await api.createPatient({
@@ -702,6 +703,7 @@
   trainingEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = document.getElementById("saveTrainingEntry");
+    if (button.disabled) return;
     button.disabled = true;
     try {
       const patientId = document.getElementById("trainingPatient").value;
@@ -743,6 +745,7 @@
   gameEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = document.getElementById("saveGameEntry");
+    if (button.disabled) return;
     button.disabled = true;
     try {
       const patientId = document.getElementById("gamePatient").value;
