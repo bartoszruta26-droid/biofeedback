@@ -379,7 +379,7 @@
       .map((name) => name.trim()).filter(Boolean).join(" ") || "Pacjent";
   }
 
-  function renderSimpleCollection(containerId, items, titleFor, detailFor) {
+  function renderSimpleCollection(containerId, items, titleFor, detailFor, emptyText = "Brak zapisanych rekordów.") {
     const container = document.getElementById(containerId);
     if (!container) return;
     container.replaceChildren();
@@ -388,7 +388,7 @@
       container.removeAttribute("aria-labelledby");
       const empty = document.createElement("p");
       empty.className = "muted";
-      empty.textContent = "Brak zapisanych rekordów.";
+      empty.textContent = emptyText;
       container.append(empty);
       return;
     }
@@ -570,6 +570,7 @@
         markMeasurementsUnavailable();
         return;
       }
+      const emptyText = "Brak zapisanych sesji pomiarowych.";
       renderSimpleCollection("measurementRecords", items,
         (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
         (item) => {
@@ -582,8 +583,8 @@
           const version = historyLabel(item.version);
           if (version !== undefined) parts.push("Wersja: " + version);
           return parts.join(" · ");
-        });
-      setMessage("measurementMessage", "Pobrano sesji: " + items.length);
+        }, emptyText);
+      setMessage("measurementMessage", items.length ? "Pobrano sesji: " + items.length : emptyText);
     } catch {
       if (refreshId !== measurementRefreshId) return;
       markMeasurementsUnavailable();

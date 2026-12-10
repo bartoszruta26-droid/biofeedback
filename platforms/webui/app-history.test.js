@@ -178,8 +178,8 @@ test("late measurement error cannot replace the latest measurement status", asyn
   await view.refreshMeasurements();
   rejectOld(new Error("synthetic stale error"));
   await first;
-  assert.match(view.text("measurementRecords"), /Brak zapisanych rekordów/);
-  assert.match(view.text("measurementMessage"), /Pobrano sesji: 0/);
+  assert.equal(view.text("measurementRecords"), "Brak zapisanych sesji pomiarowych.");
+  assert.equal(view.text("measurementMessage"), "Brak zapisanych sesji pomiarowych.");
   assert.doesNotMatch(view.text("measurementMessage"), /synthetic stale error/);
 });
 
@@ -191,7 +191,7 @@ test("malformed measurement responses are not reported as an empty history", asy
     assert.match(view.text("measurementRecords"), /prior-example/);
     await view.refreshMeasurements();
     assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć tej listy/);
-    assert.doesNotMatch(view.text("measurementRecords"), /prior-example|partial-example|Brak zapisanych rekordów/);
+    assert.doesNotMatch(view.text("measurementRecords"), /prior-example|partial-example|Brak zapisanych (?:rekordów|sesji pomiarowych)/);
     assert.match(view.text("measurementMessage"), /Nie można pobrać pomiarów/);
     assert.doesNotMatch(view.text("measurementMessage"), /Pobrano sesji/);
   }
@@ -223,12 +223,12 @@ test("failed measurement refresh marks old rows unavailable until recovery", asy
   load = failure;
   await view.refreshMeasurements();
   assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć tej listy/);
-  assert.doesNotMatch(view.text("measurementRecords"), /previous-measurement|Brak zapisanych rekordów/);
+  assert.doesNotMatch(view.text("measurementRecords"), /previous-measurement|Brak zapisanych (?:rekordów|sesji pomiarowych)/);
   assert.equal(view.text("measurementMessage"), "Nie można pobrać pomiarów.");
   load = empty;
   await view.refreshMeasurements();
-  assert.match(view.text("measurementRecords"), /Brak zapisanych rekordów/);
-  assert.equal(view.text("measurementMessage"), "Pobrano sesji: 0");
+  assert.equal(view.text("measurementRecords"), "Brak zapisanych sesji pomiarowych.");
+  assert.equal(view.text("measurementMessage"), "Brak zapisanych sesji pomiarowych.");
 });
 
 test("available history lists render before a delayed list settles", async () => {
@@ -564,7 +564,8 @@ test("measurement and training records use list semantics only when records are 
   await next;
   for (const id of panels) {
     assert.equal(view.attr(id, "role"), undefined);
-    assert.match(view.text(id), /Brak zapisanych rekordów/);
+    assert.equal(view.text(id), id === "measurementRecords"
+      ? "Brak zapisanych sesji pomiarowych." : "Brak zapisanych rekordów.");
     assert.equal(view.attr(id, "aria-labelledby"), undefined);
   }
   records = null;
