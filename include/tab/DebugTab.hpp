@@ -105,6 +105,10 @@ public slots:
     void onSensorDataReceived(const sensor::SensorData& data);
     void onConnectionStatusChanged(bool connected, const QString& message);
 
+protected:
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
+
 private slots:
     void onClearButtonClicked();
     void onExportButtonClicked();

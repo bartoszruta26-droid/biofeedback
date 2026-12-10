@@ -15,6 +15,8 @@
 #include <QTextCharFormat>
 #include <limits>
 #include <QThread>
+#include <QShowEvent>
+#include <QHideEvent>
 #include <iostream>
 #include <mutex>
 
@@ -212,7 +214,7 @@ void DebugTab::setupUI()
                   QString::number(m_lastSensorData.calibratedValue, 'f', 2))
             : tr("Wartość skalibrowana: brak"));
     });
-    m_sensorUiTimer->start();
+    // The timer is owned by the visible diagnostic page, not the serial worker.
     
     m_arduinoStatusLayout->addWidget(m_lblPortName);
     m_arduinoStatusLayout->addWidget(m_lblBaudRate);
@@ -414,6 +416,18 @@ void DebugTab::registerAsDebugReceiver()
     addDebugMessage("DebugTab registered as central debug receiver", "INFO");
 }
 
+void DebugTab::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    m_sensorUiTimer->start();
+}
+
+void DebugTab::hideEvent(QHideEvent* event)
+{
+    m_sensorUiTimer->stop();
+    QWidget::hideEvent(event);
+}
+
 void DebugTab::onSensorDataReceived(const sensor::SensorData& data)
 {
     if (data.isValid) {
@@ -422,9 +436,8 @@ void DebugTab::onSensorDataReceived(const sensor::SensorData& data)
             m_pendingSensorData = data;
             m_pendingSensorArrival = QDateTime::currentDateTime();
         }
-        // No GUI work at the hardware sample cadence; the 10 Hz timer consumes
-        // only the newest snapshot.
-        if (!m_sensorUiTimer->isActive()) m_sensorUiTimer->start();
+        // No GUI or timer work on the producer thread. The visible page
+        // consumes the newest snapshot on its own 10 Hz timer.
     } else {
         addDebugMessage("Otrzymano nieprawidłowe dane z Arduino", "WARNING");
     }
