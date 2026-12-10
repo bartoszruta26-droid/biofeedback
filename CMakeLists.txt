@@ -463,6 +463,26 @@ if(Qt5_FOUND)
     )
 
 
+    # Actual diagnostic filter, clear, history bounds and export widget behavior.
+    add_executable(debug_tab_menu_regression
+        tests/debug_tab_menu_regression.cpp
+        src/tab/DebugTab.cpp
+        src/core/DebugManager.cpp
+        src/sensor/SerialCommunication.cpp
+        include/tab/DebugTab.hpp
+        include/core/DebugManager.hpp
+        include/sensor/SerialCommunication.hpp
+    )
+    target_include_directories(debug_tab_menu_regression PRIVATE
+        ${CMAKE_SOURCE_DIR}/include ${LIBSERIALPORT_INCLUDE_DIRS})
+    target_link_directories(debug_tab_menu_regression PRIVATE ${LIBSERIALPORT_LIBRARY_DIRS})
+    target_link_libraries(debug_tab_menu_regression PRIVATE
+        biofeedback_measurement biofeedback_sensor_protocol
+        Qt5::Core Qt5::Widgets Threads::Threads ${LIBSERIALPORT_LIBRARIES})
+    add_test(NAME debug_tab_menu_regression COMMAND debug_tab_menu_regression)
+    set_tests_properties(debug_tab_menu_regression PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+
     # Exercise selection, navigation and result delivery through real OutlineTab signals.
     add_executable(outline_session_regression
         tests/outline_session_regression.cpp

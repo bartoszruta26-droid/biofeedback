@@ -1433,3 +1433,25 @@ test("API readiness timeout is not labelled unreachable and manual retry still s
   assert.equal(ui.loginMessage.textContent, "");
   assert.equal(calls, 2);
 });
+
+
+test("compact menu dismissal after widening never focuses the hidden toggle", () => {
+  for (const dismiss of ["Escape", "outside"]) {
+    const view = loadMenu();
+    view.menu.focus();
+    view.menu.click();
+    assert.equal(view.active(), "nav-measurements");
+    view.viewport(false, false);
+    if (dismiss === "Escape") assert.equal(view.key("Escape").defaultPrevented, false);
+    else view.clickOutside(view.module);
+    assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+    assert.equal(view.active(), "nav-measurements");
+  }
+
+  const queuedClick = loadMenu();
+  queuedClick.menu.focus();
+  queuedClick.viewport(false, false);
+  queuedClick.menu.click();
+  assert.equal(queuedClick.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(queuedClick.active(), "breadcrumb");
+});
