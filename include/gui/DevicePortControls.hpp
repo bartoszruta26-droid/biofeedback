@@ -27,9 +27,11 @@ inline void refresh(QComboBox& combo, QStringList ports,
     ports.sort();
     const QString placeholder = ports.isEmpty() ? emptyLabel : chooseLabel;
     if (combo.count() > 0 && availablePorts(combo) == ports) {
-        if (combo.itemText(0) != placeholder) {
+        const bool resetChoice = combo.currentIndex() < 0;
+        if (combo.itemText(0) != placeholder || resetChoice) {
             const QSignalBlocker blocker(&combo);
-            combo.setItemText(0, placeholder);
+            if (combo.itemText(0) != placeholder) combo.setItemText(0, placeholder);
+            if (resetChoice) combo.setCurrentIndex(0);
         }
         return;
     }
