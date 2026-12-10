@@ -73,6 +73,23 @@ int main(int argc, char** argv)
     assert(table->item(rowFor(b), 2)->text() == "Second");
     table->selectRow(rowFor(a));
     assert(card.getCurrentPatientPesel() == a && edit->isEnabled() && icf->isEnabled());
+    // Invalid/stale double-click coordinates must not edit another patient.
+    for (const int row : {-1, table->rowCount(), table->rowCount() + 1}) {
+        assert(QMetaObject::invokeMethod(&card, "onTableRowDoubleClicked",
+            Qt::DirectConnection, Q_ARG(int, row), Q_ARG(int, 0)));
+        assert(!id->isReadOnly() && table->isEnabled());
+        assert(card.getCurrentPatientPesel() == a);
+    }
+    for (const int column : {-1, table->columnCount()}) {
+        assert(QMetaObject::invokeMethod(&card, "onTableRowDoubleClicked",
+            Qt::DirectConnection, Q_ARG(int, rowFor(b)), Q_ARG(int, column)));
+        assert(!id->isReadOnly() && table->isEnabled());
+        assert(card.getCurrentPatientPesel() == a);
+    }
+    assert(QMetaObject::invokeMethod(&card, "onTableRowDoubleClicked",
+        Qt::DirectConnection, Q_ARG(int, rowFor(a)), Q_ARG(int, 1)));
+    assert(id->isReadOnly() && id->text() == a && !table->isEnabled());
+    cancel->click();
     edit->click();
     assert(id->isReadOnly() && id->text() == a && !table->isEnabled());
     assert(!remove->isEnabled() && !icf->isEnabled() && !files->isEnabled());
