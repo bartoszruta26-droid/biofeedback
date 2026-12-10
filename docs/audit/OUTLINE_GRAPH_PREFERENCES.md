@@ -1,0 +1,7 @@
+# MENU-020 — Outline graph presentation preferences and retention guard
+
+Baseline 7bcd5f7f6af762442518abe46bd2d78454d12fca. The existing "time window" control changes retention: GraphWidget::setTimeRange calls pruneOldData. Reducing the window can discard samples from the trace/export buffer, even though its UI is located with presentation options.
+
+Changes: name it "Okno bufora" and explain the restriction. Permit changes only while no outline session is active and the graph is empty; check in the handler as well as button availability, including the interval before the next status timer. Keep retention default 30 s, not persisted. Persist only grid and value label choices in a dedicated per-user INI settings scope, no patient data. Manual Y range is not persisted. One default-presentation button restores grid, labels, autoscale and dormant manual defaults without changing buffer retention or clearing data. Existing explicit trace-clear confirmation remains. Extend real widget regression with isolated temporary QSettings, restoration, reset, and blocked range change when samples exist.
+
+Limitations: the graph is still a rolling buffer and may expire samples normally. It is not a permanent archive. No change to clinical algorithms, graph data storage, sample-rate settings or new games. CI and real-display acceptance pending. Context7 reference: https://doc.qt.io/qt-6/qsettings.html (served Qt6 documentation, APIs used are Qt5-compatible; no Qt6 build claim).

@@ -11,6 +11,7 @@
 #include <QTabWidget>
 #include <QCheckBox>
 #include <QDoubleSpinBox>
+#include <QSettings>
 #include "gui/GraphWidget.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -25,6 +26,16 @@ int main(int argc, char** argv)
     QTemporaryDir root;
     REQUIRE(root.isValid());
     REQUIRE(QDir::setCurrent(root.path()));
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, root.path());
+    {
+        QSettings preferences(QSettings::IniFormat, QSettings::UserScope,
+                              QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));
+        preferences.setFallbacksEnabled(false);
+        preferences.setValue(QStringLiteral("graph/grid"), false);
+        preferences.setValue(QStringLiteral("graph/values"), true);
+        preferences.sync();
+        REQUIRE(preferences.status() == QSettings::NoError);
+    }
     QJsonArray exercises;
     int index = 0;
     for (const QString& game : {QStringLiteral("sin_game"), QStringLiteral("pong"), QStringLiteral("scored_earth")}) {
@@ -59,6 +70,21 @@ int main(int argc, char** argv)
     auto* minY = outline.findChild<QDoubleSpinBox*>("outlineGraphYMin");
     auto* maxY = outline.findChild<QDoubleSpinBox*>("outlineGraphYMax");
     auto* graph = outline.findChild<gui::GraphWidget*>();
+    auto* grid = outline.findChild<QCheckBox*>("outlineGraphGrid");
+    auto* values = outline.findChild<QCheckBox*>("outlineGraphValues");
+    auto* resetView = outline.findChild<QPushButton*>("outlineGraphResetView");
+    REQUIRE(grid && values && resetView);
+    REQUIRE(!grid->isChecked() && values->isChecked());
+    resetView->click();
+    REQUIRE(grid->isChecked() && !values->isChecked());
+    {
+        QSettings preferences(QSettings::IniFormat, QSettings::UserScope,
+                              QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));
+        preferences.setFallbacksEnabled(false);
+        preferences.sync();
+        REQUIRE(preferences.value(QStringLiteral("graph/grid")).toBool());
+        REQUIRE(!preferences.value(QStringLiteral("graph/values")).toBool());
+    }
     REQUIRE(settings && controls && graphSettings && start && stop && pause && video && clear && exportGraph && range && automatic && minY && maxY && graph);
     REQUIRE(start->property("buttonRole").toString() == "primary");
     REQUIRE(stop->property("buttonRole").toString() == "stop");
@@ -97,10 +123,22 @@ int main(int argc, char** argv)
 
     outline.setGameForCurrentExercise(QStringLiteral("archer_force"));
     graph->addDataPoint(3.0);
+    const int buffered = graph->dataPointCount();
+    REQUIRE(buffered > 0);
+    // Even before the periodic button update, the handler refuses a
+    // potentially destructive buffer change.
+    range->setCurrentIndex(range->findData(10));
+    REQUIRE(graph->timeRange() == 60 && graph->dataPointCount() == buffered);
+    REQUIRE(range->currentData().toInt() == 60);
+    grid->click();
+    values->click();
+    resetView->click();
+    REQUIRE(graph->timeRange() == 60 && graph->dataPointCount() == buffered);
+    REQUIRE(grid->isChecked() && !values->isChecked() && graph->isAutoScaling());
     start->click();
     REQUIRE(outline.isSessionActive());
     REQUIRE(!start->isEnabled() && stop->isEnabled() && pause->isEnabled());
-    REQUIRE(!clear->isEnabled() && exportGraph->isEnabled());
+    REQUIRE(!clear->isEnabled() && exportGraph->isEnabled() && !range->isEnabled());
     REQUIRE(starts.size() == 1 && starts.last() == QStringLiteral("archer"));
     REQUIRE(!outline.loadOutlineFromFile(filename));
     outline.setGameForCurrentExercise(QStringLiteral("galaga"));
