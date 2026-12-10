@@ -47,7 +47,8 @@
     const closesCompactOverlay = sidebar.classList.contains("open") && compactLayout?.matches !== false;
     setMobileMenuOpen(false);
     window.location.hash = name;
-    if (focusDestination || closesCompactOverlay || hidesFocusedPage) breadcrumb.focus();
+    const hidesFocusedToggle = compactLayout?.matches === false && focused === mobileMenu;
+    if (focusDestination || closesCompactOverlay || hidesFocusedPage || hidesFocusedToggle) breadcrumb.focus();
   }
 
   function shouldHandleRouteClick(item, event) {
