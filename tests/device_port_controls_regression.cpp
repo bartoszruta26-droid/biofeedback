@@ -60,6 +60,18 @@ int main(int argc, char** argv)
     QObject::disconnect(signal);
     assert(ports.itemText(0) == QStringLiteral("Select instrument"));
     assert(ports.currentData().toString() == "port-b");
+    // A view reset can temporarily remove its current index. Repeated
+    // discovery restores the explicit placeholder, never an instrument.
+    ports.setCurrentIndex(-1);
+    selectionChanges = 0;
+    const auto resetSignal = QObject::connect(&ports, QOverload<int>::of(&QComboBox::currentIndexChanged),
+        [&](int) { ++selectionChanges; });
+    refresh(ports, {"port-a", "port-b"}, choose, empty);
+    apply(ports, scan, connect, true, false);
+    assert(ports.currentIndex() == 0 && ports.currentData().toString().isEmpty());
+    assert(!connect.isEnabled() && selectionChanges == 0);
+    QObject::disconnect(resetSignal);
+    ports.setCurrentIndex(ports.findData("port-b"));
     refresh(ports, {"port-b", "port-c"}, choose, empty);
     assert(ports.currentData().toString() == "port-b");
     refresh(ports, {"port-c"}, choose, empty);
@@ -69,6 +81,9 @@ int main(int argc, char** argv)
     refresh(ports, {}, choose, empty);
     refresh(ports, {}, choose, QStringLiteral("No instruments detected"));
     assert(ports.count() == 1 && ports.itemText(0) == QStringLiteral("No instruments detected"));
+    ports.setCurrentIndex(-1);
+    refresh(ports, {}, choose, empty);
+    assert(ports.currentIndex() == 0 && ports.itemText(0) == empty);
     assert(ports.currentData().toString().isEmpty());
     apply(ports, scan, connect, true, true);
     assert(!ports.isEnabled() && !scan.isEnabled() && connect.isEnabled());
