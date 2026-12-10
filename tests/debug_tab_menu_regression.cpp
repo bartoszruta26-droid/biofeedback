@@ -7,12 +7,25 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QCheckBox>
+#include <QSettings>
+#include <QStringList>
 #include <cassert>
 #include <thread>
 
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
+    QTemporaryDir preferencesDir;
+    assert(preferencesDir.isValid());
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, preferencesDir.path());
+    {
+        QSettings preferences(QSettings::IniFormat, QSettings::UserScope,
+                              QStringLiteral("Biofeedback"), QStringLiteral("DebugTab"));
+        preferences.setFallbacksEnabled(false);
+        preferences.setValue(QStringLiteral("view/autoScroll"), false);
+        preferences.sync();
+        assert(preferences.status() == QSettings::NoError);
+    }
     tab::DebugTab tab;
     auto* filter = tab.findChild<QComboBox*>("diagnosticFilter");
     auto* log = tab.findChild<QTextEdit*>("diagnosticLog");
@@ -21,6 +34,8 @@ int main(int argc, char** argv)
     auto* count = tab.findChild<QLabel*>("diagnosticMessageCount");
     auto* scroll = tab.findChild<QCheckBox*>("diagnosticAutoScroll");
     assert(filter && log && clear && exportButton && count && scroll);
+    assert(!scroll->isChecked());
+    assert(filter->currentData().toString() == QStringLiteral("ALL"));
     clear->click();
     assert(log->toPlainText().isEmpty() && tab.getMessageCount() == 0);
     assert(!clear->isEnabled() && !exportButton->isEnabled());
@@ -53,6 +68,15 @@ int main(int argc, char** argv)
     const int received = tab.getMessageCount();
     scroll->click();
     assert(tab.getMessageCount() == received); // changing presentation is not a log event
+    {
+        QSettings preferences(QSettings::IniFormat, QSettings::UserScope,
+                              QStringLiteral("Biofeedback"), QStringLiteral("DebugTab"));
+        preferences.setFallbacksEnabled(false);
+        preferences.sync();
+        assert(preferences.status() == QSettings::NoError);
+        assert(preferences.allKeys() == QStringList{QStringLiteral("view/autoScroll")});
+        assert(preferences.value(QStringLiteral("view/autoScroll")).toBool());
+    }
     filter->setCurrentIndex(filter->findData("CRITICAL"));
     assert(!exportButton->isEnabled() && clear->isEnabled());
     std::thread producer([&tab]() { tab.addDebugMessage("ASYNC", "CRITICAL"); });
