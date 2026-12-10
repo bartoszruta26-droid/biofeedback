@@ -159,6 +159,43 @@ int main(int argc, char** argv)
     tab.removeEventFilter(&drains);
     clear->click();
 
+    // Clear discards queued messages admitted before the operator action.
+    tab.addDebugMessage("OLD-VISIBLE", "INFO");
+    std::thread pendingBeforeClear([&] { tab.addDebugMessage("OLD-PENDING", "INFO"); });
+    pendingBeforeClear.join();
+    assert(clear->isEnabled());
+    clear->click();
+    std::thread freshAfterClear([&] { tab.addDebugMessage("NEW-PENDING", "INFO"); });
+    freshAfterClear.join();
+    for (int i = 0; i < 3; ++i)
+        QCoreApplication::sendPostedEvents(&tab, QEvent::MetaCall);
+    assert(tab.getMessageCount() == 1);
+    assert(log->toPlainText().contains("NEW-PENDING"));
+    assert(!log->toPlainText().contains("OLD-PENDING") && !log->toPlainText().contains("OLD-VISIBLE"));
+    clear->click();
+
+    // A direct notification may clear a batch while the drain is running.
+    const auto reentrantClear = QObject::connect(&tab, &tab::DebugTab::debugMessageAdded,
+        &tab, [&](const QString& message) {
+            if (message == "CLEAR-DURING-DRAIN") {
+                tab.clearTerminal();
+                std::thread fresh([&] { tab.addDebugMessage("FRESH-AFTER-DRAIN-CLEAR", "INFO"); });
+                fresh.join();
+            }
+        });
+    std::thread reentrantProducer([&] {
+        tab.addDebugMessage("CLEAR-DURING-DRAIN", "INFO");
+        tab.addDebugMessage("RETIRED-DRAIN-TAIL", "INFO");
+    });
+    reentrantProducer.join();
+    for (int i = 0; i < 3; ++i)
+        QCoreApplication::sendPostedEvents(&tab, QEvent::MetaCall);
+    assert(tab.getMessageCount() == 1);
+    assert(log->toPlainText().contains("FRESH-AFTER-DRAIN-CLEAR"));
+    assert(!log->toPlainText().contains("RETIRED-DRAIN-TAIL"));
+    QObject::disconnect(reentrantClear);
+    clear->click();
+
     // A filter rebuild should group the visible insertions into a single
     // edit block, without changing retained history or producing log events.
     tab.setMaxLines(128);
