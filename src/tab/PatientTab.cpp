@@ -4,6 +4,7 @@
 #include <QScopedValueRollback>
 #include "core/RuntimePaths.hpp"
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QTextStream>
 #include <QDateTime>
 #include <QUuid>
@@ -706,7 +707,9 @@ void PatientTab::clearAllPatients()
 
 bool PatientTab::exportToCSV(const QString& filename)
 {
-    QFile file(filename);
+    if (m_isEditMode || m_patientTable->rowCount() == 0) return false;
+    QSaveFile file(filename);
+    file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return false;
     }
@@ -734,8 +737,9 @@ bool PatientTab::exportToCSV(const QString& filename)
             << birthDate << "," << gender << ",\"" << notes << "\"\n";
     }
     
-    file.close();
-    return true;
+    out.flush();
+    if (out.status() != QTextStream::Ok) return false;
+    return file.commit();
 }
 
 bool PatientTab::importFromCSV(const QString& filename)
@@ -926,7 +930,7 @@ void PatientTab::exportPatients()
         defaultName,
         tr("Pliki CSV (*.csv);;Wszystkie pliki (*)"));
     
-    if (filename.isEmpty())
+    if (filename.isEmpty() || m_isEditMode || m_patientTable->rowCount() == 0)
         return;
     
     if (!filename.endsWith(".csv", Qt::CaseInsensitive)) {
@@ -950,7 +954,7 @@ void PatientTab::importPatients()
         QString(),
         tr("Pliki CSV (*.csv);;Wszystkie pliki (*)"));
     
-    if (filename.isEmpty())
+    if (filename.isEmpty() || m_isEditMode)
         return;
     
     if (importFromCSV(filename)) {
