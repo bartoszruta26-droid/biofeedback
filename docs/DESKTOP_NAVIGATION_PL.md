@@ -11,6 +11,12 @@ Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `9eb783b90ef15da3b886f
 | Przywrócić wygląd wykresu konspektu | **Konspekty → Wykres → Domyślna prezentacja** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
 | Zmienić okno bufora konspektu | **Konspekty → Wykres → Okno bufora** | Dostępne poza sesją, gdy wykres nie zawiera próbek. **Eksport przebiegu CSV…** zapisuje próbki z bufora, nie całą sesję. |
 | Wyeksportować lub wyczyścić logi | **Diagnostyka → Eksportuj widok…** albo **Wyczyść logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa całą bieżącą historię, także wpisy ukryte przez filtr. |
+| Sprawdzić, kiedy program otrzymał dane | **Diagnostyka → Status Arduino Nano z HX711 → Ostatnie dane** | To czas odebrania ostatniej poprawnej próbki wyświetlonej w karcie, podany jako godzina lokalna. Samo odświeżenie ekranu go nie zmienia. Pole pokazuje `---` po rozłączeniu. |
+
+
+### Jak czytać czas odbioru
+
+Gdy **Diagnostyka** jest ukryta, karta nie odświeża widoku. Po powrocie może pokazać najnowszą oczekującą próbkę wraz z jej wcześniejszym czasem odbioru, a nie czasem ponownego otwarcia karty. Ten czas nie pochodzi z zegara urządzenia i nie potwierdza, że dane nadal napływają.
 
 ## Kontrola po zmianie menu
 
