@@ -194,6 +194,7 @@ signals:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
@@ -223,6 +224,7 @@ private:
     quint64 m_dataRevision{0};
     int m_samplesSinceAutoScale{0};
     QTimer* m_presentationTimer{nullptr};
+    QTimer* m_pruneTimer{nullptr};
     mutable QDateTime m_renderNow;
     bool m_timestampsMonotonic{true};
     
