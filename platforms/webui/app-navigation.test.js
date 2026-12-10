@@ -1514,3 +1514,16 @@ test("sidebar activation after widening keeps focus in the visible sidebar", () 
   view.deliverQueuedViewport(false);
   assert.deepEqual(view.focusCalls, ["mobileMenu", "nav-measurements"]);
 });
+
+
+test("sidebar activation after widening moves focus away from the hidden compact toggle", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.viewport(false, false);
+  view.nav.click();
+  assert.equal(view.measurements.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+  view.deliverQueuedViewport(false);
+  assert.deepEqual(view.focusCalls, ["mobileMenu", "breadcrumb"]);
+});
