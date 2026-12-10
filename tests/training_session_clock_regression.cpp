@@ -1,3 +1,72 @@
 #include "training/TrainingSessionClock.hpp"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
-int main(){biofeedback::training::TrainingSessionClock c;c.reset();c.update(0,true);c.update(250,true);c.update(1250,false);c.update(3250,false);c.update(4250,true);assert(c.sessionMilliseconds()==4250);assert(c.activeMilliseconds()==1250);c.update(4250,true);c.update(4000,true);assert(c.activeMilliseconds()==1250);c.update(10250,true);assert(c.sessionSeconds()==10);assert(c.activeSeconds()==7);c.reset();assert(c.sessionMilliseconds()==0&&c.activeMilliseconds()==0);return 0;}
+#include <limits>
+
+using biofeedback::training::TrainingSessionClock;
+
+int main()
+{
+    TrainingSessionClock c;
+    c.reset();
+    c.update(0, true);
+    c.update(250, true);
+    c.update(1250, false);
+    c.update(3250, false);
+    c.update(4250, true);
+    assert(c.sessionMilliseconds() == 4250);
+    assert(c.activeMilliseconds() == 1250);
+    c.update(4250, true);
+    c.update(4000, true);
+    assert(c.activeMilliseconds() == 1250);
+    c.update(10250, true);
+    assert(c.sessionSeconds() == 10);
+    assert(c.activeSeconds() == 7);
+    c.reset();
+    assert(c.sessionMilliseconds() == 0 && c.activeMilliseconds() == 0);
+
+    const auto check = [&](std::int64_t elapsed, std::int64_t active) {
+        assert(c.sessionMilliseconds() == elapsed);
+        assert(c.activeMilliseconds() == active);
+        assert(active >= 0 && active <= elapsed);
+    };
+    c.restore(-1000, -250);
+    check(0, 0);
+    c.restore(-1, 200);
+    check(0, 0);
+    c.restore(1200, -1);
+    check(1200, 0);
+    c.restore(1200, 1500);
+    check(1200, 1200);
+    c.update(1000, true);
+    c.update(1200, true);
+    check(1200, 1200);
+    c.update(1300, false);
+    check(1300, 1200);
+    c.update(1500, true);
+    check(1500, 1400);
+
+    const auto maximum = std::numeric_limits<std::int64_t>::max();
+    c.restore(maximum - 10, maximum - 20);
+    c.update(maximum, true);
+    check(maximum, maximum - 10);
+    c.update(maximum, true);
+    c.update(maximum - 1, true);
+    c.update(std::numeric_limits<std::int64_t>::min(), true);
+    check(maximum, maximum - 10);
+    assert(c.sessionSeconds() == maximum / 1000);
+    c.restore(maximum, maximum);
+    c.update(maximum, true);
+    check(maximum, maximum);
+    c.restore(0, maximum);
+    check(0, 0);
+    c.update(maximum, true);
+    check(maximum, maximum);
+    c.reset();
+    check(0, 0);
+    c.update(100, true);
+    check(100, 0);
+    return 0;
+}

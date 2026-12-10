@@ -1,6 +1,9 @@
 #include "application/MeasurementService.hpp"
 
 #include <atomic>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <memory>
 
@@ -58,6 +61,36 @@ int main() {
     service.stop();
     assert(service.ingressRejectionCounts().publicationFull == 0);
     assert(service.ingressRejectionCounts().sequenceExhausted == 0);
+
+    // Repeated start/stop must not duplicate subscriptions, reset history,
+    // or admit samples while stopped. This is a sequential lifecycle test,
+    // not a claim about a concurrent stop barrier.
+    service.stop();
+    service.stop();
+    assert(!service.isRunning());
+    assert(!service.ingest(input, output));
+    assert(service.history().size() == 2);
+    assert(callbacks.load() == 2);
+    assert(output.sequence == 0 && !output.isValid());
+
+    service.start();
+    service.start();
+    assert(service.isRunning());
+    input.unit = "N";
+    input.deviceTimestampMs = 43;
+    assert(service.ingest(input, output) && output.isValid());
+    assert(service.history().size() == 3);
+    assert(callbacks.load() == 3);
+    service.stop();
+    service.stop();
+    assert(!service.ingest(input, output));
+    assert(service.history().size() == 3 && callbacks.load() == 3);
+    service.start();
+    input.deviceTimestampMs = 44;
+    assert(service.ingest(input, output) && output.isValid());
+    assert(service.history().size() == 4 && callbacks.load() == 4);
+    service.stop();
+    assert(service.ingressRejectionCounts().commitRejected == 1);
 
     service.unsubscribe(token);
     service.clearHistory();
