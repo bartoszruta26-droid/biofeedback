@@ -2495,6 +2495,11 @@ void MeasurementTab::onLoadData()
                              tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
         return;
     }
+    if (hasSessionContent()) {
+        QMessageBox::warning(this, tr("Import statystyk"),
+            tr("Najpierw zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje niezapisanych danych."));
+        return;
+    }
     const QString patient = m_patientId;
     const QString filename = QFileDialog::getOpenFileName(this, tr("Wczytaj statystyki pomiaru"),
         QString(), tr("Pliki CSV (*.csv)"));
@@ -2545,6 +2550,11 @@ void MeasurementTab::onLoadMeasurementJSON()
     if (m_isMeasuring) {
         QMessageBox::warning(this, tr("Pomiar w toku"),
                              tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
+        return;
+    }
+    if (hasSessionContent()) {
+        QMessageBox::warning(this, tr("Import sesji"),
+            tr("Najpierw zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje niezapisanych danych."));
         return;
     }
     const QString patient = m_patientId;
