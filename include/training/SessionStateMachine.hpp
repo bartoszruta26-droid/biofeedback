@@ -51,6 +51,8 @@ public:
     bool resume() noexcept {
         if (state_ != SessionState::Paused) return false;
         state_ = resumeState_;
+        // The resume target is meaningful only while paused.
+        resumeState_ = SessionState::Active;
         return true;
     }
 
