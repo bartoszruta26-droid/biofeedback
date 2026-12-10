@@ -41,6 +41,8 @@
 #include <QScrollArea>
 #include <QSplitter>
 #include <QResizeEvent>
+#include <QShowEvent>
+#include <QHideEvent>
 #include <QTimer>
 #include <memory>
 #include <iostream>
@@ -239,7 +241,7 @@ ForcePlotWidget::ForcePlotWidget(QWidget *parent)
     connect(&m_repaintTimer, &QTimer::timeout, this, [this] {
         // Stop repainting after the stream goes idle; while active, each frame
         // evaluates a shape-preserving interpolant on a 120 Hz time grid.
-        if (!m_lastSampleArrival.isValid() || m_lastSampleArrival.elapsed() > 250) {
+        if (!isVisible() || !m_lastSampleArrival.isValid() || m_lastSampleArrival.elapsed() > 250) {
             m_repaintTimer.stop();
             return;
         }
@@ -252,8 +254,24 @@ ForcePlotWidget::ForcePlotWidget(QWidget *parent)
 
 void ForcePlotWidget::scheduleRepaint()
 {
-    if (!m_repaintTimer.isActive())
+    // Hidden pages still collect all samples and update their extrema.
+    // Only the presentation clock is suspended.
+    if (isVisible() && !m_repaintTimer.isActive())
         m_repaintTimer.start();
+}
+
+void ForcePlotWidget::hideEvent(QHideEvent *event)
+{
+    m_repaintTimer.stop();
+    QWidget::hideEvent(event);
+}
+
+void ForcePlotWidget::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    update();
+    if (m_lastSampleArrival.isValid() && m_lastSampleArrival.elapsed() <= 250)
+        scheduleRepaint();
 }
 
 void ForcePlotWidget::setUnit(ForceUnit unit)
