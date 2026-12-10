@@ -390,6 +390,22 @@ test("the completed history summary keeps final counts for successful and failed
   }
 });
 
+test("history summary distinguishes returned record counts from unavailable lists", async () => {
+  const view = page({
+    getTrainingSessions: async () => ({ items: [{ id: "one" }, { id: "two" }] }),
+    getTrainingResults: failure,
+    getGameSessions: empty,
+    getGameResults: withId("game-result")
+  });
+  await view.refresh();
+  const status = view.text("trainingMessage");
+  assert.match(status, /Sesje treningowe: 2/);
+  assert.match(status, /Wyniki ćwiczeń: niedostępne/);
+  assert.match(status, /Sesje gier: 0/);
+  assert.match(status, /Wyniki gier: 1/);
+  assert.match(status, /Niepobrane: 1/);
+});
+
 test("training session count distinguishes an empty exercise list from missing details", async () => {
   for (const [exercise_results, expected] of [[[], "0"], [[{}], "1"],
       [null, "brak danych"], [undefined, "brak danych"], [3, "brak danych"]]) {

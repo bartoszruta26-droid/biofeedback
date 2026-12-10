@@ -636,6 +636,7 @@
     let settled = 0;
     let unavailable = 0;
     let nonempty = 0;
+    const receivedCounts = new Map();
     await Promise.all(collections.map(async ([id, load, titleFor, detailFor, emptyText]) => {
       let items;
       try {
@@ -648,6 +649,7 @@
       if (Array.isArray(items) && items.every((item) =>
         item && typeof item === "object" && !Array.isArray(item))) {
         if (items.length) nonempty += 1;
+        receivedCounts.set(id, items.length);
         renderSimpleCollection(id, items, titleFor, detailFor, emptyText);
       } else {
         setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
@@ -665,9 +667,15 @@
       ? (nonempty === 0 ? "Brak zapisanych treningów i gier." : "Historia została odświeżona.")
       : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
       : "Odświeżono część historii. Niepobrane listy są oznaczone.";
+    const counts = [
+      ["trainingSessions", "Sesje treningowe"],
+      ["trainingResults", "Wyniki ćwiczeń"],
+      ["gameSessions", "Sesje gier"],
+      ["gameResults", "Wyniki gier"]
+    ].map(([id, label]) => label + ": " + (receivedCounts.get(id) ?? "niedostępne"));
     setMessage("trainingMessage", message + " Pobrane listy: " +
       (collections.length - unavailable) + "/" + collections.length +
-      ". Niepobrane: " + unavailable + ".");
+      ". Niepobrane: " + unavailable + ". Pobrane rekordy — " + counts.join("; ") + ".");
   }
 
   function refreshSharedData() {
