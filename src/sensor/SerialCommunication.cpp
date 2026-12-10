@@ -1183,6 +1183,11 @@ void SerialCommunication::startAsyncReading() {
                     m_impl->markActivity();
                     m_impl->streamParser.feed(buffer, static_cast<std::size_t>(bytesRead));
                     while (const auto frame = m_impl->streamParser.takeFrame()) {
+                        // A subscriber may stop/disconnect this worker while
+                        // handling a frame. Do not publish the remainder of
+                        // the old batch after that lifecycle boundary.
+                        if (!m_impl->asyncReading.load(std::memory_order_acquire) ||
+                            !m_impl->isConnected.load(std::memory_order_acquire)) break;
                         SensorData sample;
                         sample.timestamp = frame->timestampMs;
                         sample.hasTimestamp = true;
@@ -1218,6 +1223,9 @@ void SerialCommunication::stopAsyncReading() {
     }
 
     std::lock_guard<std::mutex> lifecycleLock(m_impl->asyncLifecycleMutex);
+    // A concurrent start may have reopened the gate while stop was waiting
+    // for the lifecycle lock. Close it again before joining the current worker.
+    m_impl->asyncReading.store(false, std::memory_order_release);
     std::thread worker;
     {
         std::lock_guard<std::mutex> threadLock(m_impl->asyncThreadMutex);
