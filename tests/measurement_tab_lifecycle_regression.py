@@ -498,3 +498,12 @@ for handler, next_handler, importer in (
                   source.index(next_handler)]
     assert body.index("if (m_isMeasuring)") < body.index("if (hasSessionContent())") < body.index("QFileDialog::getOpenFileName")
     assert body.index("patient != m_patientId") < body.index(importer + "(filename)")
+
+
+# Direct JSON import must reject a populated session before reading the file;
+# the patient identity and structural validation must precede any mutation.
+json_import = source[source.index("bool MeasurementTab::importFromJSON("):
+                     source.index("void MeasurementTab::showCurrentMeasurementData()")]
+assert json_import.index("if (m_isMeasuring)") < json_import.index("if (hasSessionContent())") < json_import.index("QFile file(filename)")
+assert json_import.index("deserializeSessionFromJSON(jsonContent)") < json_import.index("if (session.sessionId.isEmpty())") < json_import.index("session.patientId != m_patientId") < json_import.index("m_patientSessions.append(session);")
+assert "if (!session.sessionId.isEmpty())" not in json_import
