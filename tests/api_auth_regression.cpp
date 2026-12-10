@@ -15,6 +15,9 @@
 #include <QTcpSocket>
 #include <QTimer>
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <iostream>
 
@@ -287,6 +290,34 @@ int main(int argc, char** argv) {
 
     const QByteArray localOriginResponse = transact(
         port, "GET /healthz HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost:5173\r\nConnection: close\r\n\r\n");
+    // BF-RPI-C18: ordinary JSON response headers are case-insensitive.
+    const auto checkJsonResponse = [](const QByteArray& response, int status) {
+        assert(statusCode(response) == status);
+        const int boundary = response.indexOf("\r\n\r\n");
+        assert(boundary >= 0);
+        const auto headers = response.left(boundary).split('\n');
+        const auto valueFor = [&](const QByteArray& name) {
+            for (const auto& line : headers) {
+                const int colon = line.indexOf(':');
+                if (colon >= 0 && line.left(colon).trimmed().compare(name, Qt::CaseInsensitive) == 0)
+                    return line.mid(colon + 1).trimmed().toLower();
+            }
+            return QByteArray();
+        };
+        const auto body = responseBody(response);
+        assert(valueFor("content-type") == "application/json; charset=utf-8");
+        assert(valueFor("cache-control") == "no-store");
+        assert(valueFor("x-content-type-options") == "nosniff");
+        assert(valueFor("pragma") == "no-cache");
+        bool validLength = false;
+        const auto contentLength = valueFor("content-length").toInt(&validLength);
+        assert(validLength && contentLength == body.size());
+        QJsonParseError parseError;
+        const auto json = QJsonDocument::fromJson(body, &parseError);
+        assert(parseError.error == QJsonParseError::NoError && json.isObject());
+    };
+    checkJsonResponse(localOriginResponse, 200);
+    checkJsonResponse(unauthenticated, 401);
     assert(statusCode(localOriginResponse) == 200);
     assert(localOriginResponse.contains("Access-Control-Allow-Origin: http://localhost:5173"));
 
