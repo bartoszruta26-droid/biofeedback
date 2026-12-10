@@ -71,6 +71,33 @@ int main(int argc, char** argv)
     };
     assert(table->item(rowFor(a), 1)->text() == "Zulu");
     assert(table->item(rowFor(b), 2)->text() == "Second");
+    // A direct patientSelected receiver can redirect or clear the selection.
+    // The superseded selection must not publish a second context notification.
+    QStringList contexts;
+    const auto contextConnection = QObject::connect(&card, &tab::PatientTab::currentPatientChanged,
+        &card, [&](const QString& key, const QString&) { contexts.append(key); });
+    bool redirect = true;
+    const auto redirectConnection = QObject::connect(&card, &tab::PatientTab::patientSelected,
+        &card, [&](const QString& key, const QString&, const QString&) {
+            if (redirect && key == a) {
+                redirect = false;
+                table->selectRow(rowFor(b));
+            }
+        });
+    table->selectRow(rowFor(a));
+    assert(card.getCurrentPatientPesel() == b);
+    assert(contexts == QStringList{b});
+    QObject::disconnect(redirectConnection);
+    contexts.clear();
+    const auto clearConnection = QObject::connect(&card, &tab::PatientTab::patientSelected,
+        &card, [&](const QString& key, const QString&, const QString&) {
+            if (key == a) table->clearSelection();
+        });
+    table->selectRow(rowFor(a));
+    assert(card.getCurrentPatientPesel().isEmpty());
+    assert(contexts == QStringList{QString()});
+    QObject::disconnect(clearConnection);
+    QObject::disconnect(contextConnection);
     table->selectRow(rowFor(a));
     assert(card.getCurrentPatientPesel() == a && edit->isEnabled() && icf->isEnabled());
     // Invalid/stale double-click coordinates must not edit another patient.
