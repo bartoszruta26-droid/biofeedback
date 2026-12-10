@@ -18,6 +18,10 @@ int main()
     };
     const auto good = fixture(R"({"sessionId":"synthetic","patientId":"test","samples":[{"value":0,"elapsedTimeSeconds":0,"unit":"N"}],"series":[{"seriesNumber":1,"repetitions":[{"repNumber":1,"peakForce":0}]}]})");
     assert(validSession(good));
+    const auto countsOnly = fixture(R"({"sessionId":"raw","patientId":"test","samples":[{"value":-4,"elapsedTimeSeconds":0,"unit":"count"}],"series":[]})");
+    assert(validSession(countsOnly));
+    const auto missingValue = fixture(R"({"sessionId":"raw","patientId":"test","samples":[{"elapsedTimeSeconds":0,"unit":"count"}],"series":[]})");
+    assert(!validSession(missingValue));
     const auto legacy = fixture(R"({"sessionId":"old","patientId":"test","series":[{"seriesNumber":2,"repetitions":[{"repNumber":8,"peakForce":0}]}]})");
     assert(validSession(legacy));
     for (const char* json : {
