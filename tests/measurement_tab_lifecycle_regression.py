@@ -564,9 +564,14 @@ trends_load = source[source.index("void MeasurementTab::loadPatientTrends()"):
 assert trends_load.count("loadAllHistoricalMeasurements();") == 1
 assert "readArchiveJson" not in trends_load
 assert trends_load.index("loadAllHistoricalMeasurements();") < trends_load.rindex("updateTrendsView();")
+# Refreshing patient history must not interrupt selection with a modal dialog.
+assert "QMessageBox::" not in trends_load
 trends_view = source[source.index("void MeasurementTab::updateTrendsView()"):
                      source.index("QByteArray MeasurementTab::serializeSessionToJSON(")]
 assert trends_view.index("delete item->widget();") < trends_view.index("if (m_patientSessions.isEmpty()) return;") < trends_view.index("new QTableWidget")
+assert 'tr("Wybierz kartotekę pacjenta, aby wyświetlić trendy.")' in trends_view
+assert 'tr("Brak zapisanych sesji pomiarowych dla tego pacjenta.")' in trends_view
+assert "lblInfo->setTextFormat(Qt::PlainText);" in trends_view
 
 
 # Trend table and plot must use the same series traversal and maxima.
