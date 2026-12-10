@@ -58,6 +58,7 @@ DebugTab::DebugTab(QWidget *parent)
 
 DebugTab::~DebugTab()
 {
+    invalidateSerialBinding();
     if (m_serialPort) {
         m_serialPort->removeDataCallback(m_dataCallbackToken);
         m_serialPort->removeConnectionCallback(m_connectionCallbackToken);
@@ -368,33 +369,81 @@ bool DebugTab::exportLogsToFile(const QString& filename)
     return true;
 }
 
+void DebugTab::invalidateSerialBinding()
+{
+    auto binding = std::move(m_serialBinding);
+    if (!binding) return;
+    std::lock_guard<std::mutex> lock(binding->mutex);
+    binding->owner = nullptr;
+}
+
+void DebugTab::resetSensorSnapshot()
+{
+    {
+        std::lock_guard<std::mutex> lock(m_sensorSnapshotMutex);
+        m_pendingSensorData = sensor::SensorData{};
+        m_pendingSensorArrival = QDateTime{};
+    }
+    m_lastSensorData = sensor::SensorData{};
+    m_lastDataTime = QDateTime{};
+    m_currentPort.clear();
+    m_baudRate = 0;
+    m_lblPortName->setText("Port: ---");
+    m_lblBaudRate->setText("Baud rate: ---");
+    m_lblLastDataTime->setText("Ostatnie dane: ---");
+    m_lblRawValue->setText("Wartość surowa: ---");
+    m_lblCalibratedValue->setText("Wartość skalibrowana: ---");
+}
+
 void DebugTab::setSerialConnection(std::shared_ptr<sensor::SerialCommunication> serial)
 {
+    if (m_serialPort == serial) return;
+    const bool wasConnected = m_hasArduinoConnection;
+    invalidateSerialBinding();
     if (m_serialPort) {
         m_serialPort->removeDataCallback(m_dataCallbackToken);
         m_serialPort->removeConnectionCallback(m_connectionCallbackToken);
         m_dataCallbackToken = 0;
         m_connectionCallbackToken = 0;
     }
-    m_serialPort = serial;
-    if (!m_serialPort) return;
+    m_serialPort = std::move(serial);
+    resetSensorSnapshot();
+    m_hasArduinoConnection = false;
+    updateConnectionStatus(false);
+    if (!m_serialPort) {
+        if (wasConnected) emit connectionStatusChanged(false);
+        return;
+    }
 
-    // SerialCommunication is a plain C++ service. Queue callbacks onto the Qt GUI thread.
-    // Latest-value mailbox: keep the serial worker independent of GUI latency.
-    m_dataCallbackToken = m_serialPort->addDataCallback([this](const sensor::SensorData& data) {
-        std::lock_guard<std::mutex> lock(m_sensorSnapshotMutex);
-        m_pendingSensorData = data;
-        m_pendingSensorArrival = data.isValid ? QDateTime::currentDateTime() : QDateTime{};
+    auto binding = std::make_shared<SerialBinding>();
+    binding->owner = this;
+    m_serialBinding = binding;
+    // Keep the worker independent of GUI latency. The binding gate prevents
+    // a copied callback from writing to a replaced or destroyed widget.
+    m_dataCallbackToken = m_serialPort->addDataCallback([binding](const sensor::SensorData& data) {
+        std::lock_guard<std::mutex> bindingLock(binding->mutex);
+        auto* owner = binding->owner;
+        if (!owner) return;
+        std::lock_guard<std::mutex> lock(owner->m_sensorSnapshotMutex);
+        owner->m_pendingSensorData = data;
+        owner->m_pendingSensorArrival = data.isValid ? QDateTime::currentDateTime() : QDateTime{};
     });
-    m_connectionCallbackToken = m_serialPort->addConnectionCallback([this](bool connected, const std::string& message) {
+    m_connectionCallbackToken = m_serialPort->addConnectionCallback([binding](bool connected, const std::string& message) {
+        std::lock_guard<std::mutex> bindingLock(binding->mutex);
+        auto* owner = binding->owner;
+        if (!owner) return;
         const QString qtMessage = QString::fromStdString(message);
-        QMetaObject::invokeMethod(this, [this, connected, qtMessage]() {
-            onConnectionStatusChanged(connected, qtMessage);
+        QMetaObject::invokeMethod(owner, [owner, binding, connected, qtMessage]() {
+            if (owner->m_serialBinding != binding) return;
+            owner->onConnectionStatusChanged(connected, qtMessage);
         }, Qt::QueuedConnection);
     });
 
     if (m_serialPort->isConnected()) onConnectionStatusChanged(true, tr("Połączenie aktywne"));
-    else addDebugMessage("Usługa SerialCommunication gotowa; brak aktywnego połączenia", "SERIAL");
+    else {
+        if (wasConnected) emit connectionStatusChanged(false);
+        addDebugMessage("Usługa SerialCommunication gotowa; brak aktywnego połączenia", "SERIAL");
+    }
 }
 bool DebugTab::isArduinoConnected() const
 {
@@ -476,18 +525,7 @@ void DebugTab::onConnectionStatusChanged(bool connected, const QString& message)
         addDebugMessage(QString("Połączono z Arduino: %1 @ %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
         addDebugMessage(message, "INFO");
     } else {
-        {
-            std::lock_guard<std::mutex> lock(m_sensorSnapshotMutex);
-            m_pendingSensorData = sensor::SensorData{};
-            m_pendingSensorArrival = QDateTime{};
-        }
-        m_lastSensorData = sensor::SensorData{};
-        m_lastDataTime = QDateTime{};
-        m_lblPortName->setText("Port: ---");
-        m_lblBaudRate->setText("Baud rate: ---");
-        m_lblLastDataTime->setText("Ostatnie dane: ---");
-        m_lblRawValue->setText("Wartość surowa: ---");
-        m_lblCalibratedValue->setText("Wartość skalibrowana: ---");
+        resetSensorSnapshot();
         
         addDebugMessage(QString("Rozłączono z Arduino: %1").arg(message), "WARNING");
     }
