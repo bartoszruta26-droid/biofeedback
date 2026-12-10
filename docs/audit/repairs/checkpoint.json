@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "4e25ba653389df476c79fa880bbb9ea2b1261e93",
-  "checkpointRevision": 62,
+  "head": "cc2b5e98cbb118f4dd2ca6217fc9335270e3610a",
+  "checkpointRevision": 63,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -2143,7 +2143,7 @@
     },
     {
       "id": "BF-RPI-C17",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
@@ -2151,7 +2151,8 @@
       ],
       "evidence": [
         "local client validation; refs #470; commit independently read back; PR #702 full CI pending.",
-        "Revision 62: original commit is an ancestor of merged PR #711; post-merge CI 6/6 and api_client_regression passed in Release/Debug job 149365464395. Retain VERIFY: invalid requests used a separate local client from the subsequent successful request; same-instance recovery coverage is not demonstrated."
+        "Revision 62: original commit is an ancestor of merged PR #711; post-merge CI 6/6 and api_client_regression passed in Release/Debug job 149365464395. Retain VERIFY: invalid requests used a separate local client from the subsequent successful request; same-instance recovery coverage is not demonstrated.",
+        "Revision 63: PR #718 head 9cb18fd53a3d6713b5f3aa828b317e256c2d3234 (5/5 CI) merged ec0cbdd53acd7c71e6ff88c7a509f826427a3a03; independently verified ancestor of current main cc2b5e98cbb118f4dd2ca6217fc9335270e3610a. Post-merge CI 5/5 (48626698204,48626698269,48626698187,48626698200,48626698186). Linux job 149439260615 explicitly passed api_client_regression in Release and Debug, both 45/45. Same authenticated instance rejects invalid input, remains authenticated, then completes a valid request; test blob 58cc88c4c151df66fec4a4bea81853ed5c75a707 matches current main. Software scope only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C17",
       "commitSha": "3060c007c0a311bed8938b0a7a302e5f4ea846ee",
