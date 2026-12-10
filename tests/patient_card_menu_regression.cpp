@@ -264,6 +264,56 @@ int main(int argc, char** argv)
     destSave->click();
     assert(fixtureEdits == 2 && persistedDate == QDate(2000, 2, 29));
 
+    // Editing a historical record with an absent gender must preserve the
+    // stored value, not silently take the new-form default.
+    destination.addPatient("fixture-unknown-gender", "Synthetic", "Record", QDate(), QStringLiteral(""), QStringLiteral(""));
+    QString savedGender = QStringLiteral("not-saved");
+    QObject::connect(&destination, &tab::PatientTab::patientRecordChanged,
+        [&](const QString& key, const QString&, const QString&, const QDate&, const QString& gender, const QString&) {
+            if (key == "fixture-unknown-gender") savedGender = gender;
+        });
+    for (int row = 0; row < destTable->rowCount(); ++row) {
+        if (destTable->item(row, 0)->text() == "fixture-unknown-gender") {
+            destTable->selectRow(row);
+            break;
+        }
+    }
+    assert(destination.getCurrentPatientPesel() == "fixture-unknown-gender");
+    destEdit->click();
+    assert(destination.findChild<QLineEdit*>("patientIdentifier")->text() == "fixture-unknown-gender");
+    destFirst->setText("Edited");
+    destSave->click();
+    assert(savedGender.isEmpty());
+    auto* destGender = destination.findChild<QComboBox*>("patientGender");
+    auto* destIdentifier = destination.findChild<QLineEdit*>("patientIdentifier");
+    assert(destGender && destIdentifier && destIdentifier->maxLength() == 11);
+    destination.addPatient("fixture-legacy-gender", "Synthetic", "Legacy", QDate(), "legacy-code", QStringLiteral(""));
+    QString savedLegacyGender;
+    int legacyEdits = 0;
+    QObject::connect(&destination, &tab::PatientTab::patientRecordChanged,
+        [&](const QString& key, const QString&, const QString&, const QDate&, const QString& gender, const QString&) {
+            if (key == "fixture-legacy-gender") { savedLegacyGender = gender; ++legacyEdits; }
+        });
+    const auto selectLegacyGender = [&] {
+        for (int row = 0; row < destTable->rowCount(); ++row)
+            if (destTable->item(row, 0)->text() == "fixture-legacy-gender") {
+                destTable->selectRow(row); return;
+            }
+        assert(false);
+    };
+    selectLegacyGender();
+    destEdit->click();
+    assert(destIdentifier->text() == "fixture-legacy-gender" && destIdentifier->isReadOnly());
+    assert(destGender->currentData().toString() == "legacy-code");
+    destSave->click();
+    assert(legacyEdits == 1 && savedLegacyGender == "legacy-code");
+    assert(destGender->findData("legacy-code") < 0 && destIdentifier->maxLength() == 11);
+    selectLegacyGender();
+    destEdit->click();
+    destGender->setCurrentIndex(destGender->findData("K"));
+    destSave->click();
+    assert(legacyEdits == 2 && savedLegacyGender == "K");
+
     // Import must also preserve an explicitly disabled sort/update state.
     tab::PatientTab unsorted;
     auto* unsortedTable = unsorted.findChild<QTableWidget*>("patientTable");

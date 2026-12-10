@@ -187,6 +187,8 @@ void GraphWidget::setYRange(double min, double max, bool autoScale)
                        min >= max || !std::isfinite(max - min)))
         return;
 
+    // Reapplying an unchanged manual range does not invalidate the cache.
+    if (!autoScale && !m_autoScaleY && m_yMin == min && m_yMax == max) return;
     m_autoScaleY = autoScale;
     if (autoScale) {
         calculateAutoScale();
