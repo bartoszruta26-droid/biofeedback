@@ -326,6 +326,11 @@
     patientCardActions.clear();
     measurementRefreshId += 1;
     trainingRefreshId += 1;
+    // Do not keep selections or unsaved drafts from the ended session.
+    ["patientForm", "trainingEntryForm", "gameEntryForm"].forEach((id) => {
+      document.getElementById(id)?.reset?.();
+    });
+    populatePatientSelectors([]);
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
      "gameSessions", "gameResults"].forEach((id) => {
       const element = document.getElementById(id);
