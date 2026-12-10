@@ -57,7 +57,8 @@ public:
     }
 
     bool beginRest(RestTarget target = RestTarget::NextSeries) noexcept {
-        if (state_ != SessionState::Active) return false;
+        if (state_ != SessionState::Active ||
+            (target != RestTarget::NextSeries && target != RestTarget::NextExercise)) return false;
         restTarget_ = target;
         state_ = SessionState::Resting;
         return true;
