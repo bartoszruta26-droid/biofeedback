@@ -288,10 +288,10 @@ bool Application::showLoginDialog()
                 QString("User logged in: [REDACTED] (%1)").arg(loginDialog.getRole()),
                 "INFO"
             );
-            m_mainWindow->addDebugMessage("Login successful. Data collection will start after clicking Widok->Rozpocznij", "INFO");
+            m_mainWindow->addDebugMessage("Login successful. Start measurement from the Pomiary tab.", "INFO");
         }
         
-        // DO NOT start data collection automatically - wait for user to click menu Widok->Rozpocznij
+        // DO NOT start data collection automatically - wait for the operator in Pomiary.
         // QTimer::singleShot(500, m_mainWindow.get(), &gui::MainWindow::startDataCollection);
         
         return true;
@@ -326,97 +326,10 @@ void Application::createMainWindow()
 }
 void Application::setupConnections()
 {
-    // Connect MainWindow signals to tab slots
-    connect(m_mainWindow.get(), &gui::MainWindow::dataCollectionStarted,
-            m_measurementTab, &tab::MeasurementTab::startMeasurement);
-    
-    connect(m_mainWindow.get(), &gui::MainWindow::dataCollectionStopped,
-            m_measurementTab, &tab::MeasurementTab::stopMeasurement);
-    
-    connect(m_mainWindow.get(), &gui::MainWindow::samplingRateChanged,
-            m_measurementTab, [this](int /*rate*/) {
-                // Update measurement tab sampling rate
-            });
-    
-    // Connect MeasurementTab signals to MainWindow slots
-    connect(m_measurementTab, &tab::MeasurementTab::newForceSample,
-            m_mainWindow.get(), [this](double force, double /*timestamp*/, bool /*isRaw*/) {
-                try {
-                    if (m_mainWindow && m_mainWindow->measurementTab()) {
-                        m_mainWindow->updateWeightDisplay(force);
-                        // GraphWidget is now managed by MeasurementTab - data is added there directly
-                        // via ForcePlotWidget
-                        
-                        // Debug logging for data processing
-                        if (m_mainWindow->debugTerminal()) {
-                            m_mainWindow->addDebugMessage(
-                                QString("Received force data: %1 N").arg(force, 0, 'f', 2), 
-                                "DATA"
-                            );
-                        }
-                    }
-                } catch (const std::exception& e) {
-                    std::cerr << "[ERROR] Exception processing force data: " << e.what() << std::endl;
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage(
-                            QString("ERROR processing data: %1").arg(e.what()), 
-                            "ERROR"
-                        );
-                    }
-                } catch (...) {
-                    std::cerr << "[ERROR] Unknown exception processing force data" << std::endl;
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage("ERROR: Unknown exception processing data", "ERROR");
-                    }
-                }
-            });
-    
-    connect(m_measurementTab, &tab::MeasurementTab::measurementStarted,
-            m_mainWindow.get(), [this]() {
-                try {
-                    m_mainWindow->startDataCollection();
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage("Measurement started by MeasurementTab", "INFO");
-                    }
-                } catch (const std::exception& e) {
-                    std::cerr << "[ERROR] Exception starting measurement: " << e.what() << std::endl;
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage(
-                            QString("ERROR starting measurement: %1").arg(e.what()), 
-                            "ERROR"
-                        );
-                    }
-                } catch (...) {
-                    std::cerr << "[ERROR] Unknown exception starting measurement" << std::endl;
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage("ERROR: Unknown exception starting measurement", "ERROR");
-                    }
-                }
-            });
-    
-    connect(m_measurementTab, &tab::MeasurementTab::measurementStopped,
-            m_mainWindow.get(), [this]() {
-                try {
-                    m_mainWindow->stopDataCollection();
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage("Measurement stopped by MeasurementTab", "INFO");
-                    }
-                } catch (const std::exception& e) {
-                    std::cerr << "[ERROR] Exception stopping measurement: " << e.what() << std::endl;
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage(
-                            QString("ERROR stopping measurement: %1").arg(e.what()), 
-                            "ERROR"
-                        );
-                    }
-                } catch (...) {
-                    std::cerr << "[ERROR] Unknown exception stopping measurement" << std::endl;
-                    if (m_mainWindow && m_mainWindow->debugTerminal()) {
-                        m_mainWindow->addDebugMessage("ERROR: Unknown exception stopping measurement", "ERROR");
-                    }
-                }
-            });
-    
+    // MainWindow owns the measurement controls and listens to the actual
+    // session lifecycle. Do not bounce start/stop requests or repeat the
+    // force presentation here (the old callback also dropped the RAW flag).
+
     auto patientVersions = std::make_shared<QHash<QString, int>>();
     const auto findPatientByPesel = [this](const QString& pesel, QJsonObject& found,
                                                QString* lookupError) {

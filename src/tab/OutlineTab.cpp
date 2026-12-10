@@ -353,7 +353,6 @@ OutlineTab::OutlineTab(QWidget *parent)
     , m_gameSelectionLayout(nullptr)
     , m_gameLabel(nullptr)
     , m_gameCombo(nullptr)
-    , m_configureGameButton(nullptr)
     , m_controlGroup(nullptr)
     , m_controlLayout(nullptr)
     , m_startButton(nullptr)
@@ -1123,12 +1122,9 @@ void OutlineTab::setupExerciseView()
     m_gameCombo->setMinimumWidth(200);
     populateGameCombo();
     
-    m_configureGameButton = new QPushButton(tr("Konfiguruj..."), this);
-    m_configureGameButton->setEnabled(false);
     
     m_gameSelectionLayout->addWidget(m_gameLabel);
     m_gameSelectionLayout->addWidget(m_gameCombo, 1);
-    m_gameSelectionLayout->addWidget(m_configureGameButton);
     
     m_gameSelectionGroup->setLayout(m_gameSelectionLayout);
     // Gra jest ustawieniem protokołu i dlatego pozostaje w prawym panelu.
@@ -1469,7 +1465,6 @@ void OutlineTab::onOutlineSelected(int index)
             const QSignalBlocker blocker(m_gameCombo);
             m_gameCombo->setCurrentIndex(0);
         }
-        m_configureGameButton->setEnabled(false);
         updateExerciseDisplay();
         updateProgressIndicators();
         
@@ -1561,7 +1556,6 @@ void OutlineTab::updateExerciseDisplay()
         const QSignalBlocker blocker(m_gameCombo);
         m_gameCombo->setCurrentIndex(gameIndex);
     }
-    m_configureGameButton->setEnabled(!m_isSessionActive && gameIndex > 0);
     
     emit exerciseChanged(m_currentExerciseIndex, exercise);
 }
@@ -1613,7 +1607,6 @@ void OutlineTab::onStartSessionClicked()
     m_outlineCombo->setEnabled(false);
     m_loadOutlineButton->setEnabled(false);
     m_gameCombo->setEnabled(false);
-    m_configureGameButton->setEnabled(false);
     
     // Włącz kontrolki sesji
     m_startButton->setEnabled(false);
@@ -1695,7 +1688,6 @@ void OutlineTab::onGameSelectionChanged(int index)
 {
     if (m_isSessionActive) return;
     QString gameId = m_gameCombo->itemData(index).toString();
-    m_configureGameButton->setEnabled(index > 0);
 
     // Per-session assignment is editable before start, not while a game runs.
     if (m_currentExerciseIndex >= 0 &&
@@ -1864,7 +1856,6 @@ void OutlineTab::endSession()
     m_outlineCombo->setEnabled(true);
     m_loadOutlineButton->setEnabled(true);
     m_gameCombo->setEnabled(true);
-    m_configureGameButton->setEnabled(m_gameCombo->currentIndex() > 0);
     
     // Zaktualizuj stan przycisków
     m_startButton->setEnabled(true);

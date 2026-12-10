@@ -356,7 +356,6 @@ private:
     QHBoxLayout* m_gameSelectionLayout;
     QLabel* m_gameLabel;
     QComboBox* m_gameCombo;
-    QPushButton* m_configureGameButton;
     
     // Panel sterowania sesją
     QGroupBox* m_controlGroup;

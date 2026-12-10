@@ -215,7 +215,6 @@ private:
     QHBoxLayout* m_actionButtonsLayout;
     QPushButton* m_exportButton;
     QPushButton* m_importButton;
-    QPushButton* m_refreshButton;
     
     // Stan
     int m_currentRow;

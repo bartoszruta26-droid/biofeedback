@@ -381,4 +381,39 @@ assert 'const bool canNavigate = !m_isSessionActive || !m_isPaused;' in outline
 assert 'm_isSessionActive ? total : total - 1' in outline
 assert 'exercise.gameId.isEmpty() ? 0' in outline
 assert 'm_gameCombo->setCurrentIndex(gameIndex);' in outline
+# GUI menu audit: application-level actions, actual session ownership, and
+# format-specific card actions. These are source guards, not click tests.
+menu = main[main.index("void MainWindow::setupMenuBar()"):main.index("void MainWindow::setupStatusBar()")]
+assert menu.count('addAction(tr("') == 4
+assert "m_actionStart" not in main and "m_actionStop" not in main
+assert "m_actionClear" not in main and "m_actionExport" not in main
+assert "QKeySequence::Delete" not in menu
+assert "showFullScreen();" in menu and "showNormal();" in menu
+assert 'settings.setValue("navigation/comfortable", comfortable);' in main
+assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());' in main
+assert 'settings.setValue("sampling/rate"' not in main
+assert 'settings.setValue("graph/duration"' not in main
+assert 'settings.setValue("measurement/unit"' not in main
+assert 'm_measurementTab->onSaveData();' in main
+assert 'm_measurementTab->requestResetSession();' in main
+assert 'm_debugTab->clearTerminal();' in main
+assert 'm_mainWindow->startDataCollection();' not in application
+assert 'm_mainWindow->stopDataCollection();' not in application
+assert 'MainWindow::dataCollectionStarted,' not in application
+assert 'MainWindow::dataCollectionStopped,' not in application
+assert 'emit dataCollectionStarted();' in main and 'emit dataCollectionStopped();' in main
+assert 'm_refreshButton' not in patient
+assert 'm_configureGameButton' not in outline
+assert 'connect(csvExport, &QAction::triggered, this, &MeasurementTab::onSaveData);' in measurement
+assert 'connect(jsonSave, &QAction::triggered, this, &MeasurementTab::onSaveMeasurementJSON);' in measurement
+assert 'connect(csvLoad, &QAction::triggered, this, &MeasurementTab::onLoadData);' in measurement
+assert 'connect(jsonLoad, &QAction::triggered, this, &MeasurementTab::onLoadMeasurementJSON);' in measurement
+assert 'csvExport->setShortcutContext(Qt::WidgetWithChildrenShortcut);' in measurement
+assert 'm_btnFileLoad->setEnabled(false);' in measurement
+assert 'm_btnFileLoad->setEnabled(true);' in measurement
+reset_request = measurement[measurement.index("void MeasurementTab::requestResetSession()"):measurement.index("void MeasurementTab::resetSession()")]
+assert reset_request.index("if (m_isMeasuring)") < reset_request.index("QMessageBox::question") < reset_request.index("resetSession();")
+assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in reset_request
+csv_import = measurement[measurement.index("bool MeasurementTab::importFromCSV("):measurement.index("bool MeasurementTab::exportToJSON(")]
+assert csv_import.index("if (m_isMeasuring)") < csv_import.index("resetSession();")
 print("desktop_presentation_regression: PASS")
