@@ -1,5 +1,6 @@
 #include "tab/OutlineTab.hpp"
 #include <QApplication>
+#include <QEvent>
 #include <QTemporaryDir>
 #include <QDir>
 #include <QFile>
@@ -188,5 +189,34 @@ int main(int argc, char** argv)
     outline.onGameFinished(100);
     REQUIRE(ended == 1 && completed.size() == 3);
     REQUIRE(compareSeries->isEnabled() && !saveSeries->isEnabled());
+
+    using biofeedback::measurement::MeasurementEngine;
+    using biofeedback::measurement::MeasurementInput;
+    auto engine = std::make_shared<MeasurementEngine>();
+    outline.setMeasurementEngine(engine);
+    outline.setCurrentPatientContext(QStringLiteral("synthetic-a"), QStringLiteral("A"));
+    REQUIRE(graph->dataPointCount() == 0);
+    MeasurementInput input;
+    input.hasTimestamp = input.sensorValid = true;
+    input.unit = "N";
+    input.source = "synthetic-outline";
+    input.value = 12.0;
+    input.deviceTimestampMs = 1;
+    REQUIRE(engine->ingest(input).isValid());
+    QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
+    REQUIRE(graph->dataPointCount() == 1);
+    outline.setCurrentPatientContext(QStringLiteral("synthetic-a"), QStringLiteral("Updated name"));
+    REQUIRE(graph->dataPointCount() == 1);
+    input.deviceTimestampMs = 2;
+    REQUIRE(engine->ingest(input).isValid()); // queued but not yet displayed
+    outline.setCurrentPatientContext(QStringLiteral("synthetic-b"), QStringLiteral("B"));
+    QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
+    REQUIRE(graph->dataPointCount() == 0);
+    input.deviceTimestampMs = 3;
+    REQUIRE(engine->ingest(input).isValid());
+    QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
+    REQUIRE(graph->dataPointCount() == 1);
+    outline.setCurrentPatientContext(QString(), QString());
+    REQUIRE(graph->dataPointCount() == 0);
     return 0;
 }
