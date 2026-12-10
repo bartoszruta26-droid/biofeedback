@@ -120,8 +120,15 @@
           onState?.({ state: "invalid-message", error });
           return;
         }
-        try { onMessage(payload); }
-        catch (error) { onState?.({ state: "handler-error", error }); }
+        const reportHandlerError = (error) => onState?.({ state: "handler-error", error });
+        try {
+          const outcome = onMessage(payload);
+          if (outcome && typeof outcome.then === "function") {
+            Promise.resolve(outcome).catch(reportHandlerError);
+          }
+        } catch (error) {
+          reportHandlerError(error);
+        }
       });
       socket.addEventListener("error", () => onState && onState({ state: "error" }));
       socket.addEventListener("close", (event) => onState && onState({ state: "disconnected", code: event.code }));
