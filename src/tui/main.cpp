@@ -768,16 +768,10 @@ void draw(std::size_t selected,
     }
     drawModule(screens[active].id, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady);
     attron(COLOR_PAIR(1));
+    mvhline(LINES - 4, 0, ' ', COLS);
+    drawText(LINES - 4, 2, tui::TuiModel::navigationHint());
     mvhline(LINES - 3, 0, ' ', COLS);
-    if (active == static_cast<std::size_t>(tui::Screen::Devices)) {
-        drawText(LINES - 3, 2, "LEWO/PRAWO: port   C: polacz   D: rozlacz   R: skanuj   Q: wyjscie");
-    } else if (active == static_cast<std::size_t>(tui::Screen::Patients)) {
-        drawText(LINES - 3, 2, "LEWO/PRAWO: pacjent  A: bez przypisania  R: odswiez  Q: wyjscie");
-    } else if (active == static_cast<std::size_t>(tui::Screen::Training)) {
-        drawText(LINES - 3, 2, "S: start/stop P: pauza R: ponow zapis E: cwiczenie +/-: cel [ ]: serie , .: powt.");
-    } else {
-        drawText(LINES - 3, 2, "GORA/DOL: wybor   ENTER: otworz   HOME/END: skrajne   Q: wyjscie");
-    }
+    drawText(LINES - 3, 2, tui::TuiModel::moduleHint(screens[active].id));
     attroff(COLOR_PAIR(1));
     if (!exitWarning.empty()) {
         attron(A_BOLD);
