@@ -3,6 +3,7 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStringList>
+#include <QTimer>
 
 namespace gui::devicecontrols {
 
@@ -32,6 +33,15 @@ inline void refresh(QComboBox& combo, QStringList ports,
     for (const auto& port : ports) combo.addItem(port, port);
     const int index = selected.isEmpty() ? 0 : combo.findData(selected);
     combo.setCurrentIndex(index < 0 ? 0 : index);
+}
+
+// Automatic discovery is useful only when the serial service can connect.
+inline void syncDiscoveryTimer(QTimer& timer, bool enabled,
+                               bool serviceAvailable, bool connected)
+{
+    const bool shouldScan = enabled && serviceAvailable && !connected;
+    if (shouldScan && !timer.isActive()) timer.start();
+    else if (!shouldScan && timer.isActive()) timer.stop();
 }
 
 inline void apply(QComboBox& combo, QPushButton& scan, QPushButton& connect,
