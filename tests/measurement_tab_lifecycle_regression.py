@@ -567,3 +567,15 @@ assert trends_load.index("loadAllHistoricalMeasurements();") < trends_load.rinde
 trends_view = source[source.index("void MeasurementTab::updateTrendsView()"):
                      source.index("QByteArray MeasurementTab::serializeSessionToJSON(")]
 assert trends_view.index("delete item->widget();") < trends_view.index("if (m_patientSessions.isEmpty()) return;") < trends_view.index("new QTableWidget")
+
+
+# Trend table and plot must use the same series traversal and maxima.
+# Count rows once without repeating the clinical-statistic presentation scan.
+assert trends_view.count("for (const auto& series : session.series)") == 1
+assert trends_view.count("if (rep.peakForce > maxPeak) maxPeak = rep.peakForce;") == 1
+assert "trendsTable->insertRow(" not in trends_view
+assert trends_view.index("trendsTable->setRowCount(seriesCount);") < trends_view.index("trendsTable->setItem(row, 0,")
+for name in ("dates", "avgForces", "maxForces"):
+    assert name + ".reserve(seriesCount);" in trends_view
+assert trends_view.index("trendsTable->setItem(row, 3,") < trends_view.index("maxForces.append(maxPeak);") < trends_view.index("++row;")
+assert trends_view.index("dates.append(row);") < trends_view.index("++row;") < trends_view.index("trendsPlot->setData(dates, avgForces, maxForces);")
