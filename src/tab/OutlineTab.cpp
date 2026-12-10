@@ -687,6 +687,7 @@ void OutlineTab::setupUI()
     auto* graphGroup = new QGroupBox(tr("Biofeedback — siła w czasie rzeczywistym"), visualPanel);
     auto* graphLayout = new QVBoxLayout(graphGroup);
     m_forceGraph = new gui::GraphWidget(graphGroup);
+    m_forceGraph->setWheelTimeRangeEnabled(false);
     m_forceGraph->setTitle(tr("Siła z czujnika"));
     m_forceGraph->setYLabel(tr("Siła"));
     m_forceGraph->setUnit(tr("N"));
