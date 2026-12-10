@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 int main() {
     using biofeedback::measurement::gramsToNewtons;
@@ -18,6 +19,16 @@ int main() {
         !near(newtonsToKilogramForce(0.980665), 0.1)) {
         std::cerr << "SI force conversion regression failed\n";
         return 1;
+    }
+    // Even the largest finite mass input has a representable SI result.
+    const double limit = std::numeric_limits<double>::max();
+    const double expected = (limit / 1000.0) * 9.80665;
+    for (double sign : {-1.0, 1.0}) {
+        const double actual = gramsToNewtons(sign * limit);
+        if (!std::isfinite(actual) || std::abs(actual / (sign * expected) - 1.0) > 1e-14) {
+            std::cerr << "Finite mass conversion overflow or sign regression\n";
+            return 1;
+        }
     }
     std::cout << "SI force conversion regression passed\n";
     return 0;

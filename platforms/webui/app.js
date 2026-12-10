@@ -326,6 +326,11 @@
     patientCardActions.clear();
     measurementRefreshId += 1;
     trainingRefreshId += 1;
+    // Do not keep selections or unsaved drafts from the ended session.
+    ["patientForm", "trainingEntryForm", "gameEntryForm"].forEach((id) => {
+      document.getElementById(id)?.reset?.();
+    });
+    populatePatientSelectors([]);
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
      "gameSessions", "gameResults"].forEach((id) => {
       const element = document.getElementById(id);
@@ -666,6 +671,7 @@
     patientForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = document.getElementById("savePatientButton");
+      if (button.disabled) return;
       button.disabled = true;
       try {
         await api.createPatient({
@@ -702,6 +708,7 @@
   trainingEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = document.getElementById("saveTrainingEntry");
+    if (button.disabled) return;
     button.disabled = true;
     try {
       const patientId = document.getElementById("trainingPatient").value;
@@ -743,6 +750,7 @@
   gameEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = document.getElementById("saveGameEntry");
+    if (button.disabled) return;
     button.disabled = true;
     try {
       const patientId = document.getElementById("gamePatient").value;

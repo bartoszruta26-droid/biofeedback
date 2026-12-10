@@ -48,11 +48,21 @@ int main(int argc, char** argv)
     ports.setCurrentIndex(ports.findData("port-b"));
     apply(ports, scan, connect, true, false);
     assert(connect.isEnabled());
+    // Updated labels must be reflected even if discovery returns the same ports.
+    // Keep the selected instrument and avoid rebuilding its model.
+    refresh(ports, {"port-a", "port-b"}, QStringLiteral("Select instrument"), empty);
+    assert(ports.itemText(0) == QStringLiteral("Select instrument"));
+    assert(ports.currentData().toString() == "port-b");
     refresh(ports, {"port-b", "port-c"}, choose, empty);
     assert(ports.currentData().toString() == "port-b");
     refresh(ports, {"port-c"}, choose, empty);
     apply(ports, scan, connect, true, false);
     assert(ports.currentData().toString().isEmpty() && !connect.isEnabled());
+    // Empty discovery also needs a fresh translated/status placeholder.
+    refresh(ports, {}, choose, empty);
+    refresh(ports, {}, choose, QStringLiteral("No instruments detected"));
+    assert(ports.count() == 1 && ports.itemText(0) == QStringLiteral("No instruments detected"));
+    assert(ports.currentData().toString().isEmpty());
     apply(ports, scan, connect, true, true);
     assert(!ports.isEnabled() && !scan.isEnabled() && connect.isEnabled());
     apply(ports, scan, connect, false, false);
