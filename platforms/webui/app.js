@@ -357,6 +357,12 @@
     return Number.isFinite(value) ? String(value) : undefined;
   }
 
+  // Match accents only in the local search index, never in displayed or stored data.
+  function historySearchKey(value) {
+    return value.trim().toLowerCase().normalize("NFD")
+      .replace(/\p{M}/gu, "").replace(/ł/g, "l");
+  }
+
   function historyStatus(value) {
     return (typeof value === "string" && value.trim()) || "brak danych";
   }
@@ -585,7 +591,7 @@
 
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
-    const query = (document.getElementById("measurementSearch")?.value || "").trim().toLowerCase();
+    const query = historySearchKey(document.getElementById("measurementSearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
     let rows = terms.length ? measurementHistoryRows.filter(row =>
       terms.every(term => row.searchText.includes(term))) : measurementHistoryRows;
@@ -635,8 +641,8 @@
           title: firstHistoryLabel(item.started_at, item.session_id, item.id),
           startTime: measurementStartTime(item.started_at),
           detail: parts.join(" · "),
-          searchText: [item.started_at, item.session_id, item.id, item.status]
-            .map(historyLabel).filter(value => value !== undefined).join(" ").toLowerCase()
+          searchText: historySearchKey([item.started_at, item.session_id, item.id, item.status]
+            .map(historyLabel).filter(value => value !== undefined).join(" "))
         };
       });
       const search = document.getElementById("measurementSearch");
@@ -679,7 +685,7 @@
 
   function renderTrainingHistory() {
     if (!trainingHistoryRows.size) return;
-    const query = (document.getElementById("trainingHistorySearch")?.value || "").trim().toLowerCase();
+    const query = historySearchKey(document.getElementById("trainingHistorySearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
     let visible = 0;
     let total = 0;
@@ -751,9 +757,9 @@
           const detail = detailFor(item);
           return {
             title, detail,
-            searchText: [title, item.id, item.session_id, item.training_session_id,
+            searchText: historySearchKey([title, item.id, item.session_id, item.training_session_id,
               item.game_id, item.exercise_name, item.started_at, item.status]
-              .map(historyLabel).filter(value => value !== undefined).join(" ").toLowerCase()
+              .map(historyLabel).filter(value => value !== undefined).join(" "))
           };
         });
         trainingHistoryRows.set(id, { rows, emptyText });
