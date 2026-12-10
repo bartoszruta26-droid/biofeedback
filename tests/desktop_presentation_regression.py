@@ -157,7 +157,7 @@ assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in outline
 assert "m_leftLayout->addWidget(m_exerciseGroup);" in outline
 assert "m_leftLayout->addWidget(m_gameAreaGroup, 1);" in outline
 assert "new gui::GraphWidget(graphGroup)" in outline
-assert "m_forceGraph->addDataPoint(value, timestamp)" in outline
+assert "m_forceGraph->addDataPoint(sample.value, sample.timestamp)" in outline
 assert "m_measurementEngine->subscribe" in outline
 assert "sample.unit != \"N\"" in outline
 assert "m_outlineTab->setMeasurementEngine(m_measurementTab->trainingMeasurementEngine());" in main
@@ -177,8 +177,14 @@ assert "m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0" in 
 assert patient_context.index("if (m_isSessionActive) endSession();") < patient_context.index("m_forceSeriesAdmissionNs =") < patient_context.index("m_currentPatientUuid = nextPatient;") < patient_context.index("emit forceSeriesContextChanged();")
 outline_samples = outline[outline.index("void OutlineTab::setMeasurementEngine("):
                           outline.index("bool OutlineTab::isSerialConnected()")]
-assert "ingress = sample.ingestMonotonicNs" in outline_samples
-assert outline_samples.index("if (ingress < m_forceSeriesAdmissionNs) return;") < outline_samples.index("m_forceGraph->addDataPoint(value, timestamp)")
+assert "enqueueForceSample({std::abs(sample.value), timestamp, sample.ingestMonotonicNs});" in outline_samples
+assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) continue;") < outline_samples.index("m_forceGraph->addDataPoint(sample.value, sample.timestamp)")
+assert "if (!m_forceDrainScheduled)" in outline_samples
+assert "std::lock_guard<std::mutex> lock(m_forceQueueMutex);" in patient_context
+assert "m_forceQueue.erase(std::remove_if(" in patient_context
+assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) return;") < outline_samples.index("m_forceQueue.push_back(std::move(sample));")
+assert "batch.size() < MaximumBatch" in outline_samples
+assert "m_forceDrainScheduled = false;" in outline_samples
 assert "patient.value(QStringLiteral(\"id\")).toString()" in application
 assert "m_outlineTab->setCurrentPatientContext(" in application
 assert "rehabilitationPatientContext" in outline

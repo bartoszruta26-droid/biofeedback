@@ -11,6 +11,7 @@
 #include <QSplitter>
 #include <QMetaObject>
 #include <chrono>
+#include <utility>
 #include <QFrame>
 #include <cmath>
 #include <QFileDialog>
@@ -2064,9 +2065,19 @@ void OutlineTab::setCurrentPatientContext(const QString& patientUuid, const QStr
     if (m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0) {
         // Finish the old outline before assigning the new patient context.
         if (m_isSessionActive) endSession();
-        m_forceSeriesAdmissionNs = static_cast<std::uint64_t>(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(
-                std::chrono::steady_clock::now().time_since_epoch()).count());
+        {
+            std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+            m_forceSeriesAdmissionNs = static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count());
+            // Retire the old patient's backlog immediately; preserve a sample
+            // only if its ingress is on or after the new admission boundary.
+            m_forceQueue.erase(std::remove_if(m_forceQueue.begin(), m_forceQueue.end(),
+                [this](const PendingForceSample& sample) {
+                    return sample.ingress < m_forceSeriesAdmissionNs;
+                }), m_forceQueue.end());
+            // Keep a posted drain scheduled, even if the queue is now empty.
+        }
         m_currentPatientUuid = nextPatient;
         emit forceSeriesContextChanged();
     } else {
@@ -3091,6 +3102,12 @@ void OutlineTab::setMeasurementEngine(
         m_measurementEngine->unsubscribe(m_measurementCallbackToken);
         m_measurementCallbackToken = 0;
     }
+    // Unsubscribe waits for admitted callbacks. Discard only the pending
+    // presentation samples of the detached engine, not its acquired history.
+    {
+        std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+        m_forceQueue.clear();
+    }
     m_measurementEngine = std::move(engine);
     if (!m_measurementEngine) return;
 
@@ -3099,14 +3116,49 @@ void OutlineTab::setMeasurementEngine(
             if (!sample.isValid() || sample.unit != "N" || !std::isfinite(sample.value))
                 return;
             const auto timestamp = QDateTime::fromMSecsSinceEpoch(sample.timestampUnixMs);
-            QMetaObject::invokeMethod(this, [this, value = std::abs(sample.value), timestamp,
-                                             ingress = sample.ingestMonotonicNs]() {
-                // A committed sample may be delivered after a patient change.
-                if (ingress < m_forceSeriesAdmissionNs) return;
-                if (m_forceGraph)
-                    m_forceGraph->addDataPoint(value, timestamp);
-            }, Qt::QueuedConnection);
+            enqueueForceSample({std::abs(sample.value), timestamp, sample.ingestMonotonicNs});
         });
+}
+
+void OutlineTab::enqueueForceSample(PendingForceSample sample)
+{
+    std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+    // A delayed producer must not rebuild the retired patient's backlog.
+    if (sample.ingress < m_forceSeriesAdmissionNs) return;
+    m_forceQueue.push_back(std::move(sample));
+    if (!m_forceDrainScheduled) {
+        m_forceDrainScheduled = true;
+        QMetaObject::invokeMethod(this, [this] { drainForceSamples(); }, Qt::QueuedConnection);
+    }
+}
+
+void OutlineTab::drainForceSamples()
+{
+    // Bound GUI work per dispatch, without dropping samples or changing
+    // acquisition. A queued continuation yields to other GUI events.
+    constexpr std::size_t MaximumBatch = 256;
+    std::deque<PendingForceSample> batch;
+    {
+        std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+        while (!m_forceQueue.empty() && batch.size() < MaximumBatch) {
+            batch.push_back(std::move(m_forceQueue.front()));
+            m_forceQueue.pop_front();
+        }
+    }
+    for (const auto& sample : batch) {
+        // A committed sample may be delivered after a patient change.
+        if (sample.ingress < m_forceSeriesAdmissionNs) continue;
+        if (m_forceGraph)
+            m_forceGraph->addDataPoint(sample.value, sample.timestamp);
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+        if (m_forceQueue.empty()) {
+            m_forceDrainScheduled = false;
+        } else {
+            QMetaObject::invokeMethod(this, [this] { drainForceSamples(); }, Qt::QueuedConnection);
+        }
+    }
 }
 
 bool OutlineTab::isSerialConnected() const
