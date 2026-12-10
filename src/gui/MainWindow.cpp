@@ -32,6 +32,8 @@
 #include <QShortcut>
 #include <QKeySequence>
 #include <QMetaObject>
+#include <QTabBar>
+#include <QSignalBlocker>
 #include <cmath>
 #include <chrono>
 #include <memory>
@@ -61,23 +63,12 @@ MainWindow::MainWindow(QWidget *parent)
     , m_gameStack(nullptr)
     , m_currentGame(nullptr)
     , m_gameWindow(nullptr)
-    , m_startButton(nullptr)
-    , m_stopButton(nullptr)
-    , m_clearButton(nullptr)
-    , m_exportButton(nullptr)
-    , m_configButton(nullptr)
-    , m_weightLabel(nullptr)
-    , m_weightValue(nullptr)
     , m_statusLabel(nullptr)
     , m_dashboardConnectionValue(nullptr)
     , m_dashboardForceValue(nullptr)
     , m_dashboardMeasurementValue(nullptr)
-    , m_samplingRateSpin(nullptr)
-    , m_graphDurationSpin(nullptr)
-    , m_unitCombo(nullptr)
     , m_devicePortCombo(nullptr)
     , m_connectDeviceButton(nullptr)
-    , m_updateTimer(nullptr)
     , m_settingsWidget(nullptr)
     , m_isCollectingData(false)
     , m_isConnected(false)
@@ -91,8 +82,8 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowTitle(tr("Biofeedback - Monitor Wagi"));
     setMinimumSize(1024, 640);
     QApplication::setFont(QFont("Arial", 8));
-    setStyleSheet("QMainWindow{background:#f3f6fb;color:#18263a;font-size:8pt;} QWidget{font-size:8pt;} QTabWidget::pane{border:1px solid #dce4ef;background:white;border-radius:8px;} QTabBar::tab{background:#e9eef5;color:#40516a;padding:3px 5px;font-size:8pt;} QTabBar::tab:selected{background:white;color:#087f82;font-weight:700;} QFrame#dashboardCard{background:white;border:1px solid #dce4ef;border-radius:10px;} QLabel#dashboardValue{color:#14243a;font-size:10pt;font-weight:700;} QPushButton{background:#087f82;color:white;border:0;border-radius:6px;padding:3px 5px;font-size:8pt;font-weight:600;} QPushButton:hover{background:#06696c;}");
-    
+    applyNavigationStyle(false);
+
     // Shared serial service; UI tabs subscribe independently to its data stream.
     m_serialPort = std::make_shared<sensor::SerialCommunication>();
     m_serialConnectionCallbackToken = m_serialPort->addConnectionCallback(
@@ -108,7 +99,6 @@ MainWindow::MainWindow(QWidget *parent)
 
     setupUI();
     setupMenuBar();
-    setupToolBar();
     setupStatusBar();
     createConnections();
     loadSettings();
@@ -170,6 +160,7 @@ void MainWindow::setupTabs()
 {
     m_tabWidget = new QTabWidget(this);
     m_tabWidget->setDocumentMode(true);
+    m_tabWidget->tabBar()->setObjectName(QStringLiteral("mainNavigationBar"));
     
     // Create tabs
     m_patientTab = new tab::PatientTab(this);
@@ -215,8 +206,6 @@ void MainWindow::setupTabs()
     connect(m_measurementTab, &tab::MeasurementTab::newForceSample,
             this, [this](double value, double, bool isRaw) {
                 updateWeightDisplay(value, isRaw);
-                if (m_dashboardMeasurementValue)
-                    m_dashboardMeasurementValue->setText(isRaw ? tr("Diagnostyka RAW") : tr("Próbka skalibrowana"));
             });
     connect(m_trainingTab, &tab::TrainingTab::trainingStarted,
             m_patientTab, [this]() {
@@ -229,6 +218,20 @@ void MainWindow::setupTabs()
                     m_patientTab->setEnabled(true);
                     m_measurementTab->setEnabled(true);
                 }
+            });
+    connect(m_measurementTab, &tab::MeasurementTab::measurementStarted,
+            this, [this]() {
+                m_isCollectingData = true;
+                if (m_dashboardMeasurementValue)
+                    m_dashboardMeasurementValue->setText(tr("Aktywny"));
+                emit dataCollectionStarted();
+            });
+    connect(m_measurementTab, &tab::MeasurementTab::measurementStopped,
+            this, [this]() {
+                m_isCollectingData = false;
+                if (m_dashboardMeasurementValue)
+                    m_dashboardMeasurementValue->setText(tr("Bezczynny"));
+                emit dataCollectionStopped();
             });
     connect(m_measurementTab, &tab::MeasurementTab::measurementStarted,
             m_patientTab, [this]() {
@@ -408,101 +411,97 @@ void MainWindow::addDebugMessage(const QString& message, const QString& type)
 
 void MainWindow::clearDebugTerminal()
 {
-    if (m_debugTerminal) {
-        m_debugTerminal->clear();
-        addDebugMessage("Debug terminal cleared", "INFO");
-    }
+    if (m_debugTab) m_debugTab->clearTerminal();
+}
+
+void MainWindow::applyNavigationStyle(bool comfortable)
+{
+    m_comfortableNavigation = comfortable;
+    // Keep the compact workspace and existing clinical controls unchanged;
+    // density affects the primary navigation, not measurement presentation.
+    const int font = comfortable ? 11 : 9;
+    const int vertical = comfortable ? 9 : 5;
+    const int horizontal = comfortable ? 16 : 9;
+    const QString base = QStringLiteral(
+        "QMainWindow{background:#f3f6fb;color:#18263a;font-size:8pt;}"
+        "QWidget{font-size:8pt;}"
+        "QTabWidget::pane{border:1px solid #dce4ef;background:white;border-radius:8px;}"
+        "QTabBar::tab{background:#e9eef5;color:#40516a;padding:3px 5px;font-size:8pt;}"
+        "QTabBar::tab:selected{background:white;color:#087f82;font-weight:700;}"
+        "QFrame#dashboardCard{background:white;border:1px solid #dce4ef;border-radius:10px;}"
+        "QLabel#dashboardValue{color:#14243a;font-size:10pt;font-weight:700;}"
+        "QPushButton{background:#087f82;color:white;border:1px solid transparent;"
+        "border-radius:6px;padding:3px 5px;font-size:8pt;font-weight:600;}"
+        "QPushButton:hover{background:#06696c;}"
+        "QPushButton:focus{border:1px solid #152e50;}"
+        "QPushButton:disabled{background:#e3e8ef;color:#536176;}"
+        "QToolButton{background:#e9eef5;color:#24364d;border:1px solid #cbd5e1;border-radius:6px;padding:4px;}"
+        "QToolButton:hover{background:#dce7f1;} QToolButton:disabled{color:#64748b;}");
+    const QString navigation = QStringLiteral(
+        "QMenuBar{background:white;color:#18263a;border-bottom:1px solid #dce4ef;font-size:%1pt;}"
+        "QMenuBar::item{padding:%2px %3px;background:transparent;}"
+        "QMenuBar::item:selected,QMenuBar::item:pressed{background:#dcefeb;color:#075e61;}"
+        "QMenu{background:white;color:#18263a;border:1px solid #cbd5e1;padding:4px;font-size:%1pt;}"
+        "QMenu::item{padding:%2px %3px;}"
+        "QMenu::item:selected{background:#dcefeb;color:#075e61;}"
+        "QMenu::item:disabled{color:#64748b;}"
+        "QMenu::separator{height:1px;background:#dce4ef;margin:3px 5px;}"
+        "QTabBar#mainNavigationBar::tab{font-size:%1pt;padding:%2px %3px;border:0;border-bottom:2px solid transparent;}"
+        "QTabBar#mainNavigationBar::tab:selected{background:white;color:#075e61;border-bottom:2px solid #087f82;font-weight:700;}"
+        "QTabBar#mainNavigationBar::tab:hover:!selected{background:#dce7f1;}"
+        "QTabBar#mainNavigationBar::tab:disabled{color:#66758a;background:#edf1f5;}")
+        .arg(font).arg(vertical).arg(horizontal);
+    setStyleSheet(base + navigation);
 }
 
 void MainWindow::showSettingsDialog()
 {
+    if (m_settingsWidget && m_settingsWidget->isVisible()) {
+        m_settingsWidget->raise();
+        m_settingsWidget->activateWindow();
+        return;
+    }
     if (!m_settingsWidget) {
         m_settingsWidget = new QDialog(this);
-        m_settingsWidget->setWindowTitle(tr("Ustawienia"));
-        m_settingsWidget->setWindowFlags(Qt::Dialog | Qt::WindowTitleHint |
-                                         Qt::WindowSystemMenuHint |
-                                         Qt::WindowMinMaxButtonsHint |
-                                         Qt::WindowCloseButtonHint);
+        m_settingsWidget->setObjectName(QStringLiteral("applicationSettings"));
+        m_settingsWidget->setWindowTitle(tr("Ustawienia programu"));
         m_settingsWidget->setModal(false);
-        m_settingsWidget->setMinimumSize(440, 340);
-        m_settingsWidget->setWindowModality(Qt::NonModal);
+        m_settingsWidget->setMinimumWidth(420);
 
-        auto* mainLayout = new QVBoxLayout(m_settingsWidget);
-        mainLayout->setContentsMargins(20, 18, 20, 16);
-        mainLayout->setSpacing(14);
-
-        auto* settingsGroup = new QGroupBox(tr("Parametry pomiaru"), m_settingsWidget);
-        auto* settingsLayout = new QVBoxLayout(settingsGroup);
-        settingsLayout->setContentsMargins(16, 18, 16, 16);
-        settingsLayout->setSpacing(12);
-
-        auto* samplingLayout = new QHBoxLayout();
-        samplingLayout->addWidget(new QLabel(tr("Częstotliwość próbkowania:"), settingsGroup));
-        m_samplingRateSpin = new QSpinBox(settingsGroup);
-        m_samplingRateSpin->setRange(10, 1000);
-        m_samplingRateSpin->setSuffix(tr(" Hz"));
-        samplingLayout->addWidget(m_samplingRateSpin);
-        settingsLayout->addLayout(samplingLayout);
-
-        auto* durationLayout = new QHBoxLayout();
-        durationLayout->addWidget(new QLabel(tr("Czas wykresu:"), settingsGroup));
-        m_graphDurationSpin = new QSpinBox(settingsGroup);
-        m_graphDurationSpin->setRange(10, 300);
-        m_graphDurationSpin->setSuffix(tr(" s"));
-        durationLayout->addWidget(m_graphDurationSpin);
-        settingsLayout->addLayout(durationLayout);
-
-        auto* unitLayout = new QHBoxLayout();
-        unitLayout->addWidget(new QLabel(tr("Jednostka prezentacji:"), settingsGroup));
-        m_unitCombo = new QComboBox(settingsGroup);
-        m_unitCombo->addItem(tr("Niutony (N)"));
-        m_unitCombo->addItem(tr("Kilogramy (kg)"));
-        unitLayout->addWidget(m_unitCombo);
-        settingsLayout->addLayout(unitLayout);
-
-        auto* weightLayout = new QHBoxLayout();
-        m_weightLabel = new QLabel(tr("Ostatni odczyt:"), settingsGroup);
-        m_weightValue = new QLabel(tr("0,00 N"), settingsGroup);
-        m_weightValue->setStyleSheet("font-size: 12px; font-weight: 700; color: #087f82;");
-        m_weightValue->setMinimumWidth(100);
-        weightLayout->addWidget(m_weightLabel);
-        weightLayout->addWidget(m_weightValue);
-        weightLayout->addStretch();
-        settingsLayout->addLayout(weightLayout);
-
-        mainLayout->addWidget(settingsGroup);
-        mainLayout->addStretch();
+        auto* layout = new QVBoxLayout(m_settingsWidget);
+        layout->setContentsMargins(20, 18, 20, 16);
+        layout->setSpacing(12);
+        auto* group = new QGroupBox(tr("Wygląd i nawigacja"), m_settingsWidget);
+        auto* groupLayout = new QVBoxLayout(group);
+        auto* label = new QLabel(tr("Rozmiar menu i kart:"), group);
+        m_navigationDensityCombo = new QComboBox(group);
+        m_navigationDensityCombo->setObjectName(QStringLiteral("navigationDensity"));
+        m_navigationDensityCombo->addItem(tr("Kompaktowy"), false);
+        m_navigationDensityCombo->addItem(tr("Wygodny — większe pola nawigacji"), true);
+        label->setBuddy(m_navigationDensityCombo);
+        groupLayout->addWidget(label);
+        groupLayout->addWidget(m_navigationDensityCombo);
+        auto* hint = new QLabel(tr("Ustawienia pomiaru, jednostek i protokołu znajdują się w odpowiednich kartach. "
+                                   "Rozmiar nawigacji nie zmienia częstotliwości próbkowania ani danych pomiarowych."), group);
+        hint->setWordWrap(true);
+        groupLayout->addWidget(hint);
+        layout->addWidget(group);
 
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                                              Qt::Horizontal, m_settingsWidget);
-        buttons->button(QDialogButtonBox::Ok)->setText(tr("OK"));
+        buttons->button(QDialogButtonBox::Ok)->setText(tr("Zastosuj"));
         buttons->button(QDialogButtonBox::Cancel)->setText(tr("Anuluj"));
-        mainLayout->addWidget(buttons);
-
+        layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::accepted, m_settingsWidget, [this]() {
-            onSamplingRateChanged(m_samplingRateSpin->value());
-            onGraphDurationChanged(m_graphDurationSpin->value());
-
+            const bool comfortable = m_navigationDensityCombo->currentData().toBool();
+            applyNavigationStyle(comfortable);
             QSettings settings("Biofeedback", "MainWindow");
-            settings.setValue("sampling/rate", m_samplingRateSpin->value());
-            settings.setValue("graph/duration", m_graphDurationSpin->value());
-            settings.setValue("measurement/unit", m_unitCombo->currentIndex());
+            settings.setValue("navigation/comfortable", comfortable);
             m_settingsWidget->accept();
         });
-        connect(buttons, &QDialogButtonBox::rejected, m_settingsWidget, [this]() {
-            QSettings settings("Biofeedback", "MainWindow");
-            m_samplingRateSpin->setValue(settings.value("sampling/rate", 100).toInt());
-            m_graphDurationSpin->setValue(settings.value("graph/duration", 60).toInt());
-            m_unitCombo->setCurrentIndex(settings.value("measurement/unit", 0).toInt());
-            m_settingsWidget->reject();
-        });
+        connect(buttons, &QDialogButtonBox::rejected, m_settingsWidget, &QDialog::reject);
     }
-
-    QSettings settings("Biofeedback", "MainWindow");
-    m_samplingRateSpin->setValue(settings.value("sampling/rate", 100).toInt());
-    m_graphDurationSpin->setValue(settings.value("graph/duration", 60).toInt());
-    m_unitCombo->setCurrentIndex(settings.value("measurement/unit", 0).toInt());
-
+    m_navigationDensityCombo->setCurrentIndex(m_comfortableNavigation ? 1 : 0);
     m_settingsWidget->adjustSize();
     m_settingsWidget->show();
     m_settingsWidget->raise();
@@ -537,47 +536,34 @@ void MainWindow::createGameArea()
 
 void MainWindow::setupMenuBar()
 {
-    QMenuBar* menuBar = this->menuBar();
-    
-    // Menu Plik
-    QMenu* fileMenu = menuBar->addMenu(tr("&Plik"));
-    m_actionExport = fileMenu->addAction(tr("&Eksportuj dane do CSV"));
-    m_actionExport->setShortcut(QKeySequence::Save);
-    fileMenu->addSeparator();
-    m_actionExit = fileMenu->addAction(tr("W&yjście"));
-    m_actionExit->setShortcut(QKeySequence::Quit);
-    
-    // Menu Widok - zawiera Akcje
-    QMenu* viewMenu = menuBar->addMenu(tr("&Widok"));
-    m_actionStart = viewMenu->addAction(tr("▶ &Rozpocznij"));
-    m_actionStop = viewMenu->addAction(tr("⏹ &Zatrzymaj"));
-    viewMenu->addSeparator();
-    m_actionClear = viewMenu->addAction(tr("&Wyczyść wykres"));
-    m_actionClear->setShortcut(QKeySequence::Delete);
-    viewMenu->addSeparator();
-    QAction* actionClearDebug = viewMenu->addAction(tr("Wyczyść terminal debugowania"));
-    connect(actionClearDebug, &QAction::triggered, this, &MainWindow::clearDebugTerminal);
-    
-    // Disable stop action initially
-    m_actionStop->setEnabled(false);
-    
-    // Menu Narzędzia - zawiera Ustawienia
-    QMenu* toolsMenu = menuBar->addMenu(tr("&Narzędzia"));
-    m_actionConfig = toolsMenu->addAction(tr("&Ustawienia"));
+    QMenuBar* bar = menuBar();
+    QMenu* appMenu = bar->addMenu(tr("&Aplikacja"));
+    m_actionConfig = appMenu->addAction(tr("&Ustawienia programu…"));
+    m_actionConfig->setObjectName(QStringLiteral("applicationPreferences"));
     m_actionConfig->setShortcut(QKeySequence::Preferences);
-    toolsMenu->addSeparator();
-    QAction* actionShowSettings = toolsMenu->addAction(tr("Pokaż &panel ustawień"));
-    connect(actionShowSettings, &QAction::triggered, this, &MainWindow::showSettingsDialog);
-    
-    // Menu Pomoc
-    QMenu* helpMenu = menuBar->addMenu(tr("&Pomoc"));
-    m_actionAbout = helpMenu->addAction(tr("&O aplikacji"));
-    m_actionAbout->setShortcut(QKeySequence::HelpContents);
-}
+    appMenu->addSeparator();
+    m_actionExit = appMenu->addAction(tr("&Zakończ"));
+    m_actionExit->setObjectName(QStringLiteral("applicationQuit"));
+    m_actionExit->setShortcut(QKeySequence::Quit);
 
-void MainWindow::setupToolBar()
-{
-    // Można dodać pasek narzędzi w przyszłości
+    QMenu* viewMenu = bar->addMenu(tr("&Widok"));
+    auto* fullScreen = viewMenu->addAction(tr("&Pełny ekran"));
+    fullScreen->setObjectName(QStringLiteral("applicationFullscreen"));
+    fullScreen->setCheckable(true);
+    fullScreen->setShortcut(QKeySequence(Qt::Key_F11));
+    connect(fullScreen, &QAction::toggled, this, [this](bool enabled) {
+        if (enabled) showFullScreen();
+        else showNormal();
+    });
+    connect(viewMenu, &QMenu::aboutToShow, this, [this, fullScreen]() {
+        const QSignalBlocker blocker(fullScreen);
+        fullScreen->setChecked(isFullScreen());
+    });
+
+    QMenu* helpMenu = bar->addMenu(tr("&Pomoc"));
+    m_actionAbout = helpMenu->addAction(tr("&O aplikacji"));
+    m_actionAbout->setObjectName(QStringLiteral("applicationAbout"));
+    m_actionAbout->setShortcut(QKeySequence::HelpContents);
 }
 
 void MainWindow::setupStatusBar()
@@ -588,42 +574,12 @@ void MainWindow::setupStatusBar()
 
 void MainWindow::createConnections()
 {
-    // Przyciski (jeśli istnieją - teraz dostępne głównie przez menu)
-    if (m_startButton) {
-        connect(m_startButton, &QPushButton::clicked, this, &MainWindow::startDataCollection);
-    }
-    if (m_stopButton) {
-        connect(m_stopButton, &QPushButton::clicked, this, &MainWindow::stopDataCollection);
-    }
-    if (m_clearButton) {
-        connect(m_clearButton, &QPushButton::clicked, this, &MainWindow::clearGraph);
-    }
-    if (m_exportButton) {
-        connect(m_exportButton, &QPushButton::clicked, this, &MainWindow::exportData);
-    }
-    if (m_configButton) {
-        connect(m_configButton, &QPushButton::clicked, this, &MainWindow::openConfiguration);
-    }
-    
-    // Akcje menu - Widok (zawiera Akcje)
-    connect(m_actionStart, &QAction::triggered, this, &MainWindow::startDataCollection);
-    connect(m_actionStop, &QAction::triggered, this, &MainWindow::stopDataCollection);
-    connect(m_actionClear, &QAction::triggered, this, &MainWindow::clearGraph);
-    
-    // Akcje menu - Plik
+    // The global menu owns application commands only. Session commands are
+    // provided by the corresponding tab and never by parallel UI state.
     connect(m_actionExit, &QAction::triggered, this, &MainWindow::close);
-    connect(m_actionExport, &QAction::triggered, this, &MainWindow::exportData);
-    
-    // Akcje menu - Narzędzia (zawiera Ustawienia)
     connect(m_actionConfig, &QAction::triggered, this, &MainWindow::showSettingsDialog);
     connect(m_actionAbout, &QAction::triggered, this, &MainWindow::showAbout);
-    
-    // Timer aktualizacji
-    m_updateTimer = new QTimer(this);
-    m_updateTimer->setInterval(100);  // 100ms
-    connect(m_updateTimer, &QTimer::timeout, this, &MainWindow::onUpdateTimerTimeout);
-    m_updateTimer->start();
-    
+
     // Connect tabs to game system
     connect(m_outlineTab, &tab::OutlineTab::requestGameStart,
             this, [this](const QString& gameId, const tab::ExerciseData& exerciseData) {
@@ -643,19 +599,7 @@ void MainWindow::loadSettings()
     QSettings settings("Biofeedback", "MainWindow");
     resize(settings.value("window/size", QSize(1024, 768)).toSize());
     move(settings.value("window/position", QPoint(100, 100)).toPoint());
-    
-    int samplingRate = settings.value("sampling/rate", 100).toInt();
-    int graphDuration = settings.value("graph/duration", 60).toInt();
-    
-    // Protect against null pointer - widgets may be created in showSettingsDialog
-    if (m_samplingRateSpin) {
-        m_samplingRateSpin->setValue(samplingRate);
-    }
-    if (m_graphDurationSpin) {
-        m_graphDurationSpin->setValue(graphDuration);
-    }
-    
-    // GraphWidget is now managed by MeasurementTab - settings are handled there
+    applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());
 }
 
 void MainWindow::saveSettings()
@@ -663,12 +607,7 @@ void MainWindow::saveSettings()
     QSettings settings("Biofeedback", "MainWindow");
     settings.setValue("window/size", size());
     settings.setValue("window/position", pos());
-    if (m_samplingRateSpin) {
-        settings.setValue("sampling/rate", m_samplingRateSpin->value());
-    }
-    if (m_graphDurationSpin) {
-        settings.setValue("graph/duration", m_graphDurationSpin->value());
-    }
+    // The preference is persisted only by the explicit Apply action.
 }
 
 void MainWindow::refreshSerialPorts()
@@ -759,7 +698,6 @@ void MainWindow::updateWeightDisplay(double value, bool isRaw)
     const QString valueText = isRaw
         ? QString("%1 ADC").arg(value, 0, 'f', 0)
         : QString("%1 N").arg(value, 0, 'f', 2);
-    if (m_weightValue) m_weightValue->setText(valueText);
     if (m_dashboardForceValue) m_dashboardForceValue->setText(valueText);
 }
 
@@ -782,61 +720,33 @@ void MainWindow::updateConnectionStatus(bool connected, const QString& deviceNam
 
 void MainWindow::startDataCollection()
 {
-    if (m_isCollectingData) return;
-    
-    m_isCollectingData = true;
-    if (m_dashboardMeasurementValue) m_dashboardMeasurementValue->setText(tr("Aktywny"));
-    if (m_startButton) m_startButton->setEnabled(false);
-    if (m_stopButton) m_stopButton->setEnabled(true);
-    m_actionStart->setEnabled(false);
-    m_actionStop->setEnabled(true);
-    
-    // Add debug message when data collection starts
-    addDebugMessage("Data collection started via menu Widok->Rozpocznij", "INFO");
-    
-    emit dataCollectionStarted();
+    if (m_measurementTab && m_measurementTab->isEnabled() &&
+        !m_measurementTab->isMeasurementActive())
+        m_measurementTab->startMeasurement();
 }
 
 void MainWindow::stopDataCollection()
 {
-    if (!m_isCollectingData) return;
-    
-    m_isCollectingData = false;
-    if (m_dashboardMeasurementValue) m_dashboardMeasurementValue->setText(tr("Bezczynny"));
-    if (m_startButton) m_startButton->setEnabled(true);
-    if (m_stopButton) m_stopButton->setEnabled(false);
-    m_actionStart->setEnabled(true);
-    m_actionStop->setEnabled(false);
-    
-    // Add debug message when data collection stops
-    addDebugMessage("Data collection stopped via menu Widok->Zatrzymaj", "INFO");
-    
-    emit dataCollectionStopped();
+    if (m_measurementTab && m_measurementTab->isMeasurementActive())
+        m_measurementTab->stopMeasurement();
 }
 
 void MainWindow::clearGraph()
 {
-    // GraphWidget is now managed by MeasurementTab - delegate to it
-    if (m_measurementTab) {
-        m_measurementTab->resetSession();  // This clears the ForcePlotWidget data
-    }
+    // Compatibility entry point: use the same guarded reset as the card.
+    if (m_measurementTab && m_measurementTab->isEnabled())
+        m_measurementTab->requestResetSession();
 }
 
 void MainWindow::exportData()
 {
-    // Export functionality is now handled by MeasurementTab
-    if (m_measurementTab) {
-        m_measurementTab->onSaveMeasurementJSON();  // Or onSaveData() for CSV export
-    } else {
-        QMessageBox::warning(this, tr("Błąd"), tr("Zakładka pomiarów nie jest zainicjalizowana."));
-    }
+    if (m_measurementTab && m_measurementTab->isEnabled())
+        m_measurementTab->onSaveData();
 }
 
 void MainWindow::openConfiguration()
 {
-    // Dialog konfiguracji można rozszerzyć w przyszłości
-    QMessageBox::information(this, tr("Konfiguracja"), 
-                            tr("Okno konfiguracji będzie dostępne w przyszłej wersji."));
+    showSettingsDialog();
 }
 
 void MainWindow::showAbout()
@@ -850,12 +760,14 @@ void MainWindow::showAbout()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (m_isCollectingData) {
+    if ((m_measurementTab && m_measurementTab->isMeasurementActive()) ||
+        (m_trainingTab && (m_trainingTab->isTrainingActive() || m_trainingTab->isTrainingPaused())) ||
+        (m_outlineTab && m_outlineTab->isSessionActive())) {
         QMessageBox::StandardButton reply = QMessageBox::question(
             this,
             tr("Potwierdzenie"),
-            tr("Trwa zbieranie danych. Czy na pewno chcesz zamknąć aplikację?"),
-            QMessageBox::Yes | QMessageBox::No
+            tr("Trwa pomiar, trening lub sesja konspektu. Czy na pewno chcesz zamknąć aplikację?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No
         );
         
         if (reply != QMessageBox::Yes) {
@@ -882,17 +794,6 @@ void MainWindow::onGraphDurationChanged(int seconds)
 void MainWindow::onAutoScaleToggled(bool enabled)
 {
     emit autoScaleToggled(enabled);
-}
-
-void MainWindow::onUpdateTimerTimeout()
-{
-    // Okresowa aktualizacja UI
-    // Dodajemy debug message co 10 wywołań (co ~1 sekundę)
-    static int callCount = 0;
-    callCount++;
-    if (callCount % 10 == 0 && m_debugTerminal) {
-        // Można dodać okresowe logowanie statusu
-    }
 }
 
 void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerciseData, bool forOutline)

@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QToolButton>
 #include <QTableWidget>
 #include <QGroupBox>
 #include <QProgressBar>
@@ -242,6 +243,8 @@ public:
      * @brief Resetuje sesję (czyści dane)
      */
     void resetSession();
+    // Operator action; unlike internal resetSession(), asks before discarding data.
+    void requestResetSession();
     
     /**
      * @brief Symuluje dane z czujnika (do testów)
@@ -404,10 +407,8 @@ private:
     QVBoxLayout* m_controlLayout;
     QPushButton* m_btnStartStop;
     QPushButton* m_btnReadManual;
-    QPushButton* m_btnSave;
-    QPushButton* m_btnLoad;
-    QPushButton* m_btnSaveJSON;       // Zapis pojedynczego pomiaru do JSON
-    QPushButton* m_btnLoadJSON;       // Otwieranie pojedynczego pomiaru JSON
+    QToolButton* m_btnFileSave{nullptr};
+    QToolButton* m_btnFileLoad{nullptr};
     QPushButton* m_btnToggleRaw;      // Przełącznik trybu Raw/Calibrated
     QPushButton* m_btnReset;
     

@@ -153,7 +153,7 @@ public slots:
     void stopDataCollection();
 
     /**
-     * @brief Czyści dane z wykresu
+     * @brief Otwiera zabezpieczony reset sesji pomiarowej (zgodność API)
      */
     void clearGraph();
 
@@ -217,7 +217,6 @@ private slots:
     void onSamplingRateChanged(int rate);
     void onGraphDurationChanged(int seconds);
     void onAutoScaleToggled(bool enabled);
-    void onUpdateTimerTimeout();
     void showSettingsDialog();
     void refreshSerialPorts();
     void toggleSerialConnection();
@@ -225,7 +224,7 @@ private slots:
 private:
     void setupUI();
     void setupMenuBar();
-    void setupToolBar();
+    void applyNavigationStyle(bool comfortable);
     void setupStatusBar();
     void setupCentralWidget();
     void setupTabs();
@@ -269,30 +268,21 @@ private:
     games::GameSignalWatchdog m_gameSignalWatchdog;
     
     // Elementy panelu sterowania
-    QPushButton* m_startButton;
-    QPushButton* m_stopButton;
-    QPushButton* m_clearButton;
-    QPushButton* m_exportButton;
-    QPushButton* m_configButton;
     
-    QLabel* m_weightLabel;
-    QLabel* m_weightValue;
     QLabel* m_statusLabel;
     QLabel* m_dashboardConnectionValue;
     QLabel* m_dashboardForceValue;
     QLabel* m_dashboardMeasurementValue;
     
-    QSpinBox* m_samplingRateSpin;
-    QSpinBox* m_graphDurationSpin;
-    QComboBox* m_unitCombo;
     QComboBox* m_devicePortCombo;
     QPushButton* m_connectDeviceButton;
     
     // Timer do aktualizacji UI
-    QTimer* m_updateTimer;
     
     // Dialog ustawień
     QDialog* m_settingsWidget;
+    QComboBox* m_navigationDensityCombo{nullptr};
+    bool m_comfortableNavigation{false};
     
     // Stan aplikacji
     bool m_isCollectingData;
@@ -302,11 +292,7 @@ private:
     // Akcje menu
     QAction* m_actionExit;
     QAction* m_actionConfig;
-    QAction* m_actionExport;
-    QAction* m_actionClear;
     QAction* m_actionAbout;
-    QAction* m_actionStart;
-    QAction* m_actionStop;
     
     // Grupy ustawień w panelu sterowania
     QGroupBox* m_actionsGroup;
