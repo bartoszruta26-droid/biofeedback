@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTextEdit>
+#include <QTextCursor>
 #include <QGroupBox>
 #include <QTimer>
 #include <QDateTime>
@@ -121,6 +122,7 @@ private:
     int m_visibleCount{0};
     bool matchesFilter(const LogEntry& entry) const;
     void appendVisibleEntry(const LogEntry& entry);
+    void appendVisibleEntry(QTextCursor& cursor, const LogEntry& entry);
     void removeFirstVisibleEntry();
     void updateLogControls();
     void rebuildFilteredView();
