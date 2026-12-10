@@ -819,7 +819,7 @@ void TrainingTab::addExercise(const TrainingExercise& exercise)
 
 void TrainingTab::removeExercise(int index)
 {
-    if (index < 0 || index >= m_exercisePlan.size()) return;
+    if (m_stateMachine.running() || index < 0 || index >= m_exercisePlan.size()) return;
     
     m_exercisePlan.removeAt(index);
     m_exerciseStats.removeAt(index);
@@ -829,6 +829,7 @@ void TrainingTab::removeExercise(int index)
 
 void TrainingTab::clearPlan()
 {
+    if (m_stateMachine.running()) return;
     m_exercisePlan.clear();
     m_exerciseStats.clear();
     m_exerciseSelector->clear();
@@ -845,6 +846,7 @@ QVector<TrainingExercise> TrainingTab::getExercisePlan() const
 
 void TrainingTab::setCurrentExerciseIndex(int index)
 {
+    if (m_stateMachine.running()) return;
     if (index >= 0 && index < m_exercisePlan.size()) {
         m_currentExerciseIndex = index;
         m_exerciseSelector->setCurrentIndex(index);
