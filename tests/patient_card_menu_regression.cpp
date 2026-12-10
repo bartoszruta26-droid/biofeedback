@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QMenu>
 #include <QItemSelectionModel>
+#include <QAbstractItemModel>
 #include <QTimer>
 #include <QMessageBox>
 #ifdef NDEBUG
@@ -194,6 +195,49 @@ int main(int argc, char** argv)
     }
     assert(!destination.importFromCSV(legacyPath));
     assert(destination.patientCount() == 4 && imported == 4);
+
+    const QString batchPath = storage.filePath("batch.csv");
+    {
+        QFile f(batchPath);
+        assert(f.open(QIODevice::WriteOnly));
+        QByteArray payload = header;
+        for (int i = 0; i < 32; ++i) {
+            payload += "batch-" + QByteArray::number(i) + ",Batch-" +
+                QByteArray::number(i).rightJustified(2, '0') + ",Synthetic,2000-01-01,M,\r\n";
+        }
+        assert(f.write(payload) == payload.size());
+    }
+    destTable->sortItems(1, Qt::DescendingOrder);
+    for (int row = 0; row < destTable->rowCount(); ++row) {
+        if (destTable->item(row, 0)->text() == "fixture-c")
+            destTable->selectRow(row);
+    }
+    assert(destination.getCurrentPatientPesel() == "fixture-c");
+    int layouts = 0;
+    const auto layoutConnection = QObject::connect(destTable->model(),
+        &QAbstractItemModel::layoutChanged, &destination, [&] { ++layouts; });
+    assert(destination.importFromCSV(batchPath));
+    assert(destination.patientCount() == 36 && imported == 36);
+    assert(destTable->isSortingEnabled() && destTable->updatesEnabled());
+    assert(layouts <= 1);
+    assert(destination.getCurrentPatientPesel() == "fixture-c");
+    assert(destTable->selectionModel()->selectedRows().size() == 1);
+    assert(destTable->item(destTable->selectionModel()->selectedRows().first().row(), 0)->text() == "fixture-c");
+    for (int row = 1; row < destTable->rowCount(); ++row)
+        assert(destTable->item(row - 1, 1)->text().localeAwareCompare(destTable->item(row, 1)->text()) >= 0);
+    QObject::disconnect(layoutConnection);
+
+    // Import must also preserve an explicitly disabled sort/update state.
+    tab::PatientTab unsorted;
+    auto* unsortedTable = unsorted.findChild<QTableWidget*>("patientTable");
+    assert(unsortedTable);
+    unsortedTable->setSortingEnabled(false);
+    unsortedTable->setUpdatesEnabled(false);
+    assert(unsorted.importFromCSV(batchPath));
+    assert(!unsortedTable->isSortingEnabled() && !unsortedTable->updatesEnabled());
+    assert(unsorted.patientCount() == 32);
+    assert(unsortedTable->item(0, 0)->text() == "batch-0");
+    assert(unsortedTable->item(31, 0)->text() == "batch-31");
 
 
 }
