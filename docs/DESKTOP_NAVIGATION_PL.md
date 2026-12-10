@@ -10,7 +10,7 @@ Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `24f52cb24c4d8c3e3d169
 | Wczytać plik pomiaru | **Pomiary → Wczytaj… → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Zatrzymaj pomiar, zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje istniejących danych. CSV i JSON mają odrębne polecenia. |
 | Przywrócić wygląd wykresu konspektu | **Konspekty → Wykres → Domyślna prezentacja** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
 | Zmienić okno bufora konspektu | **Konspekty → Wykres → Okno bufora** | Dostępne poza sesją, gdy wykres nie zawiera próbek. **Eksport przebiegu CSV…** zapisuje próbki z bufora, nie całą sesję. |
-| Wyeksportować lub wyczyścić logi | **Diagnostyka → Eksportuj widok…** albo **Wyczyść logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa całą bieżącą historię, także wpisy ukryte przez filtr. |
+| Wyeksportować lub wyczyścić logi | **Diagnostyka → Eksportuj widok…** albo **Wyczyść logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa historię tej karty, także wpisy ukryte przez filtr oraz starsze komunikaty oczekujące na wyświetlenie. Nie zatrzymuje napływu nowych wpisów i nie usuwa wcześniej zapisanych plików eksportu. |
 | Zatrzymać automatyczne przewijanie logów | **Diagnostyka → Ustawienia widoku logów → Przewijaj automatycznie** | Odznacz, aby program nie przewijał listy automatycznie na koniec. Program zapamiętuje przewijanie dla bieżącego użytkownika; w nowym profilu jest włączone. Filtr po ponownym uruchomieniu zaczyna od **Wszystkie**. |
 | Sprawdzić, kiedy program otrzymał dane | **Diagnostyka → Status Arduino Nano z HX711 → Ostatnie dane** | To czas odebrania ostatniej poprawnej próbki wyświetlonej w karcie, podany jako godzina lokalna. Samo odświeżenie ekranu go nie zmienia. Pole pokazuje `---` po rozłączeniu. |
 
@@ -45,5 +45,7 @@ Wstrzymanie treningu nie kończy sesji i nie odblokowuje **Pomiarów**. Aby otwo
 5. W testowej sesji bez rzeczywistych danych porównaj skróty na **Pulpicie** i karty: podczas pomiaru, podczas treningu, po wstrzymaniu treningu i po zakończeniu sesji. Sprawdź, czy oba miejsca odpowiadają tabeli powyżej.
 
 6. W głównym oknie naciśnij **F11** bez wcześniejszego otwierania menu. Otwórz **Widok** i sprawdź zaznaczenie **Pełny ekran**. Zamknij menu i naciśnij **F11** ponownie: okno ma wrócić do zwykłego trybu, a zaznaczenie zniknąć. Jeśli środowisko potrafi zakończyć pełny ekran własnym poleceniem, sprawdź też, czy po takim wyjściu kolejny **F11** znów go włącza.
+
+7. W testowej instancji z fikcyjnymi wpisami przełącz filtr i kliknij **Wyczyść logi**. Wróć do **Wszystkie**: wcześniejsze wpisy nie powinny wrócić. Dodaj nowy wpis testowy; powinien pojawić się na liście bez restartu.
 
 To scenariusze do wykonania na testowej instancji, nie deklaracja przejścia testu na pulpicie. Zobacz też [audyt menu Desktop](audit/DESKTOP_MENU_MODERNIZATION.md) i [opis karty diagnostyki](audit/DIAGNOSTIC_CARD_MENU.md).
