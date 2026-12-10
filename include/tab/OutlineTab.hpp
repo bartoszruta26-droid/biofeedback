@@ -274,7 +274,8 @@ private:
     QPushButton* m_saveForceSeriesButton{nullptr};
     QLabel* m_patientContextLabel{nullptr};
     QString m_currentPatientUuid;
-    // GUI-thread admission boundary for queued calibrated samples.
+    // GUI-thread writes and producer reads use m_forceQueueMutex.
+    // The GUI drain also checks the boundary before presenting each sample.
     std::uint64_t m_forceSeriesAdmissionNs{0};
     QString m_currentEpisodeUuid;
     std::shared_ptr<biofeedback::data::JsonResourceRepository> m_resourceRepository;
