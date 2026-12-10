@@ -91,6 +91,32 @@ private:
         assert(!planFiles->isEnabled() && results->isEnabled());
         training.m_configBox->setEnabled(true);
         assert(planFiles->isEnabled());
+
+        // UI disabling must not be the only guard on public plan commands.
+        for (const auto& exercise : plan()) training.addExercise(exercise);
+        training.setCurrentExerciseIndex(1);
+        using biofeedback::training::SessionState;
+        for (const auto state : {SessionState::Active, SessionState::Paused, SessionState::Resting}) {
+            assert(training.m_stateMachine.restore(state));
+            training.removeExercise(0);
+            training.clearPlan();
+            training.setCurrentExerciseIndex(0);
+            assert(training.m_stateMachine.state() == state);
+            assert(training.getExercisePlan().size() == 2);
+            assert(training.getExercisePlan().at(0).name == QStringLiteral("Grip A"));
+            assert(training.getExercisePlan().at(1).name == QStringLiteral("Grip B"));
+            assert(training.m_exerciseStats.size() == 2);
+            assert(training.m_currentExerciseIndex == 1);
+            assert(training.m_exerciseSelector->currentIndex() == 1);
+        }
+        assert(training.m_stateMachine.restore(SessionState::Idle));
+        training.setCurrentExerciseIndex(0);
+        assert(training.m_currentExerciseIndex == 0);
+        training.removeExercise(1);
+        assert(training.getExercisePlan().size() == 1);
+        training.clearPlan();
+        assert(training.getExercisePlan().isEmpty());
+        assert(training.m_exerciseStats.isEmpty());
         return 0;
     }
 
