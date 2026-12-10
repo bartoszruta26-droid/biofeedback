@@ -507,3 +507,24 @@ json_import = source[source.index("bool MeasurementTab::importFromJSON("):
 assert json_import.index("if (m_isMeasuring)") < json_import.index("if (hasSessionContent())") < json_import.index("QFile file(filename)")
 assert json_import.index("deserializeSessionFromJSON(jsonContent)") < json_import.index("if (session.sessionId.isEmpty())") < json_import.index("session.patientId != m_patientId") < json_import.index("m_patientSessions.append(session);")
 assert "if (!session.sessionId.isEmpty())" not in json_import
+
+
+# Archived JSON decoding is a read-only traversal. Avoid mutable Qt JSON
+# lookups and copying completed repetition vectors into the session.
+decode = source[source.index("MeasurementTab::deserializeSessionFromJSON("):
+                source.index("// Metody SerialCommunication - implementacja")]
+for required in (
+    "const QJsonDocument doc =",
+    "const QJsonObject root =",
+    "const QJsonArray seriesArray =",
+    "const QJsonObject seriesObj =",
+    "const QJsonArray repsArray =",
+    "const QJsonObject repObj =",
+    "session.samples.reserve(samplesArray.size());",
+    "session.series.reserve(seriesArray.size());",
+    "series.reps.reserve(repsArray.size());",
+    "session.samples.append(std::move(sample));",
+    "series.reps.append(std::move(rep));",
+    "session.series.append(std::move(series));",
+):
+    assert required in decode, required
