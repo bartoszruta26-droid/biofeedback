@@ -872,11 +872,15 @@ void OutlineTab::setupUI()
     connect(compareSeriesButton, &QPushButton::clicked, this,
             [this, savedSeriesList, overlay, metricsBrowser, comparisonBrowser]() {
         comparisonBrowser->clear();
+        // One immutable snapshot for all parts of this comparison. QVector
+        // shares its backing storage until mutation; no repeated buffer reads.
+        const auto currentSamples = m_forceGraph ? m_forceGraph->getData()
+                                                 : QVector<gui::DataPoint>{};
         QVector<ForceSeries> selected;
-        if (m_forceGraph && m_forceGraph->dataPointCount() >= 2)
-            selected.push_back({tr("Bieżący przebieg"), m_forceGraph->getData()});
-        if (m_forceGraph && m_forceGraph->dataPointCount() >= 5) {
-            const auto repetitions = extractForceRepetitions(m_forceGraph->getData());
+        if (currentSamples.size() >= 2)
+            selected.push_back({tr("Bieżący przebieg"), currentSamples});
+        if (currentSamples.size() >= 5) {
+            const auto repetitions = extractForceRepetitions(currentSamples);
             for (int i = 0; i < repetitions.size(); ++i)
                 selected.push_back({tr("Powtórzenie %1").arg(i + 1), repetitions[i]});
         }
@@ -912,8 +916,8 @@ void OutlineTab::setupUI()
         }
 
         overlay->setSeries(selected);
-        if (!comparisons.isEmpty() && m_forceGraph && m_forceGraph->dataPointCount() >= 3) {
-            const ForceMetrics current = calculateForceMetrics(m_forceGraph->getData());
+        if (!comparisons.isEmpty() && currentSamples.size() >= 3) {
+            const ForceMetrics current = calculateForceMetrics(currentSamples);
             auto delta = [](double now, double before) {
                 return before == 0.0 ? QStringLiteral("n/d")
                     : QString("%1%").arg((now - before) * 100.0 / std::abs(before), 0, 'f', 1);
@@ -1069,11 +1073,12 @@ void OutlineTab::setupUI()
                         .arg(point.value, 0, 'f', 3));
             });
     auto updateGraphStatus = [this, graphStatusLabel]() {
-        if (m_forceGraph)
-            graphStatusLabel->setText(
-                QObject::tr("Próbki: %1 | %2")
-                    .arg(m_forceGraph->dataPointCount())
-                    .arg(m_forceGraph->getRenderStats()));
+        if (!m_forceGraph || !graphStatusLabel->isVisible()) return;
+        const QString status = QObject::tr("Próbki: %1 | %2")
+            .arg(m_forceGraph->dataPointCount())
+            .arg(m_forceGraph->getRenderStats());
+        if (graphStatusLabel->text() != status)
+            graphStatusLabel->setText(status);
     };
     auto* graphStatusTimer = new QTimer(graphGroup);
     graphStatusTimer->setInterval(1000);
