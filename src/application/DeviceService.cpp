@@ -16,7 +16,8 @@ bool DeviceService::registerDevice(DeviceDescriptor descriptor, std::shared_ptr<
 bool DeviceService::unregisterDevice(const std::string& id) {
     std::lock_guard<std::mutex> lock(m_mutex);
     const auto it = m_devices.find(id);
-    if (it == m_devices.end() || it->second.adapter->isConnected()) return false;
+    if (it == m_devices.end() || it->second.transitioning ||
+        it->second.adapter->isConnected()) return false;
     m_devices.erase(it);
     return true;
 }
@@ -26,8 +27,9 @@ bool DeviceService::connectDevice(const std::string& id) {
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         const auto it = m_devices.find(id);
-        if (it == m_devices.end() || it->second.descriptor.state == DeviceState::Connecting) return false;
+        if (it == m_devices.end() || it->second.transitioning) return false;
         if (it->second.adapter->isConnected()) return true;
+        it->second.transitioning = true;
         it->second.descriptor.state = DeviceState::Connecting;
         it->second.descriptor.lastError.clear();
         adapter = it->second.adapter;
@@ -35,11 +37,19 @@ bool DeviceService::connectDevice(const std::string& id) {
     }
     publish(state);
     std::string error;
-    const bool connected = adapter->connect(error);
+    bool connected = false;
+    try {
+        connected = adapter->connect(error);
+    } catch (...) {
+        // A throwing adapter must not leave the entry permanently Connecting.
+        adapter->disconnect();
+        error = "Nie udało się połączyć z urządzeniem.";
+    }
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         const auto it = m_devices.find(id);
-        if (it == m_devices.end()) { if (connected) adapter->disconnect(); return false; }
+        if (it == m_devices.end() || it->second.adapter != adapter) return false;
+        it->second.transitioning = false;
         it->second.descriptor.state = connected ? DeviceState::Connected : DeviceState::Error;
         it->second.descriptor.lastError = connected ? std::string() :
             (error.empty() ? "Nie udało się połączyć z urządzeniem." : error);
@@ -53,7 +63,8 @@ bool DeviceService::disconnectDevice(const std::string& id) {
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         const auto it = m_devices.find(id);
-        if (it == m_devices.end() || it->second.descriptor.state == DeviceState::Connecting) return false;
+        if (it == m_devices.end() || it->second.transitioning) return false;
+        it->second.transitioning = true;
         adapter = it->second.adapter;
     }
     adapter->disconnect();
@@ -61,7 +72,8 @@ bool DeviceService::disconnectDevice(const std::string& id) {
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         const auto it = m_devices.find(id);
-        if (it == m_devices.end()) return false;
+        if (it == m_devices.end() || it->second.adapter != adapter) return false;
+        it->second.transitioning = false;
         it->second.descriptor.state = DeviceState::Disconnected;
         it->second.descriptor.lastError.clear();
         state = it->second.descriptor;

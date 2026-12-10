@@ -34,7 +34,13 @@ public:
     CallbackToken subscribe(StateCallback callback);
     void unsubscribe(CallbackToken token);
 private:
-    struct Entry { DeviceDescriptor descriptor; std::shared_ptr<DeviceAdapter> adapter; };
+    struct Entry {
+        DeviceDescriptor descriptor;
+        std::shared_ptr<DeviceAdapter> adapter;
+        // An adapter call is in progress outside m_mutex; keep the entry
+        // registered and reject competing lifecycle operations until it returns.
+        bool transitioning{false};
+    };
     void publish(const DeviceDescriptor& descriptor);
     mutable std::mutex m_mutex;
     std::map<std::string, Entry> m_devices;
