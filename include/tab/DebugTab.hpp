@@ -21,6 +21,7 @@
 #include <QColor>
 #include <memory>
 #include <mutex>
+#include <deque>
 #include <functional>
 #include "sensor/SerialCommunication.hpp"
 #include "core/DebugManager.hpp"
@@ -183,6 +184,11 @@ private:
     QDateTime m_pendingSensorArrival; // guarded by m_sensorSnapshotMutex
     std::mutex m_sensorSnapshotMutex;
 
+    struct PendingLogMessage { QString message; QString type; };
+    std::deque<PendingLogMessage> m_pendingMessages;
+    std::mutex m_pendingMessageMutex;
+    bool m_messageDrainScheduled{false};
+    void drainPendingMessages();
     std::mutex m_messageMutex;
 };
 
