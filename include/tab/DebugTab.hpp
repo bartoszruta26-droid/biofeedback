@@ -121,6 +121,7 @@ private:
     struct LogEntry { QString timestamp; QString type; QString message; };
     QQueue<LogEntry> m_logEntries;
     int m_visibleCount{0};
+    QString m_messageFilter; // GUI-thread filter, not persisted or exported
     bool matchesFilter(const LogEntry& entry) const;
     void appendVisibleEntry(const LogEntry& entry);
     void appendVisibleEntry(QTextCursor& cursor, const LogEntry& entry);
