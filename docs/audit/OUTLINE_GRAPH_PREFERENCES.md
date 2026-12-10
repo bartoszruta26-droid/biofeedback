@@ -13,4 +13,6 @@ W testowym profilu otwórz kartę **Konspekty → Wykres**. Użyj pustego wykres
 1. Wyłącz **Siatkę**, włącz **Etykiety wartości**, ustaw **Okno bufora** na **60 s** i wyłącz **Autoskalowanie Y**. Po ponownym uruchomieniu programu siatka powinna nadal być wyłączona, a etykiety włączone. Okno wraca do **30 s**, autoskalowanie jest znów włączone. Program zapamiętuje tylko siatkę i etykiety, nie ręczny zakres Y ani czas bufora.
 2. Ponownie ustaw okno na **60 s** i kliknij **Domyślna prezentacja**. Siatka wraca, etykiety znikają, autoskalowanie się włącza, a okno zostaje na **60 s**. Przywrócenie prezentacji nie jest poleceniem czyszczenia wykresu. Przy kolejnym uruchomieniu powinny pozostać zapisane przywrócone wartości siatki i etykiet.
 
+3. Gdy nie ma aktywnej sesji i wykres jest pusty, ustaw **Okno bufora** na **60 s**. Przewiń kółkiem w obu kierunkach nad wykresem: okno ma pozostać na **60 s**. W karcie **Konspekty** kółko nie zmienia okna bufora. Do zmiany służy wyłącznie pole **Okno bufora** w ustawieniach wykresu; jest zablokowane podczas sesji lub dopóki wykres zawiera próbki.
+
 To instrukcja kontroli, nie wynik próby na pulpicie. [Kod ustawień](../../src/tab/OutlineTab.cpp) określa zakres zapisu; [test regresji](../../tests/outline_session_regression.cpp) sprawdza m.in. odczyt i przywrócenie zapisanych preferencji oraz zachowanie próbek podczas resetu.
