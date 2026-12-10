@@ -192,6 +192,18 @@ int main(int argc, char** argv)
     QObject::connect(&outline, &tab::OutlineTab::sessionEnded, &outline,
         [&](int n) { ++ended; finalCount = n; });
 
+    QString displayedGame;
+    QObject::connect(&outline, &tab::OutlineTab::exerciseChanged, &outline,
+        [&](int, const tab::ExerciseData& exercise) { displayedGame = exercise.gameId; });
+    outline.setGameForCurrentExercise(QStringLiteral("archer_force"));
+    for (const int invalid : {-1, 1000000}) {
+        REQUIRE(QMetaObject::invokeMethod(&outline, "onGameSelectionChanged", Qt::DirectConnection, Q_ARG(int, invalid)));
+        REQUIRE(QMetaObject::invokeMethod(&outline, "updateExerciseDisplay", Qt::DirectConnection));
+        REQUIRE(displayedGame == QStringLiteral("archer"));
+    }
+    outline.setGameForCurrentExercise(QString());
+    REQUIRE(QMetaObject::invokeMethod(&outline, "updateExerciseDisplay", Qt::DirectConnection));
+    REQUIRE(displayedGame.isEmpty());
     outline.setGameForCurrentExercise(QStringLiteral("archer_force"));
     graph->addDataPoint(3.0);
     const int buffered = graph->dataPointCount();
