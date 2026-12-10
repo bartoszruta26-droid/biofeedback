@@ -745,9 +745,11 @@ int main() {
         return 1;
     }
 
-    // Two frames in one UART write exercise the persistent incremental parser.
+    // Three frames in one UART write exercise the persistent incremental
+    // parser. The callback disconnects after frame two; frame three belongs
+    // to the stopped stream and must not reach subscribers or history.
     std::vector<uint8_t> callbackFrames;
-    for (uint32_t index = 0; index < 2; ++index) {
+    for (uint32_t index = 0; index < 3; ++index) {
         uint8_t packet[11]{};
         const uint32_t timestamp = index * 12; // includes explicit zero
         const int32_t value = 1000 + static_cast<int32_t>(index);
