@@ -157,7 +157,7 @@ assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in outline
 assert "m_leftLayout->addWidget(m_exerciseGroup);" in outline
 assert "m_leftLayout->addWidget(m_gameAreaGroup, 1);" in outline
 assert "new gui::GraphWidget(graphGroup)" in outline
-assert "m_forceGraph->addDataPoint(value, timestamp)" in outline
+assert "m_forceGraph->addDataPoint(sample.value, sample.timestamp)" in outline
 assert "m_measurementEngine->subscribe" in outline
 assert "sample.unit != \"N\"" in outline
 assert "m_outlineTab->setMeasurementEngine(m_measurementTab->trainingMeasurementEngine());" in main
