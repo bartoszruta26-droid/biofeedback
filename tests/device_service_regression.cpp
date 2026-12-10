@@ -2,16 +2,24 @@
 #include <cassert>
 #include <memory>
 #include <string>
+#include <functional>
+#include <stdexcept>
 using namespace biofeedback::application;
 class FakeDevice final : public DeviceAdapter {
 public:
     bool connect(std::string& error) override {
         if (fail) { error = "synthetic failure"; return false; }
-        connected = true; return true;
+        connected = true;
+        if (throwOnConnect) throw std::runtime_error("synthetic adapter exception");
+        return true;
     }
-    void disconnect() noexcept override { connected = false; }
+    void disconnect() noexcept override {
+        connected = false;
+        if (onDisconnect) onDisconnect();
+    }
     bool isConnected() const noexcept override { return connected; }
-    bool connected{false}, fail{false};
+    bool connected{false}, fail{false}, throwOnConnect{false};
+    std::function<void()> onDisconnect;
 };
 int main() {
     ApplicationServices services;
@@ -36,6 +44,51 @@ int main() {
     assert(!services.devices().connectDevice("sensor-02"));
     assert(services.devices().device("sensor-02", current));
     assert(current.state == DeviceState::Error && current.lastError == "synthetic failure");
+    // The Connecting event is published before adapter I/O. Reentrant
+    // callbacks must not unregister/replace the entry during that interval.
+    auto guarded = std::make_shared<FakeDevice>();
+    descriptor.id = "sensor-03";
+    assert(services.devices().registerDevice(descriptor, guarded));
+    bool connectingObserved = false;
+    const auto guardToken = services.devices().subscribe([&](const DeviceDescriptor& event) {
+        if (event.id != "sensor-03" || event.state != DeviceState::Connecting) return;
+        connectingObserved = true;
+        assert(!services.devices().unregisterDevice(event.id));
+        assert(!services.devices().registerDevice(descriptor, std::make_shared<FakeDevice>()));
+        assert(!services.devices().connectDevice(event.id));
+        assert(!services.devices().disconnectDevice(event.id));
+    });
+    assert(services.devices().connectDevice(descriptor.id));
+    assert(connectingObserved);
+    services.devices().unsubscribe(guardToken);
+    bool disconnectObserved = false;
+    guarded->onDisconnect = [&] {
+        disconnectObserved = true;
+        assert(!services.devices().unregisterDevice(descriptor.id));
+        assert(!services.devices().connectDevice(descriptor.id));
+        assert(!services.devices().disconnectDevice(descriptor.id));
+    };
+    assert(services.devices().disconnectDevice(descriptor.id));
+    assert(disconnectObserved);
+    assert(services.devices().device(descriptor.id, current));
+    assert(current.state == DeviceState::Disconnected);
+    guarded->onDisconnect = {};
+    assert(services.devices().unregisterDevice(descriptor.id));
+
+    // An exception after partial connection must clean up and permit retry.
+    auto throwing = std::make_shared<FakeDevice>();
+    throwing->throwOnConnect = true;
+    descriptor.id = "sensor-04";
+    assert(services.devices().registerDevice(descriptor, throwing));
+    assert(!services.devices().connectDevice(descriptor.id));
+    assert(!throwing->isConnected());
+    assert(services.devices().device(descriptor.id, current));
+    assert(current.state == DeviceState::Error && !current.lastError.empty());
+    throwing->throwOnConnect = false;
+    assert(services.devices().connectDevice(descriptor.id));
+    assert(services.devices().disconnectDevice(descriptor.id));
+    assert(services.devices().unregisterDevice(descriptor.id));
+
     auto& measurements = services.measurements();
     biofeedback::measurement::MeasurementInput input;
     input.hasTimestamp = true; input.deviceTimestampMs = 0; input.rawValue = 42;

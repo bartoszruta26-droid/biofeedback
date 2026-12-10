@@ -8,6 +8,8 @@
 #include <mutex>
 #include <thread>
 #include <string>
+#include <future>
+#include <cstdlib>
 
 int main() {
     using namespace biofeedback;
@@ -94,6 +96,25 @@ int main() {
     assert(stopReturned.load(std::memory_order_acquire));
 
     assert(acquisition.startSession(competing, error)); // session can be restarted after stop
+
+    // A subscriber runs inside ingest on the dispatch owner. Attempting to
+    // synchronously stop its own acquisition must fail, not wait on itself.
+    bool stopAttempted = false;
+    const auto reentrantToken = measurementService->subscribe(
+        [&](const measurement::MeasurementSample&) {
+            std::string nestedError;
+            if (acquisition.stopSession("session-2", nestedError) ||
+                nestedError != "ACQUISITION_STOP_FROM_INGEST") std::abort();
+            stopAttempted = true;
+        });
+    auto reentrant = std::async(std::launch::async, [&] {
+        measurement::MeasurementSample next;
+        return acquisition.ingest("hx711-1", input, next);
+    });
+    if (reentrant.wait_for(std::chrono::seconds(3)) != std::future_status::ready ||
+        !reentrant.get() || !stopAttempted) std::abort();
+    measurementService->unsubscribe(reentrantToken);
+    assert(acquisition.activeSession(active) && active.id == "session-2");
     assert(acquisition.stopSession("session-2", error));
     assert(!measurementService->isRunning());
     assert(!acquisition.activeSession(active));

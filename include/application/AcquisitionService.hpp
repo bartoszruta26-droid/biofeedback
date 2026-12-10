@@ -26,6 +26,8 @@ public:
     AcquisitionService& operator=(const AcquisitionService&) = delete;
 
     bool startSession(AcquisitionSession session, std::string& error);
+    // Synchronous drain barrier. Call from a control thread, not from an
+    // acquisition ingest/commit/subscriber callback (returns an error there).
     bool stopSession(const std::string& sessionId, std::string& error);
     bool ingest(const std::string& deviceId,
                 const measurement::MeasurementInput& input,
@@ -34,6 +36,7 @@ public:
     std::shared_ptr<MeasurementService> measurementService() const noexcept;
 
 private:
+    void finishIngest();
     std::shared_ptr<MeasurementService> m_measurements;
     mutable std::mutex m_mutex;
     std::condition_variable m_ingestIdle;
