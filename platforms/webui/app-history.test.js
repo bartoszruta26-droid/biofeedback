@@ -1097,6 +1097,51 @@ test("pending manual entries cannot start duplicate writes", async () => {
   }
 });
 
+test("logout retires pending manual entries and prevents their late UI updates", async () => {
+  const cases = [
+    {form: "patientForm", button: "savePatientButton", start: "createPatient",
+      message: "patientMessage", fields: {patientFirstName: "Synthetic",
+        patientLastName: "Fixture", patientPesel: "fixture", patientMedicalHistory: ""}},
+    {form: "trainingEntryForm", button: "saveTrainingEntry", start: "createTrainingSession",
+      message: "trainingMessage", fields: {trainingPatient: "demo", trainingExercise: "exercise",
+        trainingSeries: "1", trainingRepetitions: "2", trainingTargetForce: ""}},
+    {form: "gameEntryForm", button: "saveGameEntry", start: "createGameSession",
+      message: "trainingMessage", fields: {gamePatient: "demo", gameIdentifier: "game",
+        gameExerciseName: "", gameScore: "0"}}
+  ];
+  for (const fixture of cases) {
+    for (const rejected of [false, true]) {
+      let resolveWrite, rejectWrite, followups = 0, refreshes = 0, resets = 0;
+      const waiting = new Promise((resolve, reject) => {
+        resolveWrite = resolve; rejectWrite = reject;
+      });
+      const read = async () => { ++refreshes; return {items: []}; };
+      const view = page({
+        [fixture.start]: () => waiting,
+        createTrainingResult: async () => { ++followups; },
+        createGameResult: async () => { ++followups; },
+        getPatients: read, getTrainingSessions: read, getTrainingResults: read,
+        getGameSessions: read, getGameResults: read, logout: async () => {}
+      }, {withSelectors: true});
+      for (const [id, value] of Object.entries(fixture.fields)) view.select(id).value = value;
+      const form = view.select(fixture.form);
+      form.reset = () => { ++resets; };
+      const pending = form.invoke("submit", {preventDefault() {}});
+      await view.logout();
+      const enabledAtLogout = !view.select(fixture.button).disabled;
+      const resetCountAtLogout = resets;
+      if (rejected) rejectWrite(new Error("synthetic delayed failure"));
+      else resolveWrite({id: "synthetic-session"});
+      await pending;
+      assert.equal(followups, 0, fixture.form + ": late follow-up write");
+      assert.equal(refreshes, 0, fixture.form + ": late refresh");
+      assert.equal(resets, resetCountAtLogout, fixture.form + ": late reset");
+      assert.equal(view.text(fixture.message), "", fixture.form + ": late notice");
+      assert.equal(enabledAtLogout, true, fixture.form + ": pending control not retired");
+    }
+  }
+});
+
 test("nested history lists with placeholders do not report fabricated counts", async () => {
   for (const [nested, expected] of [[[], "0"], [[{}], "1"], [[{}, {}], "2"],
       [[null], "brak danych"], [[{}, null], "brak danych"],

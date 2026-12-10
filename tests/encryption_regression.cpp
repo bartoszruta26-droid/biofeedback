@@ -6,6 +6,17 @@ int main() {
     const std::string cipher = Encryption::encrypt(plain, key);
     if (cipher.rfind("BFENC:v1:", 0) != 0) return 1;
     if (Encryption::decrypt(cipher, key) != plain) return 2;
+    // BF-RPI-C15: binary payload preservation, including embedded zero bytes.
+    for (const std::size_t size : {1u, 15u, 16u, 17u, 256u, 1024u}) {
+        std::string fixture(size, '\0');
+        for (std::size_t i = 0; i < fixture.size(); ++i)
+            fixture[i] = static_cast<char>(static_cast<unsigned char>(i % 256));
+        const auto encrypted = Encryption::encrypt(fixture, key);
+        if (Encryption::decrypt(encrypted, key) != fixture) {
+            std::cerr << "Binary round-trip failed for size " << size << '\n';
+            return 7;
+        }
+    }
     int errors = 0;
     bool genericOnly = true;
     Encryption::setConsoleOutputEnabled(false);

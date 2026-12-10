@@ -41,6 +41,20 @@ int main() {
         const std::string plain="{\"patientId\":\"synthetic-001\",\"note\":\"test-only\"}";
         const std::string legacy=legacyEncode(plain,oldKey);
         { std::ofstream f(src,std::ios::binary); f<<legacy; }
+        // BF-RPI-C16: rejected checksum expectations never write outputs.
+        const std::string expectedHash = sha256Hex(plain);
+        std::string differentHash = expectedHash;
+        differentHash[0] = differentHash[0] == '0' ? '1' : '0';
+        for (const auto& hash : {std::string("not-a-hash"), differentHash}) {
+            LegacyXorMigrationResult rejectedResult;
+            std::string rejection;
+            expect(!migrateLegacyXorFile(src,dst,bak,oldKey,aesKey,hash,rejectedResult,rejection),
+                   "invalid or mismatched expected checksum accepted");
+            expect(!rejection.empty(), "missing migration diagnostic");
+            expect(::access(dst.c_str(),F_OK)!=0 && ::access(bak.c_str(),F_OK)!=0,
+                   "rejected migration created output");
+            expect(readAll(src)==legacy, "rejected migration modified source");
+        }
         LegacyXorMigrationResult wrongKeyResult; std::string wrongKeyError;
         expect(!migrateLegacyXorFile(src,base+".wrong",base+".wrongbak","wrong-xor-key",aesKey,sha256Hex(plain),wrongKeyResult,wrongKeyError),
                "wrong legacy key must fail independent plaintext hash check");

@@ -247,6 +247,7 @@
   }
 
   const api = initializeApiClient();
+  let manualEntryEpoch = 0;
 
   function showAuthenticated(user) {
     authGate.hidden = true;
@@ -291,6 +292,8 @@
   logoutButton.addEventListener("click", async () => {
     if (logoutPending || appShell.hidden) return;
     logoutPending = true;
+    // Retire pending form operations before waiting for remote logout.
+    manualEntryEpoch += 1;
     // Keep keyboard focus on the control until the form becomes available.
     logoutButton.setAttribute("aria-disabled", "true");
     try {
@@ -329,6 +332,10 @@
     // Do not keep selections or unsaved drafts from the ended session.
     ["patientForm", "trainingEntryForm", "gameEntryForm"].forEach((id) => {
       document.getElementById(id)?.reset?.();
+    });
+    ["savePatientButton", "saveTrainingEntry", "saveGameEntry"].forEach((id) => {
+      const button = document.getElementById(id);
+      if (button) button.disabled = false;
     });
     populatePatientSelectors([]);
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
@@ -671,7 +678,9 @@
     patientForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = document.getElementById("savePatientButton");
-      if (button.disabled) return;
+      if (button.disabled || logoutPending || appShell.hidden) return;
+      const entryEpoch = manualEntryEpoch;
+      const isCurrentEntry = () => entryEpoch === manualEntryEpoch && !logoutPending && !appShell.hidden;
       button.disabled = true;
       try {
         await api.createPatient({
@@ -680,12 +689,13 @@
           pesel: document.getElementById("patientPesel").value.trim(),
           medicalHistory: document.getElementById("patientMedicalHistory").value
         });
+        if (!isCurrentEntry()) return;
         patientForm.reset();
         await refreshPatients("Karta została utworzona.");
       } catch (error) {
-        setMessage("patientMessage", error.message || "Nie udało się utworzyć karty.");
+        if (isCurrentEntry()) setMessage("patientMessage", error.message || "Nie udało się utworzyć karty.");
       } finally {
-        button.disabled = false;
+        if (isCurrentEntry()) button.disabled = false;
       }
     });
   }
@@ -708,7 +718,9 @@
   trainingEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = document.getElementById("saveTrainingEntry");
-    if (button.disabled) return;
+    if (button.disabled || logoutPending || appShell.hidden) return;
+    const entryEpoch = manualEntryEpoch;
+    const isCurrentEntry = () => entryEpoch === manualEntryEpoch && !logoutPending && !appShell.hidden;
     button.disabled = true;
     try {
       const patientId = document.getElementById("trainingPatient").value;
@@ -730,19 +742,21 @@
         exercise_results: [{ exercise_name: exercise, completed_series: series,
           completed_repetitions: repetitions, target_force_n: targetForce }]
       });
+      if (!isCurrentEntry()) return;
       await api.createTrainingResult({
         training_session_id: session.id, patient_id: patientId,
         exercise_name: exercise, completed_series: series,
         completed_repetitions: repetitions, target_force_n: targetForce,
         source_client: "webui", source_mode: "manual_entry"
       });
+      if (!isCurrentEntry()) return;
       trainingEntryForm.reset();
       await refreshTraining();
-      setMessage("trainingMessage", "Sesja i wynik treningu zostały zapisane na serwerze.");
+      if (isCurrentEntry()) setMessage("trainingMessage", "Sesja i wynik treningu zostały zapisane na serwerze.");
     } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie udało się zapisać treningu.");
+      if (isCurrentEntry()) setMessage("trainingMessage", error.message || "Nie udało się zapisać treningu.");
     } finally {
-      button.disabled = false;
+      if (isCurrentEntry()) button.disabled = false;
     }
   });
 
@@ -750,7 +764,9 @@
   gameEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = document.getElementById("saveGameEntry");
-    if (button.disabled) return;
+    if (button.disabled || logoutPending || appShell.hidden) return;
+    const entryEpoch = manualEntryEpoch;
+    const isCurrentEntry = () => entryEpoch === manualEntryEpoch && !logoutPending && !appShell.hidden;
     button.disabled = true;
     try {
       const patientId = document.getElementById("gamePatient").value;
@@ -766,19 +782,21 @@
         status: "completed", started_at: new Date().toISOString(),
         source_client: "webui", source_mode: "manual_entry"
       });
+      if (!isCurrentEntry()) return;
       await api.createGameResult({
         game_id: gameId, patient_id: patientId,
         game_session_id: session.id, score,
         exercise_name: exerciseName || gameId,
         source_client: "webui", source_mode: "manual_entry"
       });
+      if (!isCurrentEntry()) return;
       gameEntryForm.reset();
       await refreshTraining();
-      setMessage("trainingMessage", "Sesja i wynik gry zostały zapisane na serwerze.");
+      if (isCurrentEntry()) setMessage("trainingMessage", "Sesja i wynik gry zostały zapisane na serwerze.");
     } catch (error) {
-      setMessage("trainingMessage", error.message || "Nie udało się zapisać wyniku gry.");
+      if (isCurrentEntry()) setMessage("trainingMessage", error.message || "Nie udało się zapisać wyniku gry.");
     } finally {
-      button.disabled = false;
+      if (isCurrentEntry()) button.disabled = false;
     }
   });
 

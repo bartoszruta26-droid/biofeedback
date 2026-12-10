@@ -1,5 +1,9 @@
 #include "sensor/ProtocolParser.hpp"
 
+#include <limits>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cstdlib>
 #include <cstdint>
@@ -19,6 +23,40 @@ static std::vector<uint8_t> frame(uint32_t timestamp, int32_t raw) {
 }
 
 int main() {
+    // BF-RPI-C03: ordinary synthetic frames split at every byte boundary.
+    const auto low = std::numeric_limits<int32_t>::min();
+    const auto high = std::numeric_limits<int32_t>::max();
+    for (const int32_t raw : {low, high}) {
+        const auto packet = frame(123u, raw);
+        for (std::size_t split = 1; split < packet.size(); ++split) {
+            ProtocolParser fragmented;
+            fragmented.feed(packet.data(), split);
+            assert(!fragmented.takeFrame());
+            fragmented.feed(packet.data() + split, packet.size() - split);
+            const auto result = fragmented.takeFrame();
+            assert(result && result->timestampMs == 123u && result->rawValue == raw);
+            assert(!fragmented.takeFrame() && fragmented.crcErrorCount() == 0);
+            assert(fragmented.discardedByteCount() == 0 && fragmented.droppedFrameCount() == 0);
+        }
+    }
+    auto pair = frame(124u, low);
+    const auto nextFrame = frame(125u, high);
+    pair.insert(pair.end(), nextFrame.begin(), nextFrame.end());
+    for (std::size_t split = 1; split < pair.size(); ++split) {
+        ProtocolParser fragmented;
+        fragmented.feed(pair.data(), split);
+        auto first = fragmented.takeFrame();
+        if (split < 11) assert(!first);
+        else assert(first && first->timestampMs == 124u && first->rawValue == low);
+        fragmented.feed(pair.data() + split, pair.size() - split);
+        if (!first) first = fragmented.takeFrame();
+        const auto second = fragmented.takeFrame();
+        assert(first && first->timestampMs == 124u && first->rawValue == low);
+        assert(second && second->timestampMs == 125u && second->rawValue == high);
+        assert(!fragmented.takeFrame() && fragmented.crcErrorCount() == 0);
+        assert(fragmented.discardedByteCount() == 0 && fragmented.droppedFrameCount() == 0);
+    }
+
     ProtocolParser parser;
     auto good=frame(0x12345678u,-123456);
     parser.feed(good.data(),4);
