@@ -729,6 +729,24 @@ test("patient selectors do not retain earlier options after transport failure", 
 });
 
 
+test("logout clears patient selections and unsaved form drafts", async () => {
+  const view = page({getPatients: withId("synthetic-fixture"), logout: async () => {}},
+    {withSelectors: true});
+  await view.refreshPatients();
+  const selectors = ["trainingPatient", "gamePatient"];
+  for (const id of selectors) view.select(id).value = "synthetic-fixture";
+  const forms = ["patientForm", "trainingEntryForm", "gameEntryForm"];
+  const fields = ["patientMedicalHistory", "trainingExercise", "gameExerciseName"];
+  fields.forEach(id => { view.select(id).value = "synthetic draft"; });
+  forms.forEach((id, i) => { view.select(id).reset = () => { view.select(fields[i]).value = ""; }; });
+  await view.logout();
+  for (const id of selectors) {
+    assert.deepEqual(view.select(id).children.map(option => option.value), [""]);
+    assert.equal(view.select(id).value, "");
+  }
+  for (const id of fields) assert.equal(view.select(id).value, "");
+});
+
 test("resetting the session clears history loading attributes independently of pending reads", async () => {
   let finish;
   const waiting = new Promise((resolve) => { finish = resolve; });
