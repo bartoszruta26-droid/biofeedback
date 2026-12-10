@@ -264,6 +264,26 @@ int main(int argc, char** argv)
     destSave->click();
     assert(fixtureEdits == 2 && persistedDate == QDate(2000, 2, 29));
 
+    // Editing a historical record with an absent gender must preserve the
+    // stored value, not silently take the new-form default.
+    destination.addPatient("fixture-unknown-gender", "Synthetic", "Record", QDate(), QStringLiteral(""), QStringLiteral(""));
+    QString savedGender = QStringLiteral("not-saved");
+    QObject::connect(&destination, &tab::PatientTab::patientRecordChanged,
+        [&](const QString& key, const QString&, const QString&, const QDate&, const QString& gender, const QString&) {
+            if (key == "fixture-unknown-gender") savedGender = gender;
+        });
+    for (int row = 0; row < destTable->rowCount(); ++row) {
+        if (destTable->item(row, 0)->text() == "fixture-unknown-gender") {
+            destTable->selectRow(row);
+            break;
+        }
+    }
+    assert(destination.getCurrentPatientPesel() == "fixture-unknown-gender");
+    destEdit->click();
+    destFirst->setText("Edited");
+    destSave->click();
+    assert(savedGender.isEmpty());
+
     // Import must also preserve an explicitly disabled sort/update state.
     tab::PatientTab unsorted;
     auto* unsortedTable = unsorted.findChild<QTableWidget*>("patientTable");
