@@ -189,10 +189,15 @@ void GraphWidget::setYRange(double min, double max, bool autoScale)
 
     // Reapplying an unchanged manual range does not invalidate the cache.
     if (!autoScale && !m_autoScaleY && m_yMin == min && m_yMax == max) return;
+    const bool wasAutoScaling = m_autoScaleY;
+    const double previousMin = m_yMin;
+    const double previousMax = m_yMax;
     m_autoScaleY = autoScale;
     if (autoScale) {
         calculateAutoScale();
         m_samplesSinceAutoScale = 0;
+        // Refresh the scale calculation and cadence even on a visual no-op.
+        if (wasAutoScaling && m_yMin == previousMin && m_yMax == previousMax) return;
     } else {
         m_yMin = min;
         m_yMax = max;
