@@ -125,6 +125,33 @@ int main(int argc, char** argv)
     assert(log->toPlainText().isEmpty() && tab.getMessageCount() == 0);
     assert(!clear->isEnabled() && !exportButton->isEnabled());
 
+    // A filter rebuild should group the visible insertions into a single
+    // edit block, without changing retained history or producing log events.
+    tab.setMaxLines(128);
+    for (int i = 0; i < 128; ++i)
+        tab.addDebugMessage(QStringLiteral("BATCH-%1 <literal>").arg(i),
+                            i % 2 == 0 ? "INFO" : "ERROR");
+    const auto fullLog = log->toPlainText();
+    int rebuildChanges = 0;
+    const auto rebuildConnection = QObject::connect(log->document(),
+        &QTextDocument::contentsChanged, &tab, [&] { ++rebuildChanges; });
+    filter->setCurrentIndex(filter->findData("ERROR"));
+    assert(rebuildChanges <= 2); // clear + grouped insertion
+    assert(log->document()->blockCount() == 64);
+    assert(count->text().contains("64 / 128"));
+    assert(tab.getMessageCount() == 128);
+    assert(log->toPlainText().contains("BATCH-127 <literal>"));
+    assert(!log->toPlainText().contains("BATCH-126 <literal>"));
+    rebuildChanges = 0;
+    filter->setCurrentIndex(filter->findData("ALL"));
+    assert(rebuildChanges <= 2);
+    assert(log->toPlainText() == fullLog);
+    assert(log->document()->blockCount() == 128);
+    assert(count->text().contains("128 / 128"));
+    assert(tab.getMessageCount() == 128);
+    QObject::disconnect(rebuildConnection);
+    clear->click();
+
     auto* sampleTimer = tab.findChild<QTimer*>("diagnosticSensorUiTimer");
     auto* lastData = tab.findChild<QLabel*>("diagnosticLastDataTime");
     assert(sampleTimer && lastData);
