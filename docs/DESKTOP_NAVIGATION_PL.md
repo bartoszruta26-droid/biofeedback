@@ -7,12 +7,16 @@ Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `9eb783b90ef15da3b886f
 | Zmienić motyw lub rozmiar elementów | **Aplikacja → Ustawienia programu → Wygląd i nawigacja** | Motyw obejmuje menu, główne zakładki i pulpit. Nie zmienia kolorów wykresów ani ustawień pomiaru. **Anuluj** nie zapisuje zmian. |
 | Włączyć pełny ekran głównego okna | **Widok → Pełny ekran** lub **F11** | Skrót dotyczy głównego okna. |
 | Zobaczyć stan profilu kalibracji | **Pomiary → Ustawienia karty → Szczegóły profilu…** | Pokazuje wynik ostatniego wczytania. Nie wczytuje ponownie pliku i nie potwierdza dokładności czujnika. |
-| Wczytać plik pomiaru | **Pomiary → Wczytaj… → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Opcja jest niedostępna podczas aktywnego pomiaru. CSV i JSON mają odrębne polecenia. |
+| Wczytać plik pomiaru | **Pomiary → Wczytaj… → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Zatrzymaj pomiar, zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje istniejących danych. CSV i JSON mają odrębne polecenia. |
 | Przywrócić wygląd wykresu konspektu | **Konspekty → Wykres → Domyślna prezentacja** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
 | Zmienić okno bufora konspektu | **Konspekty → Wykres → Okno bufora** | Dostępne poza sesją, gdy wykres nie zawiera próbek. **Eksport przebiegu CSV…** zapisuje próbki z bufora, nie całą sesję. |
 | Wyeksportować lub wyczyścić logi | **Diagnostyka → Eksportuj widok…** albo **Wyczyść logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa całą bieżącą historię, także wpisy ukryte przez filtr. |
 | Sprawdzić, kiedy program otrzymał dane | **Diagnostyka → Status Arduino Nano z HX711 → Ostatnie dane** | To czas odebrania ostatniej poprawnej próbki wyświetlonej w karcie, podany jako godzina lokalna. Samo odświeżenie ekranu go nie zmienia. Pole pokazuje `---` po rozłączeniu. |
 
+
+### Wczytywanie pomiarów
+
+CSV odtwarza statystyki powtórzeń (do 3 serii po 8 powtórzeń), bez tworzenia fikcyjnego przebiegu surowych próbek. JSON wczytuje sesję z zapisanymi próbkami lub statystykami. Oba formaty wymagają zgodnego identyfikatora bieżącej kartoteki i poprawnej struktury. Nie wybierają innego pacjenta automatycznie. Jeśli sesja zawiera dane, najpierw je zapisz i użyj resetu. Niepoprawny plik nie zastępuje bieżących danych.
 
 ### Jak czytać czas odbioru
 
