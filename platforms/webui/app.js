@@ -138,7 +138,14 @@
     // Read current storage even if the notification carries an invalid old value.
     restoreThemePreference();
   });
+  // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
+  const compactLayout = window.matchMedia?.("(max-width: 700px)");
   mobileMenu.addEventListener("click", () => {
+    if (compactLayout?.matches === false) {
+      setMobileMenuOpen(false);
+      if (document.activeElement === mobileMenu) breadcrumb.focus();
+      return;
+    }
     const opening = !sidebar.classList.contains("open");
     // Pointer activation need not move DOM focus to the toggle before closing.
     const restoreToggleFocus = !opening && sidebar.contains(document.activeElement);
@@ -151,8 +158,6 @@
       navigationTarget?.focus();
     }
   });
-  // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
-  const compactLayout = window.matchMedia?.("(max-width: 700px)");
   const handleCompactLayoutChange = () => {
     // Change notifications may arrive after the viewport has changed again.
     const menuOpen = sidebar.classList.contains("open");
@@ -190,10 +195,16 @@
         sidebar.contains(event.target) || mobileMenu.contains(event.target)) return;
     const restoreToggleFocus = sidebar.contains(document.activeElement);
     setMobileMenuOpen(false);
-    if (restoreToggleFocus) mobileMenu.focus();
+    if (restoreToggleFocus && compactLayout?.matches !== false) mobileMenu.focus();
   });
   document.addEventListener("keydown", (event) => {
     if (!event.defaultPrevented && event.key === "Escape" && sidebar.classList.contains("open")) {
+      // A resize can precede its media-query notification. Leave desktop
+      // controls focused and let other shortcuts handle Escape.
+      if (compactLayout?.matches === false) {
+        setMobileMenuOpen(false);
+        return;
+      }
       event.preventDefault();
       const focused = document.activeElement;
       const restoreToggleFocus = !focused || focused === document.body || sidebar.contains(focused);
