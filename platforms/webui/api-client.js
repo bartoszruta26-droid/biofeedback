@@ -8,11 +8,12 @@
   "use strict";
 
   class ApiError extends Error {
-    constructor(message, status, payload) {
+    constructor(message, status, payload, code) {
       super(message);
       this.name = "ApiError";
       this.status = status || 0;
       this.payload = payload || null;
+      if (code) this.code = code;
     }
   }
 
@@ -58,8 +59,9 @@
         return payload;
       } catch (error) {
         if (error instanceof ApiError) throw error;
-        const message = error && error.name === "AbortError" ? "API request timed out" : "API is unavailable";
-        throw new ApiError(message, 0, { cause: error && error.message });
+        const timedOut = controller?.signal.aborted === true && error?.name === "AbortError";
+        const message = timedOut ? "API request timed out" : "API is unavailable";
+        throw new ApiError(message, 0, { cause: error && error.message }, timedOut ? "REQUEST_TIMEOUT" : undefined);
       } finally {
         if (timeout !== null) clearTimeout(timeout);
       }

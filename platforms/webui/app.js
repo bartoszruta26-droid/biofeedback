@@ -810,16 +810,19 @@
       const status = error?.status;
       const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
       const unreadableReply = Number.isInteger(status) && status >= 200 && status <= 299;
+      const timedOut = status === 0 && error?.code === "REQUEST_TIMEOUT";
       const label = httpError ? "Błąd HTTP " + status
-        : unreadableReply ? "Odpowiedź API nieczytelna" : "API nieosiągalne";
+        : unreadableReply ? "Odpowiedź API nieczytelna"
+          : timedOut ? "Przekroczono czas oczekiwania na API" : "API nieosiągalne";
       const detail = httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
         : unreadableReply ? "Serwer odpowiedział, ale nie odczytano stanu usługi."
-        : "Nie potwierdzono połączenia z API.";
+          : timedOut ? "Kontrola nie zakończyła się w limicie czasu. Można ją ponowić."
+            : "Nie potwierdzono połączenia z API.";
       settleApiStatus(label, false, detail);
       document.getElementById("apiSummary").textContent = label;
       document.getElementById("apiSummaryDetail").textContent = detail;
       if (initial && !loginMessage.textContent) {
-        setLoginMessage(unreadableReply ? detail : "Serwer API jest niedostępny.", true);
+        setLoginMessage(unreadableReply || timedOut ? detail : "Serwer API jest niedostępny.", true);
       }
     } finally {
       apiCheckPending = false;

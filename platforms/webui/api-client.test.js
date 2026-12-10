@@ -160,3 +160,22 @@ test("resource client rejects unsupported collection names", async () => {
   assert.throws(() => api.listResources("../users"), (error) =>
     error instanceof ApiError && error.status === 400);
 });
+
+test("request deadline exposes a typed timeout distinct from an unrelated abort", async () => {
+  const err = Object.assign(new Error("synthetic transport detail"), { name: "AbortError" });
+  const unrelated = createApiClient({ fetchImpl: async () => { throw err; } });
+  await assert.rejects(unrelated.getStatus(), error => {
+    assert.equal(error.code, undefined);
+    assert.equal(error.message, "API is unavailable");
+    return true;
+  });
+  const timed = createApiClient({ requestTimeoutMs: 1, fetchImpl: async (url, init) =>
+    new Promise((resolve, reject) => init.signal.addEventListener("abort", () => reject(err), { once: true }))
+  });
+  await assert.rejects(timed.getStatus(), error => {
+    assert.equal(error.status, 0);
+    assert.equal(error.code, "REQUEST_TIMEOUT");
+    assert.equal(error.message, "API request timed out");
+    return true;
+  });
+});
