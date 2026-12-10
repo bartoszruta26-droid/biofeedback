@@ -531,7 +531,28 @@ for required in (
 
 
 # All archive readers pass UTF-8 bytes directly to the decoder.
-assert source.count("measurementjson::readArchiveJson(file, jsonContent)") == 3
+assert source.count("measurementjson::readArchiveJson(file, jsonContent)") == 2
 assert "deserializeSessionFromJSON(const QByteArray& json, bool includeSamples)" in source
 assert "QJsonDocument::fromJson(json)" in decode
 assert "json.toUtf8()" not in decode
+
+
+# A patient transition must clear previous history even without a new archive.
+patient_switch = source[source.index("void MeasurementTab::setPatientId("):
+                        source.index("void MeasurementTab::onPatientChanged(")]
+assert patient_switch.index("m_patientId = id;") < patient_switch.index("m_patientSessions.clear();") < patient_switch.index("updateTrendsView();")
+patient_change = source[source.index("void MeasurementTab::onPatientChanged("):
+                        source.index("void MeasurementTab::loadAllHistoricalMeasurements()")]
+assert patient_change.count("loadPatientTrends();") == 1
+assert "loadAllHistoricalMeasurements();" not in patient_change
+history_load = source[source.index("void MeasurementTab::loadAllHistoricalMeasurements()"):
+                      source.index("void MeasurementTab::setTargetForce(")]
+assert history_load.index("measurementjson::admitHistorySession(") < history_load.index("m_patientSessions.append(std::move(session));") < history_load.index("recoverSampleJournals(dataDir);")
+trends_load = source[source.index("void MeasurementTab::loadPatientTrends()"):
+                     source.index("void MeasurementTab::onShowTrends()")]
+assert trends_load.count("loadAllHistoricalMeasurements();") == 1
+assert "readArchiveJson" not in trends_load
+assert trends_load.index("loadAllHistoricalMeasurements();") < trends_load.rindex("updateTrendsView();")
+trends_view = source[source.index("void MeasurementTab::updateTrendsView()"):
+                     source.index("QByteArray MeasurementTab::serializeSessionToJSON(")]
+assert trends_view.index("delete item->widget();") < trends_view.index("if (m_patientSessions.isEmpty()) return;") < trends_view.index("new QTableWidget")

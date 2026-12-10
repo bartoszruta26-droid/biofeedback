@@ -4,6 +4,7 @@
 #include <QTextStream>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSet>
 #include <cmath>
 
 namespace tab::measurementjson {
@@ -30,6 +31,17 @@ inline bool readArchiveJson(QFile& file, QByteArray& json)
     }
     if (file.error() != QFileDevice::NoError) return false;
     json.swap(bytes);
+    return true;
+}
+
+// History belongs to the selected patient. Keep the first finalized
+// archive with a given identity; do not relabel or merge another patient's data.
+inline bool admitHistorySession(const QString& sessionId, const QString& patientId,
+                                const QString& selectedPatient, QSet<QString>& seen)
+{
+    if (selectedPatient.isEmpty() || patientId != selectedPatient ||
+        sessionId.trimmed().isEmpty() || seen.contains(sessionId)) return false;
+    seen.insert(sessionId);
     return true;
 }
 
