@@ -104,11 +104,11 @@ int main(int argc, char** argv)
     tab.onConnectionStatusChanged(true, QStringLiteral("synthetic connection"));
     tab.onSensorDataReceived(sample);
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
-    const auto received = lastData->text();
-    assert(!received.contains("---"));
+    const auto receivedTimestamp = lastData->text();
+    assert(!receivedTimestamp.contains("---"));
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
-    assert(lastData->text() == received); // no new frame, no fake new receipt time
+    assert(lastData->text() == receivedTimestamp); // no new frame, no fake new receipt time
     tab.onSensorDataReceived(sample); // pending snapshot from old connection
     tab.onConnectionStatusChanged(false, QStringLiteral("synthetic disconnect"));
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
