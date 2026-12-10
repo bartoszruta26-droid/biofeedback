@@ -93,8 +93,10 @@
     const closesOverlay = fromHistory && sidebar.classList.contains("open");
     // History can be delivered before the pending viewport change event.
     // On desktop the sidebar remains visible, but its mobile toggle does not.
-    const hidesFocusedNavigation = closesOverlay && compactLayout?.matches !== false &&
-      (!focused || focused === document.body || sidebar.contains(focused));
+    const hidesFocusedNavigation = fromHistory &&
+      ((compactLayout?.matches === true && focused && sidebar.contains(focused)) ||
+        (closesOverlay && compactLayout?.matches !== false &&
+          (!focused || focused === document.body || sidebar.contains(focused))));
     const hidesFocusedToggle = fromHistory && compactLayout?.matches === false &&
       focused === mobileMenu;
     if (closesOverlay) setMobileMenuOpen(false);
