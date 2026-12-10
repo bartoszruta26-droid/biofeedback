@@ -10,6 +10,7 @@
 #include <QScrollArea>
 #include <QSplitter>
 #include <QMetaObject>
+#include <chrono>
 #include <QFrame>
 #include <cmath>
 #include <QFileDialog>
@@ -1016,6 +1017,15 @@ void OutlineTab::setupUI()
     };
     connect(this, &OutlineTab::sessionStarted, this, updateGraphActions);
     connect(this, &OutlineTab::sessionEnded, this, updateGraphActions);
+    connect(this, &OutlineTab::forceSeriesContextChanged, this,
+        [this, overlay, comparisonBrowser, refreshForceMetrics, updateGraphActions, graphStatusLabel]() {
+            if (m_forceGraph) m_forceGraph->clear();
+            overlay->setSeries({});
+            comparisonBrowser->clear();
+            refreshForceMetrics();
+            graphStatusLabel->setText(tr("Brak próbek — oczekiwanie na dane z czujnika."));
+            updateGraphActions();
+        });
     connect(clearGraphButton, &QPushButton::clicked, this, [this, updateGraphActions]() {
         if (!m_forceGraph || m_isSessionActive || m_forceGraph->dataPointCount() == 0) return;
         const QString patient = m_currentPatientUuid;
@@ -2058,7 +2068,18 @@ void OutlineTab::setSerialConnection(std::shared_ptr<sensor::SerialCommunication
 
 void OutlineTab::setCurrentPatientContext(const QString& patientUuid, const QString& displayName)
 {
-    m_currentPatientUuid = patientUuid.trimmed();
+    const QString nextPatient = patientUuid.trimmed();
+    if (m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0) {
+        // Finish the old outline before assigning the new patient context.
+        if (m_isSessionActive) endSession();
+        m_forceSeriesAdmissionNs = static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count());
+        m_currentPatientUuid = nextPatient;
+        emit forceSeriesContextChanged();
+    } else {
+        m_currentPatientUuid = nextPatient;
+    }
     if (m_currentPatientUuid.isEmpty()) {
         if (m_patientContextLabel)
             m_patientContextLabel->setText(tr("Pacjent: nie wybrano"));
@@ -3086,7 +3107,10 @@ void OutlineTab::setMeasurementEngine(
             if (!sample.isValid() || sample.unit != "N" || !std::isfinite(sample.value))
                 return;
             const auto timestamp = QDateTime::fromMSecsSinceEpoch(sample.timestampUnixMs);
-            QMetaObject::invokeMethod(this, [this, value = std::abs(sample.value), timestamp]() {
+            QMetaObject::invokeMethod(this, [this, value = std::abs(sample.value), timestamp,
+                                             ingress = sample.ingestMonotonicNs]() {
+                // A committed sample may be delivered after a patient change.
+                if (ingress < m_forceSeriesAdmissionNs) return;
                 if (m_forceGraph)
                     m_forceGraph->addDataPoint(value, timestamp);
             }, Qt::QueuedConnection);
