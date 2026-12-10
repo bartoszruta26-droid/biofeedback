@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "6233792fd7c6fc1abf3b9f8977aa4afdd8347836",
-  "checkpointRevision": 61,
+  "head": "4e25ba653389df476c79fa880bbb9ea2b1261e93",
+  "checkpointRevision": 62,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -2063,14 +2063,15 @@
     },
     {
       "id": "BF-RPI-C03",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "ordinary fragmented frames; refs #455; commit independently read back; PR #701 full CI pending."
+        "ordinary fragmented frames; refs #455; commit independently read back; PR #701 full CI pending.",
+        "Revision 62: original commit independently verified as ancestor of merged PR #711 (068e653bb10009ef7cee9fe822ccd4accbbc1863). Post-merge CI 6/6; Linux job 149365464395 confirmed Release and Debug CTest 44/44 and the named regression passed in both. Issue criteria and original test diff reread; software scope only. Scope: all ordinary frame splits and boundary values."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C03",
       "commitSha": "8011df18c2bb8270852cdde113fcd9a3d996d234",
@@ -2078,14 +2079,15 @@
     },
     {
       "id": "BF-RPI-C11",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "approval decision matrix; refs #463; commit independently read back; PR #701 full CI pending."
+        "approval decision matrix; refs #463; commit independently read back; PR #701 full CI pending.",
+        "Revision 62: original commit independently verified as ancestor of merged PR #711 (068e653bb10009ef7cee9fe822ccd4accbbc1863). Post-merge CI 6/6; Linux job 149365464395 confirmed Release and Debug CTest 44/44 and the named regression passed in both. Issue criteria and original test diff reread; software scope only. Scope: decision/authentication/approval matrix and safety flags."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C11",
       "commitSha": "05d9a9242fb4ab458875f5c61b9e4b8284df8301",
@@ -2093,14 +2095,15 @@
     },
     {
       "id": "BF-RPI-C14",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "game result update/reopen; refs #466; commit independently read back; PR #701 full CI pending."
+        "game result update/reopen; refs #466; commit independently read back; PR #701 full CI pending.",
+        "Revision 62: original commit independently verified as ancestor of merged PR #711 (068e653bb10009ef7cee9fe822ccd4accbbc1863). Post-merge CI 6/6; Linux job 149365464395 confirmed Release and Debug CTest 44/44 and the named regression passed in both. Issue criteria and original test diff reread; software scope only. Scope: synthetic game-result create/update/stale write/reopen."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C14",
       "commitSha": "0e192e59fbbff8b1bbadb841391c1b00344c12ca",
@@ -2108,14 +2111,15 @@
     },
     {
       "id": "BF-RPI-C15",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "binary storage round-trip; refs #467; commit independently read back; PR #701 full CI pending."
+        "binary storage round-trip; refs #467; commit independently read back; PR #701 full CI pending.",
+        "Revision 62: original commit independently verified as ancestor of merged PR #711 (068e653bb10009ef7cee9fe822ccd4accbbc1863). Post-merge CI 6/6; Linux job 149365464395 confirmed Release and Debug CTest 44/44 and the named regression passed in both. Issue criteria and original test diff reread; software scope only. Scope: binary round-trip lengths and byte values."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C15",
       "commitSha": "23055e00ae696751d9fc842180120aaded2c053c",
@@ -2123,14 +2127,15 @@
     },
     {
       "id": "BF-RPI-C16",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "migration checksum rejection; refs #468; commit independently read back; PR #702 full CI pending."
+        "migration checksum rejection; refs #468; commit independently read back; PR #702 full CI pending.",
+        "Revision 62: original commit independently verified as ancestor of merged PR #711 (068e653bb10009ef7cee9fe822ccd4accbbc1863). Post-merge CI 6/6; Linux job 149365464395 confirmed Release and Debug CTest 44/44 and the named regression passed in both. Issue criteria and original test diff reread; software scope only. Scope: invalid/mismatched expected checksum preserves source and creates no output."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C16",
       "commitSha": "c239cfd45ae8502f265dd4634bfa0a9ea5b0c8d7",
@@ -2145,7 +2150,8 @@
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "local client validation; refs #470; commit independently read back; PR #702 full CI pending."
+        "local client validation; refs #470; commit independently read back; PR #702 full CI pending.",
+        "Revision 62: original commit is an ancestor of merged PR #711; post-merge CI 6/6 and api_client_regression passed in Release/Debug job 149365464395. Retain VERIFY: invalid requests used a separate local client from the subsequent successful request; same-instance recovery coverage is not demonstrated."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C17",
       "commitSha": "3060c007c0a311bed8938b0a7a302e5f4ea846ee",
@@ -2153,14 +2159,15 @@
     },
     {
       "id": "BF-RPI-C18",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "JSON response headers; refs #471; commit independently read back; PR #702 full CI pending."
+        "JSON response headers; refs #471; commit independently read back; PR #702 full CI pending.",
+        "Revision 62: original commit independently verified as ancestor of merged PR #711 (068e653bb10009ef7cee9fe822ccd4accbbc1863). Post-merge CI 6/6; Linux job 149365464395 confirmed Release and Debug CTest 44/44 and the named regression passed in both. Issue criteria and original test diff reread; software scope only. Scope: successful and controlled error JSON response contract."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C18",
       "commitSha": "8c44f2a7d89aa98921a37826d248ab2defa89e38",
@@ -2168,14 +2175,15 @@
     },
     {
       "id": "BF-RPI-C23",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "history selection no-op; refs #476; commit independently read back; PR #702 full CI pending."
+        "history selection no-op; refs #476; commit independently read back; PR #702 full CI pending.",
+        "Revision 62: original commit independently verified as ancestor of merged PR #711 (068e653bb10009ef7cee9fe822ccd4accbbc1863). Post-merge CI 6/6; Linux job 149365464395 confirmed Release and Debug CTest 44/44 and the named regression passed in both. Issue criteria and original test diff reread; software scope only. Scope: invalid and valid history selection with unchanged file."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C23",
       "commitSha": "b7a5db95d76417c083b08f248f2e430b1be3b29c",
