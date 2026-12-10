@@ -25,6 +25,40 @@ int main(int argc, char** argv)
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
 
+    // Unchanged presentation settings must not schedule an idle repaint.
+    // Changed settings and an explicit refresh still repaint.
+    {
+        gui::GraphWidget style;
+        style.resize(800, 420);
+        PaintCounter paintCounter;
+        style.installEventFilter(&paintCounter);
+        style.show();
+        QApplication::processEvents();
+        QApplication::sendPostedEvents(&style, QEvent::UpdateRequest);
+        const auto verifySetting = [&](const auto& apply) {
+            const int before = paintCounter.count;
+            apply();
+            QApplication::sendPostedEvents(&style, QEvent::UpdateRequest);
+            if (paintCounter.count <= before) return false;
+            const int after = paintCounter.count;
+            apply();
+            QApplication::sendPostedEvents(&style, QEvent::UpdateRequest);
+            return paintCounter.count == after;
+        };
+        const auto revision = style.dataRevision();
+        if (!verifySetting([&] { style.setTitle(QStringLiteral("Synthetic title")); })) return 49;
+        if (!verifySetting([&] { style.setYLabel(QStringLiteral("Synthetic axis")); })) return 50;
+        if (!verifySetting([&] { style.setUnit(QStringLiteral("count")); })) return 51;
+        if (!verifySetting([&] { style.setLineColor(QColor(13, 27, 45)); })) return 52;
+        if (!verifySetting([&] { style.setFillColor(QColor(13, 27, 45, 50)); })) return 53;
+        if (!verifySetting([&] { style.setShowGrid(false); })) return 54;
+        if (!verifySetting([&] { style.setShowValues(true); })) return 55;
+        const int beforeRefresh = paintCounter.count;
+        style.refresh();
+        QApplication::sendPostedEvents(&style, QEvent::UpdateRequest);
+        if (paintCounter.count <= beforeRefresh || style.dataRevision() != revision) return 56;
+    }
+
     // Revision must track changes to the content, not just its size or paint count.
     {
         gui::GraphWidget revisionGraph;
