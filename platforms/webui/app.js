@@ -330,6 +330,7 @@
     measurementRefreshId += 1;
     discardMeasurementHistory(true);
     trainingRefreshId += 1;
+    discardTrainingHistory(true);
     // Do not keep selections or unsaved drafts from the ended session.
     ["patientForm", "trainingEntryForm", "gameEntryForm"].forEach((id) => {
       document.getElementById(id)?.reset?.();
@@ -663,10 +664,39 @@
   }
 
   let trainingRefreshId = 0;
+  // Only projected display fields are retained for the current session.
+  const trainingHistoryRows = new Map();
+
+  function discardTrainingHistory(clearQuery = false) {
+    trainingHistoryRows.clear();
+    const search = document.getElementById("trainingHistorySearch");
+    if (search) {
+      search.disabled = true;
+      if (clearQuery) search.value = "";
+    }
+    setMessage("trainingSearchMessage", "");
+  }
+
+  function renderTrainingHistory() {
+    if (!trainingHistoryRows.size) return;
+    const query = (document.getElementById("trainingHistorySearch")?.value || "").trim().toLowerCase();
+    const terms = query ? query.split(/\s+/) : [];
+    let visible = 0;
+    let total = 0;
+    for (const [id, { rows, emptyText }] of trainingHistoryRows) {
+      const shown = terms.length ? rows.filter(row => terms.every(term => row.searchText.includes(term))) : rows;
+      total += rows.length;
+      visible += shown.length;
+      renderSimpleCollection(id, shown, row => row.title, row => row.detail,
+        rows.length && terms.length ? "Nie znaleziono pasujących rekordów." : emptyText);
+    }
+    setMessage("trainingSearchMessage", terms.length ? "Widoczne: " + visible + "/" + total + " pobranych rekordów." : "");
+  }
 
   async function refreshTraining() {
     if (!api) return;
     const refreshId = ++trainingRefreshId;
+    discardTrainingHistory();
     const collections = [
       ["trainingSessions", () => api.getTrainingSessions(),
         (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
@@ -716,7 +746,20 @@
         item && typeof item === "object" && !Array.isArray(item))) {
         if (items.length) nonempty += 1;
         receivedCounts.set(id, items.length);
-        renderSimpleCollection(id, items, titleFor, detailFor, emptyText);
+        const rows = items.map(item => {
+          const title = titleFor(item);
+          const detail = detailFor(item);
+          return {
+            title, detail,
+            searchText: [title, item.id, item.session_id, item.training_session_id,
+              item.game_id, item.exercise_name, item.started_at, item.status]
+              .map(historyLabel).filter(value => value !== undefined).join(" ").toLowerCase()
+          };
+        });
+        trainingHistoryRows.set(id, { rows, emptyText });
+        const search = document.getElementById("trainingHistorySearch");
+        if (search) search.disabled = false;
+        renderTrainingHistory();
       } else {
         setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
         unavailable += 1;
@@ -879,6 +922,7 @@
   document.getElementById("measurementSearch")?.addEventListener("input", renderMeasurementHistory);
   document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
+  document.getElementById("trainingHistorySearch")?.addEventListener("input", renderTrainingHistory);
 
   function setApiDiagnosticDetail(detail) {
     const field = document.getElementById("apiDiagnosticDetail");
