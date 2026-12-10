@@ -78,8 +78,16 @@ if "m_measurementEngine->subscribe" not in source:
     raise SystemExit("MeasurementTab must subscribe to the shared measurement engine")
 if "m_showRawValues(true)" not in source or "m_currentUnit(ForceUnit::Raw)" not in source:
     raise SystemExit("RAW values must be the default desktop presentation")
-if "m_btnToggleRaw->setEnabled(true)" not in source:
-    raise SystemExit("RAW diagnostic mode must be selectable while idle")
+if 'm_unitSelector->addItem(tr("RAW (ADC)")' not in source or "m_btnToggleRaw" in source:
+    raise SystemExit("RAW diagnostic mode must be available in the single unit selector")
+unit_policy = source[source.index("bool MeasurementTab::canChangeUnit()"):source.index("void MeasurementTab::updateUnitDisplay()")]
+for token in ("!m_isMeasuring", "m_recordedSamples.isEmpty()", "m_rawForceBuffer.isEmpty()", "!hasRepetitions", "m_sampleJournalPath.isEmpty()"):
+    assert token in unit_policy, token
+assert "m_unitSelector->setEnabled(available);" in unit_policy
+assert unit_policy.index("if (!canChangeUnit())") < unit_policy.index("if (!loadCalibrationProfile(&error))")
+assert "recorded.value =" not in unit_policy and "recorded.unit =" not in unit_policy
+assert "if (m_recordedSamples.size() == 1) updateUnitSelection();" in source
+assert 'QGroupBox(tr("Ustawienia karty")' in source
 if "if (!m_serialPort || !m_serialPort->isConnected())" not in source:
     raise SystemExit("Measurement must refuse to start without a connected sensor")
 print("Single-reader measurement regression passed")

@@ -539,7 +539,6 @@ MeasurementTab::MeasurementTab(QWidget *parent)
     , m_controlLayout(nullptr)
     , m_btnStartStop(nullptr)
     , m_btnReadManual(nullptr)
-    , m_btnToggleRaw(nullptr)
     , m_btnReset(nullptr)
     , m_unitSelector(nullptr)
     , m_liveBox(nullptr)
@@ -1086,26 +1085,6 @@ void MeasurementTab::setupUI()
     connect(jsonLoad, &QAction::triggered, this, &MeasurementTab::onLoadMeasurementJSON);
     m_btnFileLoad->setMenu(loadMenu);
 
-    // Przełącznik RAW jest dostępny przed pierwszą próbką; tryb jest blokowany, aby nie mieszać jednostek w jednej sesji.
-    m_btnToggleRaw = new QPushButton("RAW / SI", this);
-    m_btnToggleRaw->setCheckable(true);
-    m_btnToggleRaw->setChecked(true); // Domyślnie rejestruj i pokazuj surowe próbki
-    m_btnToggleRaw->setEnabled(true);  // Tryb diagnostyczny RAW dostępny poza pomiarem
-    m_btnToggleRaw->setMinimumHeight(30);
-    m_btnToggleRaw->setToolTip(tr("Przełącz wyświetlanie surowych wartości ADC i jednostek skalibrowanych"));
-    m_btnToggleRaw->setFont(QFont("Arial", 7));
-    connect(m_btnToggleRaw, &QPushButton::toggled, this, [this](bool checked) {
-        if (checked) {
-            setCurrentUnit(ForceUnit::Raw);
-            return;
-        }
-        const ForceUnit requested = m_unitSelector
-            ? static_cast<ForceUnit>(m_unitSelector->currentData().toInt())
-            : ForceUnit::Newtons;
-        setCurrentUnit(requested == ForceUnit::Raw ? ForceUnit::Newtons : requested);
-    });
-    m_btnToggleRaw->setStyleSheet("background-color: #FF9800; color: white;");
-    
     m_btnReset = new QPushButton("RESET SESJI", this);
     m_btnReset->setMinimumHeight(30);
     m_btnReset->setToolTip(tr("Wyczyść bieżącą sesję pomiarową"));
@@ -1114,20 +1093,22 @@ void MeasurementTab::setupUI()
     
     // Wybór jednostki siły
     m_unitSelector = new QComboBox(this);
-    m_unitSelector->addItem("Surowe RAW (ADC)", static_cast<int>(ForceUnit::Raw));
-    m_unitSelector->addItem("Newtony (N)", static_cast<int>(ForceUnit::Newtons));
-    m_unitSelector->addItem("Kilogramy (kg)", static_cast<int>(ForceUnit::Kilograms));
+    m_unitSelector->setObjectName(QStringLiteral("measurementUnit"));
+    m_unitSelector->addItem(tr("RAW (ADC)"), static_cast<int>(ForceUnit::Raw));
+    m_unitSelector->addItem(tr("Siła (N)"), static_cast<int>(ForceUnit::Newtons));
+    m_unitSelector->addItem(tr("Siła (kgf)"), static_cast<int>(ForceUnit::Kilograms));
     m_unitSelector->setCurrentIndex(0);  // Domyślnie RAW; bez kalibracji
     m_unitSelector->setMinimumHeight(30);
-    m_unitSelector->setToolTip(tr("Wybierz jednostkę prezentacji siły"));
+    m_unitSelector->setToolTip(tr("Wybierz jednostkę przed rozpoczęciem nowej sesji. N i kgf wymagają kalibracji."));
     m_unitSelector->setFont(QFont("Arial", 7));
     connect(m_unitSelector, QOverload<int>::of(&QComboBox::currentIndexChanged), 
             this, [this](int index) {
+        if (index < 0) return;
         int unitValue = m_unitSelector->itemData(index).toInt();
         setCurrentUnit(static_cast<ForceUnit>(unitValue));
     });
     
-    m_chkShowTrends = new QCheckBox("TRENDY", this);
+    m_chkShowTrends = new QCheckBox(tr("Pokaż trendy"), this);
     m_chkShowTrends->setFont(QFont("Arial", 7, QFont::Bold));
     m_chkShowTrends->setMinimumHeight(30);
     m_chkShowTrends->setToolTip(tr("Pokaż lub ukryj wykresy trendów długoterminowych"));
@@ -1137,12 +1118,18 @@ void MeasurementTab::setupUI()
     m_controlLayout->addWidget(m_btnReadManual);
     m_controlLayout->addWidget(m_btnFileSave);
     m_controlLayout->addWidget(m_btnFileLoad);
-    m_controlLayout->addWidget(m_btnToggleRaw);
-    m_controlLayout->addWidget(m_unitSelector);
-    m_controlLayout->addWidget(m_chkShowTrends);
     m_controlLayout->addWidget(m_btnReset);
-    
     optionsLayout->addLayout(m_controlLayout);
+
+    auto* viewSettings = new QGroupBox(tr("Ustawienia karty"), optionsPanel);
+    auto* viewLayout = new QVBoxLayout(viewSettings);
+    viewLayout->setContentsMargins(4, 8, 4, 4);
+    auto* unitLabel = new QLabel(tr("Jednostka:"), viewSettings);
+    unitLabel->setBuddy(m_unitSelector);
+    viewLayout->addWidget(unitLabel);
+    viewLayout->addWidget(m_unitSelector);
+    viewLayout->addWidget(m_chkShowTrends);
+    optionsLayout->addWidget(viewSettings);
     
     // Panel żywy z wykresem
     m_liveBox = new QGroupBox("Podgląd Na Żywo", this);
@@ -1475,14 +1462,7 @@ void MeasurementTab::startMeasurement()
     m_measurementSessionGeneration.fetch_add(1, std::memory_order_acq_rel);
     m_journalAdmission.store(true, std::memory_order_release);
     
-    std::cout << "[DEBUG] startMeasurement: Locking Raw/Calibrated button" << std::endl;
-    
-    // Zablokuj przycisk zmiany trybu Raw/Calibrated podczas pomiaru
-    if (m_btnToggleRaw) {
-        m_btnToggleRaw->setEnabled(false);
-        m_btnToggleRaw->setStyleSheet("background-color: #808080; color: #C0C0C0;");  // Szary kolor
-    }
-    
+    updateUnitSelection();
     m_btnReadManual->setEnabled(false);
     m_btnFileSave->setEnabled(false);
     m_btnFileLoad->setEnabled(false);
@@ -1540,19 +1520,7 @@ void MeasurementTab::stopMeasurement()
     m_currentRepForces.clear();
     m_currentRepTimes.clear();
 
-    std::cout << "[DEBUG] stopMeasurement: Unlocking Raw/Calibrated button" << std::endl;
-    
-    // Odblokuj przycisk zmiany trybu Raw/Calibrated po zatrzymaniu pomiaru
-    if (m_btnToggleRaw) {
-        m_btnToggleRaw->setEnabled(m_rawForceBuffer.isEmpty());
-        // Przywróć odpowiedni kolor w zależności od stanu
-        if (m_showRawValues) {
-            m_btnToggleRaw->setStyleSheet("background-color: #FF9800; color: white;");
-        } else {
-            m_btnToggleRaw->setStyleSheet("background-color: #2196F3; color: white;");
-        }
-    }
-    
+    updateUnitSelection();
     m_btnReadManual->setEnabled(true);
     m_btnFileSave->setEnabled(true);
     m_btnFileLoad->setEnabled(true);
@@ -1651,8 +1619,7 @@ void MeasurementTab::resetSession()
     m_rawTable->setRowCount(0);
     m_rawTableLastSequence = 0;
     m_lastRawTableRefreshMs = -100;
-    if (m_btnToggleRaw) m_btnToggleRaw->setEnabled(true);
-    if (m_unitSelector) m_unitSelector->setEnabled(!m_showRawValues);
+    updateUnitSelection();
 }
 
 void MeasurementTab::simulateSensorData()
@@ -1751,6 +1718,9 @@ void MeasurementTab::readSingleSample(double forceValue, std::uint32_t deviceTim
     recorded.source = "desktop-hx711";
     recorded.quality = "valid";
     m_recordedSamples.append(recorded);
+    // A one-shot capture also fixes the session's unit. Do this only on
+    // the first sample, not on every high-frequency GUI batch.
+    if (m_recordedSamples.size() == 1) updateUnitSelection();
     // The acquisition CommitHook has admitted this sample to the bounded journal queue;
     // the writer batches fsync operations to avoid blocking the 80 SPS reader.
 
@@ -2638,6 +2608,7 @@ bool MeasurementTab::importFromCSV(const QString& filename)
         }
     }
     
+    updateUnitSelection();
     updateSeriesProgress();
     QMessageBox::information(this, "Sukces", "Dane wczytane z: " + filename);
     return true;
@@ -2743,6 +2714,7 @@ bool MeasurementTab::importFromJSON(const QString& filename)
         if (m_rawBox)
             m_rawBox->setTitle(tr("Surowe dane (ostatnie 100 z %1 próbek)").arg(m_recordedSamples.size()));
         showCurrentMeasurementData();
+        updateUnitSelection();
 
         // Odśwież widok
         m_statsTable->setRowCount(0);
@@ -2787,20 +2759,12 @@ void MeasurementTab::showCurrentMeasurementData()
         --firstDisplaySample;
 
     m_showRawValues = (displayUnit == "count");
-    if (m_btnToggleRaw) {
-        const QSignalBlocker blocker(m_btnToggleRaw);
-        m_btnToggleRaw->setChecked(m_showRawValues);
-        m_btnToggleRaw->setEnabled(false);
-        m_btnToggleRaw->setText(m_showRawValues
-            ? tr("RAW / SI")
-            : tr("TRYB: WARTOŚCI SKALIBROWANE"));
-        m_btnToggleRaw->setStyleSheet(m_showRawValues
-            ? "background-color: #FF9800; color: white;"
-            : "background-color: #2196F3; color: white;");
-    }
-    if (m_unitSelector)
-        m_unitSelector->setEnabled(!m_showRawValues);
-    m_forcePlot->setUnit(m_showRawValues ? ForceUnit::Raw : m_currentUnit);
+    // Imported samples describe their own unit. Do not retain a stale RAW
+    // selector for a calibrated archive, or a stale SI selector for RAW.
+    if (m_showRawValues) m_currentUnit = ForceUnit::Raw;
+    else if (m_currentUnit == ForceUnit::Raw) m_currentUnit = ForceUnit::Newtons;
+    m_forcePlot->setUnit(m_currentUnit);
+    updateUnitSelection();
 
     constexpr int liveBufferCapacity = 10000;
     const int displayStart = std::max(
@@ -3648,76 +3612,71 @@ bool MeasurementTab::rawToNewtons(std::int32_t rawValue, double& forceNewtons) c
     return std::isfinite(forceNewtons);
 }
 
+bool MeasurementTab::canChangeUnit() const
+{
+    const bool hasRepetitions = std::any_of(
+        m_completedSeriesStats.cbegin(), m_completedSeriesStats.cend(),
+        [](const SeriesStats& series) { return !series.reps.isEmpty(); });
+    return !m_isMeasuring && m_recordedSamples.isEmpty() &&
+        m_rawForceBuffer.isEmpty() && !hasRepetitions && m_sampleJournalPath.isEmpty();
+}
+
+void MeasurementTab::updateUnitSelection()
+{
+    if (!m_unitSelector) return;
+    const QSignalBlocker blocker(m_unitSelector);
+    const int index = m_unitSelector->findData(static_cast<int>(m_currentUnit));
+    if (index >= 0) m_unitSelector->setCurrentIndex(index);
+    const bool available = canChangeUnit();
+    m_unitSelector->setEnabled(available);
+    m_unitSelector->setToolTip(available
+        ? tr("Wybierz jednostkę przed rozpoczęciem nowej sesji. N i kgf wymagają kalibracji.")
+        : tr("Jednostka jest zablokowana do resetu bieżącej sesji. Zapisz wyniki przed resetem."));
+}
+
 void MeasurementTab::setCurrentUnit(ForceUnit unit)
 {
+    if (!canChangeUnit()) {
+        updateUnitSelection();
+        return;
+    }
+    if (unit != ForceUnit::Raw && unit != ForceUnit::Newtons && unit != ForceUnit::Kilograms) {
+        updateUnitSelection();
+        return;
+    }
+    if (unit == m_currentUnit) {
+        updateUnitSelection();
+        return;
+    }
     if (unit != ForceUnit::Raw) {
         QString error;
         if (!loadCalibrationProfile(&error)) {
-            const QSignalBlocker buttonBlocker(m_btnToggleRaw);
-            const QSignalBlocker comboBlocker(m_unitSelector);
             m_currentUnit = ForceUnit::Raw;
             m_showRawValues = true;
-            if (m_btnToggleRaw) m_btnToggleRaw->setChecked(true);
-            if (m_unitSelector)
-                m_unitSelector->setCurrentIndex(m_unitSelector->findData(static_cast<int>(ForceUnit::Raw)));
             if (m_forcePlot) m_forcePlot->setUnit(ForceUnit::Raw);
-            updateUnitDisplay();
+            updateUnitSelection();
             updateRawTableUnits();
             QMessageBox::information(this, tr("Brak profilu kalibracji"),
-                tr("Dane RAW są nadal rejestrowane bez zmian. Aby wyświetlić N lub kg, zapisz poprawny profil kalibracji w pliku calibration/hx711.json w katalogu konfiguracji aplikacji.\\n\\n%1").arg(error));
+                tr("Dane RAW są nadal rejestrowane bez zmian. Aby wyświetlić N lub kgf, zapisz poprawny profil kalibracji w pliku calibration/hx711.json w katalogu konfiguracji aplikacji.\n\n%1").arg(error));
             return;
         }
     }
 
     m_currentUnit = unit;
     m_showRawValues = (unit == ForceUnit::Raw);
-    {
-        const QSignalBlocker buttonBlocker(m_btnToggleRaw);
-        if (m_btnToggleRaw) m_btnToggleRaw->setChecked(m_showRawValues);
-    }
-    {
-        const QSignalBlocker comboBlocker(m_unitSelector);
-        if (m_unitSelector) {
-            const int index = m_unitSelector->findData(static_cast<int>(unit));
-            if (index >= 0) m_unitSelector->setCurrentIndex(index);
-        }
-    }
-    // Rebuild the visible presentation from immutable raw counts. Switching
-    // units never changes the values already committed to the acquisition journal.
-    m_rawForceBuffer.clear();
-    m_timeBuffer.clear();
-    if (m_forcePlot) m_forcePlot->clearData();
-    for (auto& recorded : m_recordedSamples) {
-        if (!recorded.hasRawValue) continue;
-        double displayValue = static_cast<double>(recorded.rawValue) * m_rawDisplayPolarity;
-        if (unit != ForceUnit::Raw) {
-            double forceNewtons = 0.0;
-            if (!rawToNewtons(recorded.rawValue, forceNewtons)) continue;
-            displayValue = forceNewtons; // Internal buffers and archives remain in SI newtons.
-            recorded.calibratedMassKg = forceNewtons / 9.80665;
-            recorded.hasCalibratedMass = true;
-        } else {
-            recorded.calibratedMassKg = 0.0;
-            recorded.hasCalibratedMass = false;
-        }
-        recorded.value = displayValue;
-        recorded.unit = unit == ForceUnit::Raw ? "count" : "N";
-        m_rawForceBuffer.append(displayValue);
-        m_timeBuffer.append(recorded.elapsedTimeSeconds);
-    }
-    constexpr int liveBufferCapacity = 10000;
-    if (m_rawForceBuffer.size() > liveBufferCapacity) {
-        const int removeCount = m_rawForceBuffer.size() - liveBufferCapacity;
-        m_rawForceBuffer.remove(0, removeCount);
-        m_timeBuffer.remove(0, removeCount);
-    }
+    // Only an empty session can change acquisition presentation. Never
+    // rewrite already recorded samples or their calibration provenance.
     if (m_forcePlot) {
+        m_forcePlot->clearData();
         m_forcePlot->setUnit(unit);
-        const int first = std::max(0, m_rawForceBuffer.size() - liveBufferCapacity);
-        for (int i = first; i < m_rawForceBuffer.size(); ++i)
-            m_forcePlot->addSample(m_rawForceBuffer[i], m_timeBuffer[i]);
     }
-    updateUnitDisplay();
+    m_hasPreviewTimestampOrigin = false;
+    if (m_lblCurrentForce) m_lblCurrentForce->setText(tr("Aktualna siła: —"));
+    if (m_forceBar) {
+        m_forceBar->setValue(0);
+        m_forceBar->setFormat(QStringLiteral("—"));
+    }
+    updateUnitSelection();
     updateStatsTableUnits();
     updateRawTableUnits();
     updateRawTableBatch(true);
