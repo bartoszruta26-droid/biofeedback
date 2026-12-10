@@ -30,6 +30,7 @@ Status w tabeli jest wskazówką redakcyjną, a nie wynikiem automatycznego audy
 | [🐧 Instalacja Linux](INSTALL_LINUX.md) | Zależności, instalacja pakietu i budowanie ze źródeł |
 | [⚖️ Kalibracja HX711](HX711_CALIBRATION.md) | Zerowanie, kalibracja i ocena wiarygodności wskazań |
 | [⌨️ Projekt interfejsu TUI](TUI_DESIGN.md) | Moduły, sterowanie i granice funkcjonalne klienta terminalowego |
+| [Menu i ustawienia Desktop](DESKTOP_NAVIGATION_PL.md) | Gdzie znaleźć ustawienia programu i polecenia kart Qt |
 
 ## 📡 Pomiar, akwizycja i analiza
 
