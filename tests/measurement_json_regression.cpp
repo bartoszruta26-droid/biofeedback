@@ -1,4 +1,7 @@
 #include "tab/MeasurementJson.hpp"
+#include "tab/MeasurementView.hpp"
+#include <QVector>
+#include <QString>
 #include <QJsonDocument>
 #ifdef NDEBUG
 #undef NDEBUG
@@ -28,4 +31,29 @@ int main()
         R"({"sessionId":"x","patientId":"test","series":[{"seriesNumber":1,"repetitions":[{"repNumber":9,"peakForce":1}]}]})",
         R"({"sessionId":"x","patientId":"test","series":[{"seriesNumber":1,"repetitions":[{"repNumber":1,"peakForce":null}]}]})"
     }) assert(!validSession(fixture(json)));
+
+    // Compare the bounded presentation window to the original full scan.
+    struct Sample { QString unit; };
+    using tab::measurementview::visibleSuffixStart;
+    QVector<Sample> samples;
+    assert(visibleSuffixStart(samples, 10000) == 0);
+    samples.append(Sample{QStringLiteral("N")});
+    assert(visibleSuffixStart(samples, 0) == 1);
+    assert(visibleSuffixStart(samples, 10000) == 0);
+    samples.resize(20001);
+    for (auto& sample : samples) sample.unit = QStringLiteral("N");
+    for (int boundary : {0, 100, 9999, 10000, 10001, 19999}) {
+        for (auto& sample : samples) sample.unit = QStringLiteral("N");
+        samples[boundary].unit = QStringLiteral("count");
+        const auto snapshot = samples;
+        int original = samples.size() - 1;
+        while (original > 0 && snapshot.at(original - 1).unit == snapshot.constLast().unit)
+            --original;
+        const int expected = std::max(original, samples.size() - 10000);
+        const auto* buffer = snapshot.constData();
+        assert(visibleSuffixStart(samples, 10000) == expected);
+        assert(samples.constData() == buffer); // no implicit-sharing detach
+        assert(std::max(expected, samples.size() - 100) ==
+               std::max(original, samples.size() - 100));
+    }
 }
