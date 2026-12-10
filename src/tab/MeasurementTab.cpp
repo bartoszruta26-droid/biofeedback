@@ -3144,10 +3144,10 @@ MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QString& jso
 {
     MeasurementSession session;
     
-    QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
     if (doc.isNull()) return session;
     
-    QJsonObject root = doc.object();
+    const QJsonObject root = doc.object();
     if (includeSamples && !measurementjson::validSession(root)) return session;
     session.sessionId = root["sessionId"].toString();
     session.patientId = root["patientId"].toString();
@@ -3173,13 +3173,14 @@ MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QString& jso
             sample.unit = sampleObj["unit"].toString();
             sample.source = sampleObj["source"].toString();
             sample.quality = sampleObj["quality"].toString();
-            session.samples.append(sample);
+            session.samples.append(std::move(sample));
         }
     }
 
-    QJsonArray seriesArray = root["series"].toArray();
+    const QJsonArray seriesArray = root["series"].toArray();
+    session.series.reserve(seriesArray.size());
     for (const auto& seriesVal : seriesArray) {
-        QJsonObject seriesObj = seriesVal.toObject();
+        const QJsonObject seriesObj = seriesVal.toObject();
         SeriesStats series;
         series.seriesNumber = seriesObj["seriesNumber"].toInt();
         series.avgPeakForce = seriesObj["avgPeakForce"].toDouble();
@@ -3207,9 +3208,10 @@ MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QString& jso
                     static_cast<std::size_t>(i), static_cast<ParameterAvailability>(status));
         }
 
-        QJsonArray repsArray = seriesObj["repetitions"].toArray();
+        const QJsonArray repsArray = seriesObj["repetitions"].toArray();
+        series.reps.reserve(repsArray.size());
         for (const auto& repVal : repsArray) {
-            QJsonObject repObj = repVal.toObject();
+            const QJsonObject repObj = repVal.toObject();
             RepetitionStats rep;
             rep.repNumber = repObj["repNumber"].toInt();
             rep.peakForce = repObj["peakForce"].toDouble();
@@ -3266,9 +3268,9 @@ MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QString& jso
                     rep.biomechanicalData.samples.push_back(sample);
                 }
             }
-            series.reps.append(rep);
+            series.reps.append(std::move(rep));
         }
-        session.series.append(series);
+        session.series.append(std::move(series));
     }
     
     return session;
