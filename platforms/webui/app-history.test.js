@@ -81,10 +81,30 @@ test("one failed history list does not suppress the other three", async () => {
   await view.refresh();
   assert.match(view.text("trainingSessions"), /example-session/);
   assert.match(view.text("gameSessions"), /example-game/);
-  assert.match(view.text("gameResults"), /Brak zapisanych rekordów/);
+  assert.equal(view.text("gameResults"), "Brak zapisanych wyników gier.");
   assert.match(view.text("trainingResults"), /Nie udało się odświeżyć tej listy/);
   assert.doesNotMatch(view.text("trainingResults"), /synthetic transport error/);
   assert.match(view.text("trainingMessage"), /część historii/);
+});
+
+test("each empty training history names its own resource and remains a status", async () => {
+  const view = page({
+    getTrainingSessions: empty, getTrainingResults: empty,
+    getGameSessions: empty, getGameResults: empty
+  });
+  await view.refresh();
+  for (const [id, message] of [
+    ["trainingSessions", "Brak zapisanych sesji treningowych."],
+    ["trainingResults", "Brak zapisanych wyników ćwiczeń."],
+    ["gameSessions", "Brak zapisanych sesji gier."],
+    ["gameResults", "Brak zapisanych wyników gier."]
+  ]) {
+    assert.equal(view.text(id), message);
+    assert.equal(view.attr(id, "role"), undefined);
+    assert.equal(view.attr(id, "aria-labelledby"), undefined);
+    assert.equal(view.attr(id, "aria-busy"), "false");
+  }
+  assert.match(view.text("trainingMessage"), /Brak zapisanych treningów i gier/);
 });
 
 test("malformed collection replaces the old label with an unavailable status", async () => {
@@ -244,9 +264,9 @@ test("available history lists render before a delayed list settles", async () =>
   try {
     await new Promise((resolve) => setImmediate(resolve));
     assert.match(view.text("trainingSessions"), /current-training-example/);
-    assert.match(view.text("trainingResults"), /Brak zapisanych rekordów/);
+    assert.equal(view.text("trainingResults"), "Brak zapisanych wyników ćwiczeń.");
     assert.match(view.text("gameSessions"), /Nie udało się odświeżyć tej listy/);
-    assert.doesNotMatch(view.text("gameResults"), /Brak zapisanych rekordów|Nie udało/);
+    assert.doesNotMatch(view.text("gameResults"), /Brak zapisanych|Nie udało/);
     assert.match(view.text("trainingMessage"), /Odświeżanie historii/);
   } finally {
     finishGames({ items: [{ id: "latest-game-example" }] });
@@ -565,7 +585,7 @@ test("measurement and training records use list semantics only when records are 
   for (const id of panels) {
     assert.equal(view.attr(id, "role"), undefined);
     assert.equal(view.text(id), id === "measurementRecords"
-      ? "Brak zapisanych sesji pomiarowych." : "Brak zapisanych rekordów.");
+      ? "Brak zapisanych sesji pomiarowych." : "Brak zapisanych sesji treningowych.");
     assert.equal(view.attr(id, "aria-labelledby"), undefined);
   }
   records = null;
