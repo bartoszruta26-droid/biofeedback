@@ -9,6 +9,8 @@
 #include <QLineEdit>
 #include <QTextEdit>
 #include <QPushButton>
+#include <QToolButton>
+#include <QAction>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QHeaderView>
@@ -182,6 +184,12 @@ private:
     void fillGenderCombo(QComboBox* combo);
     bool validatePesel(const QString& pesel);
     int findPatientByPesel(const QString& pesel);
+    int selectedPatientRow() const;
+    void updateActionAvailability();
+    void resetPatientForm();
+    void writePatientRow(int row, const QString& pesel, const QString& firstName,
+                         const QString& lastName, const QDate& birthDate,
+                         const QString& gender, const QString& notes);
 
     // Główne widgety
     QWidget* m_centralWidget;
@@ -204,8 +212,7 @@ private:
     QPushButton* m_editButton;
     QPushButton* m_deleteButton;
     QPushButton* m_clearButton;
-    QPushButton* m_icfButton;
-    QPushButton* m_icfHistoryButton;
+    QToolButton* m_icfMenuButton;
     
     // Tabela pacjentów
     QGroupBox* m_tableGroup;
@@ -213,11 +220,11 @@ private:
     
     // Przyciski akcji
     QHBoxLayout* m_actionButtonsLayout;
-    QPushButton* m_exportButton;
-    QPushButton* m_importButton;
+    QToolButton* m_fileMenuButton;
+    QAction* m_exportAction;
     
     // Stan
-    int m_currentRow;
+    QString m_editPesel;
     bool m_isEditMode;
     
     // Aktualnie załadowany pacjent

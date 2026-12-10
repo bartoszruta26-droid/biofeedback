@@ -1,0 +1,73 @@
+#include "tab/PatientTab.hpp"
+#include <QApplication>
+#include <QTemporaryDir>
+#include <QMenu>
+#include <QItemSelectionModel>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+
+int main(int argc, char** argv)
+{
+    QTemporaryDir storage;
+    assert(storage.isValid());
+    qputenv("XDG_DATA_HOME", storage.path().toUtf8());
+    QApplication app(argc, argv);
+    tab::PatientTab card;
+    auto* table = card.findChild<QTableWidget*>("patientTable");
+    auto* id = card.findChild<QLineEdit*>("patientIdentifier");
+    auto* first = card.findChild<QLineEdit*>("patientFirstName");
+    auto* notes = card.findChild<QTextEdit*>("patientNotes");
+    auto* save = card.findChild<QPushButton*>("patientSave");
+    auto* edit = card.findChild<QPushButton*>("patientEdit");
+    auto* cancel = card.findChild<QPushButton*>("patientCancel");
+    auto* remove = card.findChild<QPushButton*>("patientDelete");
+    auto* icf = card.findChild<QToolButton*>("patientIcfMenu");
+    auto* files = card.findChild<QToolButton*>("patientFileMenu");
+    assert(table && id && first && notes && save && edit && cancel && remove && icf && files);
+    assert(icf->menu()->actions().size() == 2 && files->menu()->actions().size() == 2);
+    auto* exportAction = files->menu()->actions().at(1);
+    assert(exportAction->objectName() == "patientExport" && !exportAction->isEnabled());
+    assert(!edit->isEnabled() && !remove->isEnabled() && !icf->isEnabled());
+
+    // Deliberately non-real identifiers in an isolated test fixture.
+    const QString a = "test-a", b = "test-b";
+    int added = 0, updated = 0, changed = 0;
+    QString lastChanged;
+    QObject::connect(&card, &tab::PatientTab::patientAdded, [&] { ++added; });
+    QObject::connect(&card, &tab::PatientTab::patientUpdated, [&] { ++updated; });
+    QObject::connect(&card, &tab::PatientTab::patientRecordChanged,
+        [&](const QString& key) { ++changed; lastChanged = key; });
+    table->sortItems(1, Qt::AscendingOrder);
+    card.addPatient(a, "Zulu", "First", QDate(2000,1,1), "M", "Literal <b>note</b>");
+    card.addPatient(b, "Alpha", "Second", QDate(2000,1,1), "K", "Other");
+    assert(added == 2 && changed == 2 && card.patientCount() == 2 && exportAction->isEnabled());
+    auto rowFor = [&](const QString& key) {
+        for (int row = 0; row < table->rowCount(); ++row)
+            if (table->item(row,0)->text() == key) return row;
+        return -1;
+    };
+    assert(table->item(rowFor(a), 1)->text() == "Zulu");
+    assert(table->item(rowFor(b), 2)->text() == "Second");
+    table->selectRow(rowFor(a));
+    assert(card.getCurrentPatientPesel() == a && edit->isEnabled() && icf->isEnabled());
+    edit->click();
+    assert(id->isReadOnly() && id->text() == a && !table->isEnabled());
+    assert(!remove->isEnabled() && !icf->isEnabled() && !files->isEnabled());
+    assert(notes->toPlainText() == "Literal <b>note</b>");
+    first->setText("Aardvark");
+    save->click();
+    assert(updated == 1 && added == 2 && changed == 3 && lastChanged == a);
+    assert(card.patientCount() == 2 && table->item(rowFor(a), 1)->text() == "Aardvark");
+    assert(table->item(rowFor(b), 1)->text() == "Alpha");
+    assert(!id->isReadOnly() && table->isEnabled() && files->isEnabled());
+    table->selectRow(rowFor(a));
+    edit->click();
+    first->setText("Discard");
+    cancel->click();
+    assert(updated == 1 && changed == 3 && table->item(rowFor(a), 1)->text() == "Aardvark");
+    table->clearSelection();
+    assert(!edit->isEnabled() && !remove->isEnabled() && !icf->isEnabled());
+    assert(card.getCurrentPatientPesel().isEmpty());
+}
