@@ -98,6 +98,9 @@ int main(int argc, char** argv)
     auto* sampleTimer = tab.findChild<QTimer*>("diagnosticSensorUiTimer");
     auto* lastData = tab.findChild<QLabel*>("diagnosticLastDataTime");
     assert(sampleTimer && lastData);
+    assert(!sampleTimer->isActive());
+    tab.show();
+    assert(sampleTimer->isActive());
     sensor::SensorData sample;
     sample.isValid = true;
     sample.value = 42;
@@ -118,4 +121,19 @@ int main(int argc, char** argv)
     tab.onSensorDataReceived(sample);
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
     assert(!lastData->text().contains("---"));
+
+    tab.hide();
+    assert(!sampleTimer->isActive());
+    tab.onConnectionStatusChanged(false, QStringLiteral("hidden disconnect"));
+    tab.onConnectionStatusChanged(true, QStringLiteral("hidden reconnect"));
+    std::thread sensorProducer([&tab, &sample]() { tab.onSensorDataReceived(sample); });
+    sensorProducer.join();
+    assert(!sampleTimer->isActive());
+    assert(lastData->text().contains("---"));
+    tab.show();
+    assert(sampleTimer->isActive());
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(!lastData->text().contains("---"));
+    tab.hide();
+    assert(!sampleTimer->isActive());
 }
