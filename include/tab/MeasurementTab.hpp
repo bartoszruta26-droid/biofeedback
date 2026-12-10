@@ -390,7 +390,7 @@ private:
     void setupTrendsUI();
     void updateTrendsView();
     QByteArray serializeSessionToJSON(const MeasurementSession& session) const;
-    MeasurementSession deserializeSessionFromJSON(const QString& json, bool includeSamples = true) const;
+    MeasurementSession deserializeSessionFromJSON(const QByteArray& json, bool includeSamples = true) const;
     
     // Konwersja jednostek
     double convertForce(double newtons, ForceUnit targetUnit) const;
