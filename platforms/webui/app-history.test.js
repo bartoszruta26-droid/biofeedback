@@ -1038,6 +1038,47 @@ test("manual training entry distinguishes omitted counts from explicit zeros", a
   }
 });
 
+// A pending manual write must reject another submit event even if the event
+// reaches the form independently of the disabled submit button.
+test("pending manual entries cannot start duplicate writes", async () => {
+  const cases = [
+    { form: "patientForm", button: "savePatientButton", start: "createPatient",
+      fields: { patientFirstName: "Synthetic", patientLastName: "Fixture",
+        patientPesel: "fixture", patientMedicalHistory: "" } },
+    { form: "trainingEntryForm", button: "saveTrainingEntry", start: "createTrainingSession",
+      fields: { trainingPatient: "demo", trainingExercise: "exercise",
+        trainingSeries: "1", trainingRepetitions: "2", trainingTargetForce: "" } },
+    { form: "gameEntryForm", button: "saveGameEntry", start: "createGameSession",
+      fields: { gamePatient: "demo", gameIdentifier: "game",
+        gameExerciseName: "", gameScore: "0" } }
+  ];
+  for (const fixture of cases) {
+    let calls = 0;
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    const view = page({
+      [fixture.start]: async () => { ++calls; return pending; },
+      createTrainingResult: async () => {}, createGameResult: async () => {},
+      getPatients: empty, getTrainingSessions: empty, getTrainingResults: empty,
+      getGameSessions: empty, getGameResults: empty
+    }, { withSelectors: true });
+    for (const [id, value] of Object.entries(fixture.fields)) view.select(id).value = value;
+    const form = view.select(fixture.form);
+    form.reset = () => {};
+    const event = { preventDefault() {} };
+    const first = form.invoke("submit", event);
+    assert.equal(view.select(fixture.button).disabled, true, fixture.form);
+    const duplicate = form.invoke("submit", event);
+    const observedCalls = calls;
+    release({ id: "synthetic-session" });
+    await Promise.all([first, duplicate]);
+    assert.equal(observedCalls, 1, fixture.form + ": duplicate submit started another write");
+    assert.equal(view.select(fixture.button).disabled, false, fixture.form);
+    await form.invoke("submit", event);
+    assert.equal(calls, 2, fixture.form + ": subsequent intentional submit must work");
+  }
+});
+
 test("nested history lists with placeholders do not report fabricated counts", async () => {
   for (const [nested, expected] of [[[], "0"], [[{}], "1"], [[{}, {}], "2"],
       [[null], "brak danych"], [[{}, null], "brak danych"],
