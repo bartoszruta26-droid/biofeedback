@@ -323,6 +323,53 @@ test("failed measurement refresh marks old rows unavailable until recovery", asy
   assert.equal(view.text("measurementMessage"), "Brak zapisanych sesji pomiarowych.");
 });
 
+test("training history search filters available summaries without hiding failures or restoring data after logout", async () => {
+  let finishGames;
+  let calls = 0;
+  const delayedGames = new Promise(resolve => { finishGames = resolve; });
+  const read = items => async () => { calls += 1; return { items }; };
+  const view = page({
+    getTrainingSessions: read([{ id: "synthetic-alpha", status: "completed" }, { id: "synthetic-beta" }]),
+    getTrainingResults: read([{ id: "set-a", exercise_name: "Synthetic alpha" }]),
+    getGameSessions: failure,
+    getGameResults: () => { calls += 1; return delayedGames; },
+    logout: async () => {}
+  });
+  const search = view.select("trainingHistorySearch");
+  const filter = value => { search.value = value; search.invoke("input"); };
+  const pending = view.refresh();
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(search.disabled, false);
+    filter("  ALPHA  ");
+    assert.match(view.text("trainingSessions"), /synthetic-alpha/);
+    assert.doesNotMatch(view.text("trainingSessions"), /synthetic-beta/);
+    assert.match(view.text("trainingResults"), /Synthetic alpha/);
+    assert.match(view.text("gameSessions"), /Nie udało się odświeżyć/);
+    assert.match(view.text("gameResults"), /Pobieranie tej listy/);
+    assert.match(view.text("trainingSearchMessage"), /Widoczne: 2\/3/);
+    assert.equal(calls, 3);
+  } finally {
+    finishGames({ items: [{ game_id: "synthetic-alpha-game" }, { game_id: "synthetic-other" }] });
+    await pending;
+  }
+  assert.match(view.text("gameResults"), /synthetic-alpha-game/);
+  assert.doesNotMatch(view.text("gameResults"), /synthetic-other/);
+  assert.match(view.text("trainingSearchMessage"), /Widoczne: 3\/5/);
+  filter("no-match");
+  assert.match(view.text("trainingSessions"), /Nie znaleziono pasujących rekordów/);
+  assert.match(view.text("gameSessions"), /Nie udało się odświeżyć/);
+  filter("");
+  assert.match(view.text("trainingSessions"), /synthetic-beta/);
+  assert.equal(view.text("trainingSearchMessage"), "");
+  await view.logout();
+  assert.equal(search.value, "");
+  assert.equal(search.disabled, true);
+  filter("alpha");
+  assert.equal(view.text("trainingSessions"), "");
+  assert.equal(view.text("trainingSearchMessage"), "");
+});
+
 test("available history lists render before a delayed list settles", async () => {
   let finishGames;
   const delayedGames = new Promise((resolve) => { finishGames = resolve; });
