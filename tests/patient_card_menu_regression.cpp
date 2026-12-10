@@ -80,6 +80,9 @@ int main(int argc, char** argv)
     assert(findPrevious && !findPrevious->isEnabled());
     auto* nextShortcut = search->findChild<QShortcut*>("patientSearchNextShortcut");
     auto* previousShortcut = search->findChild<QShortcut*>("patientSearchPreviousShortcut");
+    auto* clearShortcut = search->findChild<QShortcut*>("patientSearchClearShortcut");
+    assert(clearShortcut && clearShortcut->context() == Qt::WidgetShortcut);
+    assert(clearShortcut->key() == QKeySequence(Qt::Key_Escape) && !clearShortcut->autoRepeat());
     assert(nextShortcut && previousShortcut);
     assert(nextShortcut->context() == Qt::WidgetShortcut && previousShortcut->context() == Qt::WidgetShortcut);
     assert(nextShortcut->key() == QKeySequence(Qt::Key_F3));
@@ -97,6 +100,9 @@ int main(int argc, char** argv)
     search->setText("no-synthetic-match");
     findNext->click();
     assert(card.getCurrentPatientPesel() == b && !searchStatus->text().isEmpty());
+    table->selectRow(rowFor(a));
+    assert(card.getCurrentPatientPesel() == a && searchStatus->text().isEmpty());
+    table->selectRow(rowFor(b));
     search->setText("test-");
     findNext->click();
     assert(card.getCurrentPatientPesel() == a);
@@ -117,7 +123,9 @@ int main(int argc, char** argv)
     assert(card.patientCount() == 2 && !table->isRowHidden(rowFor(a)) &&
            !table->isRowHidden(rowFor(b)) && changed == 2);
     assert(card.exportToCSV(csvPath) && readExport() == originalExport);
-    search->clear();
+    const QString selectedBeforeClear = card.getCurrentPatientPesel();
+    assert(QMetaObject::invokeMethod(clearShortcut, "activated", Qt::DirectConnection));
+    assert(search->text().isEmpty() && card.getCurrentPatientPesel() == selectedBeforeClear);
     assert(!findNext->isEnabled() && !findPrevious->isEnabled() && searchStatus->text().isEmpty());
     table->clearSelection();
 
