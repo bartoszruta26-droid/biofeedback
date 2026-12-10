@@ -12,7 +12,7 @@
       super(message);
       this.name = "ApiError";
       this.status = status || 0;
-      this.payload = payload || null;
+      this.payload = payload ?? null;
       if (code) this.code = code;
     }
   }
