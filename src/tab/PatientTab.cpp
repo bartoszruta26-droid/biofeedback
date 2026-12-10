@@ -17,6 +17,7 @@
 #include <QToolButton>
 #include <QMenu>
 #include <QAction>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QItemSelectionModel>
 #include <QDateTime>
@@ -380,6 +381,19 @@ void PatientTab::createConnections()
     connect(m_searchEdit, &QLineEdit::returnPressed, this, &PatientTab::findNextPatient);
     connect(m_findNextButton, &QPushButton::clicked, this, &PatientTab::findNextPatient);
     connect(m_findPreviousButton, &QPushButton::clicked, this, &PatientTab::findPreviousPatient);
+    // Restrict search shortcuts to the query field, not other application tabs.
+    auto* nextShortcut = new QShortcut(QKeySequence(Qt::Key_F3), m_searchEdit);
+    nextShortcut->setObjectName(QStringLiteral("patientSearchNextShortcut"));
+    nextShortcut->setContext(Qt::WidgetShortcut);
+    nextShortcut->setAutoRepeat(false);
+    connect(nextShortcut, &QShortcut::activated, this, &PatientTab::findNextPatient);
+    auto* previousShortcut = new QShortcut(QKeySequence(Qt::SHIFT | Qt::Key_F3), m_searchEdit);
+    previousShortcut->setObjectName(QStringLiteral("patientSearchPreviousShortcut"));
+    previousShortcut->setContext(Qt::WidgetShortcut);
+    previousShortcut->setAutoRepeat(false);
+    connect(previousShortcut, &QShortcut::activated, this, &PatientTab::findPreviousPatient);
+    m_searchEdit->setToolTip(tr("Enter lub F3: następna kartoteka; Shift+F3: poprzednia."));
+    m_searchEdit->setAccessibleDescription(m_searchEdit->toolTip());
 }
 
 void PatientTab::setPatientIcfAssessment(const QString& pesel, const QJsonObject& assessment, const QJsonArray& history)
