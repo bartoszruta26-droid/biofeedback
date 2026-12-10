@@ -1,0 +1,5 @@
+# MENU-016 — Shared desktop navigation style
+
+Baseline 0c300eafcc156403c63606a97ac29deea7ce5e0f. Extract existing Qt Widgets presentation into a reusable, header-only helper compatible with Qt5 APIs and Qt6 equivalents. Replace emoji-dependent tab icons with theme icons and Qt native fallback. Add one persisted preference for light/dark/system navigation, applied only on confirmation and reloaded on startup; system follows application palette updates. Keep clinical panels and plots on their original styles until contrast review. Dashboard uses semantic color roles rather than inline fixed text colors. Add secondary button role and use for manual port scan. No game, measurement, repository or clinical changes.
+
+Scope intentionally restricted to menus, main tabs and dashboard; it is not a full dark application theme. A visual/contrast and accessibility review, full card palette conversion, additional semantic button roles, and Qt6 build matrix remain pending. Existing static desktop regression is extended; rendering on real displays remains unverified.

@@ -113,7 +113,8 @@ for viewport_width in (1024, 1280, 1366, 1600, 1920, 2560):
 
 assert "optionsLayout->addLayout(m_controlLayout);" in measurement
 assert "QApplication::setFont(QFont(\"Arial\", 8));" in main
-assert "QWidget{font-size:8pt;}" in main
+navigation_style = read("include/gui/NavigationStyle.hpp")
+assert "QWidget{font-size:8pt;}" in navigation_style
 assert "m_exerciseSelector->setMinimumWidth(0);" in training
 # No secondary tab or custom graph may reintroduce oversized explicit fonts.
 for source in (patient, outline, debug, graph):
@@ -161,8 +162,8 @@ assert "m_measurementEngine->subscribe" in outline
 assert "sample.unit != \"N\"" in outline
 assert "m_outlineTab->setMeasurementEngine(m_measurementTab->trainingMeasurementEngine());" in main
 # User-facing desktop tab names: rehabilitation outlines and games.
-assert 'm_tabWidget->addTab(m_outlineTab, tr("📚 Konspekty"));' in main
-assert 'm_tabWidget->addTab(m_trainingTab, tr("🎮 Gry"));' in main
+assert 'm_tabWidget->addTab(m_outlineTab, navigation::icon' in main and 'tr("Konspekty")' in main
+assert 'm_tabWidget->addTab(m_trainingTab, navigation::icon' in main and 'tr("Gry")' in main
 assert 'new QPushButton(tr("Gry"), dashboard)' in main
 assert 'tr("🎮 Trening (Gry)")' not in main
 assert 'tr("🎮 Trening (Outline)")' not in main
@@ -420,4 +421,13 @@ assert reset_request.index("if (m_isMeasuring)") < reset_request.index("QMessage
 assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in reset_request
 csv_import = measurement[measurement.index("bool MeasurementTab::importFromCSV("):measurement.index("bool MeasurementTab::exportToJSON(")]
 assert csv_import.index("if (m_isMeasuring)") < csv_import.index("resetSession();")
+assert 'settings.setValue("navigation/theme", m_navigationTheme);' in main
+assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
+assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main
+assert 'QEvent::ApplicationPaletteChange' in main
+assert 'navigation::styleSheet(comfortable, dark)' in main
+assert 'QIcon::fromTheme(themeName, standard)' in navigation_style
+assert 'QWidget#navigationDashboard' in navigation_style
+assert 'QTabBar#mainNavigationBar' in navigation_style
+assert 'QPushButton[buttonRole=' in navigation_style
 print("desktop_presentation_regression: PASS")

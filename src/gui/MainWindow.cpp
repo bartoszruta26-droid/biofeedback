@@ -33,6 +33,8 @@
 #include <QKeySequence>
 #include <QMetaObject>
 #include <QTabBar>
+#include <QEvent>
+#include "gui/NavigationStyle.hpp"
 #include <QSignalBlocker>
 #include <cmath>
 #include <chrono>
@@ -247,10 +249,11 @@ void MainWindow::setupTabs()
             });
     
     QWidget* dashboard = new QWidget(m_tabWidget);
+    dashboard->setObjectName(QStringLiteral("navigationDashboard"));
     QVBoxLayout* dashboardLayout = new QVBoxLayout(dashboard);
     dashboardLayout->setContentsMargins(28, 26, 28, 26);
     QLabel* dashboardTitle = new QLabel(tr("Centrum Biofeedback"), dashboard);
-    dashboardTitle->setStyleSheet("font-size:12px;font-weight:700;color:#14243a;");
+    dashboardTitle->setObjectName(QStringLiteral("dashboardTitle"));
     dashboardLayout->addWidget(dashboardTitle);
     QGridLayout* cards = new QGridLayout();
     cards->setHorizontalSpacing(14);
@@ -262,11 +265,11 @@ void MainWindow::setupTabs()
         QVBoxLayout* cardLayout = new QVBoxLayout(card);
         cardLayout->setContentsMargins(18, 16, 18, 16);
         QLabel* headingLabel = new QLabel(heading, card);
-        headingLabel->setStyleSheet("color:#64748b;font-size:8pt;font-weight:600;");
+        headingLabel->setProperty("dashboardRole", QStringLiteral("heading"));
         QLabel* valueLabel = new QLabel(value, card);
         valueLabel->setObjectName("dashboardValue");
         QLabel* detailLabel = new QLabel(detail, card);
-        detailLabel->setStyleSheet("color:#74839a;font-size:7pt;");
+        detailLabel->setProperty("dashboardRole", QStringLiteral("detail"));
         cardLayout->addWidget(headingLabel);
         cardLayout->addWidget(valueLabel);
         cardLayout->addWidget(detailLabel);
@@ -283,7 +286,7 @@ void MainWindow::setupTabs()
         tr("Aplikacja desktopowa Qt"), nullptr), 1, 1);
     dashboardLayout->addLayout(cards);
     QLabel* hint = new QLabel(tr("Wybierz moduł, aby przejść do pacjentów, pomiarów lub treningu."), dashboard);
-    hint->setStyleSheet("color:#74839a;font-size:8pt;");
+    hint->setProperty("dashboardRole", QStringLiteral("detail"));
     dashboardLayout->addWidget(hint);
     QHBoxLayout* actions = new QHBoxLayout();
     QPushButton* patientsButton = new QPushButton(tr("Pacjenci"), dashboard);
@@ -293,7 +296,7 @@ void MainWindow::setupTabs()
     dashboardLayout->addLayout(actions);
 
     QLabel* deviceHeading = new QLabel(tr("Połączenie z urządzeniem"), dashboard);
-    deviceHeading->setStyleSheet("font-size:10px;font-weight:700;color:#24364d;");
+    deviceHeading->setProperty("dashboardRole", QStringLiteral("heading"));
     dashboardLayout->addWidget(deviceHeading);
     QHBoxLayout* deviceControls = new QHBoxLayout();
     m_devicePortCombo = new QComboBox(dashboard);
@@ -301,6 +304,12 @@ void MainWindow::setupTabs()
     m_devicePortCombo->setMinimumHeight(40);
     QPushButton* scanPortsButton = new QPushButton(tr("Skanuj porty"), dashboard);
     m_connectDeviceButton = new QPushButton(tr("Połącz"), dashboard);
+    scanPortsButton->setProperty("buttonRole", QStringLiteral("secondary"));
+    scanPortsButton->setIcon(navigation::icon(*this, QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
+    m_connectDeviceButton->setIcon(navigation::icon(*this, QStringLiteral("network-connect"), QStyle::SP_DriveHDIcon));
+    patientsButton->setIcon(m_tabWidget->style()->standardIcon(QStyle::SP_FileDialogListView));
+    measurementsButton->setIcon(m_tabWidget->style()->standardIcon(QStyle::SP_ComputerIcon));
+    trainingButton->setIcon(m_tabWidget->style()->standardIcon(QStyle::SP_MediaPlay));
     deviceControls->addWidget(m_devicePortCombo, 2);
     deviceControls->addWidget(scanPortsButton);
     deviceControls->addWidget(m_connectDeviceButton);
@@ -331,12 +340,12 @@ void MainWindow::setupTabs()
     serialScanTimer->start();
 
     dashboardLayout->addStretch();
-    m_tabWidget->addTab(dashboard, tr("⌂ Pulpit"));
-    m_tabWidget->addTab(m_patientTab, tr("📋 Pacjenci"));
-    m_tabWidget->addTab(m_measurementTab, tr("📊 Pomiary"));
-    m_tabWidget->addTab(m_outlineTab, tr("📚 Konspekty"));
-    m_tabWidget->addTab(m_trainingTab, tr("🎮 Gry"));
-    m_tabWidget->addTab(m_debugTab, tr("🔍 Debug Terminal"));
+    m_tabWidget->addTab(dashboard, navigation::icon(*this, QStringLiteral("go-home"), QStyle::SP_DirHomeIcon), tr("Pulpit"));
+    m_tabWidget->addTab(m_patientTab, navigation::icon(*this, QStringLiteral("system-users"), QStyle::SP_FileDialogListView), tr("Pacjenci"));
+    m_tabWidget->addTab(m_measurementTab, navigation::icon(*this, QStringLiteral("utilities-system-monitor"), QStyle::SP_ComputerIcon), tr("Pomiary"));
+    m_tabWidget->addTab(m_outlineTab, navigation::icon(*this, QStringLiteral("document-open"), QStyle::SP_DirOpenIcon), tr("Konspekty"));
+    m_tabWidget->addTab(m_trainingTab, navigation::icon(*this, QStringLiteral("applications-games"), QStyle::SP_MediaPlay), tr("Gry"));
+    m_tabWidget->addTab(m_debugTab, navigation::icon(*this, QStringLiteral("utilities-terminal"), QStyle::SP_MessageBoxInformation), tr("Diagnostyka"));
     connect(patientsButton, &QPushButton::clicked, this, [this]() { m_tabWidget->setCurrentWidget(m_patientTab); });
     connect(measurementsButton, &QPushButton::clicked, this, [this]() { m_tabWidget->setCurrentWidget(m_measurementTab); });
     connect(trainingButton, &QPushButton::clicked, this, [this]() { m_tabWidget->setCurrentWidget(m_trainingTab); });
@@ -417,41 +426,16 @@ void MainWindow::clearDebugTerminal()
 void MainWindow::applyNavigationStyle(bool comfortable)
 {
     m_comfortableNavigation = comfortable;
-    // Keep the compact workspace and existing clinical controls unchanged;
-    // density affects the primary navigation, not measurement presentation.
-    const int font = comfortable ? 11 : 9;
-    const int vertical = comfortable ? 9 : 5;
-    const int horizontal = comfortable ? 16 : 9;
-    const QString base = QStringLiteral(
-        "QMainWindow{background:#f3f6fb;color:#18263a;font-size:8pt;}"
-        "QWidget{font-size:8pt;}"
-        "QTabWidget::pane{border:1px solid #dce4ef;background:white;border-radius:8px;}"
-        "QTabBar::tab{background:#e9eef5;color:#40516a;padding:3px 5px;font-size:8pt;}"
-        "QTabBar::tab:selected{background:white;color:#087f82;font-weight:700;}"
-        "QFrame#dashboardCard{background:white;border:1px solid #dce4ef;border-radius:10px;}"
-        "QLabel#dashboardValue{color:#14243a;font-size:10pt;font-weight:700;}"
-        "QPushButton{background:#087f82;color:white;border:1px solid transparent;"
-        "border-radius:6px;padding:3px 5px;font-size:8pt;font-weight:600;}"
-        "QPushButton:hover{background:#06696c;}"
-        "QPushButton:focus{border:1px solid #152e50;}"
-        "QPushButton:disabled{background:#e3e8ef;color:#536176;}"
-        "QToolButton{background:#e9eef5;color:#24364d;border:1px solid #cbd5e1;border-radius:6px;padding:4px;}"
-        "QToolButton:hover{background:#dce7f1;} QToolButton:disabled{color:#64748b;}");
-    const QString navigation = QStringLiteral(
-        "QMenuBar{background:white;color:#18263a;border-bottom:1px solid #dce4ef;font-size:%1pt;}"
-        "QMenuBar::item{padding:%2px %3px;background:transparent;}"
-        "QMenuBar::item:selected,QMenuBar::item:pressed{background:#dcefeb;color:#075e61;}"
-        "QMenu{background:white;color:#18263a;border:1px solid #cbd5e1;padding:4px;font-size:%1pt;}"
-        "QMenu::item{padding:%2px %3px;}"
-        "QMenu::item:selected{background:#dcefeb;color:#075e61;}"
-        "QMenu::item:disabled{color:#64748b;}"
-        "QMenu::separator{height:1px;background:#dce4ef;margin:3px 5px;}"
-        "QTabBar#mainNavigationBar::tab{font-size:%1pt;padding:%2px %3px;border:0;border-bottom:2px solid transparent;}"
-        "QTabBar#mainNavigationBar::tab:selected{background:white;color:#075e61;border-bottom:2px solid #087f82;font-weight:700;}"
-        "QTabBar#mainNavigationBar::tab:hover:!selected{background:#dce7f1;}"
-        "QTabBar#mainNavigationBar::tab:disabled{color:#66758a;background:#edf1f5;}")
-        .arg(font).arg(vertical).arg(horizontal);
-    setStyleSheet(base + navigation);
+    const bool dark = navigation::useDarkNavigation(m_navigationTheme, QApplication::palette());
+    setStyleSheet(navigation::styleSheet(comfortable, dark));
+}
+
+void MainWindow::changeEvent(QEvent* event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::ApplicationPaletteChange &&
+        m_navigationTheme == QStringLiteral("system"))
+        applyNavigationStyle(m_comfortableNavigation);
 }
 
 void MainWindow::showSettingsDialog()
@@ -481,6 +465,18 @@ void MainWindow::showSettingsDialog()
         label->setBuddy(m_navigationDensityCombo);
         groupLayout->addWidget(label);
         groupLayout->addWidget(m_navigationDensityCombo);
+        auto* themeLabel = new QLabel(tr("Motyw menu i pulpitu:"), group);
+        m_navigationThemeCombo = new QComboBox(group);
+        m_navigationThemeCombo->setObjectName(QStringLiteral("navigationTheme"));
+        m_navigationThemeCombo->addItem(tr("Jasny"), QStringLiteral("light"));
+        m_navigationThemeCombo->addItem(tr("Ciemny"), QStringLiteral("dark"));
+        m_navigationThemeCombo->addItem(tr("Systemowy"), QStringLiteral("system"));
+        themeLabel->setBuddy(m_navigationThemeCombo);
+        groupLayout->addWidget(themeLabel);
+        groupLayout->addWidget(m_navigationThemeCombo);
+        auto* scopeHint = new QLabel(tr("Motyw obejmuje menu, główne zakładki i pulpit. Wykresy i panele pomiarowe zachowują dotychczasowe kolory."), group);
+        scopeHint->setWordWrap(true);
+        groupLayout->addWidget(scopeHint);
         auto* hint = new QLabel(tr("Ustawienia pomiaru, jednostek i protokołu znajdują się w odpowiednich kartach. "
                                    "Rozmiar nawigacji nie zmienia częstotliwości próbkowania ani danych pomiarowych."), group);
         hint->setWordWrap(true);
@@ -494,14 +490,17 @@ void MainWindow::showSettingsDialog()
         layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::accepted, m_settingsWidget, [this]() {
             const bool comfortable = m_navigationDensityCombo->currentData().toBool();
+            m_navigationTheme = navigation::normalizedTheme(m_navigationThemeCombo->currentData().toString());
             applyNavigationStyle(comfortable);
             QSettings settings("Biofeedback", "MainWindow");
             settings.setValue("navigation/comfortable", comfortable);
+            settings.setValue("navigation/theme", m_navigationTheme);
             m_settingsWidget->accept();
         });
         connect(buttons, &QDialogButtonBox::rejected, m_settingsWidget, &QDialog::reject);
     }
     m_navigationDensityCombo->setCurrentIndex(m_comfortableNavigation ? 1 : 0);
+    m_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));
     m_settingsWidget->adjustSize();
     m_settingsWidget->show();
     m_settingsWidget->raise();
@@ -540,15 +539,18 @@ void MainWindow::setupMenuBar()
     QMenu* appMenu = bar->addMenu(tr("&Aplikacja"));
     m_actionConfig = appMenu->addAction(tr("&Ustawienia programu…"));
     m_actionConfig->setObjectName(QStringLiteral("applicationPreferences"));
+    m_actionConfig->setIcon(navigation::icon(*this, QStringLiteral("preferences-system"), QStyle::SP_FileDialogDetailedView));
     m_actionConfig->setShortcut(QKeySequence::Preferences);
     appMenu->addSeparator();
     m_actionExit = appMenu->addAction(tr("&Zakończ"));
     m_actionExit->setObjectName(QStringLiteral("applicationQuit"));
+    m_actionExit->setIcon(navigation::icon(*this, QStringLiteral("application-exit"), QStyle::SP_DialogCloseButton));
     m_actionExit->setShortcut(QKeySequence::Quit);
 
     QMenu* viewMenu = bar->addMenu(tr("&Widok"));
     auto* fullScreen = viewMenu->addAction(tr("&Pełny ekran"));
     fullScreen->setObjectName(QStringLiteral("applicationFullscreen"));
+    fullScreen->setIcon(navigation::icon(*this, QStringLiteral("view-fullscreen"), QStyle::SP_TitleBarMaxButton));
     fullScreen->setCheckable(true);
     fullScreen->setShortcut(QKeySequence(Qt::Key_F11));
     connect(fullScreen, &QAction::toggled, this, [this](bool enabled) {
@@ -563,6 +565,7 @@ void MainWindow::setupMenuBar()
     QMenu* helpMenu = bar->addMenu(tr("&Pomoc"));
     m_actionAbout = helpMenu->addAction(tr("&O aplikacji"));
     m_actionAbout->setObjectName(QStringLiteral("applicationAbout"));
+    m_actionAbout->setIcon(navigation::icon(*this, QStringLiteral("help-about"), QStyle::SP_MessageBoxInformation));
     m_actionAbout->setShortcut(QKeySequence::HelpContents);
 }
 
@@ -599,6 +602,7 @@ void MainWindow::loadSettings()
     QSettings settings("Biofeedback", "MainWindow");
     resize(settings.value("window/size", QSize(1024, 768)).toSize());
     move(settings.value("window/position", QPoint(100, 100)).toPoint());
+    m_navigationTheme = navigation::normalizedTheme(settings.value("navigation/theme", QStringLiteral("light")).toString());
     applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());
 }
 
