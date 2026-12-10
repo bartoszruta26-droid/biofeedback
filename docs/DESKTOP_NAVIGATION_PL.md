@@ -5,7 +5,7 @@ Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `24f52cb24c4d8c3e3d169
 | Chcę… | Gdzie szukać | Co robi ta opcja |
 |---|---|---|
 | Zmienić motyw lub rozmiar elementów | **Aplikacja → Ustawienia programu → Wygląd i nawigacja** | Motyw obejmuje menu, główne zakładki i pulpit. Nie zmienia kolorów wykresów ani ustawień pomiaru. W polskim oknie ustawień **Alt+R** kieruje fokus do pola rozmiaru menu i kart, a **Alt+M** do pola motywu. **Anuluj** nie zapisuje zmian. |
-| Włączyć pełny ekran głównego okna | **Widok → Pełny ekran** lub **F11** | Skrót dotyczy głównego okna. |
+| Włączyć pełny ekran głównego okna | **Widok → Pełny ekran** lub **F11** | **F11** przełącza między pełnym ekranem a trybem okna. Zaznaczenie w menu pokazuje bieżący stan głównego okna. |
 | Zobaczyć stan profilu kalibracji | **Pomiary → Ustawienia karty → Szczegóły profilu…** | Pokazuje wynik ostatniego wczytania. Nie wczytuje ponownie pliku i nie potwierdza dokładności czujnika. |
 | Wczytać plik pomiaru | **Pomiary → Wczytaj… → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Zatrzymaj pomiar, zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje istniejących danych. CSV i JSON mają odrębne polecenia. |
 | Przywrócić wygląd wykresu konspektu | **Konspekty → Wykres → Domyślna prezentacja** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
@@ -43,5 +43,7 @@ Wstrzymanie treningu nie kończy sesji i nie odblokowuje **Pomiarów**. Aby otwo
 4. W testowym profilu odznacz **Przewijaj automatycznie**, ustaw filtr inny niż **Wszystkie** i zamknij program. Po ponownym uruchomieniu pole przewijania powinno pozostać odznaczone, a filtr powrócić do **Wszystkie**.
 
 5. W testowej sesji bez rzeczywistych danych porównaj skróty na **Pulpicie** i karty: podczas pomiaru, podczas treningu, po wstrzymaniu treningu i po zakończeniu sesji. Sprawdź, czy oba miejsca odpowiadają tabeli powyżej.
+
+6. W głównym oknie naciśnij **F11** bez wcześniejszego otwierania menu. Otwórz **Widok** i sprawdź zaznaczenie **Pełny ekran**. Zamknij menu i naciśnij **F11** ponownie: okno ma wrócić do zwykłego trybu, a zaznaczenie zniknąć. Jeśli środowisko potrafi zakończyć pełny ekran własnym poleceniem, sprawdź też, czy po takim wyjściu kolejny **F11** znów go włącza.
 
 To scenariusze do wykonania na testowej instancji, nie deklaracja przejścia testu na pulpicie. Zobacz też [audyt menu Desktop](audit/DESKTOP_MENU_MODERNIZATION.md) i [opis karty diagnostyki](audit/DIAGNOSTIC_CARD_MENU.md).
