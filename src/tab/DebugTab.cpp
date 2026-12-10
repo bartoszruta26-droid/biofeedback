@@ -181,22 +181,28 @@ void DebugTab::setupUI()
     m_lblPortName = new QLabel(tr("Port: ---"), this);
     m_lblBaudRate = new QLabel(tr("Baud rate: ---"), this);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
+    m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
     m_lblCalibratedValue = new QLabel(tr("Wartość skalibrowana: ---"), this);
 
     // Live sensor values are snapshots, not diagnostic log events. Refresh
     // their labels at 10 Hz without posting one Qt event per sample.
     m_sensorUiTimer = new QTimer(this);
+    m_sensorUiTimer->setObjectName(QStringLiteral("diagnosticSensorUiTimer"));
     m_sensorUiTimer->setInterval(100);
     connect(m_sensorUiTimer, &QTimer::timeout, this, [this]() {
         sensor::SensorData latest;
+        QDateTime received;
         {
             std::lock_guard<std::mutex> lock(m_sensorSnapshotMutex);
+            if (!m_pendingSensorArrival.isValid()) return;
             latest = m_pendingSensorData;
+            received = m_pendingSensorArrival;
+            m_pendingSensorArrival = QDateTime{};
         }
         if (!latest.isValid) return;
         m_lastSensorData = latest;
-        m_lastDataTime = QDateTime::currentDateTime();
+        m_lastDataTime = received;
         m_lblLastDataTime->setText(
             tr("Ostatnie dane: %1").arg(m_lastDataTime.toString("HH:mm:ss.zzz")));
         m_lblRawValue->setText(
@@ -366,6 +372,7 @@ void DebugTab::setSerialConnection(std::shared_ptr<sensor::SerialCommunication> 
     m_dataCallbackToken = m_serialPort->addDataCallback([this](const sensor::SensorData& data) {
         std::lock_guard<std::mutex> lock(m_sensorSnapshotMutex);
         m_pendingSensorData = data;
+        m_pendingSensorArrival = data.isValid ? QDateTime::currentDateTime() : QDateTime{};
     });
     m_connectionCallbackToken = m_serialPort->addConnectionCallback([this](bool connected, const std::string& message) {
         const QString qtMessage = QString::fromStdString(message);
@@ -413,6 +420,7 @@ void DebugTab::onSensorDataReceived(const sensor::SensorData& data)
         {
             std::lock_guard<std::mutex> lock(m_sensorSnapshotMutex);
             m_pendingSensorData = data;
+            m_pendingSensorArrival = QDateTime::currentDateTime();
         }
         // No GUI work at the hardware sample cadence; the 10 Hz timer consumes
         // only the newest snapshot.
@@ -436,6 +444,13 @@ void DebugTab::onConnectionStatusChanged(bool connected, const QString& message)
         addDebugMessage(QString("Połączono z Arduino: %1 @ %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
         addDebugMessage(message, "INFO");
     } else {
+        {
+            std::lock_guard<std::mutex> lock(m_sensorSnapshotMutex);
+            m_pendingSensorData = sensor::SensorData{};
+            m_pendingSensorArrival = QDateTime{};
+        }
+        m_lastSensorData = sensor::SensorData{};
+        m_lastDataTime = QDateTime{};
         m_lblPortName->setText("Port: ---");
         m_lblBaudRate->setText("Baud rate: ---");
         m_lblLastDataTime->setText("Ostatnie dane: ---");
@@ -490,14 +505,6 @@ void DebugTab::updateConnectionStatus(bool connected)
         m_lblConnectionStatus->setText(tr("🟢 Połączony"));
         m_lblConnectionStatus->setStyleSheet("QLabel { color: green; font-weight: bold; }");
         
-        // Aktualizuj ostatnie dane
-        if (m_lastSensorData.isValid) {
-            m_lblLastDataTime->setText(QString("Ostatnie dane: %1").arg(m_lastDataTime.toString("HH:mm:ss")));
-            m_lblRawValue->setText(QString("Wartość surowa: %1").arg(m_lastSensorData.value));
-            m_lblCalibratedValue->setText(
-                QString("Wartość skalibrowana: %1 N")
-                    .arg(QString::number(m_lastSensorData.calibratedValue, 'f', 2)));
-        }
     } else {
         m_lblConnectionStatus->setText(tr("🔴 Rozłączony"));
         m_lblConnectionStatus->setStyleSheet("QLabel { color: red; font-weight: bold; }");

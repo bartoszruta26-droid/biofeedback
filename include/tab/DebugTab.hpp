@@ -165,6 +165,7 @@ private:
     QDateTime m_lastDataTime;
     QTimer* m_sensorUiTimer{nullptr};
     sensor::SensorData m_pendingSensorData;
+    QDateTime m_pendingSensorArrival; // guarded by m_sensorSnapshotMutex
     std::mutex m_sensorSnapshotMutex;
 
     std::mutex m_messageMutex;

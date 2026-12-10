@@ -9,7 +9,12 @@
 #include <QCheckBox>
 #include <QSettings>
 #include <QStringList>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
+#include <chrono>
+#include <QTimer>
 #include <thread>
 
 int main(int argc, char** argv)
@@ -89,4 +94,28 @@ int main(int argc, char** argv)
     clear->click();
     assert(log->toPlainText().isEmpty() && tab.getMessageCount() == 0);
     assert(!clear->isEnabled() && !exportButton->isEnabled());
+
+    auto* sampleTimer = tab.findChild<QTimer*>("diagnosticSensorUiTimer");
+    auto* lastData = tab.findChild<QLabel*>("diagnosticLastDataTime");
+    assert(sampleTimer && lastData);
+    sensor::SensorData sample;
+    sample.isValid = true;
+    sample.value = 42;
+    tab.onConnectionStatusChanged(true, QStringLiteral("synthetic connection"));
+    tab.onSensorDataReceived(sample);
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    const auto receivedTimestamp = lastData->text();
+    assert(!receivedTimestamp.contains("---"));
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(lastData->text() == receivedTimestamp); // no new frame, no fake new receipt time
+    tab.onSensorDataReceived(sample); // pending snapshot from old connection
+    tab.onConnectionStatusChanged(false, QStringLiteral("synthetic disconnect"));
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(lastData->text().contains("---"));
+    tab.onConnectionStatusChanged(true, QStringLiteral("synthetic reconnect"));
+    assert(lastData->text().contains("---"));
+    tab.onSensorDataReceived(sample);
+    assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    assert(!lastData->text().contains("---"));
 }
