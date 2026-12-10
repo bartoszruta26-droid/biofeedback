@@ -227,7 +227,6 @@ private slots:
     void onGameSelectionChanged(int index);
     void onVideoPlayerButtonClicked();
     void updateExerciseDisplay();
-    void onSessionTimerTick();
 
 private:
     void setupUI();
@@ -378,9 +377,6 @@ private:
     QVBoxLayout* m_gameAreaLayout;
     QStackedWidget* m_gameStack;
     QWidget* m_gamePlaceholder;
-    
-    // Timer sesji
-    QTimer* m_sessionTimer;
     
     // Dane
     QVector<OutlineData> m_outlines;
