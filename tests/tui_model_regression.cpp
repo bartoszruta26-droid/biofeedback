@@ -16,6 +16,25 @@ int main() {
     try {
         using tui::Screen; using tui::TuiModel;
         expect(TuiModel::screenCount() == 7, "TUI should expose seven modules");
+        // Footer starts at column 2 of the minimum 72-column terminal.
+        const std::string navigation = TuiModel::navigationHint();
+        expect(navigation.size() <= 70 && navigation.find("HOME/END") != std::string::npos &&
+               navigation.find("ENTER") != std::string::npos &&
+               navigation.find("Q/Esc") != std::string::npos, "global navigation fits");
+        for (const auto& screen : TuiModel::screens()) {
+            const std::string hint = TuiModel::moduleHint(screen.id);
+            expect(hint.size() <= 70, "module shortcut hint fits minimum width");
+            const bool hasActions = screen.id == Screen::Devices || screen.id == Screen::Patients ||
+                                    screen.id == Screen::Training;
+            expect(hint.empty() != hasActions, "only modules with special actions have a second hint");
+        }
+        const std::string trainingHint = TuiModel::moduleHint(Screen::Training);
+        for (const char* token : {"S start/stop", "P pauza", "R ponow", "E cw.", "+/-", "[]", ",.", ";'"})
+            expect(trainingHint.find(token) != std::string::npos, "training shortcut is visible");
+        const std::string patientHint = TuiModel::moduleHint(Screen::Patients);
+        expect(patientHint.find("A: bez przypisania") != std::string::npos, "patient clearing hint");
+        const std::string deviceHint = TuiModel::moduleHint(Screen::Devices);
+        expect(deviceHint.find("D: rozlacz/ponow") != std::string::npos, "device retry hint");
         expect(TuiModel::clampSelection(-10) == 0, "selection must clamp at first module");
         expect(TuiModel::clampSelection(100) == 6, "selection must clamp at last module");
         expect(TuiModel::screenAt(0) == Screen::Dashboard, "dashboard should be first");
