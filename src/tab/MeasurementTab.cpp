@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cmath>
 #include <QMap>
+#include <QSet>
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -901,6 +902,10 @@ bool MeasurementTab::recoverSampleJournals(const QString& dataDir)
     const QStringList journals = dir.entryList(
         QStringList() << "pomiar_*.jsonl", QDir::Files, QDir::Name);
     bool recoveredAny = false;
+    QSet<QString> loadedIds;
+    loadedIds.reserve(m_patientSessions.size() + journals.size());
+    for (const auto& existing : std::as_const(m_patientSessions))
+        loadedIds.insert(existing.sessionId);
 
     for (const QString& fileName : journals) {
         const QString path = dir.filePath(fileName);
@@ -936,6 +941,9 @@ bool MeasurementTab::recoverSampleJournals(const QString& dataDir)
                 session.patientMassKg = object["patientMassKg"].toDouble();
                 if (session.sessionId.isEmpty() || session.patientId != m_patientId)
                     { malformed = true; break; }
+                // A loaded session already takes precedence over this journal.
+                // Stop before decoding its samples; leave the journal on disk.
+                if (loadedIds.contains(session.sessionId)) break;
                 expectedSequence = object["firstSequence"].toVariant().toULongLong();
                 if (expectedSequence == 0) expectedSequence = 1;
                 validHeader = true;
@@ -971,29 +979,23 @@ bool MeasurementTab::recoverSampleJournals(const QString& dataDir)
         file.close();
 
         if (!validHeader || malformed || session.samples.isEmpty()) continue;
-        const bool alreadyLoaded = std::any_of(
-            m_patientSessions.cbegin(), m_patientSessions.cend(),
-            [&session](const MeasurementSession& existing) {
-                return existing.sessionId == session.sessionId;
-            });
-        if (!alreadyLoaded) {
-            // Materialize the recovered stream as a normal, selectable JSON
-            // session so it remains accessible after this in-memory recovery.
-            const QString recoveredPath = dir.filePath(
-                QStringLiteral("pomiar_odzyskany_%1_%2.json")
-                    .arg(QDateTime::currentMSecsSinceEpoch())
-                    .arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
-            const QByteArray recoveredPayload = serializeSessionToJSON(session);
-            QSaveFile recoveredFile(recoveredPath);
-            if (recoveredFile.open(QIODevice::WriteOnly) &&
-                recoveredFile.write(recoveredPayload) == recoveredPayload.size() &&
-                recoveredFile.commit()) {
-                QFile::setPermissions(recoveredPath,
-                    QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-            }
-            m_patientSessions.append(session);
-            recoveredAny = true;
+        // Materialize the recovered stream as a normal, selectable JSON
+        // session so it remains accessible after this in-memory recovery.
+        const QString recoveredPath = dir.filePath(
+            QStringLiteral("pomiar_odzyskany_%1_%2.json")
+                .arg(QDateTime::currentMSecsSinceEpoch())
+                .arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
+        const QByteArray recoveredPayload = serializeSessionToJSON(session);
+        QSaveFile recoveredFile(recoveredPath);
+        if (recoveredFile.open(QIODevice::WriteOnly) &&
+            recoveredFile.write(recoveredPayload) == recoveredPayload.size() &&
+            recoveredFile.commit()) {
+            QFile::setPermissions(recoveredPath,
+                QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         }
+        loadedIds.insert(session.sessionId);
+        m_patientSessions.append(std::move(session));
+        recoveredAny = true;
     }
     return recoveredAny;
 }
