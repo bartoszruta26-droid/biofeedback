@@ -318,12 +318,16 @@ void PatientTab::setupPatientTable()
     m_findNextButton->setObjectName(QStringLiteral("patientFindNext"));
     gui::navigation::configureButton(*m_findNextButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-find"), QStyle::SP_FileDialogContentsView);
+    m_findPreviousButton = new QPushButton(tr("Znajdź poprzedniego"), m_tableGroup);
+    m_findPreviousButton->setObjectName(QStringLiteral("patientFindPrevious"));
+    m_findPreviousButton->setAccessibleName(tr("Znajdź poprzednią pasującą kartotekę"));
     m_searchStatus = new QLabel(m_tableGroup);
     m_searchStatus->setObjectName(QStringLiteral("patientSearchStatus"));
     m_searchStatus->setTextFormat(Qt::PlainText);
     m_searchStatus->setWordWrap(true);
     auto* searchRow = new QHBoxLayout();
     searchRow->addWidget(m_searchEdit, 1);
+    searchRow->addWidget(m_findPreviousButton);
     searchRow->addWidget(m_findNextButton);
     auto* tableLayout = new QVBoxLayout(m_tableGroup);
     tableLayout->addLayout(searchRow);
@@ -375,6 +379,7 @@ void PatientTab::createConnections()
     });
     connect(m_searchEdit, &QLineEdit::returnPressed, this, &PatientTab::findNextPatient);
     connect(m_findNextButton, &QPushButton::clicked, this, &PatientTab::findNextPatient);
+    connect(m_findPreviousButton, &QPushButton::clicked, this, &PatientTab::findPreviousPatient);
 }
 
 void PatientTab::setPatientIcfAssessment(const QString& pesel, const QJsonObject& assessment, const QJsonArray& history)
@@ -712,19 +717,33 @@ void PatientTab::updateActionAvailability()
     m_fileMenuButton->setEnabled(!m_isEditMode);
     m_exportAction->setEnabled(!m_isEditMode && patientCount() > 0);
     m_searchEdit->setEnabled(!m_isEditMode);
-    m_findNextButton->setEnabled(!m_isEditMode && patientCount() > 0 &&
-                                 !m_searchEdit->text().trimmed().isEmpty());
+    const bool canSearch = !m_isEditMode && patientCount() > 0 &&
+                           !m_searchEdit->text().trimmed().isEmpty();
+    m_findNextButton->setEnabled(canSearch);
+    m_findPreviousButton->setEnabled(canSearch);
 }
 
 void PatientTab::findNextPatient()
+{
+    findPatientInDirection(true);
+}
+
+void PatientTab::findPreviousPatient()
+{
+    findPatientInDirection(false);
+}
+
+void PatientTab::findPatientInDirection(bool forward)
 {
     if (m_isEditMode || m_deleteConfirmationActive) return;
     const auto terms = m_searchEdit->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
     const int count = patientCount();
     if (terms.isEmpty() || count == 0) return;
     const int current = selectedPatientRow();
-    for (int step = 1; step <= count; ++step) {
-        const int row = (current + step) % count;
+    int row = current < 0 ? (forward ? count - 1 : 0) : current;
+    for (int step = 0; step < count; ++step) {
+        row = forward ? (row == count - 1 ? 0 : row + 1)
+                      : (row == 0 ? count - 1 : row - 1);
         const auto* key = m_patientTable->item(row, 0);
         const auto* first = m_patientTable->item(row, 1);
         const auto* last = m_patientTable->item(row, 2);
