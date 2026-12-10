@@ -1,5 +1,8 @@
 #include "measurement/MeasurementEngine.hpp"
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cstdlib>
 #include <future>
@@ -27,6 +30,42 @@ std::uint64_t callbackFailures(const Engine&, long) {
 }
 
 int main() {
+    // BF-RPI-C05: test every supported unit alias through real ingestion.
+    struct UnitCase { const char* input; const char* canonical; double factor; };
+    const UnitCase unitCases[] = {
+        {"n", "N", 1.0}, {"newton", "N", 1.0}, {"newtons", "N", 1.0},
+        {"kg", "kg", 1.0}, {"kilogram", "kg", 1.0}, {"kilograms", "kg", 1.0},
+        {"g", "kg", 0.001}, {"gram", "kg", 0.001}, {"grams", "kg", 0.001},
+        {"mg", "kg", 0.000001}, {"m", "m", 1.0}, {"meter", "m", 1.0},
+        {"metre", "m", 1.0}, {"cm", "m", 0.01}, {"mm", "m", 0.001},
+        {"v", "V", 1.0}, {"volt", "V", 1.0}, {"volts", "V", 1.0},
+        {"mv", "V", 0.001}, {"uv", "V", 0.000001},
+        {"count", "count", 1.0}, {"counts", "count", 1.0}, {"raw", "count", 1.0}
+    };
+    MeasurementEngine units({-100.0, 100.0, 2});
+    MeasurementInput unitInput;
+    unitInput.hasTimestamp = true;
+    unitInput.sensorValid = true;
+    unitInput.source = "synthetic-unit-matrix";
+    unitInput.value = -12.0;
+    for (const auto& fixture : unitCases) {
+        std::string mixed = fixture.input;
+        for (std::size_t i = 0; i < mixed.size(); i += 2)
+            mixed[i] = static_cast<char>(mixed[i] - 'a' + 'A');
+        for (const auto& spelling : {std::string(fixture.input), mixed}) {
+            unitInput.unit = spelling;
+            ++unitInput.deviceTimestampMs;
+            const auto result = units.ingest(unitInput);
+            assert(result.isValid() && result.unit == fixture.canonical);
+            assert(std::abs(result.value - unitInput.value * fixture.factor) < 1e-12);
+        }
+    }
+    for (const auto* unsupported : {"", "lb", "kgf", "unknown", " N "}) {
+        unitInput.unit = unsupported;
+        ++unitInput.deviceTimestampMs;
+        assert(units.ingest(unitInput).quality == Quality::InvalidUnit);
+    }
+
     // BF-034: exceptions are isolated but must not be silently invisible.
     MeasurementEngine diagnosticEngine;
     MeasurementInput diagnosticInput;

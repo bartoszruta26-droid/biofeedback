@@ -1,5 +1,8 @@
 #include "formulas.hpp"
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cstdlib>
 #include <limits>
@@ -19,6 +22,28 @@ bool near(double actual, double expected, double tolerance = 1e-9)
 
 int main()
 {
+    // BF-RPI-C12: preserve all 65 distinct values and reset availability.
+    static_assert(BiomechanicalParams::ParameterCount == 65);
+    BiomechanicalParams mapped;
+    std::array<double, BiomechanicalParams::ParameterCount> fixture{};
+    for (std::size_t i = 0; i < fixture.size(); ++i)
+        fixture[i] = static_cast<double>(i) - 31.25;
+    mapped.assignValues(fixture);
+    assert(mapped.values() == fixture);
+    for (std::size_t i = 0; i < fixture.size(); ++i)
+        mapped.setAvailability(i, ParameterAvailability::Available);
+    for (const auto invalid : {fixture.size(), std::numeric_limits<std::size_t>::max()}) {
+        mapped.setAvailability(invalid, ParameterAvailability::Available);
+        assert(mapped.availabilityAt(invalid) == ParameterAvailability::InvalidInput);
+        assert(std::string(BiomechanicalParams::parameterName(invalid)).empty());
+        assert(std::string(BiomechanicalParams::parameterUnit(invalid)).empty());
+    }
+    mapped.reset();
+    for (std::size_t i = 0; i < fixture.size(); ++i) {
+        assert(mapped.values()[i] == 0.0);
+        assert(mapped.availabilityAt(i) == ParameterAvailability::InsufficientData);
+    }
+
     Formulas formulas(100.0, 70.0, 100.0);
 
     // BF-043/044/045/046: retain the formula values and label their actual dimensions.

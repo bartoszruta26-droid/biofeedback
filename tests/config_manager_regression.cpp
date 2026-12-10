@@ -4,7 +4,11 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -75,6 +79,36 @@ int main(int argc, char** argv)
     assert(reloaded.load(path, true));
     assert(reloaded.getString("custom.label") == "calibration station");
     assert(reloaded.getStatistics().loadsSuccessful.load() == 1);
+
+    // Each successful load is a complete snapshot, not an overlay.
+    const std::string replacement = directory.filePath("replacement.json").toStdString();
+    const auto writeFixture = [&](const char* json) {
+        std::ofstream out(replacement);
+        out << json;
+        out.close();
+        assert(out.good());
+    };
+    writeFixture(R"({"serial":{"port":"fixture-port","baud_rate":9600},"data":{"base_path":"fixture"},"storage":{"patient_backend":"files"},"encryption":{"enabled":false}})");
+    assert(reloaded.load(replacement, true));
+    assert(!reloaded.hasKey("custom.label"));
+    assert(reloaded.getString("serial.port") == "fixture-port");
+    assert(reloaded.getStatistics().loadsSuccessful.load() == 2);
+
+    // Rejected input must leave the last accepted snapshot intact.
+    writeFixture(R"({"serial":{"port":"rejected-port","baud_rate":0},"data":{"base_path":"fixture"},"storage":{"patient_backend":"files"},"encryption":{"enabled":false}})");
+    assert(!reloaded.load(replacement, true));
+    assert(reloaded.getString("serial.port") == "fixture-port");
+    assert(reloaded.getInt("serial.baud_rate", 0) == 9600);
+    writeFixture(R"({"serial":{"port":"incomplete"}})");
+    assert(!reloaded.load(replacement, true));
+    assert(reloaded.getString("serial.port") == "fixture-port");
+    assert(reloaded.getInt("serial.baud_rate", 0) == 9600);
+    writeFixture("{ invalid");
+    assert(!reloaded.load(replacement, true));
+    assert(reloaded.getString("serial.port") == "fixture-port");
+    assert(reloaded.getStatistics().loadsSuccessful.load() == 2);
+    assert(reloaded.getStatistics().loadsFailed.load() == 3);
+    assert(reloaded.getStatistics().validationErrors.load() == 2);
 
     std::cout << "config_manager_regression: PASS\n";
     return 0;
