@@ -1,6 +1,7 @@
 #include "tab/PatientTab.hpp"
 #include <QApplication>
 #include <QTemporaryDir>
+#include <QFile>
 #include <QMenu>
 #include <QItemSelectionModel>
 #include <QTimer>
@@ -51,6 +52,17 @@ int main(int argc, char** argv)
     card.addPatient(a, "Zulu", "First", QDate(2000,1,1), "M", "Literal <b>note</b>");
     card.addPatient(b, "Alpha", "Second", QDate(2000,1,1), "K", "Other");
     assert(added == 2 && changed == 2 && card.patientCount() == 2 && exportAction->isEnabled());
+    const QString csvPath = storage.filePath("synthetic-patients.csv");
+    assert(card.exportToCSV(csvPath));
+    const auto readExport = [&]() {
+        QFile file(csvPath);
+        assert(file.open(QIODevice::ReadOnly));
+        return file.readAll();
+    };
+    const auto originalExport = readExport();
+    assert(originalExport.startsWith("PESEL,Imie,Nazwisko,Data_Urodzenia,Plec,Uwagi"));
+    assert(originalExport.contains("test-a,Zulu,First,2000-01-01,M"));
+    assert(!card.exportToCSV(storage.filePath("missing-directory/patients.csv")));
     auto rowFor = [&](const QString& key) {
         for (int row = 0; row < table->rowCount(); ++row)
             if (table->item(row,0)->text() == key) return row;
@@ -65,10 +77,14 @@ int main(int argc, char** argv)
     assert(!remove->isEnabled() && !icf->isEnabled() && !files->isEnabled());
     assert(notes->toPlainText() == "Literal <b>note</b>");
     first->setText("Aardvark");
+    assert(!card.exportToCSV(csvPath)); // no export while editing
+    assert(readExport() == originalExport);
     save->click();
     assert(updated == 1 && added == 2 && changed == 3 && lastChanged == a);
     assert(card.patientCount() == 2 && table->item(rowFor(a), 1)->text() == "Aardvark");
     assert(table->item(rowFor(b), 1)->text() == "Alpha");
+    assert(card.exportToCSV(csvPath)); // replace only after a successful write
+    assert(readExport().contains("test-a,Aardvark,First,2000-01-01,M"));
     assert(!id->isReadOnly() && table->isEnabled() && files->isEnabled());
     table->selectRow(rowFor(a));
     edit->click();
