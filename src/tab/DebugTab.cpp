@@ -12,6 +12,7 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QTextCursor>
+#include <QLineEdit>
 #include <QTextCharFormat>
 #include <limits>
 #include <utility>
@@ -147,6 +148,20 @@ void DebugTab::setupUI()
     
     m_filterLayout->addWidget(m_lblFilter);
     m_filterLayout->addWidget(m_filterCombo);
+    auto* textFilter = new QLineEdit(this);
+    textFilter->setObjectName(QStringLiteral("diagnosticTextFilter"));
+    textFilter->setAccessibleName(tr("Filtr treści wiadomości diagnostycznych"));
+    textFilter->setPlaceholderText(tr("Szukaj w treści logów"));
+    textFilter->setClearButtonEnabled(true);
+    textFilter->setMaxLength(256);
+    m_filterLayout->addWidget(textFilter, 1);
+    connect(textFilter, &QLineEdit::textChanged, this, [this](const QString& text) {
+        const QString query = text.trimmed();
+        std::lock_guard<std::mutex> lock(m_messageMutex);
+        if (m_messageFilter == query) return;
+        m_messageFilter = query;
+        rebuildFilteredView();
+    });
     m_filterLayout->addWidget(m_chkAutoScroll);
     m_filterLayout->addStretch();
     m_filterBox->setLayout(m_filterLayout);
@@ -239,6 +254,8 @@ void DebugTab::setupDebugTerminal()
 
 bool DebugTab::matchesFilter(const LogEntry& entry) const
 {
+    if (!m_messageFilter.isEmpty() && !entry.message.contains(m_messageFilter, Qt::CaseInsensitive))
+        return false;
     const QString filter = m_filterCombo->currentData().toString();
     if (filter == QStringLiteral("ALL")) return true;
     if (filter == QStringLiteral("OTHER")) {
