@@ -1,4 +1,5 @@
 #include "tab/DebugTab.hpp"
+#include "gui/NavigationStyle.hpp"
 #include "core/DebugManager.hpp"
 #include "sensor/SerialCommunication.hpp"
 #include <QFileDialog>
@@ -75,12 +76,16 @@ void DebugTab::setupUI()
     
     m_btnClear = new QPushButton(tr("Wyczyść logi"), this);
     m_btnClear->setObjectName(QStringLiteral("diagnosticClear"));
+    gui::navigation::configureButton(*m_btnClear, gui::navigation::ButtonRole::Destructive,
+        QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_btnClear->setToolTip(tr("Usuń wszystkie wiadomości z bieżącej historii diagnostycznej"));
     m_btnClear->setMaximumWidth(120);
     connect(m_btnClear, &QPushButton::clicked, this, &DebugTab::onClearButtonClicked);
     
     m_btnExport = new QPushButton(tr("Eksportuj widok…"), this);
     m_btnExport->setObjectName(QStringLiteral("diagnosticExport"));
+    gui::navigation::configureButton(*m_btnExport, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnExport->setToolTip(tr("Zapisz tylko wiadomości widoczne po zastosowaniu filtra"));
     m_btnExport->setMaximumWidth(150);
     connect(m_btnExport, &QPushButton::clicked, this, &DebugTab::onExportButtonClicked);

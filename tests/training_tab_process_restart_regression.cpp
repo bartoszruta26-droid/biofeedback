@@ -78,6 +78,10 @@ private:
         assert(training.m_configBox->isAncestorOf(planFiles));
         assert(!training.m_configBox->isAncestorOf(results));
         assert(planFiles->popupMode() == QToolButton::InstantPopup);
+        assert(planFiles->toolButtonStyle() == Qt::ToolButtonTextBesideIcon);
+        assert(results->property("buttonRole").toString() == "secondary");
+        assert(training.m_btnStartStop->property("buttonRole").toString() == "primary");
+        assert(training.m_btnRemoveExercise->property("buttonRole").toString() == "destructive");
         const auto actions = planFiles->menu()->actions();
         assert(actions.size() == 2);
         assert(actions.at(0)->objectName() == QStringLiteral("trainingImportPlan"));

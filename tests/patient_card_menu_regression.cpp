@@ -26,6 +26,12 @@ int main(int argc, char** argv)
     auto* icf = card.findChild<QToolButton*>("patientIcfMenu");
     auto* files = card.findChild<QToolButton*>("patientFileMenu");
     assert(table && id && first && notes && save && edit && cancel && remove && icf && files);
+    assert(save->property("buttonRole").toString() == "primary");
+    assert(edit->property("buttonRole").toString() == "secondary");
+    assert(remove->property("buttonRole").toString() == "destructive");
+    assert(cancel->property("buttonRole").toString() == "secondary");
+    assert(icf->toolButtonStyle() == Qt::ToolButtonTextBesideIcon);
+    assert(files->toolButtonStyle() == Qt::ToolButtonTextBesideIcon);
     assert(icf->menu()->actions().size() == 2 && files->menu()->actions().size() == 2);
     auto* exportAction = files->menu()->actions().at(1);
     assert(exportAction->objectName() == "patientExport" && !exportAction->isEnabled());

@@ -430,4 +430,17 @@ assert 'QIcon::fromTheme(themeName, standard)' in navigation_style
 assert 'QWidget#navigationDashboard' in navigation_style
 assert 'QTabBar#mainNavigationBar' in navigation_style
 assert 'QPushButton[buttonRole=' in navigation_style
+# Shared semantic action styles: preserve command ownership and explicit states.
+assert 'enum class ButtonRole { Primary, Secondary, Stop, Destructive }' in navigation_style
+assert 'button.property("buttonRole").toString() == name' in navigation_style
+assert 'button.style()->unpolish(&button);' in navigation_style
+assert 'button.style()->polish(&button);' in navigation_style
+assert 'Qt::ToolButtonTextBesideIcon' in navigation_style
+assert 'm_btnStartStop->setStyleSheet(' not in measurement
+assert 'm_btnStartStop->setStyleSheet(' not in training
+for card in (patient, measurement, training, outline, debug):
+    assert '#include "gui/NavigationStyle.hpp"' in card
+    assert 'ButtonRole::Secondary' in card
+    assert 'ButtonRole::Destructive' in card
+assert 'ButtonRole::Stop' in measurement and 'ButtonRole::Stop' in training and 'ButtonRole::Stop' in outline
 print("desktop_presentation_regression: PASS")
