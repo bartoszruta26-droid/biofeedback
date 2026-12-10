@@ -1378,6 +1378,8 @@ void MeasurementTab::setPatientId(const QString& id)
         m_patientMassInput->setValue(0.0);
     }
     m_patientId = id;
+    m_patientSessions.clear();
+    updateTrendsView();
 }
 
 void MeasurementTab::onPatientChanged(const QString& pesel, const QString& /*patientDataPath*/)
@@ -1385,19 +1387,7 @@ void MeasurementTab::onPatientChanged(const QString& pesel, const QString& /*pat
     // Zmiana pacjenta unieważnia masę przypisaną do poprzedniej osoby.
     setPatientId(pesel);
     
-    // Zaktualizuj etykietę w trendach długoterminowych
-    if (m_trendsContent) {
-        QLabel* lblInfo = m_trendsContent->findChild<QLabel*>();
-        if (lblInfo) {
-            lblInfo->setText("Wykresy trendów długoterminowych dla pacjenta: " + pesel);
-        }
-    }
-    
-    // Automatycznie ładuj historyczne pomiary pacjenta
-    if (!pesel.isEmpty()) {
-        loadAllHistoricalMeasurements();
-        loadPatientTrends();
-    }
+    if (!pesel.isEmpty()) loadPatientTrends();
 }
 
 void MeasurementTab::loadAllHistoricalMeasurements()
@@ -1413,8 +1403,12 @@ void MeasurementTab::loadAllHistoricalMeasurements()
     }
     
     // Wczytaj wszystkie historyczne sesje JSON
-    QStringList jsonFiles = dir.entryList(QStringList() << "pomiar_*.json", QDir::Files);
-    
+    const QStringList jsonFiles = dir.entryList(QStringList() << "pomiar_*.json", QDir::Files);
+    QSet<QString> seen;
+    seen.reserve(m_patientSessions.size() + jsonFiles.size());
+    for (const auto& existing : std::as_const(m_patientSessions))
+        if (existing.patientId == m_patientId) seen.insert(existing.sessionId);
+
     for (const QString& fileName : jsonFiles) {
         QString filePath = dataDir + "/" + fileName;
         QFile file(filePath);
@@ -1424,18 +1418,9 @@ void MeasurementTab::loadAllHistoricalMeasurements()
             file.close();
 
             MeasurementSession session = deserializeSessionFromJSON(jsonContent, false);
-            if (!session.sessionId.isEmpty()) {
-                // Sprawdź czy sesja już istnieje (unikaj duplikatów)
-                bool exists = false;
-                for (const auto& existingSession : m_patientSessions) {
-                    if (existingSession.sessionId == session.sessionId) {
-                        exists = true;
-                        break;
-                    }
-                }
-                if (!exists) {
-                    m_patientSessions.append(session);
-                }
+            if (measurementjson::admitHistorySession(session.sessionId, session.patientId,
+                                                     m_patientId, seen)) {
+                m_patientSessions.append(std::move(session));
             }
         }
     }
@@ -2890,45 +2875,25 @@ void MeasurementTab::showCurrentMeasurementData()
 void MeasurementTab::loadPatientTrends()
 {
     if (m_patientId.isEmpty()) {
+        m_patientSessions.clear();
+        updateTrendsView();
         QMessageBox::warning(this, "Ostrzeżenie", "Najpierw ustaw ID pacjenta!");
         return;
     }
-    
-    QString dataDir = biofeedback::runtime::patientDirectory(m_patientId);
-    QDir dir(dataDir);
-    if (!dir.exists()) {
+
+    m_patientSessions.clear();
+    const QString dataDir = biofeedback::runtime::patientDirectory(m_patientId);
+    if (!QDir(dataDir).exists()) {
+        updateTrendsView();
         QMessageBox::information(this, "Informacja", "Brak zapisanych sesji dla tego pacjenta.");
         return;
     }
-    
-    m_patientSessions.clear();
-    QStringList jsonFiles = dir.entryList(QStringList() << "pomiar_*.json", QDir::Files);
-    
-    for (const QString& fileName : jsonFiles) {
-        QString filePath = dataDir + "/" + fileName;
-        QFile file(filePath);
-        if (file.open(QIODevice::ReadOnly)) {
-            QByteArray jsonContent;
-            if (!measurementjson::readArchiveJson(file, jsonContent)) continue;
-            file.close();
 
-            MeasurementSession session = deserializeSessionFromJSON(jsonContent, false);
-            if (!session.sessionId.isEmpty()) {
-                m_patientSessions.append(session);
-            }
-        }
-    }
-    
-    // Prefer a finalized JSON session over its still-present journal (e.g. a crash
-    // after atomic JSON commit but before journal cleanup).
-    recoverSampleJournals(dataDir);
-
+    loadAllHistoricalMeasurements();
+    updateTrendsView();
     if (m_patientSessions.isEmpty()) {
         QMessageBox::information(this, "Informacja", "Brak zapisanych sesji JSON dla tego pacjenta.");
-        return;
     }
-    
-    updateTrendsView();
 }
 
 void MeasurementTab::onShowTrends()
@@ -2946,18 +2911,18 @@ void MeasurementTab::updateTrendsView()
     if (!m_trendsContent) return;
     
     QLayout* layout = m_trendsContent->layout();
-    if (layout) {
-        QLayoutItem* item;
-        while ((item = layout->takeAt(0)) != nullptr) {
-            delete item->widget();
-            delete item;
-        }
+    if (!layout) return;
+    QLayoutItem* item;
+    while ((item = layout->takeAt(0)) != nullptr) {
+        delete item->widget();
+        delete item;
     }
     
     QLabel* lblInfo = new QLabel("Wczytano " + QString::number(m_patientSessions.size()) + 
                                   " sesji pomiarowych dla pacjenta: " + m_patientId, this);
     lblInfo->setFont(QFont("Arial", 8, QFont::Bold));
     layout->addWidget(lblInfo);
+    if (m_patientSessions.isEmpty()) return;
     
     QTableWidget* trendsTable = new QTableWidget(this);
     trendsTable->setColumnCount(6);
@@ -2968,7 +2933,7 @@ void MeasurementTab::updateTrendsView()
     trendsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     trendsTable->setAlternatingRowColors(true);
     
-    for (const auto& session : m_patientSessions) {
+    for (const auto& session : std::as_const(m_patientSessions)) {
         for (const auto& series : session.series) {
             int row = trendsTable->rowCount();
             trendsTable->insertRow(row);
@@ -3000,7 +2965,7 @@ void MeasurementTab::updateTrendsView()
     QVector<double> maxForces;
     
     int idx = 0;
-    for (const auto& session : m_patientSessions) {
+    for (const auto& session : std::as_const(m_patientSessions)) {
         for (const auto& series : session.series) {
             dates.append(idx++);
             avgForces.append(series.avgPeakForce);
