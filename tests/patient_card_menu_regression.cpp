@@ -168,5 +168,32 @@ int main(int argc, char** argv)
     reject(header + validRow + "fixture-f,First,Last,invalid-date,M,\r\n");
     reject(header + validRow + "fixture-c,First,Last,2000-01-01,M,\r\n");
     reject(header + validRow + "fixture-f,First,Last,2000-01-01,M,\"closed\"junk\r\n");
+    reject(header + validRow + QByteArray("fixture-f,First,Last,2000-01-01,M,") + QByteArray(1, char(0xff)));
+    reject(header + validRow + " fixture-c ,First,Last,2000-01-01,M,\r\n");
+
+    // A valid mixed import with a legacy five-field header and UTF-8 BOM.
+    // The existing records remain unchanged and new notes stay empty.
+    const QString legacyPath = storage.filePath("legacy.csv");
+    {
+        QFile f(legacyPath);
+        assert(f.open(QIODevice::WriteOnly));
+        const QByteArray payload = QByteArray::fromHex("efbbbf") +
+            "PESEL,Imie,Nazwisko,Data_Urodzenia,Plec\r\n"
+            "fixture-e,First,Last,2000-01-01,M\r\n"
+            "fixture-f,Another,Patient,,K";
+        assert(f.write(payload) == payload.size());
+    }
+    assert(destination.importFromCSV(legacyPath));
+    assert(destination.patientCount() == 4 && imported == 4);
+    for (int row = 0; row < destTable->rowCount(); ++row) {
+        const auto key = destTable->item(row, 0)->text();
+        if (key == "fixture-c")
+            assert(destTable->item(row, 5)->text() == multiline);
+        else
+            assert(destTable->item(row, 5)->text().isEmpty());
+    }
+    assert(!destination.importFromCSV(legacyPath));
+    assert(destination.patientCount() == 4 && imported == 4);
+
 
 }
