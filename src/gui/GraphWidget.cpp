@@ -287,6 +287,9 @@ void GraphWidget::pruneOldData()
         }
     }
 
+    // A buffer with zero or one point is necessarily chronological.
+    // Resume the ordered fast path after old out-of-order data expires.
+    if (m_dataPoints.size() <= 1) m_timestampsMonotonic = true;
     if (m_dataPoints.isEmpty()) {
         m_pruneTimer->stop();
         m_extremaValid = false;
