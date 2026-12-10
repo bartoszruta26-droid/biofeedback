@@ -16,7 +16,14 @@ int main()
     assert(parse(prefix + row, patient, parsed));
     assert(parsed.size() == 1 && parsed.first().series == 1 && parsed.first().repetition == 1);
     for (int i = 0; i < 13; ++i) assert(parsed.first().metrics[i] == i + 1);
+    QString windowsCsv = prefix + row;
+    windowsCsv.replace("\n", "\r\n");
+    windowsCsv.prepend(QChar(0xfeff));
+    assert(parse(windowsCsv, patient, parsed));
+    assert(parsed.size() == 1 && parsed.first().metrics[12] == 13);
     const auto before = parsed.first().metrics;
+    assert(!parse(QString(MaximumBytes + 1, QChar('x')), patient, parsed));
+    assert(parsed.size() == 1 && parsed.first().metrics == before);
     const auto rejects = [&](const QString& input, const QString& key = QStringLiteral("synthetic-chart")) {
         assert(!parse(input, key, parsed));
         assert(parsed.size() == 1 && parsed.first().metrics == before);

@@ -15,6 +15,11 @@ int main() {
     assert(machine.pause() && machine.state() == SessionState::Paused);
     assert(!machine.pause() && machine.resume() && machine.state() == SessionState::Active);
 
+    // Invalid enum input must not mutate an active session.
+    assert(!machine.beginRest(static_cast<RestTarget>(99)));
+    assert(machine.state() == SessionState::Active);
+    assert(machine.restTarget() == RestTarget::NextSeries);
+
     // Rest between sets preserves its target while paused and after recovery.
     assert(machine.beginRest(RestTarget::NextSeries));
     assert(machine.resting() && machine.restTarget() == RestTarget::NextSeries);
