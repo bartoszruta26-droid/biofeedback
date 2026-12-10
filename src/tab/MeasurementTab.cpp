@@ -1858,7 +1858,7 @@ void MeasurementTab::updateRawTableBatch(bool force)
 
     m_rawTable->setUpdatesEnabled(false);
     for (quint64 index = m_rawTableLastSequence; index < totalSamples; ++index) {
-        const auto& sample = m_recordedSamples[static_cast<int>(index)];
+        const auto& sample = m_recordedSamples.at(static_cast<int>(index));
         const int row = m_rawTable->rowCount();
         m_rawTable->insertRow(row);
         m_rawTable->setItem(row, 0, new QTableWidgetItem(
@@ -2785,7 +2785,7 @@ bool MeasurementTab::importFromJSON(const QString& filename)
     }
     recalculateBiomechanicalResults();
     m_sessionElapsedOffsetSeconds = m_recordedSamples.isEmpty()
-        ? 0.0 : m_recordedSamples.last().elapsedTimeSeconds;
+        ? 0.0 : m_recordedSamples.constLast().elapsedTimeSeconds;
     m_sessionStartTime = QDateTime::currentMSecsSinceEpoch() / 1000.0;
     m_sessionElapsedTimer.start();
     if (m_rawBox)
