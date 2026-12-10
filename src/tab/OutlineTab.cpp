@@ -1,4 +1,5 @@
 #include "tab/OutlineTab.hpp"
+#include "gui/NavigationStyle.hpp"
 #include "games/GameCatalog.hpp"
 #include "games/PongGame.hpp"
 #include "games/FlappyBirdGame.hpp"
@@ -735,9 +736,13 @@ void OutlineTab::setupUI()
 
     auto* exportGraphButton = new QPushButton(tr("Eksport przebiegu CSV…"), graphGroup);
     exportGraphButton->setObjectName(QStringLiteral("outlineGraphExport"));
+    gui::navigation::configureButton(*exportGraphButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     exportGraphButton->setToolTip(tr("Zapisz próbki znajdujące się w buforze wykresu, nie całą sesję"));
     auto* clearGraphButton = new QPushButton(tr("Wyczyść przebieg…"), graphGroup);
     clearGraphButton->setObjectName(QStringLiteral("outlineGraphClear"));
+    gui::navigation::configureButton(*clearGraphButton, gui::navigation::ButtonRole::Destructive,
+        QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     clearGraphButton->setToolTip(tr("Usuń niezapisane próbki z bufora wykresu; nie usuwa zapisanych sesji"));
     exportGraphButton->setEnabled(false);
     clearGraphButton->setEnabled(false);
@@ -1149,6 +1154,8 @@ void OutlineTab::setupExerciseView()
     QVBoxLayout* videoLayout = new QVBoxLayout(m_videoWidget);
     m_playVideoButton = new QPushButton(tr("Otwórz film…"), this);
     m_playVideoButton->setObjectName(QStringLiteral("outlineVideo"));
+    gui::navigation::configureButton(*m_playVideoButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     m_playVideoButton->setMinimumHeight(40);
     m_playVideoButton->setEnabled(false);
     m_playVideoButton->setToolTip(tr("Brak dostępnego lokalnego filmu instruktażowego"));
@@ -1186,32 +1193,42 @@ void OutlineTab::setupControlPanel()
     m_controlGroup->setObjectName(QStringLiteral("outlineSessionControls"));
     m_controlLayout = new QHBoxLayout();
     
-    m_startButton = new QPushButton(tr("▶ Start"), this);
+    m_startButton = new QPushButton(tr("Start"), this);
     m_startButton->setObjectName(QStringLiteral("outlineStart"));
+    gui::navigation::configureButton(*m_startButton, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     m_startButton->setMinimumHeight(36);
     m_startButton->setToolTip(tr("Rozpocznij sesję z wybranym konspektem"));
     m_startButton->setEnabled(false);
     
-    m_stopButton = new QPushButton(tr("■ Stop"), this);
+    m_stopButton = new QPushButton(tr("Stop"), this);
     m_stopButton->setObjectName(QStringLiteral("outlineStop"));
+    gui::navigation::configureButton(*m_stopButton, gui::navigation::ButtonRole::Stop,
+        QStringLiteral("media-playback-stop"), QStyle::SP_MediaStop);
     m_stopButton->setMinimumHeight(36);
     m_stopButton->setToolTip(tr("Zatrzymaj sesję"));
     m_stopButton->setEnabled(false);
     
-    m_pauseResumeButton = new QPushButton(tr("❚❚ Pauza"), this);
+    m_pauseResumeButton = new QPushButton(tr("Pauza"), this);
     m_pauseResumeButton->setObjectName(QStringLiteral("outlinePause"));
+    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_pauseResumeButton->setMinimumHeight(36);
     m_pauseResumeButton->setToolTip(tr("Pauzuj/Wznów sesję"));
     m_pauseResumeButton->setEnabled(false);
     
-    m_prevButton = new QPushButton(tr("◀ Wstecz"), this);
+    m_prevButton = new QPushButton(tr("Wstecz"), this);
     m_prevButton->setObjectName(QStringLiteral("outlinePrevious"));
+    gui::navigation::configureButton(*m_prevButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("go-previous"), QStyle::SP_ArrowBack);
     m_prevButton->setMinimumHeight(36);
     m_prevButton->setToolTip(tr("Poprzednie ćwiczenie"));
     m_prevButton->setEnabled(false);
     
-    m_nextButton = new QPushButton(tr("Dalej ▶"), this);
+    m_nextButton = new QPushButton(tr("Dalej"), this);
     m_nextButton->setObjectName(QStringLiteral("outlineNext"));
+    gui::navigation::configureButton(*m_nextButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("go-next"), QStyle::SP_ArrowForward);
     m_nextButton->setMinimumHeight(36);
     m_nextButton->setToolTip(tr("Następne ćwiczenie"));
     m_nextButton->setEnabled(false);
@@ -1647,7 +1664,7 @@ void OutlineTab::updateProgressIndicators()
     m_prevButton->setEnabled(canNavigate && m_currentExerciseIndex > 0);
     m_nextButton->setEnabled(canNavigate && m_currentExerciseIndex >= 0 && m_currentExerciseIndex < nextLimit);
     m_nextButton->setText(m_isSessionActive && m_currentExerciseIndex == total - 1
-        ? tr("Zakończ ćwiczenie") : tr("Dalej ▶"));
+        ? tr("Zakończ ćwiczenie") : tr("Dalej"));
 }
 
 void OutlineTab::onStartSessionClicked()
@@ -1675,7 +1692,9 @@ void OutlineTab::onStartSessionClicked()
     m_startButton->setEnabled(false);
     m_stopButton->setEnabled(true);
     m_pauseResumeButton->setEnabled(true);
-    m_pauseResumeButton->setText(tr("❚❚ Pauza"));
+    m_pauseResumeButton->setText(tr("Pauza"));
+    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     
     // Rozpocznij pierwsze ćwiczenie
     setCurrentExerciseIndex(0);
@@ -1706,10 +1725,14 @@ void OutlineTab::onPauseResumeClicked()
     m_isPaused = !m_isPaused;
     
     if (m_isPaused) {
-        m_pauseResumeButton->setText(tr("▶ Wznów"));
+        m_pauseResumeButton->setText(tr("Wznów"));
+        gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
+            QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
         m_sessionTimer->stop();
     } else {
-        m_pauseResumeButton->setText(tr("❚❚ Pauza"));
+        m_pauseResumeButton->setText(tr("Pauza"));
+        gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
+            QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
         m_sessionTimer->start(1000);
     }
     updateProgressIndicators();

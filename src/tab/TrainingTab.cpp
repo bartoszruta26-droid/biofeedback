@@ -1,4 +1,5 @@
 #include "tab/TrainingTab.hpp"
+#include "gui/NavigationStyle.hpp"
 #include <algorithm>
 #include <chrono>
 #include <vector>
@@ -600,12 +601,16 @@ void TrainingTab::setupUI()
     updateSinusOptionsVisibility(m_gameTypeCombo->currentIndex());
     
     m_btnAddExercise = new QPushButton("Dodaj", this);
+    gui::navigation::configureButton(*m_btnAddExercise, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("list-add"), QStyle::SP_DialogApplyButton);
     m_btnAddExercise->setMaximumWidth(80);
     m_btnAddExercise->setMinimumHeight(35);
     m_btnAddExercise->setFont(QFont("Arial", 7, QFont::Bold));
     configLayout->addWidget(m_btnAddExercise);
     
     m_btnRemoveExercise = new QPushButton("Usuń", this);
+    gui::navigation::configureButton(*m_btnRemoveExercise, gui::navigation::ButtonRole::Destructive,
+        QStringLiteral("list-remove"), QStyle::SP_TrashIcon);
     m_btnRemoveExercise->setMaximumWidth(80);
     m_btnRemoveExercise->setMinimumHeight(35);
     m_btnRemoveExercise->setFont(QFont("Arial", 7));
@@ -615,6 +620,8 @@ void TrainingTab::setupUI()
     // the same disabled state as exercise editing during active/paused sessions.
     auto* planFiles = new QToolButton(m_configBox);
     planFiles->setObjectName(QStringLiteral("trainingPlanFiles"));
+    gui::navigation::configureButton(*planFiles, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("folder-open"), QStyle::SP_DirOpenIcon);
     planFiles->setText(tr("Plan…"));
     planFiles->setToolTip(tr("Wczytaj lub eksportuj plan ćwiczeń w formacie CSV"));
     planFiles->setMinimumHeight(35);
@@ -636,11 +643,15 @@ void TrainingTab::setupUI()
     m_controlLayout->setSpacing(12);
     
     m_btnStartStop = new QPushButton("Start", this);
+    gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     m_btnStartStop->setMinimumHeight(45);
     m_btnStartStop->setFont(QFont("Arial", 8, QFont::Bold));
     m_controlLayout->addWidget(m_btnStartStop);
     
     m_btnPauseResume = new QPushButton("Pauza", this);
+    gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_btnPauseResume->setMinimumHeight(40);
     m_btnPauseResume->setFont(QFont("Arial", 8));
     m_btnPauseResume->setEnabled(false);
@@ -648,6 +659,8 @@ void TrainingTab::setupUI()
     
     m_btnSave = new QPushButton(tr("Eksport wyników CSV…"), this);
     m_btnSave->setObjectName(QStringLiteral("trainingExportResults"));
+    gui::navigation::configureButton(*m_btnSave, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnSave->setToolTip(tr("Eksportuj wyniki treningu do pliku CSV. Historia sesji jest zapisywana osobno."));
     m_btnSave->setMinimumHeight(35);
     m_btnSave->setFont(QFont("Arial", 7));
@@ -716,6 +729,8 @@ void TrainingTab::setupUI()
     m_btnOpenGame = new QPushButton(
         tr("Otwórz grę w osobnym oknie pełnoekranowym"), m_gameBox);
     m_btnOpenGame->setMinimumHeight(54);
+    gui::navigation::configureButton(*m_btnOpenGame, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("view-fullscreen"), QStyle::SP_TitleBarMaxButton);
     m_btnOpenGame->setEnabled(false);
     m_btnOpenGame->setToolTip(
         tr("Gra działa w niezależnym oknie. Klawisz Esc przywraca okno z paskiem tytułu."));
@@ -909,9 +924,12 @@ void TrainingTab::startTraining()
     
     // Aktualizacja UI
     m_btnStartStop->setText("Stop");
-    m_btnStartStop->setStyleSheet("background-color: #cc4444; color: white;");
+    gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Stop,
+        QStringLiteral("media-playback-stop"), QStyle::SP_MediaStop);
     m_btnPauseResume->setEnabled(true);
     m_btnPauseResume->setText("Pauza");
+    gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_configBox->setEnabled(false);
     m_btnSave->setEnabled(false);
     
@@ -956,9 +974,12 @@ void TrainingTab::stopTraining(bool completed)
     
     // Aktualizacja UI
     m_btnStartStop->setText("Start");
-    m_btnStartStop->setStyleSheet("");
+    gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     m_btnPauseResume->setEnabled(false);
     m_btnPauseResume->setText("Pauza");
+    gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_configBox->setEnabled(true);
     m_btnSave->setEnabled(true);
     
@@ -992,6 +1013,8 @@ void TrainingTab::pauseTraining()
     }
     
     m_btnPauseResume->setText("Wznów");
+    gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     
     if (!saveExecutionCheckpoint())
         addDebugMessage("Nie udało się zapisać punktu kontrolnego pauzy.", "ERROR");
@@ -1041,6 +1064,8 @@ void TrainingTab::resumeTraining()
     if (!m_stateMachine.resting()) armInitialForceDeadline();
     
     m_btnPauseResume->setText("Pauza");
+    gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     
     if (!saveExecutionCheckpoint())
         addDebugMessage("Nie udało się zapisać punktu kontrolnego wznowienia.", "ERROR");
@@ -2469,9 +2494,12 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     m_configBox->setEnabled(false);
     m_btnSave->setEnabled(false);
     m_btnStartStop->setText("Stop");
-    m_btnStartStop->setStyleSheet("background-color: #cc4444; color: white;");
+    gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Stop,
+        QStringLiteral("media-playback-stop"), QStyle::SP_MediaStop);
     m_btnPauseResume->setEnabled(true);
     m_btnPauseResume->setText("Wznów");
+    gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     configureGameForExercise();
     if (m_currentGame) {
         m_currentGame->reset();

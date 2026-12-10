@@ -432,6 +432,14 @@ if(Qt5_FOUND)
     # Create executable
     add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
 
+    # Device selection and button state on real Qt widgets without hardware.
+    add_executable(device_port_controls_regression tests/device_port_controls_regression.cpp)
+    target_include_directories(device_port_controls_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(device_port_controls_regression PRIVATE Qt5::Core Qt5::Widgets)
+    add_test(NAME device_port_controls_regression COMMAND device_port_controls_regression)
+    set_tests_properties(device_port_controls_regression PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+
     # Patient card menu and form behavior on real Qt widgets.
     add_executable(patient_card_menu_regression
         tests/patient_card_menu_regression.cpp

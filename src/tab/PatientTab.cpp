@@ -1,4 +1,5 @@
 #include "tab/PatientTab.hpp"
+#include "gui/NavigationStyle.hpp"
 #include "core/RuntimePaths.hpp"
 #include <QFileInfo>
 #include <QTextStream>
@@ -131,12 +132,16 @@ void PatientTab::setupPatientForm()
 
     m_addButton = new QPushButton(tr("Dodaj pacjenta"), this);
     m_addButton->setObjectName(QStringLiteral("patientSave"));
+    gui::navigation::configureButton(*m_addButton, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("list-add"), QStyle::SP_DialogApplyButton);
     m_addButton->setToolTip(tr("Dodaj nowego pacjenta"));
     m_addButton->setMinimumHeight(35);
     m_addButton->setFont(QFont("Arial", 7, QFont::Bold));
     
     m_editButton = new QPushButton(tr("Edytuj"), this);
     m_editButton->setObjectName(QStringLiteral("patientEdit"));
+    gui::navigation::configureButton(*m_editButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("document-edit"), QStyle::SP_FileDialogDetailedView);
     m_editButton->setToolTip(tr("Edytuj wybranego pacjenta"));
     m_editButton->setEnabled(false);
     m_editButton->setMinimumHeight(35);
@@ -144,6 +149,8 @@ void PatientTab::setupPatientForm()
     
     m_deleteButton = new QPushButton(tr("Usuń"), this);
     m_deleteButton->setObjectName(QStringLiteral("patientDelete"));
+    gui::navigation::configureButton(*m_deleteButton, gui::navigation::ButtonRole::Destructive,
+        QStringLiteral("edit-delete"), QStyle::SP_TrashIcon);
     m_deleteButton->setToolTip(tr("Usuń wybranego pacjenta"));
     m_deleteButton->setEnabled(false);
     m_deleteButton->setMinimumHeight(35);
@@ -151,6 +158,8 @@ void PatientTab::setupPatientForm()
     
     m_clearButton = new QPushButton(tr("Wyczyść formularz"), this);
     m_clearButton->setObjectName(QStringLiteral("patientCancel"));
+    gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_clearButton->setToolTip(tr("Wyczyść formularz"));
     m_clearButton->setMinimumHeight(35);
     m_clearButton->setFont(QFont("Arial", 7));
@@ -161,6 +170,8 @@ void PatientTab::setupPatientForm()
     m_formButtonsLayout->addWidget(m_clearButton);
     m_icfMenuButton = new QToolButton(this);
     m_icfMenuButton->setObjectName(QStringLiteral("patientIcfMenu"));
+    gui::navigation::configureButton(*m_icfMenuButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("document-properties"), QStyle::SP_FileDialogInfoView);
     m_icfMenuButton->setText(tr("Oceny ICF…"));
     m_icfMenuButton->setMinimumHeight(35);
     m_icfMenuButton->setPopupMode(QToolButton::InstantPopup);
@@ -224,6 +235,8 @@ void PatientTab::setupButtons()
 
     m_fileMenuButton = new QToolButton(this);
     m_fileMenuButton->setObjectName(QStringLiteral("patientFileMenu"));
+    gui::navigation::configureButton(*m_fileMenuButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("folder-open"), QStyle::SP_DirOpenIcon);
     m_fileMenuButton->setText(tr("Kartoteki CSV…"));
     m_fileMenuButton->setMinimumHeight(35);
     m_fileMenuButton->setPopupMode(QToolButton::InstantPopup);
@@ -600,8 +613,12 @@ void PatientTab::resetPatientForm()
     m_birthDateEdit->setDate(QDate::currentDate().addYears(-18));
     m_genderCombo->setCurrentIndex(0);
     m_addButton->setText(tr("Dodaj pacjenta"));
+    gui::navigation::configureButton(*m_addButton, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("list-add"), QStyle::SP_DialogApplyButton);
     m_addButton->setToolTip(tr("Dodaj nowego pacjenta"));
     m_clearButton->setText(tr("Wyczyść formularz"));
+    gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_clearButton->setToolTip(tr("Wyczyść pola formularza bez usuwania kartoteki"));
     m_patientTable->setEnabled(true);
     updateActionAvailability();
@@ -832,8 +849,12 @@ void PatientTab::editSelectedPatient()
     m_isEditMode = true;
     m_peselEdit->setReadOnly(true);
     m_addButton->setText(tr("Zapisz zmiany"));
+    gui::navigation::configureButton(*m_addButton, gui::navigation::ButtonRole::Primary,
+        QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_addButton->setToolTip(tr("Zapisz zmiany istniejącej kartoteki"));
     m_clearButton->setText(tr("Anuluj edycję"));
+    gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("edit-undo"), QStyle::SP_DialogCancelButton);
     m_clearButton->setToolTip(tr("Porzuć niezapisane zmiany formularza"));
     m_patientTable->setEnabled(false);
     updateActionAvailability();
