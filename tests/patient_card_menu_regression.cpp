@@ -75,6 +75,8 @@ int main(int argc, char** argv)
     auto* search = card.findChild<QLineEdit*>("patientSearch");
     auto* findNext = card.findChild<QPushButton*>("patientFindNext");
     auto* searchStatus = card.findChild<QLabel*>("patientSearchStatus");
+    auto* findPrevious = card.findChild<QPushButton*>("patientFindPrevious");
+    assert(findPrevious && !findPrevious->isEnabled());
     assert(search && findNext && searchStatus && !findNext->isEnabled());
     search->setText("  zULu first  ");
     assert(findNext->isEnabled() && card.getCurrentPatientPesel().isEmpty());
@@ -92,11 +94,19 @@ int main(int argc, char** argv)
     assert(card.getCurrentPatientPesel() == a);
     findNext->click();
     assert(card.getCurrentPatientPesel() == b);
+    assert(findPrevious->isEnabled());
+    findPrevious->click();
+    assert(card.getCurrentPatientPesel() == a);
+    findPrevious->click();
+    assert(card.getCurrentPatientPesel() == b);
+    table->clearSelection();
+    findPrevious->click();
+    assert(card.getCurrentPatientPesel() == table->item(table->rowCount() - 1, 0)->text());
     assert(card.patientCount() == 2 && !table->isRowHidden(rowFor(a)) &&
            !table->isRowHidden(rowFor(b)) && changed == 2);
     assert(card.exportToCSV(csvPath) && readExport() == originalExport);
     search->clear();
-    assert(!findNext->isEnabled() && searchStatus->text().isEmpty());
+    assert(!findNext->isEnabled() && !findPrevious->isEnabled() && searchStatus->text().isEmpty());
     table->clearSelection();
 
     // A direct patientSelected receiver can redirect or clear the selection.
@@ -148,7 +158,7 @@ int main(int argc, char** argv)
     edit->click();
     assert(id->isReadOnly() && id->text() == a && !table->isEnabled());
     assert(!remove->isEnabled() && !icf->isEnabled() && !files->isEnabled());
-    assert(!search->isEnabled() && !findNext->isEnabled());
+    assert(!search->isEnabled() && !findNext->isEnabled() && !findPrevious->isEnabled());
     assert(notes->toPlainText() == "Literal <b>note</b>");
     first->setText("Aardvark");
     assert(!card.exportToCSV(csvPath)); // no export while editing
