@@ -233,6 +233,8 @@ private:
     // Aktualnie załadowany pacjent
     QString m_currentPatientPesel;
     QString m_currentPatientDataPath;
+    // GUI-thread generation, invalidated by a nested selection notification.
+    quint64 m_selectionRevision{0};
     QHash<QString, QJsonObject> m_icfAssessments;
     QHash<QString, QJsonArray> m_icfAssessmentHistories;
 };
