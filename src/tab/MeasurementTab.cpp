@@ -3,6 +3,7 @@
 #include "gui/ConfirmationDialog.hpp"
 #include "tab/MeasurementCsv.hpp"
 #include "tab/MeasurementJson.hpp"
+#include "tab/MeasurementView.hpp"
 #include <QScopedValueRollback>
 #include <utility>
 #include <chrono>
@@ -2836,11 +2837,10 @@ void MeasurementTab::showCurrentMeasurementData()
     // A session is normally locked to one acquisition mode. If an imported
     // legacy file contains mixed units, show only the final contiguous unit
     // segment rather than drawing ADC counts and newtons on one axis.
-    const QString displayUnit = m_recordedSamples.last().unit;
-    int firstDisplaySample = m_recordedSamples.size() - 1;
-    while (firstDisplaySample > 0 &&
-           m_recordedSamples[firstDisplaySample - 1].unit == displayUnit)
-        --firstDisplaySample;
+    constexpr int liveBufferCapacity = 10000;
+    const QString displayUnit = m_recordedSamples.constLast().unit;
+    const int displayStart = measurementview::visibleSuffixStart(
+        m_recordedSamples, liveBufferCapacity);
 
     m_showRawValues = (displayUnit == "count");
     // Imported samples describe their own unit. Do not retain a stale RAW
@@ -2850,19 +2850,18 @@ void MeasurementTab::showCurrentMeasurementData()
     m_forcePlot->setUnit(m_currentUnit);
     updateUnitSelection();
 
-    constexpr int liveBufferCapacity = 10000;
-    const int displayStart = std::max(
-        firstDisplaySample, m_recordedSamples.size() - liveBufferCapacity);
+    m_rawForceBuffer.reserve(m_recordedSamples.size() - displayStart);
+    m_timeBuffer.reserve(m_recordedSamples.size() - displayStart);
     for (int i = displayStart; i < m_recordedSamples.size(); ++i) {
-        const auto& sample = m_recordedSamples[i];
+        const auto& sample = m_recordedSamples.at(i);
         m_rawForceBuffer.append(sample.value);
         m_timeBuffer.append(sample.elapsedTimeSeconds);
         m_forcePlot->addSample(sample.value, sample.elapsedTimeSeconds);
     }
 
-    const int tableStart = std::max(firstDisplaySample, m_recordedSamples.size() - 100);
+    const int tableStart = std::max(displayStart, m_recordedSamples.size() - 100);
     for (int i = tableStart; i < m_recordedSamples.size(); ++i) {
-        const auto& sample = m_recordedSamples[i];
+        const auto& sample = m_recordedSamples.at(i);
         const int row = m_rawTable->rowCount();
         m_rawTable->insertRow(row);
         m_rawTable->setItem(row, 0, new QTableWidgetItem(
@@ -2873,7 +2872,7 @@ void MeasurementTab::showCurrentMeasurementData()
             QString::number(displayed, 'f', 2)));
     }
 
-    const double currentValue = m_recordedSamples.last().value;
+    const double currentValue = m_recordedSamples.constLast().value;
     const double displayedValue = m_showRawValues ? currentValue
         : (m_currentUnit == ForceUnit::Kilograms ? currentValue / 9.80665 : currentValue);
     const QString unitLabel = m_showRawValues ? "ADC"
