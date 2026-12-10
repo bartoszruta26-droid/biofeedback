@@ -613,20 +613,20 @@
       ["trainingSessions", () => api.getTrainingSessions(),
         (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
         (item) => "Status: " + historyStatus(item.status) + " · Ćwiczenia: " +
-          historyRecordCount(item.exercise_results)],
+          historyRecordCount(item.exercise_results), "Brak zapisanych sesji treningowych."],
       ["trainingResults", () => api.getTrainingResults(),
         (item) => firstHistoryLabel(item.exercise_name, item.id),
         (item) => "Powtórzenia: " + (Number.isSafeInteger(item.completed_repetitions)
           && item.completed_repetitions >= 0 ? item.completed_repetitions : "brak danych") +
           " · Maks. siła: " + (Number.isFinite(item.maximum_peak_force_n)
-            ? `${item.maximum_peak_force_n} N` : "brak odczytu")],
+            ? `${item.maximum_peak_force_n} N` : "brak odczytu"), "Brak zapisanych wyników ćwiczeń."],
       ["gameSessions", () => api.getGameSessions(),
         (item) => firstHistoryLabel(item.game_id, item.id),
-        (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Status: " + historyStatus(item.status)],
+        (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Status: " + historyStatus(item.status), "Brak zapisanych sesji gier."],
       ["gameResults", () => api.getGameResults(),
         (item) => firstHistoryLabel(item.game_id, item.id),
         (item) => "Wynik: " + (Number.isFinite(item.score) ? item.score : "brak danych") + " · Sesja treningowa: " +
-          (historyLabel(item.training_session_id) ?? "brak danych")]
+          (historyLabel(item.training_session_id) ?? "brak danych"), "Brak zapisanych wyników gier."]
     ];
     setMessage("trainingMessage", "Odświeżanie historii…");
     for (const [id] of collections) {
@@ -635,7 +635,8 @@
     }
     let settled = 0;
     let unavailable = 0;
-    await Promise.all(collections.map(async ([id, load, titleFor, detailFor]) => {
+    let nonempty = 0;
+    await Promise.all(collections.map(async ([id, load, titleFor, detailFor, emptyText]) => {
       let items;
       try {
         items = (await load())?.items;
@@ -646,7 +647,8 @@
 
       if (Array.isArray(items) && items.every((item) =>
         item && typeof item === "object" && !Array.isArray(item))) {
-        renderSimpleCollection(id, items, titleFor, detailFor);
+        if (items.length) nonempty += 1;
+        renderSimpleCollection(id, items, titleFor, detailFor, emptyText);
       } else {
         setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
         unavailable += 1;
@@ -659,7 +661,8 @@
       }
     }));
     if (refreshId !== trainingRefreshId) return;
-    const message = unavailable === 0 ? "Historia została odświeżona."
+    const message = unavailable === 0
+      ? (nonempty === 0 ? "Brak zapisanych treningów i gier." : "Historia została odświeżona.")
       : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
       : "Odświeżono część historii. Niepobrane listy są oznaczone.";
     setMessage("trainingMessage", message + " Pobrane listy: " +
