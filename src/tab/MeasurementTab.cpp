@@ -2,6 +2,7 @@
 #include "gui/NavigationStyle.hpp"
 #include "gui/ConfirmationDialog.hpp"
 #include "tab/MeasurementCsv.hpp"
+#include "tab/MeasurementJson.hpp"
 #include <QScopedValueRollback>
 #include <utility>
 #include <chrono>
@@ -2734,6 +2735,11 @@ bool MeasurementTab::importFromJSON(const QString& filename)
     file.close();
 
     MeasurementSession session = deserializeSessionFromJSON(jsonContent);
+    if (session.sessionId.isEmpty()) {
+        QMessageBox::warning(this, tr("Import sesji"),
+            tr("Plik nie zawiera poprawnej struktury sesji pomiarowej. Nie zmieniono bieżących danych."));
+        return false;
+    }
     if (!session.sessionId.isEmpty()) {
         if (hasSessionContent() || session.patientId != m_patientId) {
             QMessageBox::warning(this, tr("Import sesji"),
@@ -3113,6 +3119,7 @@ MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QString& jso
     if (doc.isNull()) return session;
     
     QJsonObject root = doc.object();
+    if (includeSamples && !measurementjson::validSession(root)) return session;
     session.sessionId = root["sessionId"].toString();
     session.patientId = root["patientId"].toString();
     session.date = root["date"].toString();

@@ -446,6 +446,11 @@ if(Qt5_FOUND)
     target_link_libraries(measurement_csv_regression PRIVATE Qt5::Core)
     add_test(NAME measurement_csv_regression COMMAND measurement_csv_regression)
 
+    add_executable(measurement_json_regression tests/measurement_json_regression.cpp)
+    target_include_directories(measurement_json_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(measurement_json_regression PRIVATE Qt5::Core)
+    add_test(NAME measurement_json_regression COMMAND measurement_json_regression)
+
     # Patient card menu and form behavior on real Qt widgets.
     add_executable(patient_card_menu_regression
         tests/patient_card_menu_regression.cpp
