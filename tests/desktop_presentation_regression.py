@@ -471,6 +471,12 @@ assert json_import.index("session.patientId != m_patientId") < json_import.index
 assert 'settings.setValue("navigation/theme", m_navigationTheme);' in main
 assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
 assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main
+settings_dialog = main[main.index("void MainWindow::showSettingsDialog()"):main.index("void MainWindow::createGameArea()")]
+assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navigation density"
+assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
+assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
+assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
+
 assert 'QEvent::ApplicationPaletteChange' in main
 assert 'navigation::styleSheet(comfortable, dark)' in main
 assert 'QIcon::fromTheme(themeName, standard)' in navigation_style

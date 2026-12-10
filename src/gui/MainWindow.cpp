@@ -470,7 +470,7 @@ void MainWindow::showSettingsDialog()
         layout->setSpacing(12);
         auto* group = new QGroupBox(tr("Wygląd i nawigacja"), m_settingsWidget);
         auto* groupLayout = new QVBoxLayout(group);
-        auto* label = new QLabel(tr("Rozmiar menu i kart:"), group);
+        auto* label = new QLabel(tr("&Rozmiar menu i kart:"), group);
         m_navigationDensityCombo = new QComboBox(group);
         m_navigationDensityCombo->setObjectName(QStringLiteral("navigationDensity"));
         m_navigationDensityCombo->addItem(tr("Kompaktowy"), false);
@@ -478,7 +478,7 @@ void MainWindow::showSettingsDialog()
         label->setBuddy(m_navigationDensityCombo);
         groupLayout->addWidget(label);
         groupLayout->addWidget(m_navigationDensityCombo);
-        auto* themeLabel = new QLabel(tr("Motyw menu i pulpitu:"), group);
+        auto* themeLabel = new QLabel(tr("&Motyw menu i pulpitu:"), group);
         m_navigationThemeCombo = new QComboBox(group);
         m_navigationThemeCombo->setObjectName(QStringLiteral("navigationTheme"));
         m_navigationThemeCombo->addItem(tr("Jasny"), QStringLiteral("light"));
