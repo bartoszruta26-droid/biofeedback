@@ -2936,10 +2936,21 @@ void MeasurementTab::updateTrendsView()
     trendsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     trendsTable->setAlternatingRowColors(true);
     
+    // Count rows once, then populate both presentation surfaces together.
+    int seriesCount = 0;
+    for (const auto& session : std::as_const(m_patientSessions))
+        seriesCount += session.series.size();
+    trendsTable->setRowCount(seriesCount);
+
+    QVector<double> dates;
+    QVector<double> avgForces;
+    QVector<double> maxForces;
+    dates.reserve(seriesCount);
+    avgForces.reserve(seriesCount);
+    maxForces.reserve(seriesCount);
+    int row = 0;
     for (const auto& session : std::as_const(m_patientSessions)) {
         for (const auto& series : session.series) {
-            int row = trendsTable->rowCount();
-            trendsTable->insertRow(row);
             
             trendsTable->setItem(row, 0, new QTableWidgetItem(session.date));
             trendsTable->setItem(row, 1, new QTableWidgetItem(QString::number(series.seriesNumber)));
@@ -2952,6 +2963,10 @@ void MeasurementTab::updateTrendsView()
             trendsTable->setItem(row, 3, new QTableWidgetItem(QString::number(maxPeak, 'f', 1)));
             trendsTable->setItem(row, 4, new QTableWidgetItem(QString::number(series.fatigueIndex, 'f', 1)));
             trendsTable->setItem(row, 5, new QTableWidgetItem(QString::number(series.consistencyScore, 'f', 1)));
+            dates.append(row);
+            avgForces.append(series.avgPeakForce);
+            maxForces.append(maxPeak);
+            ++row;
         }
     }
     
@@ -2962,24 +2977,6 @@ void MeasurementTab::updateTrendsView()
     
     TrendsPlotWidget* trendsPlot = new TrendsPlotWidget(this);
     trendsPlot->setMinimumHeight(250);
-    
-    QVector<double> dates;
-    QVector<double> avgForces;
-    QVector<double> maxForces;
-    
-    int idx = 0;
-    for (const auto& session : std::as_const(m_patientSessions)) {
-        for (const auto& series : session.series) {
-            dates.append(idx++);
-            avgForces.append(series.avgPeakForce);
-            
-            double maxPeak = 0;
-            for (const auto& rep : series.reps) {
-                if (rep.peakForce > maxPeak) maxPeak = rep.peakForce;
-            }
-            maxForces.append(maxPeak);
-        }
-    }
     
     trendsPlot->setData(dates, avgForces, maxForces);
     plotLayout->addWidget(trendsPlot);
