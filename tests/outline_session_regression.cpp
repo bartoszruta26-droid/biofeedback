@@ -71,6 +71,24 @@ int main(int argc, char** argv)
         preview.show();
         REQUIRE(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
         REQUIRE(changes > 0);
+
+        // A comparison is a snapshot, not part of the live metrics document.
+        auto* compare = preview.findChild<QPushButton*>("compareForceSeries");
+        auto* comparison = preview.findChild<QTextBrowser*>("forceSessionComparison");
+        REQUIRE(compare && comparison && compare->isEnabled());
+        compare->click();
+        const auto report = comparison->toPlainText();
+        REQUIRE(report.contains(QStringLiteral("Nałożono")));
+        REQUIRE(!metrics->toPlainText().contains(QStringLiteral("Nałożono")));
+        const int beforeRefresh = changes;
+        graph->addDataPoint(7.0, now.addMSecs(200));
+        REQUIRE(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+        REQUIRE(changes > beforeRefresh);
+        REQUIRE(comparison->toPlainText() == report);
+        compare->click();
+        REQUIRE(comparison->toPlainText().count(QStringLiteral("Nałożono")) == 1);
+        preview.setCurrentPatientContext(QStringLiteral("synthetic-comparison"), QStringLiteral("Synthetic"));
+        REQUIRE(comparison->toPlainText().isEmpty());
     }
     QJsonArray exercises;
     int index = 0;
