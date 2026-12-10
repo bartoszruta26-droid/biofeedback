@@ -220,6 +220,12 @@ int main(int argc, char** argv)
         idle.show();
         QApplication::processEvents();
         QApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+        const int beforeMiss = paintCounter.count;
+        QMouseEvent miss(QEvent::MouseMove, QPointF(100.0, 100.0),
+                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&idle, &miss);
+        QApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+        if (paintCounter.count != beforeMiss) return 64;
         const int before = paintCounter.count;
         bool hit = false;
         QObject::connect(&idle, &gui::GraphWidget::hovered, &idle,
@@ -233,6 +239,16 @@ int main(int argc, char** argv)
             std::cerr << "Hover must schedule a repaint without incoming samples\n";
             return 17;
         }
+        const int beforeExit = paintCounter.count;
+        QApplication::sendEvent(&idle, &miss);
+        QApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+        if (paintCounter.count <= beforeExit) return 65;
+        const int afterExit = paintCounter.count;
+        QApplication::sendEvent(&idle, &miss);
+        QEvent leave(QEvent::Leave);
+        QApplication::sendEvent(&idle, &leave);
+        QApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+        if (paintCounter.count != afterExit) return 66;
     }
     // A hover marker from a cleared dataset must not reappear when a new
     // sample arrives. Verify both the real hover path and the rendered result.

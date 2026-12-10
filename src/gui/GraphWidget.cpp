@@ -467,6 +467,7 @@ void GraphWidget::mousePressEvent(QMouseEvent *event)
 
 void GraphWidget::mouseMoveEvent(QMouseEvent *event)
 {
+    const bool wasHovering = m_isHovering;
     if (m_isPanning) {
         // Implementacja przesuwania wykresu
         m_lastMousePos = event->pos();
@@ -520,9 +521,9 @@ void GraphWidget::mouseMoveEvent(QMouseEvent *event)
             }
         }
     }    
-    // Hover transitions need a paint even while acquisition is idle.
-    // QWidget coalesces repeated mouse-driven update requests.
-    update();
+    // Hover transitions and active interactions still repaint even while
+    // acquisition is idle. A pointer miss with no marker changes no overlay.
+    if (wasHovering || m_isHovering || m_isPanning) update();
 }
 
 void GraphWidget::mouseReleaseEvent(QMouseEvent *event)
@@ -557,6 +558,7 @@ void GraphWidget::wheelEvent(QWheelEvent *event)
 void GraphWidget::leaveEvent(QEvent *event)
 {
     Q_UNUSED(event);
+    if (!m_isHovering) return;
     m_isHovering = false;
     update();
 }
