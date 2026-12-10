@@ -1047,6 +1047,7 @@ void OutlineTab::setupUI()
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
             return;
         if (m_isSessionActive || patient != m_currentPatientUuid) return;
+        retirePendingForceSamples();
         m_forceGraph->clear();
         updateGraphActions();
     });
@@ -2065,19 +2066,7 @@ void OutlineTab::setCurrentPatientContext(const QString& patientUuid, const QStr
     if (m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0) {
         // Finish the old outline before assigning the new patient context.
         if (m_isSessionActive) endSession();
-        {
-            std::lock_guard<std::mutex> lock(m_forceQueueMutex);
-            m_forceSeriesAdmissionNs = static_cast<std::uint64_t>(
-                std::chrono::duration_cast<std::chrono::nanoseconds>(
-                    std::chrono::steady_clock::now().time_since_epoch()).count());
-            // Retire the old patient's backlog immediately; preserve a sample
-            // only if its ingress is on or after the new admission boundary.
-            m_forceQueue.erase(std::remove_if(m_forceQueue.begin(), m_forceQueue.end(),
-                [this](const PendingForceSample& sample) {
-                    return sample.ingress < m_forceSeriesAdmissionNs;
-                }), m_forceQueue.end());
-            // Keep a posted drain scheduled, even if the queue is now empty.
-        }
+        retirePendingForceSamples();
         m_currentPatientUuid = nextPatient;
         emit forceSeriesContextChanged();
     } else {
@@ -3098,6 +3087,7 @@ void OutlineTab::createRehabilitationObservation()
 void OutlineTab::setMeasurementEngine(
     std::shared_ptr<biofeedback::measurement::MeasurementEngine> engine)
 {
+    if (m_measurementEngine == engine) return;
     if (m_measurementEngine && m_measurementCallbackToken) {
         m_measurementEngine->unsubscribe(m_measurementCallbackToken);
         m_measurementCallbackToken = 0;
@@ -3118,6 +3108,20 @@ void OutlineTab::setMeasurementEngine(
             const auto timestamp = QDateTime::fromMSecsSinceEpoch(sample.timestampUnixMs);
             enqueueForceSample({std::abs(sample.value), timestamp, sample.ingestMonotonicNs});
         });
+}
+
+void OutlineTab::retirePendingForceSamples()
+{
+    std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+    m_forceSeriesAdmissionNs = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+    // Retire only pre-boundary presentation samples. Keep a posted drain
+    // scheduled, even if the queue is now empty.
+    m_forceQueue.erase(std::remove_if(m_forceQueue.begin(), m_forceQueue.end(),
+        [this](const PendingForceSample& sample) {
+            return sample.ingress < m_forceSeriesAdmissionNs;
+        }), m_forceQueue.end());
 }
 
 void OutlineTab::enqueueForceSample(PendingForceSample sample)

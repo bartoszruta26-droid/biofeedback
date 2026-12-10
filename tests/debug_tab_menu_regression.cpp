@@ -16,6 +16,7 @@
 #include <cassert>
 #include <chrono>
 #include <QTimer>
+#include <QEvent>
 #include <thread>
 
 int main(int argc, char** argv)
@@ -124,6 +125,39 @@ int main(int argc, char** argv)
     clear->click();
     assert(log->toPlainText().isEmpty() && tab.getMessageCount() == 0);
     assert(!clear->isEnabled() && !exportButton->isEnabled());
+
+    // A worker burst must not create one Qt MetaCall per message. All
+    // retained messages and notifications still arrive in FIFO order.
+    class DrainCounter final : public QObject {
+    public:
+        int calls{0};
+        bool eventFilter(QObject* object, QEvent* event) override
+        {
+            if (event->type() == QEvent::MetaCall) ++calls;
+            return QObject::eventFilter(object, event);
+        }
+    } drains;
+    tab.installEventFilter(&drains);
+    tab.setMaxLines(400);
+    QStringList delivered;
+    const auto messageConnection = QObject::connect(&tab, &tab::DebugTab::debugMessageAdded,
+        &tab, [&](const QString& message) { delivered.append(message); });
+    std::thread burst([&tab] {
+        for (int i = 0; i < 300; ++i)
+            tab.addDebugMessage(QStringLiteral("ASYNC-BURST-%1").arg(i), "INFO");
+    });
+    burst.join();
+    assert(tab.getMessageCount() == 0);
+    for (int i = 0; i < 5; ++i)
+        QCoreApplication::sendPostedEvents(&tab, QEvent::MetaCall);
+    assert(drains.calls == 3);
+    assert(tab.getMessageCount() == 300 && delivered.size() == 300);
+    assert(log->document()->blockCount() == 300);
+    for (int i = 0; i < 300; ++i)
+        assert(delivered.at(i) == QStringLiteral("ASYNC-BURST-%1").arg(i));
+    QObject::disconnect(messageConnection);
+    tab.removeEventFilter(&drains);
+    clear->click();
 
     // A filter rebuild should group the visible insertions into a single
     // edit block, without changing retained history or producing log events.
