@@ -161,6 +161,33 @@ private:
         training.clearPlan();
         assert(training.getExercisePlan().isEmpty());
         assert(training.m_exerciseStats.isEmpty());
+        assert(training.m_lblTargetForce->text() == QStringLiteral("—"));
+
+        auto first = plan().at(0);
+        auto second = plan().at(1);
+        first.targetForce = 25.0;
+        second.targetForce = 75.0;
+        training.addExercise(first);
+        training.addExercise(second);
+        assert(training.m_currentExerciseIndex == 0);
+        assert(training.m_lblTargetForce->text() == QStringLiteral("25.0 N"));
+        // Simulate ordinary selection rather than using the public setter.
+        training.m_exerciseSelector->setCurrentIndex(1);
+        assert(training.m_currentExerciseIndex == 1);
+        assert(training.m_lblTargetForce->text() == QStringLiteral("75.0 N"));
+        assert(training.m_targetForceSpin->value() == 75.0);
+        training.removeExercise(0);
+        assert(training.m_exerciseSelector->currentIndex() == 0);
+        assert(training.m_currentExerciseIndex == 0);
+        assert(training.m_lblTargetForce->text() == QStringLiteral("75.0 N"));
+        training.addExercise(first);
+        training.removeExercise(0); // replacement can keep numeric index 0
+        assert(training.m_currentExerciseIndex == 0);
+        assert(training.m_lblTargetForce->text() == QStringLiteral("25.0 N"));
+        assert(training.m_targetForceSpin->value() == 25.0);
+        training.removeExercise(0);
+        assert(training.m_exerciseSelector->currentIndex() == -1);
+        assert(training.m_lblTargetForce->text() == QStringLiteral("—"));
         return 0;
     }
 
