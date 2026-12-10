@@ -761,7 +761,7 @@ void TrainingTab::setupUI()
     forceLayout->addWidget(m_lblCurrentForce);
     
     forceLayout->addWidget(new QLabel("Cel:", this));
-    m_lblTargetForce = new QLabel("50.0 N", this);
+    m_lblTargetForce = new QLabel(QStringLiteral("—"), this);
     forceLayout->addWidget(m_lblTargetForce);
     
     m_forceBar = new QProgressBar(this);
@@ -883,7 +883,9 @@ void TrainingTab::removeExercise(int index)
     m_exercisePlan.removeAt(index);
     m_exerciseStats.removeAt(index);
     m_exerciseSelector->removeItem(index);
-    updateDisplay();
+    // Removing the selected item can keep the same numeric combo index.
+    // Always synchronize the remaining record, not just index changes.
+    onExerciseSelected(m_exerciseSelector->currentIndex());
 }
 
 void TrainingTab::clearPlan()
@@ -907,9 +909,10 @@ void TrainingTab::setCurrentExerciseIndex(int index)
 {
     if (m_stateMachine.running()) return;
     if (index >= 0 && index < m_exercisePlan.size()) {
-        m_currentExerciseIndex = index;
-        m_exerciseSelector->setCurrentIndex(index);
-        updateDisplay();
+        if (m_exerciseSelector->currentIndex() == index)
+            onExerciseSelected(index);
+        else
+            m_exerciseSelector->setCurrentIndex(index);
     }
 }
 
@@ -1639,8 +1642,14 @@ void TrainingTab::onPauseResumeClicked()
 
 void TrainingTab::onExerciseSelected(int index)
 {
-    if (index >= 0 && index < m_exercisePlan.size()) {
-        const auto& ex = m_exercisePlan[index];
+    const bool valid = index >= 0 && index < m_exercisePlan.size();
+    // Programmatic selector changes during checkpoint restoration may
+    // update the editor, but must never override the execution position.
+    if (!m_stateMachine.running()) {
+        m_currentExerciseIndex = valid ? index : 0;
+    }
+    if (valid) {
+        const auto& ex = m_exercisePlan.at(index);
         m_targetForceSpin->setValue(ex.targetForce);
         m_seriesSpin->setValue(ex.seriesCount);
         m_repsSpin->setValue(ex.repsPerSeries);
@@ -1651,6 +1660,7 @@ void TrainingTab::onExerciseSelected(int index)
             m_gameTypeCombo->setCurrentIndex(gameIdx);
         }
     }
+    if (!m_stateMachine.running()) updateDisplay();
 }
 
 void TrainingTab::onTimerTick()
@@ -1966,9 +1976,11 @@ void TrainingTab::updateDisplay()
 {
     updateProgressWidgets();
     
-    if (!m_exercisePlan.isEmpty() && m_currentExerciseIndex < m_exercisePlan.size()) {
-        const auto& ex = m_exercisePlan[m_currentExerciseIndex];
+    if (m_currentExerciseIndex >= 0 && m_currentExerciseIndex < m_exercisePlan.size()) {
+        const auto& ex = m_exercisePlan.at(m_currentExerciseIndex);
         m_lblTargetForce->setText(QString("%1 N").arg(ex.targetForce, 0, 'f', 1));
+    } else {
+        m_lblTargetForce->setText(QStringLiteral("—"));
     }
 }
 
