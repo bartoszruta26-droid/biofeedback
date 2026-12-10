@@ -17,6 +17,7 @@
 #include <QSpinBox>
 #include <QDoubleSpinBox>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QMessageBox>
 #include <QFileDialog>
 #include <QCloseEvent>
@@ -226,6 +227,8 @@ private:
     void setupUI();
     void setupMenuBar();
     void applyNavigationStyle(bool comfortable);
+    void updateDeviceControls();
+    void applyDeviceDiscoveryPreference(bool enabled);
     void setupStatusBar();
     void setupCentralWidget();
     void setupTabs();
@@ -277,6 +280,10 @@ private:
     
     QComboBox* m_devicePortCombo;
     QPushButton* m_connectDeviceButton;
+    QPushButton* m_scanPortsButton{nullptr};
+    QTimer* m_serialScanTimer{nullptr};
+    QCheckBox* m_autoScanPortsCheck{nullptr};
+    bool m_autoScanPorts{true};
     
     // Timer do aktualizacji UI
     
