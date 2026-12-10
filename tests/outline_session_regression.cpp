@@ -106,6 +106,17 @@ int main(int argc, char** argv)
     REQUIRE(graph->isAutoScaling() && !minY->isEnabled() && !maxY->isEnabled());
     REQUIRE(outline.loadOutlineFromFile(filename));
     REQUIRE(start->isEnabled() && !video->isEnabled());
+    outline.nextExercise();
+    const QString emptyDirectory = root.filePath(QStringLiteral("empty-outlines"));
+    REQUIRE(QDir().mkpath(emptyDirectory));
+    outline.loadOutlines(emptyDirectory);
+    REQUIRE(!start->isEnabled() && !video->isEnabled());
+    REQUIRE(!outline.isSessionActive());
+    // The rebuilt list starts with its placeholder, even when it contains plans.
+    outline.loadOutlines(root.path());
+    REQUIRE(!start->isEnabled() && !video->isEnabled());
+    REQUIRE(outline.loadOutlineFromFile(filename));
+    REQUIRE(start->isEnabled() && !video->isEnabled());
     QStringList starts;
     QVector<bool> pauses;
     QVector<int> completed;
