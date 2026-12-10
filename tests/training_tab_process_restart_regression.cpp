@@ -372,6 +372,13 @@ private:
         stats.series[0].peakForceCoefficientOfVariationPercent = 999.0;
 
         const auto csvPath = QDir(root).filePath(QStringLiteral("metric-interpretation.csv"));
+        const auto impossiblePath = QDir(root).filePath(QStringLiteral("missing-parent/results.csv"));
+        assert(!training.exportResultsToCSV(impossiblePath));
+        {
+            QFile old(csvPath);
+            assert(old.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            assert(old.write("previous export") == 15);
+        }
         assert(training.exportResultsToCSV(csvPath));
         QFile csv(csvPath);
         assert(csv.open(QIODevice::ReadOnly | QIODevice::Text));
@@ -472,6 +479,27 @@ private:
         assert(training.getExercisePlan()[0].repsPerSeries == 50);
         assert(training.getExercisePlan()[0].targetForce == 500.0);
         assert(training.getExercisePlan()[0].restTime == 300.0);
+        const auto exportedPath = QDir(root).filePath(QStringLiteral("exported-plan.csv"));
+        assert(!training.exportTrainingPlan(QDir(root).filePath(QStringLiteral("missing-parent/plan.csv"))));
+        {
+            QFile old(exportedPath);
+            assert(old.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            assert(old.write("previous export") == 15);
+        }
+        assert(training.exportTrainingPlan(exportedPath));
+        QFile exported(exportedPath);
+        assert(exported.open(QIODevice::ReadOnly));
+        const auto savedBytes = exported.readAll();
+        assert(savedBytes.contains("boundary,20,50,500,300,none"));
+        assert(!savedBytes.contains("previous export"));
+        exported.close();
+        assert(training.importTrainingPlan(exportedPath));
+        using biofeedback::training::SessionState;
+        assert(training.m_stateMachine.restore(SessionState::Paused, SessionState::Active));
+        assert(!training.exportTrainingPlan(exportedPath));
+        assert(!training.exportResultsToCSV(exportedPath));
+        assert(exported.open(QIODevice::ReadOnly));
+        assert(exported.readAll() == savedBytes);
         return 0;
     }
 

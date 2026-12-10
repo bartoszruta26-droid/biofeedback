@@ -9,6 +9,7 @@
 #include <QMessageBox>
 #include <QTextStream>
 #include <QFile>
+#include <QSaveFile>
 #include <QDateTime>
 #include <QFont>
 #include <QColor>
@@ -1377,7 +1378,9 @@ void TrainingTab::refreshAnalytics()
 
 bool TrainingTab::exportResultsToCSV(const QString& filename)
 {
-    QFile file(filename);
+    if (m_stateMachine.running()) return false;
+    QSaveFile file(filename);
+    file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
 
     QTextStream out(&file);
@@ -1419,8 +1422,8 @@ bool TrainingTab::exportResultsToCSV(const QString& filename)
         }
     }
 
-    file.close();
-    return file.error() == QFile::NoError;
+    out.flush();
+    return out.status() == QTextStream::Ok && file.commit();
 }
 
 bool TrainingTab::importTrainingPlan(const QString& filename)
@@ -1465,12 +1468,15 @@ bool TrainingTab::importTrainingPlan(const QString& filename)
 
 bool TrainingTab::exportTrainingPlan(const QString& filename)
 {
-    QFile file(filename);
+    if (m_stateMachine.running()) return false;
+    QSaveFile file(filename);
+    file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return false;
     }
     
     QTextStream out(&file);
+    out.setCodec("UTF-8");
     
     // Nagłówek
     out << "Nazwa,Serie,Powtórzenia,Siła_celu,Odpoczynek,Typ_gry\n";
@@ -1484,8 +1490,8 @@ bool TrainingTab::exportTrainingPlan(const QString& filename)
             << ex.gameType << "\n";
     }
     
-    file.close();
-    return true;
+    out.flush();
+    return out.status() == QTextStream::Ok && file.commit();
 }
 
 void TrainingTab::onSaveResults()
@@ -1495,13 +1501,15 @@ void TrainingTab::onSaveResults()
                                  tr("Zakończ trening przed wykonaniem tej operacji."));
         return;
     }
-    QString filename = QFileDialog::getSaveFileName(this, "Zapisz wyniki", 
-                                                     "", "CSV Files (*.csv)");
+    const QString patient = m_currentPatientPesel;
+    const QString filename = QFileDialog::getSaveFileName(this, tr("Eksport wyników treningu"),
+        QString(), tr("Pliki CSV (*.csv)"));
+    if (m_stateMachine.running() || patient != m_currentPatientPesel) return;
     if (!filename.isEmpty()) {
         if (exportResultsToCSV(filename)) {
-            QMessageBox::information(this, "Sukces", "Wyniki zapisane pomyślnie.");
+            QMessageBox::information(this, tr("Eksport wyników"), tr("Zapisano plik CSV z wynikami treningu."));
         } else {
-            QMessageBox::critical(this, "Błąd", "Nie udało się zapisać wyników.");
+            QMessageBox::critical(this, tr("Eksport wyników"), tr("Nie udało się zatwierdzić pliku CSV."));
         }
     }
 }
@@ -1513,13 +1521,15 @@ void TrainingTab::onLoadPlan()
                                  tr("Zakończ trening przed wykonaniem tej operacji."));
         return;
     }
-    QString filename = QFileDialog::getOpenFileName(this, "Wczytaj plan treningowy",
-                                                     "", "CSV Files (*.csv)");
+    const QString patient = m_currentPatientPesel;
+    const QString filename = QFileDialog::getOpenFileName(this, tr("Wczytaj plan treningowy"),
+        QString(), tr("Pliki CSV (*.csv)"));
+    if (m_stateMachine.running() || patient != m_currentPatientPesel) return;
     if (!filename.isEmpty()) {
         if (importTrainingPlan(filename)) {
-            QMessageBox::information(this, "Sukces", "Plan wczytany pomyślnie.");
+            QMessageBox::information(this, tr("Import planu"), tr("Wczytano plan treningowy."));
         } else {
-            QMessageBox::critical(this, "Błąd", "Nie udało się wczytać planu.");
+            QMessageBox::critical(this, tr("Import planu"), tr("Nie udało się wczytać planu. Sprawdź format pliku i parametry ćwiczeń."));
         }
     }
 }
@@ -1531,13 +1541,15 @@ void TrainingTab::onExportPlan()
                                  tr("Zakończ trening przed wykonaniem tej operacji."));
         return;
     }
-    QString filename = QFileDialog::getSaveFileName(this, "Eksportuj plan",
-                                                     "", "CSV Files (*.csv)");
+    const QString patient = m_currentPatientPesel;
+    const QString filename = QFileDialog::getSaveFileName(this, tr("Eksport planu treningowego"),
+        QString(), tr("Pliki CSV (*.csv)"));
+    if (m_stateMachine.running() || patient != m_currentPatientPesel) return;
     if (!filename.isEmpty()) {
         if (exportTrainingPlan(filename)) {
-            QMessageBox::information(this, "Sukces", "Plan eksportowany pomyślnie.");
+            QMessageBox::information(this, tr("Eksport planu"), tr("Zapisano plik CSV z planem treningowym."));
         } else {
-            QMessageBox::critical(this, "Błąd", "Nie udało się eksportować planu.");
+            QMessageBox::critical(this, tr("Eksport planu"), tr("Nie udało się zatwierdzić pliku CSV."));
         }
     }
 }
