@@ -346,15 +346,24 @@ void DebugTab::drainPendingMessages()
     // events. Do not truncate messages or alter the existing retention policy.
     constexpr std::size_t MaximumBatch = 128;
     std::deque<PendingLogMessage> batch;
+    quint64 epoch;
     {
         std::lock_guard<std::mutex> lock(m_pendingMessageMutex);
+        epoch = m_pendingMessageEpoch;
         while (!m_pendingMessages.empty() && batch.size() < MaximumBatch) {
             batch.push_back(std::move(m_pendingMessages.front()));
             m_pendingMessages.pop_front();
         }
     }
-    for (const auto& entry : batch)
+    for (const auto& entry : batch) {
+        {
+            std::lock_guard<std::mutex> lock(m_pendingMessageMutex);
+            if (epoch != m_pendingMessageEpoch) break;
+        }
+        // A direct notification may clear the log reentrantly. Do not
+        // deliver the remainder of an already retired batch after that.
         addDebugMessage(entry.message, entry.type);
+    }
     {
         std::lock_guard<std::mutex> lock(m_pendingMessageMutex);
         if (m_pendingMessages.empty()) {
@@ -367,6 +376,16 @@ void DebugTab::drainPendingMessages()
 
 void DebugTab::clearTerminal()
 {
+    if (QThread::currentThread() != thread()) {
+        QMetaObject::invokeMethod(this, [this] { clearTerminal(); }, Qt::QueuedConnection);
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_pendingMessageMutex);
+        ++m_pendingMessageEpoch;
+        m_pendingMessages.clear();
+        // Keep ownership of any posted drain; fresh messages can reuse it.
+    }
     std::lock_guard<std::mutex> lock(m_messageMutex);
     m_logEntries.clear();
     m_messageCount = 0;
