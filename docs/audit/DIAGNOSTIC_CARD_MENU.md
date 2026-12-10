@@ -6,3 +6,13 @@ Changes: bounded retained history (default 1000, max 10000 entries, 4096 charact
 ## Remember autoscroll, not the current filter
 
 The card restores the operator's previous autoscroll choice; a new profile defaults to on. Only this view preference is written to the card's per-user settings. The filter starts at All on every launch so a previous session cannot silently hide diagnostic categories. The retained buffer, exports, acquisition and log generation are unchanged. The Qt regression uses a temporary settings directory to verify that the checkbox reads and saves the preference without producing a log event.
+
+## Ręczna próba: widoczność fokusu dziennika
+
+Użyj profilu testowego bez połączenia ze sprzętem i bez rzeczywistych danych. Otwórz kartę **Diagnostyka**.
+
+1. Przechodź między elementami klawiszem `Tab`, aż fokus znajdzie się w dzienniku. Oczekiwany wygląd: jasnoniebieska obwódka o grubości 2 px; sam dziennik pozostaje tylko do odczytu.
+2. Przejdź `Tab` do następnego elementu. Obwódka dziennika powinna wrócić do ciemnej, nadal o grubości 2 px. Dziennik nie powinien zmienić rozmiaru.
+3. Wróć `Shift+Tab`. Jasna obwódka powinna się ponownie pojawić. Jeśli dziennika nie da się osiągnąć klawiaturą albo obwódka nie wraca, zapisz system, wersję Qt i obserwację jako błąd.
+
+Test Qt `debug_tab_menu_regression` sprawdza deklaracje obu obwódek w arkuszu stylów. Nie zastępuje próby przejścia klawiszami ani oceny wyglądu w rzeczywistym oknie.
