@@ -2946,7 +2946,10 @@ void MeasurementTab::updateTrendsView()
         "Data", "Seria", "Śr. Szczyt [N]", "Maks. Szczyt [N]", 
         "Wskaźnik Zmęczenia [%]", "Spójność [%]"
     });
-    trendsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    // Keep headings readable on narrow displays; the operator can resize columns.
+    trendsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+    trendsTable->horizontalHeader()->setResizeContentsPrecision(100);
+    trendsTable->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     trendsTable->setAlternatingRowColors(true);
     
     // Populate both presentation surfaces from the same series traversal.
@@ -2980,6 +2983,8 @@ void MeasurementTab::updateTrendsView()
         }
     }
     
+    // Limit initial content sizing work; avoid scanning every archived series.
+    trendsTable->resizeColumnsToContents();
     layout->addWidget(trendsTable);
     
     QGroupBox* plotGroup = new QGroupBox("Wykres Trendów - Siła Szczytowa", this);
