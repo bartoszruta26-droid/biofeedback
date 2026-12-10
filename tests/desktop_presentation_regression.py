@@ -417,10 +417,22 @@ assert 'csvExport->setShortcutContext(Qt::WidgetWithChildrenShortcut);' in measu
 assert 'm_btnFileLoad->setEnabled(false);' in measurement
 assert 'm_btnFileLoad->setEnabled(true);' in measurement
 reset_request = measurement[measurement.index("void MeasurementTab::requestResetSession()"):measurement.index("void MeasurementTab::resetSession()")]
-assert reset_request.index("if (m_isMeasuring)") < reset_request.index("QMessageBox::question") < reset_request.index("resetSession();")
-assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in reset_request
+assert reset_request.index("if (m_isMeasuring)") < reset_request.index("gui::confirmDestructiveAction") < reset_request.index("resetSession();")
+assert 'm_resetConfirmationActive' in reset_request
+assert 'patient != m_patientId' in reset_request
+assert 'session != m_activeSessionId' in reset_request
+confirmation = read("include/gui/ConfirmationDialog.hpp")
+assert 'dialog.setDefaultButton(QMessageBox::No);' in confirmation
+assert 'dialog.setEscapeButton(QMessageBox::No);' in confirmation
 csv_import = measurement[measurement.index("bool MeasurementTab::importFromCSV("):measurement.index("bool MeasurementTab::exportToJSON(")]
-assert csv_import.index("if (m_isMeasuring)") < csv_import.index("resetSession();")
+assert csv_import.index("if (m_isMeasuring)") < csv_import.index("if (hasSessionContent())") < csv_import.index("measurementcsv::parse(") < csv_import.index("resetSession();")
+assert 'm_patientId =' not in csv_import
+assert 'm_completedSeriesStats = std::move(staged);' in csv_import
+csv_export = measurement[measurement.index("bool MeasurementTab::exportToCSV("):measurement.index("bool MeasurementTab::importFromCSV(")]
+assert csv_export.index("QSaveFile file(filename);") < csv_export.index("out.flush();") < csv_export.index("file.commit()") < csv_export.index('QMessageBox::information')
+assert 'file.setDirectWriteFallback(false);' in csv_export
+json_import = measurement[measurement.index("bool MeasurementTab::importFromJSON("):measurement.index("void MeasurementTab::showCurrentMeasurementData()")]
+assert json_import.index("session.patientId != m_patientId") < json_import.index("m_patientSessions.append(session);")
 assert 'settings.setValue("navigation/theme", m_navigationTheme);' in main
 assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
 assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main

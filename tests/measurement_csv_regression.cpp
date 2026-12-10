@@ -1,0 +1,41 @@
+#include "tab/MeasurementCsv.hpp"
+#include <QString>
+#include <QVector>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+
+int main()
+{
+    using namespace tab::measurementcsv;
+    const QString patient = QStringLiteral("synthetic-chart");
+    const QString prefix = header(true) + '\n';
+    const QString row = patient + QStringLiteral(",1,1,1,2,3,4,5,6,7,8,9,10,11,12,13\n");
+    QVector<Row> parsed;
+    assert(parse(prefix + row, patient, parsed));
+    assert(parsed.size() == 1 && parsed.first().series == 1 && parsed.first().repetition == 1);
+    for (int i = 0; i < 13; ++i) assert(parsed.first().metrics[i] == i + 1);
+    const auto before = parsed.first().metrics;
+    const auto rejects = [&](const QString& input, const QString& key = QStringLiteral("synthetic-chart")) {
+        assert(!parse(input, key, parsed));
+        assert(parsed.size() == 1 && parsed.first().metrics == before);
+    };
+    rejects(prefix + row, QStringLiteral("other-chart"));
+    rejects(prefix + row + row);
+    rejects(prefix);
+    rejects(QStringLiteral("other header\n") + row);
+    rejects(prefix + row + patient + QStringLiteral(",2,1,invalid,2,3,4,5,6,7,8,9,10,11,12,13\n"));
+    rejects(prefix + patient + QStringLiteral(",4,1,1,2,3,4,5,6,7,8,9,10,11,12,13\n"));
+    rejects(prefix + patient + QStringLiteral(",1,9,1,2,3,4,5,6,7,8,9,10,11,12,13\n"));
+    const QString old = header(false) + '\n' + patient +
+        QStringLiteral(",1,1,1,2,3,4,5,8,9,10,11,12,13\n");
+    assert(parse(old, patient, parsed));
+    assert(parsed.first().metrics[4] == 5 && parsed.first().metrics[5] == 0 &&
+           parsed.first().metrics[6] == 0 && parsed.first().metrics[7] == 8);
+    QString complete = prefix;
+    for (int s = 1; s <= 3; ++s)
+        for (int r = 1; r <= 8; ++r)
+            complete += patient + QStringLiteral(",%1,%2,1,2,3,4,5,6,7,8,9,10,11,12,13\n").arg(s).arg(r);
+    assert(parse(complete, patient, parsed) && parsed.size() == 24);
+}

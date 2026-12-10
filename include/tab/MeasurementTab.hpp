@@ -369,6 +369,8 @@ private:
     void updateLiveDisplay(double force);
     void updateRawTableBatch(bool force = false);
     void calculateRepetitionStats();
+    bool hasSessionContent() const;
+    bool m_resetConfirmationActive{false};
     void updateStatsTable();
     void updateBiomechanicalTable();
     void recalculateBiomechanicalResults();
