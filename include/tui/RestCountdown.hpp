@@ -23,6 +23,8 @@ public:
     }
     void pause(TimePoint now) noexcept { update(now); running_ = false; }
     void resume(TimePoint now) noexcept {
+        // Repeated resume must not discard elapsed running time.
+        if (running_) return;
         last_ = now;
         running_ = remaining_ > Clock::duration::zero();
     }
