@@ -8,6 +8,10 @@
 #include <QJsonArray>
 #include <QStringList>
 #include <QVector>
+#include <QTabWidget>
+#include <QCheckBox>
+#include <QDoubleSpinBox>
+#include "gui/GraphWidget.hpp"
 #include <cstdio>
 #include <cstdlib>
 
@@ -41,7 +45,36 @@ int main(int argc, char** argv)
     f.close();
 
     tab::OutlineTab outline;
+    auto* settings = outline.findChild<QTabWidget*>("outlineSettingsTabs");
+    auto* controls = outline.findChild<QGroupBox*>("outlineSessionControls");
+    auto* graphSettings = outline.findChild<QWidget*>("outlineGraphSettings");
+    auto* start = outline.findChild<QPushButton*>("outlineStart");
+    auto* stop = outline.findChild<QPushButton*>("outlineStop");
+    auto* pause = outline.findChild<QPushButton*>("outlinePause");
+    auto* video = outline.findChild<QPushButton*>("outlineVideo");
+    auto* clear = outline.findChild<QPushButton*>("outlineGraphClear");
+    auto* exportGraph = outline.findChild<QPushButton*>("outlineGraphExport");
+    auto* range = outline.findChild<QComboBox*>("outlineGraphTimeRange");
+    auto* automatic = outline.findChild<QCheckBox*>("outlineGraphAutoScale");
+    auto* minY = outline.findChild<QDoubleSpinBox*>("outlineGraphYMin");
+    auto* maxY = outline.findChild<QDoubleSpinBox*>("outlineGraphYMax");
+    auto* graph = outline.findChild<gui::GraphWidget*>();
+    REQUIRE(settings && controls && graphSettings && start && stop && pause && video && clear && exportGraph && range && automatic && minY && maxY && graph);
+    REQUIRE(!settings->isAncestorOf(controls));
+    REQUIRE(settings->indexOf(graphSettings) >= 0);
+    REQUIRE(graphSettings->isAncestorOf(range) && graphSettings->isAncestorOf(automatic));
+    REQUIRE(!start->isEnabled() && !stop->isEnabled() && !pause->isEnabled());
+    REQUIRE(!video->isEnabled() && !clear->isEnabled() && !exportGraph->isEnabled());
+    range->setCurrentIndex(range->findData(60));
+    REQUIRE(graph->timeRange() == 60);
+    automatic->click();
+    REQUIRE(!graph->isAutoScaling() && minY->isEnabled() && maxY->isEnabled());
+    minY->setValue(minY->maximum());
+    REQUIRE(minY->value() < maxY->value());
+    automatic->click();
+    REQUIRE(graph->isAutoScaling() && !minY->isEnabled() && !maxY->isEnabled());
     REQUIRE(outline.loadOutlineFromFile(filename));
+    REQUIRE(start->isEnabled() && !video->isEnabled());
     QStringList starts;
     QVector<bool> pauses;
     QVector<int> completed;
@@ -58,16 +91,19 @@ int main(int argc, char** argv)
         [&](int n) { ++ended; finalCount = n; });
 
     outline.setGameForCurrentExercise(QStringLiteral("archer_force"));
-    outline.startSession();
+    graph->addDataPoint(3.0);
+    start->click();
     REQUIRE(outline.isSessionActive());
+    REQUIRE(!start->isEnabled() && stop->isEnabled() && pause->isEnabled());
+    REQUIRE(!clear->isEnabled() && exportGraph->isEnabled());
     REQUIRE(starts.size() == 1 && starts.last() == QStringLiteral("archer"));
     REQUIRE(!outline.loadOutlineFromFile(filename));
     outline.setGameForCurrentExercise(QStringLiteral("galaga"));
-    outline.pauseSession();
+    pause->click();
     REQUIRE(pauses.size() == 1 && pauses.last());
     outline.onGameFinished(99);
     REQUIRE(completed.isEmpty());
-    outline.resumeSession();
+    pause->click();
     REQUIRE(pauses.size() == 2 && !pauses.last());
     outline.onGameFinished(25);
     REQUIRE(completed.size() == 1 && completed.last() == 0 && scores.last() == 25);
@@ -83,6 +119,8 @@ int main(int argc, char** argv)
     REQUIRE(starts.last() == QStringLiteral("scorched_earth"));
     outline.nextExercise();
     REQUIRE(!outline.isSessionActive());
+    REQUIRE(start->isEnabled() && !stop->isEnabled() && !pause->isEnabled());
+    REQUIRE(clear->isEnabled());
     REQUIRE(completed.size() == 3 && completed.last() == 2);
     REQUIRE(ended == 1 && finalCount == 3);
     outline.stopSession();
