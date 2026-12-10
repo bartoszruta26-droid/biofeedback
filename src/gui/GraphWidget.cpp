@@ -535,22 +535,23 @@ void GraphWidget::mouseReleaseEvent(QMouseEvent *event)
 
 void GraphWidget::wheelEvent(QWheelEvent *event)
 {
-    if (!m_wheelTimeRangeEnabled) {
+    const int delta = event->angleDelta().y();
+    if (!m_wheelTimeRangeEnabled || delta == 0) {
         event->ignore();
         return;
     }
-    // Zoomowanie za pomocą kółka myszy
-    if (event->angleDelta().y() > 0) {
-        // Przybliżenie
-        m_timeRangeSeconds = qMax(5, m_timeRangeSeconds - 5);
-    } else {
-        // Oddalenie
-        m_timeRangeSeconds = qMin(300, qMin(300, m_timeRangeSeconds) + 5);
+    // Keep an explicit programmatic range intact when a wheel step cannot
+    // move in the requested direction. Avoid pruning on unchanged ranges.
+    if ((delta > 0 && m_timeRangeSeconds <= 5) ||
+        (delta < 0 && m_timeRangeSeconds >= 300)) {
+        event->ignore();
+        return;
     }
-    
-    pruneOldData();
+    const int nextRange = delta > 0 ? qMax(5, m_timeRangeSeconds - 5)
+                                   : qMin(300, m_timeRangeSeconds + 5);
+    setTimeRange(nextRange);
     emit yRangeChanged(m_yMin, m_yMax);
-    update();
+    event->accept();
 }
 
 void GraphWidget::leaveEvent(QEvent *event)
