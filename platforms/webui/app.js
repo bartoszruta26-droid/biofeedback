@@ -193,16 +193,20 @@
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || !sidebar.classList.contains("open") ||
         sidebar.contains(event.target) || mobileMenu.contains(event.target)) return;
+    if (compactLayout?.matches === false) {
+      handleCompactLayoutChange();
+      return;
+    }
     const restoreToggleFocus = sidebar.contains(document.activeElement);
     setMobileMenuOpen(false);
-    if (restoreToggleFocus && compactLayout?.matches !== false) mobileMenu.focus();
+    if (restoreToggleFocus) mobileMenu.focus();
   });
   document.addEventListener("keydown", (event) => {
     if (!event.defaultPrevented && event.key === "Escape" && sidebar.classList.contains("open")) {
-      // A resize can precede its media-query notification. Leave desktop
-      // controls focused and let other shortcuts handle Escape.
+      // A resize can precede its media-query notification. Reconcile
+      // only hidden focus and let other shortcuts handle Escape.
       if (compactLayout?.matches === false) {
-        setMobileMenuOpen(false);
+        handleCompactLayoutChange();
         return;
       }
       event.preventDefault();
