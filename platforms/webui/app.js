@@ -677,8 +677,10 @@
     try {
       const patientId = document.getElementById("trainingPatient").value;
       const exercise = document.getElementById("trainingExercise").value.trim();
-      const series = Number(document.getElementById("trainingSeries").value);
-      const repetitions = Number(document.getElementById("trainingRepetitions").value);
+      const seriesInput = document.getElementById("trainingSeries").value.trim();
+      const repetitionsInput = document.getElementById("trainingRepetitions").value.trim();
+      const series = seriesInput === "" ? NaN : Number(seriesInput);
+      const repetitions = repetitionsInput === "" ? NaN : Number(repetitionsInput);
       const targetRaw = document.getElementById("trainingTargetForce").value;
       const targetForce = targetRaw === "" ? null : Number(targetRaw);
       if (!patientId || !exercise || !Number.isInteger(series) || !Number.isInteger(repetitions) ||

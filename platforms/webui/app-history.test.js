@@ -1007,3 +1007,32 @@ test("manual game entry distinguishes an omitted score from explicit zero", asyn
     assert.match(view.text("trainingMessage"), expected === null ? /Sprawdź.*wynik/ : /zostały zapisane/);
   }
 });
+
+test("manual training entry distinguishes omitted counts from explicit zeros", async () => {
+  for (const [series, repetitions, expected] of [
+    ["", "0", []], ["0", "", []], ["  ", "2", []], ["1", "  ", []],
+    ["0", "0", [[0, 0], [0, 0]]], ["1", "2", [[1, 2], [1, 2]]]
+  ]) {
+    const saved = [];
+    const counts = data => [data.completed_series, data.completed_repetitions];
+    const view = page({
+      createTrainingSession: async data => {
+        saved.push(counts(data.exercise_results[0]));
+        return { id: "demo-session" };
+      },
+      createTrainingResult: async data => { saved.push(counts(data)); },
+      getTrainingSessions: empty, getTrainingResults: empty,
+      getGameSessions: empty, getGameResults: empty
+    }, { withSelectors: true });
+    view.select("trainingPatient").value = "demo";
+    view.select("trainingExercise").value = "demo-exercise";
+    view.select("trainingSeries").value = series;
+    view.select("trainingRepetitions").value = repetitions;
+    view.select("trainingTargetForce").value = "";
+    view.select("trainingEntryForm").reset = () => {};
+    await view.select("trainingEntryForm").invoke("submit", { preventDefault() {} });
+    assert.deepEqual(saved, expected, JSON.stringify([series, repetitions]));
+    assert.equal(view.select("saveTrainingEntry").disabled, false);
+    assert.match(view.text("trainingMessage"), expected.length ? /zostały zapisane/ : /Sprawdź.*wartości/);
+  }
+});
