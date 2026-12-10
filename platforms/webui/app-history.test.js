@@ -738,6 +738,51 @@ test("measurement and training records use list semantics only when records are 
   }
 });
 
+
+test("patient search filters local cards, preserves selection and clears on logout", async () => {
+  let reads = 0, load = async () => ({ items: [
+    { id: "synthetic-1", firstName: "Łucja", lastName: "Żółć", version: 1 },
+    { id: "synthetic-2", firstName: "Anna", lastName: "Test", version: 2 }
+  ] });
+  const view = page({ getPatients: () => { reads++; return load(); }, logout: async () => {} },
+    { withSelectors: true });
+  await view.refreshPatients();
+  const field = view.select("patientSearch");
+  const select = view.select("trainingPatient");
+  select.value = "synthetic-2";
+  const original = view.select("patientRecords").children[0];
+  const filter = value => { field.value = value; field.invoke("input"); };
+  assert.equal(field.disabled, false);
+  filter("  LUCJA zolc ");
+  assert.match(view.text("patientRecords"), /Łucja Żółć/);
+  assert.doesNotMatch(view.text("patientRecords"), /Anna/);
+  assert.match(view.text("patientSearchMessage"), /1\/2/);
+  assert.equal(view.select("patientRecords").children[0], original);
+  assert.equal(select.value, "synthetic-2");
+  assert.equal(select.children.length, 3);
+  filter("synthetic-2");
+  assert.match(view.text("patientRecords"), /Anna/);
+  filter("no-match");
+  assert.match(view.text("patientRecords"), /Nie znaleziono pasujących kart/);
+  assert.equal(view.attr("patientRecords", "role"), undefined);
+  let prevented = 0;
+  field.invoke("keydown", { key: "Escape", isComposing: false, preventDefault() { prevented++; } });
+  assert.equal(prevented, 1);
+  assert.equal(field.value, "");
+  assert.equal(view.select("patientRecords").children[0], original);
+  assert.equal(reads, 1);
+  load = failure;
+  await view.refreshPatients();
+  assert.equal(field.disabled, true);
+  filter("lucja");
+  assert.match(view.text("patientRecords"), /Nie udało się odświeżyć/);
+  await view.logout();
+  assert.equal(field.value, "");
+  assert.equal(field.disabled, true);
+  assert.equal(view.text("patientRecords"), "");
+  assert.equal(view.text("patientSearchMessage"), "");
+});
+
 test("an unreadable patient collection is not an empty or partially loaded list", async () => {
   for (const response of [{}, null, { items: "invalid" }, { items: [{ id: "sample" }, null] }]) {
     const view = page({ getPatients: async () => response });
