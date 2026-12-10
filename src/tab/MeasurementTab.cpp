@@ -2751,6 +2751,12 @@ bool MeasurementTab::importFromJSON(const QString& filename)
         return false;
     }
 
+    if (hasSessionContent()) {
+        QMessageBox::warning(this, tr("Import sesji"),
+            tr("Najpierw zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje niezapisanych danych."));
+        return false;
+    }
+
     QFile file(filename);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QMessageBox::critical(this, "Błąd", "Nie można otworzyć pliku: " + filename);
@@ -2768,54 +2774,50 @@ bool MeasurementTab::importFromJSON(const QString& filename)
             tr("Plik nie zawiera poprawnej struktury sesji pomiarowej. Nie zmieniono bieżących danych."));
         return false;
     }
-    if (!session.sessionId.isEmpty()) {
-        if (hasSessionContent() || session.patientId != m_patientId) {
-            QMessageBox::warning(this, tr("Import sesji"),
-                tr("Wybierz kartotekę zapisaną w pliku i zapisz oraz zresetuj bieżącą sesję przed importem."));
-            return false;
-        }
-        m_patientSessions.append(session);
-        m_sampleJournalPath.clear();
-        m_activeSessionId.clear();
-        m_sampleJournalFailed = false;
-        m_completedSeriesStats = session.series;
-        m_recordedSamples = session.samples;
-        m_journalNextSequence.store(static_cast<quint64>(m_recordedSamples.size()) + 1,
-                                    std::memory_order_release);
-        if (m_elasticConstantInput) {
-            const QSignalBlocker blocker(m_elasticConstantInput);
-            m_elasticConstantInput->setValue(session.elasticConstantNPerM);
-        }
-        if (m_patientMassInput) {
-            const QSignalBlocker blocker(m_patientMassInput);
-            m_patientMassInput->setValue(session.patientMassKg);
-        }
-        recalculateBiomechanicalResults();
-        m_sessionElapsedOffsetSeconds = m_recordedSamples.isEmpty()
-            ? 0.0 : m_recordedSamples.last().elapsedTimeSeconds;
-        m_sessionStartTime = QDateTime::currentMSecsSinceEpoch() / 1000.0;
-        m_sessionElapsedTimer.start();
-        if (m_rawBox)
-            m_rawBox->setTitle(tr("Surowe dane (ostatnie 100 z %1 próbek)").arg(m_recordedSamples.size()));
-        showCurrentMeasurementData();
-        updateUnitSelection();
-
-        // Odśwież widok
-        m_statsTable->setRowCount(0);
-        for (const auto& series : m_completedSeriesStats) {
-            for (const auto& rep : series.reps) {
-                m_currentRepStats = rep;
-                m_currentSeries = series.seriesNumber;
-                m_currentRepInSeries = rep.repNumber;
-                updateStatsTable();
-            }
-        }
-        updateSeriesProgress();
-        QMessageBox::information(this, "Sukces", "Sesja wczytana z: " + filename);
-        return true;
+    if (hasSessionContent() || session.patientId != m_patientId) {
+        QMessageBox::warning(this, tr("Import sesji"),
+            tr("Wybierz kartotekę zapisaną w pliku i zapisz oraz zresetuj bieżącą sesję przed importem."));
+        return false;
     }
-    
-    return false;
+    m_patientSessions.append(session);
+    m_sampleJournalPath.clear();
+    m_activeSessionId.clear();
+    m_sampleJournalFailed = false;
+    m_completedSeriesStats = session.series;
+    m_recordedSamples = session.samples;
+    m_journalNextSequence.store(static_cast<quint64>(m_recordedSamples.size()) + 1,
+                                std::memory_order_release);
+    if (m_elasticConstantInput) {
+        const QSignalBlocker blocker(m_elasticConstantInput);
+        m_elasticConstantInput->setValue(session.elasticConstantNPerM);
+    }
+    if (m_patientMassInput) {
+        const QSignalBlocker blocker(m_patientMassInput);
+        m_patientMassInput->setValue(session.patientMassKg);
+    }
+    recalculateBiomechanicalResults();
+    m_sessionElapsedOffsetSeconds = m_recordedSamples.isEmpty()
+        ? 0.0 : m_recordedSamples.last().elapsedTimeSeconds;
+    m_sessionStartTime = QDateTime::currentMSecsSinceEpoch() / 1000.0;
+    m_sessionElapsedTimer.start();
+    if (m_rawBox)
+        m_rawBox->setTitle(tr("Surowe dane (ostatnie 100 z %1 próbek)").arg(m_recordedSamples.size()));
+    showCurrentMeasurementData();
+    updateUnitSelection();
+
+    // Odśwież widok
+    m_statsTable->setRowCount(0);
+    for (const auto& series : m_completedSeriesStats) {
+        for (const auto& rep : series.reps) {
+            m_currentRepStats = rep;
+            m_currentSeries = series.seriesNumber;
+            m_currentRepInSeries = rep.repNumber;
+            updateStatsTable();
+        }
+    }
+    updateSeriesProgress();
+    QMessageBox::information(this, "Sukces", "Sesja wczytana z: " + filename);
+    return true;
 }
 
 void MeasurementTab::showCurrentMeasurementData()
