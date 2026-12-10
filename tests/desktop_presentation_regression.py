@@ -142,14 +142,18 @@ assert "setMinimumHeight(280);" in training
 assert "QSizePolicy::Expanding, QSizePolicy::Preferred" in training
 assert "optionsLayout->addWidget(m_configBox);" in training
 # Outline workspace: exercise media, game area, progress and live graph are left;
-# outline selection, metadata, game selection and session controls are right.
+# outline selection, metadata and game/graph settings are right;
+# primary session controls remain above the workspace.
 assert "QSplitter(Qt::Horizontal, this)" in outline
 assert "m_leftLayout = new QVBoxLayout(visualPanel);" in outline
 assert "m_rightLayout = new QVBoxLayout(settingsPanel);" in outline
 assert "m_rightLayout->addWidget(m_outlineGroup);" in outline
 assert "m_rightLayout->addWidget(m_outlineInfoGroup);" in outline
 assert "m_rightLayout->addWidget(m_gameSelectionGroup);" in outline
-assert "m_rightLayout->addWidget(m_controlGroup);" in outline
+assert "m_mainLayout->insertWidget(0, m_controlGroup);" in outline
+assert 'settingsTabs->addTab(graphSettings, tr("Wykres"));' in outline
+assert 'QPair<QWidget*, QString>(m_controlGroup' not in outline
+assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in outline
 assert "m_leftLayout->addWidget(m_exerciseGroup);" in outline
 assert "m_leftLayout->addWidget(m_gameAreaGroup, 1);" in outline
 assert "new gui::GraphWidget(graphGroup)" in outline

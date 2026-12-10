@@ -7,6 +7,11 @@
 #include <QDir>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QToolButton>
+#include <QMenu>
+#include <QAction>
+#include <QSignalBlocker>
+#include <QItemSelectionModel>
 #include <QDateTime>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -30,20 +35,19 @@ PatientTab::PatientTab(QWidget *parent)
     , m_editButton(nullptr)
     , m_deleteButton(nullptr)
     , m_clearButton(nullptr)
-    , m_icfButton(nullptr)
-    , m_icfHistoryButton(nullptr)
+    , m_icfMenuButton(nullptr)
     , m_tableGroup(nullptr)
     , m_patientTable(nullptr)
     , m_actionButtonsLayout(nullptr)
-    , m_exportButton(nullptr)
-    , m_importButton(nullptr)
-    , m_currentRow(-1)
+    , m_fileMenuButton(nullptr)
+    , m_exportAction(nullptr)
     , m_isEditMode(false)
     , m_currentPatientPesel("")
     , m_currentPatientDataPath("")
 {
     setupUI();
     createConnections();
+    updateActionAvailability();
 }
 
 PatientTab::~PatientTab()
@@ -73,17 +77,20 @@ void PatientTab::setupPatientForm()
 
     // Pola formularza
     m_peselEdit = new QLineEdit(this);
+    m_peselEdit->setObjectName(QStringLiteral("patientIdentifier"));
     m_peselEdit->setMaxLength(11);
     m_peselEdit->setPlaceholderText(tr("11 cyfr"));
     m_peselEdit->setMinimumHeight(30);
     m_peselEdit->setFont(QFont("Arial", 7));
     
     m_firstNameEdit = new QLineEdit(this);
+    m_firstNameEdit->setObjectName(QStringLiteral("patientFirstName"));
     m_firstNameEdit->setPlaceholderText(tr("Imię"));
     m_firstNameEdit->setMinimumHeight(30);
     m_firstNameEdit->setFont(QFont("Arial", 7));
     
     m_lastNameEdit = new QLineEdit(this);
+    m_lastNameEdit->setObjectName(QStringLiteral("patientLastName"));
     m_lastNameEdit->setPlaceholderText(tr("Nazwisko"));
     m_lastNameEdit->setMinimumHeight(30);
     m_lastNameEdit->setFont(QFont("Arial", 7));
@@ -101,6 +108,7 @@ void PatientTab::setupPatientForm()
     m_genderCombo->setFont(QFont("Arial", 7));
     
     m_notesEdit = new QTextEdit(this);
+    m_notesEdit->setObjectName(QStringLiteral("patientNotes"));
     m_notesEdit->setMaximumHeight(80);
     m_notesEdit->setMinimumHeight(60);
     m_notesEdit->setPlaceholderText(tr("Dodatkowe uwagi (opcjonalne)"));
@@ -121,24 +129,28 @@ void PatientTab::setupPatientForm()
     m_formButtonsLayout = new QHBoxLayout();
     m_formButtonsLayout->setSpacing(12);
 
-    m_addButton = new QPushButton(tr("Dodaj"), this);
+    m_addButton = new QPushButton(tr("Dodaj pacjenta"), this);
+    m_addButton->setObjectName(QStringLiteral("patientSave"));
     m_addButton->setToolTip(tr("Dodaj nowego pacjenta"));
     m_addButton->setMinimumHeight(35);
     m_addButton->setFont(QFont("Arial", 7, QFont::Bold));
     
     m_editButton = new QPushButton(tr("Edytuj"), this);
+    m_editButton->setObjectName(QStringLiteral("patientEdit"));
     m_editButton->setToolTip(tr("Edytuj wybranego pacjenta"));
     m_editButton->setEnabled(false);
     m_editButton->setMinimumHeight(35);
     m_editButton->setFont(QFont("Arial", 7));
     
     m_deleteButton = new QPushButton(tr("Usuń"), this);
+    m_deleteButton->setObjectName(QStringLiteral("patientDelete"));
     m_deleteButton->setToolTip(tr("Usuń wybranego pacjenta"));
     m_deleteButton->setEnabled(false);
     m_deleteButton->setMinimumHeight(35);
     m_deleteButton->setFont(QFont("Arial", 7));
     
     m_clearButton = new QPushButton(tr("Wyczyść formularz"), this);
+    m_clearButton->setObjectName(QStringLiteral("patientCancel"));
     m_clearButton->setToolTip(tr("Wyczyść formularz"));
     m_clearButton->setMinimumHeight(35);
     m_clearButton->setFont(QFont("Arial", 7));
@@ -147,16 +159,20 @@ void PatientTab::setupPatientForm()
     m_formButtonsLayout->addWidget(m_editButton);
     m_formButtonsLayout->addWidget(m_deleteButton);
     m_formButtonsLayout->addWidget(m_clearButton);
-    m_icfButton = new QPushButton(tr("Ocena funkcjonalna ICF"), this);
-    m_icfButton->setToolTip(tr("Otwórz ustrukturyzowany wywiad stanu funkcjonalnego według ICF"));
-    m_icfButton->setMinimumHeight(35);
-    m_icfButton->setEnabled(false);
-    m_formButtonsLayout->addWidget(m_icfButton);
-    m_icfHistoryButton = new QPushButton(tr("Historia ICF"), this);
-    m_icfHistoryButton->setToolTip(tr("Przeglądaj wcześniejsze oceny funkcjonalne pacjenta"));
-    m_icfHistoryButton->setMinimumHeight(35);
-    m_icfHistoryButton->setEnabled(false);
-    m_formButtonsLayout->addWidget(m_icfHistoryButton);
+    m_icfMenuButton = new QToolButton(this);
+    m_icfMenuButton->setObjectName(QStringLiteral("patientIcfMenu"));
+    m_icfMenuButton->setText(tr("Oceny ICF…"));
+    m_icfMenuButton->setMinimumHeight(35);
+    m_icfMenuButton->setPopupMode(QToolButton::InstantPopup);
+    auto* icfMenu = new QMenu(m_icfMenuButton);
+    auto* assess = icfMenu->addAction(tr("Ocena funkcjonalna ICF"));
+    assess->setObjectName(QStringLiteral("patientIcfAssessment"));
+    connect(assess, &QAction::triggered, this, &PatientTab::openIcfAssessmentDialog);
+    auto* history = icfMenu->addAction(tr("Historia ICF"));
+    history->setObjectName(QStringLiteral("patientIcfHistory"));
+    connect(history, &QAction::triggered, this, &PatientTab::openIcfAssessmentHistoryDialog);
+    m_icfMenuButton->setMenu(icfMenu);
+    m_formButtonsLayout->addWidget(m_icfMenuButton);
     m_formButtonsLayout->addStretch();
 
     m_mainLayout->addLayout(m_formButtonsLayout);
@@ -168,6 +184,7 @@ void PatientTab::setupPatientTable()
     m_tableGroup->setFont(QFont("Arial", 8, QFont::Bold));
     
     m_patientTable = new QTableWidget(this);
+    m_patientTable->setObjectName(QStringLiteral("patientTable"));
     m_patientTable->setColumnCount(6);
     m_patientTable->setHorizontalHeaderLabels({
         tr("PESEL"), tr("Imię"), tr("Nazwisko"), 
@@ -205,19 +222,20 @@ void PatientTab::setupButtons()
     m_actionButtonsLayout = new QHBoxLayout();
     m_actionButtonsLayout->setSpacing(12);
 
-    m_exportButton = new QPushButton(tr("Eksportuj CSV"), this);
-    m_exportButton->setToolTip(tr("Eksportuj dane pacjentów do pliku CSV"));
-    m_exportButton->setMinimumHeight(35);
-    m_exportButton->setFont(QFont("Arial", 7));
-    
-    m_importButton = new QPushButton(tr("Importuj CSV"), this);
-    m_importButton->setToolTip(tr("Importuj dane pacjentów z pliku CSV"));
-    m_importButton->setMinimumHeight(35);
-    m_importButton->setFont(QFont("Arial", 7));
-    
-
-    m_actionButtonsLayout->addWidget(m_exportButton);
-    m_actionButtonsLayout->addWidget(m_importButton);
+    m_fileMenuButton = new QToolButton(this);
+    m_fileMenuButton->setObjectName(QStringLiteral("patientFileMenu"));
+    m_fileMenuButton->setText(tr("Kartoteki CSV…"));
+    m_fileMenuButton->setMinimumHeight(35);
+    m_fileMenuButton->setPopupMode(QToolButton::InstantPopup);
+    auto* files = new QMenu(m_fileMenuButton);
+    auto* importAction = files->addAction(tr("Importuj kartoteki CSV…"));
+    importAction->setObjectName(QStringLiteral("patientImport"));
+    connect(importAction, &QAction::triggered, this, &PatientTab::importPatients);
+    m_exportAction = files->addAction(tr("Eksportuj kartoteki CSV…"));
+    m_exportAction->setObjectName(QStringLiteral("patientExport"));
+    connect(m_exportAction, &QAction::triggered, this, &PatientTab::exportPatients);
+    m_fileMenuButton->setMenu(files);
+    m_actionButtonsLayout->addWidget(m_fileMenuButton);
     m_actionButtonsLayout->addStretch();
 
     m_mainLayout->addLayout(m_actionButtonsLayout);
@@ -228,25 +246,11 @@ void PatientTab::createConnections()
     connect(m_addButton, &QPushButton::clicked, this, &PatientTab::openAddPatientDialog);
     connect(m_editButton, &QPushButton::clicked, this, &PatientTab::editSelectedPatient);
     connect(m_deleteButton, &QPushButton::clicked, this, &PatientTab::deleteSelectedPatient);
-    connect(m_clearButton, &QPushButton::clicked, this, [this]() {
-        m_peselEdit->clear();
-        m_firstNameEdit->clear();
-        m_lastNameEdit->clear();
-        m_notesEdit->clear();
-        m_birthDateEdit->setDate(QDate::currentDate().addYears(-18));
-        m_genderCombo->setCurrentIndex(0);
-        m_isEditMode = false;
-        m_addButton->setEnabled(true);
-    });
-    
-    connect(m_exportButton, &QPushButton::clicked, this, &PatientTab::exportPatients);
-    connect(m_importButton, &QPushButton::clicked, this, &PatientTab::importPatients);
+    connect(m_clearButton, &QPushButton::clicked, this, &PatientTab::resetPatientForm);
     connect(m_patientTable, &QTableWidget::itemSelectionChanged, 
             this, &PatientTab::onSelectionChanged);
     connect(m_patientTable, &QTableWidget::cellDoubleClicked,
             this, &PatientTab::onTableRowDoubleClicked);
-    connect(m_icfButton, &QPushButton::clicked, this, &PatientTab::openIcfAssessmentDialog);
-    connect(m_icfHistoryButton, &QPushButton::clicked, this, &PatientTab::openIcfAssessmentHistoryDialog);
 }
 
 void PatientTab::setPatientIcfAssessment(const QString& pesel, const QJsonObject& assessment, const QJsonArray& history)
@@ -260,6 +264,7 @@ void PatientTab::setPatientIcfAssessment(const QString& pesel, const QJsonObject
 
 void PatientTab::openIcfAssessmentHistoryDialog()
 {
+    if (m_isEditMode) return;
     const QString pesel = getCurrentPatientPesel().trimmed();
     if (pesel.isEmpty()) return;
 
@@ -310,6 +315,7 @@ void PatientTab::openIcfAssessmentHistoryDialog()
 
 void PatientTab::openIcfAssessmentDialog()
 {
+    if (m_isEditMode) return;
     const QString pesel = getCurrentPatientPesel().trimmed();
     if (pesel.isEmpty()) {
         QMessageBox::information(this, tr("Ocena ICF"), tr("Najpierw wybierz pacjenta z listy."));
@@ -555,59 +561,88 @@ bool PatientTab::validatePesel(const QString& pesel)
 int PatientTab::findPatientByPesel(const QString& pesel)
 {
     for (int row = 0; row < m_patientTable->rowCount(); ++row) {
-        if (m_patientTable->item(row, 0)->text() == pesel) {
+        if (m_patientTable->item(row, 0) && m_patientTable->item(row, 0)->text() == pesel) {
             return row;
         }
     }
     return -1;
 }
 
+int PatientTab::selectedPatientRow() const
+{
+    const auto rows = m_patientTable->selectionModel()->selectedRows();
+    if (rows.size() != 1) return -1;
+    const int row = rows.first().row();
+    for (int col = 0; col < 6; ++col)
+        if (!m_patientTable->item(row, col)) return -1;
+    return row;
+}
+
+void PatientTab::updateActionAvailability()
+{
+    const bool selected = selectedPatientRow() >= 0;
+    m_editButton->setEnabled(selected && !m_isEditMode);
+    m_deleteButton->setEnabled(selected && !m_isEditMode);
+    m_icfMenuButton->setEnabled(selected && !m_isEditMode);
+    m_fileMenuButton->setEnabled(!m_isEditMode);
+    m_exportAction->setEnabled(!m_isEditMode && patientCount() > 0);
+}
+
+void PatientTab::resetPatientForm()
+{
+    m_isEditMode = false;
+    m_editPesel.clear();
+    m_peselEdit->setReadOnly(false);
+    m_peselEdit->clear();
+    m_firstNameEdit->clear();
+    m_lastNameEdit->clear();
+    m_notesEdit->clear();
+    m_birthDateEdit->setDate(QDate::currentDate().addYears(-18));
+    m_genderCombo->setCurrentIndex(0);
+    m_addButton->setText(tr("Dodaj pacjenta"));
+    m_addButton->setToolTip(tr("Dodaj nowego pacjenta"));
+    m_clearButton->setText(tr("Wyczyść formularz"));
+    m_clearButton->setToolTip(tr("Wyczyść pola formularza bez usuwania kartoteki"));
+    m_patientTable->setEnabled(true);
+    updateActionAvailability();
+}
+
+void PatientTab::writePatientRow(int row, const QString& pesel, const QString& firstName,
+                                 const QString& lastName, const QDate& birthDate,
+                                 const QString& gender, const QString& notes)
+{
+    // Do not let sorting move a partially filled row to another position.
+    // Suppress selection notifications until all six cells are consistent.
+    const QSignalBlocker blocker(m_patientTable);
+    const bool sorting = m_patientTable->isSortingEnabled();
+    m_patientTable->setSortingEnabled(false);
+    if (row < 0) {
+        row = m_patientTable->rowCount();
+        m_patientTable->insertRow(row);
+    }
+    const QStringList values{pesel, firstName, lastName, birthDate.toString("yyyy-MM-dd"), gender, notes};
+    for (int col = 0; col < values.size(); ++col) {
+        auto* item = m_patientTable->item(row, col);
+        if (item) item->setText(values.at(col));
+        else m_patientTable->setItem(row, col, new QTableWidgetItem(values.at(col)));
+    }
+    m_patientTable->setSortingEnabled(sorting);
+}
+
 void PatientTab::addPatient(const QString& pesel, const QString& firstName,
                            const QString& lastName, const QDate& birthDate,
                            const QString& gender, const QString& notes)
 {
-    // Preserve the form notes for interactive entry; explicit notes are used by storage reload.
-    const QString noteText = notes.isNull() ? m_notesEdit->toPlainText() : notes;
-    int existingRow = findPatientByPesel(pesel);
-    if (existingRow >= 0 && !m_isEditMode) {
-        QMessageBox::warning(this, tr("Błąd"), 
+    if (findPatientByPesel(pesel) >= 0) {
+        QMessageBox::warning(this, tr("Błąd"),
                             tr("Pacjent z tym numerem PESEL już istnieje."));
         return;
     }
-    
-    int row;
-    if (m_isEditMode && existingRow >= 0) {
-        row = existingRow;
-    } else {
-        row = m_patientTable->rowCount();
-        m_patientTable->insertRow(row);
-    }
-    
-    m_patientTable->setItem(row, 0, new QTableWidgetItem(pesel));
-    m_patientTable->setItem(row, 1, new QTableWidgetItem(firstName));
-    m_patientTable->setItem(row, 2, new QTableWidgetItem(lastName));
-    m_patientTable->setItem(row, 3, new QTableWidgetItem(birthDate.toString("yyyy-MM-dd")));
-    m_patientTable->setItem(row, 4, new QTableWidgetItem(gender));
-    m_patientTable->setItem(row, 5, new QTableWidgetItem(noteText));
-    
-    if (m_isEditMode) {
-        emit patientUpdated(row);
-        m_isEditMode = false;
-        m_addButton->setText(tr("Dodaj"));
-    } else {
-        emit patientAdded(pesel, firstName, lastName);
-    }
+    const QString noteText = notes.isNull() ? m_notesEdit->toPlainText() : notes;
+    writePatientRow(-1, pesel, firstName, lastName, birthDate, gender, noteText);
+    emit patientAdded(pesel, firstName, lastName);
     emit patientRecordChanged(pesel, firstName, lastName, birthDate, gender, noteText);
-    
-    // Wyczyszczenie formularza po dodaniu
-    if (!m_isEditMode) {
-        m_peselEdit->clear();
-        m_firstNameEdit->clear();
-        m_lastNameEdit->clear();
-        m_notesEdit->clear();
-        m_birthDateEdit->setDate(QDate::currentDate().addYears(-18));
-        m_genderCombo->setCurrentIndex(0);
-    }
+    updateActionAvailability();
 }
 
 int PatientTab::patientCount() const
@@ -617,6 +652,7 @@ int PatientTab::patientCount() const
 
 void PatientTab::clearAllPatients()
 {
+    if (m_isEditMode) return;
     if (m_patientTable->rowCount() > 0) {
         QMessageBox::StandardButton reply = QMessageBox::question(
             this, tr("Potwierdzenie"),
@@ -627,6 +663,8 @@ void PatientTab::clearAllPatients()
             for (int row = 0; row < m_patientTable->rowCount(); ++row)
                 emit patientRecordDeleted(m_patientTable->item(row, 0)->text());
             m_patientTable->setRowCount(0);
+            resetPatientForm();
+            onSelectionChanged();
         }
     }
 }
@@ -667,6 +705,7 @@ bool PatientTab::exportToCSV(const QString& filename)
 
 bool PatientTab::importFromCSV(const QString& filename)
 {
+    if (m_isEditMode) return false;
     QFile file(filename);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return false;
@@ -708,9 +747,8 @@ bool PatientTab::importFromCSV(const QString& filename)
 
 void PatientTab::openAddPatientDialog()
 {
-    m_isEditMode = false;
-    m_addButton->setText(tr("Dodaj"));
-    
+    // Keep edit mode until validation and the row update have succeeded.
+    // PESEL is the stable repository identity and cannot be changed here.
     // Walidacja danych
     QString pesel = m_peselEdit->text().trimmed();
     QString firstName = m_firstNameEdit->text().trimmed();
@@ -724,7 +762,7 @@ void PatientTab::openAddPatientDialog()
         return;
     }
     
-    if (!validatePesel(pesel)) {
+    if (!m_isEditMode && !validatePesel(pesel)) {
         QMessageBox::warning(this, tr("Błąd"), 
                             tr("Nieprawidłowy numer PESEL. Sprawdź poprawność."));
         m_peselEdit->setFocus();
@@ -743,12 +781,30 @@ void PatientTab::openAddPatientDialog()
         return;
     }
     
-    addPatient(pesel, firstName, lastName, birthDate, gender);
+    if (m_isEditMode) {
+        const int row = findPatientByPesel(m_editPesel);
+        if (row < 0 || pesel != m_editPesel) {
+            QMessageBox::warning(this, tr("Błąd edycji"), tr("Kartoteka zmieniła się. Anuluj edycję i wybierz ją ponownie."));
+            return;
+        }
+        const QString notes = m_notesEdit->toPlainText();
+        writePatientRow(row, pesel, firstName, lastName, birthDate, gender, notes);
+        emit patientUpdated(findPatientByPesel(pesel));
+        emit patientRecordChanged(pesel, firstName, lastName, birthDate, gender, notes);
+    } else {
+        if (findPatientByPesel(pesel) >= 0) {
+            QMessageBox::warning(this, tr("Błąd"), tr("Pacjent z tym numerem PESEL już istnieje."));
+            return;
+        }
+        addPatient(pesel, firstName, lastName, birthDate, gender, m_notesEdit->toPlainText());
+    }
+    resetPatientForm();
 }
 
 void PatientTab::editSelectedPatient()
 {
-    int currentRow = m_patientTable->currentRow();
+    if (m_isEditMode) return;
+    int currentRow = selectedPatientRow();
     if (currentRow < 0) {
         QMessageBox::information(this, tr("Informacja"), 
                                 tr("Wybierz pacjenta z listy do edycji."));
@@ -771,47 +827,52 @@ void PatientTab::editSelectedPatient()
         m_genderCombo->setCurrentIndex(genderIndex);
     }
     
-    if (m_patientTable->item(currentRow, 5)) {
-        m_notesEdit->setText(m_patientTable->item(currentRow, 5)->text());
-    }
-    
+    m_notesEdit->setPlainText(m_patientTable->item(currentRow, 5)->text());
+    m_editPesel = m_patientTable->item(currentRow, 0)->text();
     m_isEditMode = true;
-    m_addButton->setText(tr("Zapisz"));
-    m_currentRow = currentRow;
-    
-    m_peselEdit->setFocus();
+    m_peselEdit->setReadOnly(true);
+    m_addButton->setText(tr("Zapisz zmiany"));
+    m_addButton->setToolTip(tr("Zapisz zmiany istniejącej kartoteki"));
+    m_clearButton->setText(tr("Anuluj edycję"));
+    m_clearButton->setToolTip(tr("Porzuć niezapisane zmiany formularza"));
+    m_patientTable->setEnabled(false);
+    updateActionAvailability();
+    m_firstNameEdit->setFocus();
 }
 
 void PatientTab::deleteSelectedPatient()
 {
-    int currentRow = m_patientTable->currentRow();
+    if (m_isEditMode) return;
+    int currentRow = selectedPatientRow();
     if (currentRow < 0) {
         QMessageBox::information(this, tr("Informacja"), 
                                 tr("Wybierz pacjenta z listy do usunięcia."));
         return;
     }
     
+    const QString deletedPesel = m_patientTable->item(currentRow, 0)->text();
     QMessageBox::StandardButton reply = QMessageBox::question(
         this, tr("Potwierdzenie"),
-        tr("Czy na pewno chcesz usunąć wybranego pacjenta?"),
-        QMessageBox::Yes | QMessageBox::No);
-    
-    if (reply == QMessageBox::Yes) {
-        const QString deletedPesel = m_patientTable->item(currentRow, 0)->text();
+        tr("Czy na pewno chcesz usunąć wybraną kartotekę?"),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (reply != QMessageBox::Yes) return;
+    currentRow = findPatientByPesel(deletedPesel);
+    if (currentRow < 0) return;
+    {
+        const QSignalBlocker blocker(m_patientTable);
         m_patientTable->removeRow(currentRow);
-        emit patientRemoved(currentRow);
-        emit patientRecordDeleted(deletedPesel);
-        
-        // Wyczyszczenie formularza
-        m_peselEdit->clear();
-        m_firstNameEdit->clear();
-        m_lastNameEdit->clear();
-        m_notesEdit->clear();
+        m_patientTable->clearSelection();
+        m_patientTable->setCurrentCell(-1, -1);
     }
+    emit patientRemoved(currentRow);
+    emit patientRecordDeleted(deletedPesel);
+    resetPatientForm();
+    onSelectionChanged();
 }
 
 void PatientTab::exportPatients()
 {
+    if (m_isEditMode) return;
     if (m_patientTable->rowCount() == 0) {
         QMessageBox::information(this, tr("Informacja"), 
                                 tr("Brak pacjentów do eksportu."));
@@ -829,8 +890,7 @@ void PatientTab::exportPatients()
     if (filename.isEmpty())
         return;
     
-    if (!QFileInfo(filename).suffix().toLower().isEmpty() && 
-        !filename.endsWith(".csv", Qt::CaseInsensitive)) {
+    if (!filename.endsWith(".csv", Qt::CaseInsensitive)) {
         filename += ".csv";
     }
     
@@ -845,6 +905,7 @@ void PatientTab::exportPatients()
 
 void PatientTab::importPatients()
 {
+    if (m_isEditMode) return;
     QString filename = QFileDialog::getOpenFileName(
         this, tr("Importuj dane pacjentów"), 
         QString(),
@@ -869,12 +930,9 @@ void PatientTab::clearTable()
 
 void PatientTab::onSelectionChanged()
 {
-    int currentRow = m_patientTable->currentRow();
-    bool hasSelection = currentRow >= 0;
-    m_editButton->setEnabled(hasSelection);
-    m_deleteButton->setEnabled(hasSelection);
-    m_icfButton->setEnabled(hasSelection);
-    m_icfHistoryButton->setEnabled(hasSelection);
+    const int currentRow = selectedPatientRow();
+    const bool hasSelection = currentRow >= 0;
+    updateActionAvailability();
     
     // Emituj sygnał patientSelected gdy wybrano pacjenta
     if (hasSelection) {
@@ -899,7 +957,7 @@ void PatientTab::onTableRowDoubleClicked(int row, int column)
 {
     Q_UNUSED(column);
     
-    if (row >= 0) {
+    if (row >= 0 && !m_isEditMode) {
         m_patientTable->selectRow(row);
         editSelectedPatient();
     }
