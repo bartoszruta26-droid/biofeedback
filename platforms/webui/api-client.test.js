@@ -179,3 +179,28 @@ test("request deadline exposes a typed timeout distinct from an unrelated abort"
     return true;
   });
 });
+
+
+test("WebSocket separates invalid JSON from a local message handler error", () => {
+  let receive;
+  class FixtureSocket {
+    addEventListener(name, callback) {
+      if (name === "message") receive = callback;
+    }
+  }
+  const api = createApiClient({ WebSocketImpl: FixtureSocket });
+  const calls = [], states = [];
+  const handlerError = new Error("synthetic renderer failure");
+  api.subscribeEvents((payload) => {
+    calls.push(payload);
+    if (payload.label === "first") throw handlerError;
+  }, (state) => states.push(state));
+
+  receive({ data: "not JSON" });
+  receive({ data: '{"label":"first"}' });
+  receive({ data: '{"label":"second"}' });
+
+  assert.deepEqual(calls, [{ label: "first" }, { label: "second" }]);
+  assert.deepEqual(states.map(({ state }) => state), ["invalid-message", "handler-error"]);
+  assert.equal(states[1].error, handlerError);
+});

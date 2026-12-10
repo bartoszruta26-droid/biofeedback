@@ -114,8 +114,14 @@
       const socket = new config.WebSocketImpl(socketUrl.toString());
       socket.addEventListener("open", () => onState && onState({ state: "connected" }));
       socket.addEventListener("message", (event) => {
-        try { onMessage(JSON.parse(event.data)); }
-        catch (error) { onState && onState({ state: "invalid-message", error }); }
+        let payload;
+        try { payload = JSON.parse(event.data); }
+        catch (error) {
+          onState?.({ state: "invalid-message", error });
+          return;
+        }
+        try { onMessage(payload); }
+        catch (error) { onState?.({ state: "handler-error", error }); }
       });
       socket.addEventListener("error", () => onState && onState({ state: "error" }));
       socket.addEventListener("close", (event) => onState && onState({ state: "disconnected", code: event.code }));
