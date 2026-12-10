@@ -2,6 +2,7 @@
 #include <QPainterPath>
 #include <QLineF>
 #include <iterator>
+#include <utility>
 #include <QGradient>
 #include <QLinearGradient>
 #include <QElapsedTimer>
@@ -241,7 +242,7 @@ void GraphWidget::pruneOldData()
     if (m_timestampsMonotonic) {
         // Fast path: monotonic acquisition timestamps form an expired prefix.
         while (removeCount < m_dataPoints.size() &&
-               m_dataPoints[removeCount].timestamp < cutoff) {
+               m_dataPoints.at(removeCount).timestamp < cutoff) {
             ++removeCount;
         }
         if (removeCount > 0) {
@@ -249,11 +250,17 @@ void GraphWidget::pruneOldData()
         }
     } else {
         // Clock adjustments or delayed samples can put expired points anywhere.
+        const auto expired = [&cutoff](const DataPoint& point) {
+            return point.timestamp < cutoff;
+        };
+        // Non-const iterators detach a shared QVector even if nothing expires.
+        // Find an expired point using const iterators before requesting writes.
+        const auto firstExpired = std::find_if(
+            m_dataPoints.cbegin(), m_dataPoints.cend(), expired);
+        if (firstExpired == m_dataPoints.cend()) return;
+        const auto firstIndex = std::distance(m_dataPoints.cbegin(), firstExpired);
         const auto newEnd = std::remove_if(
-            m_dataPoints.begin(), m_dataPoints.end(),
-            [&cutoff](const DataPoint& point) {
-                return point.timestamp < cutoff;
-            });
+            m_dataPoints.begin() + firstIndex, m_dataPoints.end(), expired);
         removeCount = static_cast<int>(std::distance(newEnd, m_dataPoints.end()));
         if (removeCount > 0) {
             m_dataPoints.erase(newEnd, m_dataPoints.end());
@@ -287,7 +294,7 @@ void GraphWidget::calculateAutoScale()
         double minVal = std::numeric_limits<double>::max();
         double maxVal = std::numeric_limits<double>::lowest();
         
-        for (const DataPoint& point : m_dataPoints) {
+        for (const DataPoint& point : std::as_const(m_dataPoints)) {
             // Skip invalid values
             if (std::isnan(point.value) || std::isinf(point.value)) {
                 continue;
@@ -457,7 +464,7 @@ void GraphWidget::mouseMoveEvent(QMouseEvent *event)
                 if (testPoint(*it)) break;
             }
         } else {
-            for (const DataPoint& point : m_dataPoints) {
+            for (const DataPoint& point : std::as_const(m_dataPoints)) {
                 if (testPoint(point)) break;
             }
         }
@@ -583,7 +590,7 @@ void GraphWidget::drawDataLine(QPainter& painter)
     // painter path segments when the sample rate exceeds display resolution.
     QVector<PixelBucket> buckets(bucketCount);
     for (int i = 0; i < m_dataPoints.size(); ++i) {
-        const QPointF point = dataToScreen(m_dataPoints[i]);
+        const QPointF point = dataToScreen(m_dataPoints.at(i));
         if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {
             continue;
         }
@@ -658,7 +665,7 @@ void GraphWidget::drawDataPoints(QPainter& painter)
         
         // Rysuj tylko ostatni punkt lub punkty w pobliżu kursora
         if (!m_dataPoints.isEmpty()) {
-            QPointF lastPoint = dataToScreen(m_dataPoints.last());
+            QPointF lastPoint = dataToScreen(m_dataPoints.constLast());
             
             // Validate point coordinates
             if (std::isnan(lastPoint.x()) || std::isnan(lastPoint.y()) ||
@@ -772,7 +779,7 @@ void GraphWidget::drawCurrentValue(QPainter& painter)
             return;
         }
         
-        const DataPoint& last = m_dataPoints.last();
+        const DataPoint& last = m_dataPoints.constLast();
 
         QPointF pos = dataToScreen(last);
         
