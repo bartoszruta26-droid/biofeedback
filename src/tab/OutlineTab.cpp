@@ -2065,9 +2065,19 @@ void OutlineTab::setCurrentPatientContext(const QString& patientUuid, const QStr
     if (m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0) {
         // Finish the old outline before assigning the new patient context.
         if (m_isSessionActive) endSession();
-        m_forceSeriesAdmissionNs = static_cast<std::uint64_t>(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(
-                std::chrono::steady_clock::now().time_since_epoch()).count());
+        {
+            std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+            m_forceSeriesAdmissionNs = static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count());
+            // Retire the old patient's backlog immediately; preserve a sample
+            // only if its ingress is on or after the new admission boundary.
+            m_forceQueue.erase(std::remove_if(m_forceQueue.begin(), m_forceQueue.end(),
+                [this](const PendingForceSample& sample) {
+                    return sample.ingress < m_forceSeriesAdmissionNs;
+                }), m_forceQueue.end());
+            // Keep a posted drain scheduled, even if the queue is now empty.
+        }
         m_currentPatientUuid = nextPatient;
         emit forceSeriesContextChanged();
     } else {
@@ -3113,6 +3123,8 @@ void OutlineTab::setMeasurementEngine(
 void OutlineTab::enqueueForceSample(PendingForceSample sample)
 {
     std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+    // A delayed producer must not rebuild the retired patient's backlog.
+    if (sample.ingress < m_forceSeriesAdmissionNs) return;
     m_forceQueue.push_back(std::move(sample));
     if (!m_forceDrainScheduled) {
         m_forceDrainScheduled = true;
