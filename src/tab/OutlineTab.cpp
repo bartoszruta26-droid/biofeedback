@@ -11,6 +11,7 @@
 #include <QSplitter>
 #include <QMetaObject>
 #include <chrono>
+#include <utility>
 #include <QFrame>
 #include <cmath>
 #include <QFileDialog>
@@ -3091,6 +3092,12 @@ void OutlineTab::setMeasurementEngine(
         m_measurementEngine->unsubscribe(m_measurementCallbackToken);
         m_measurementCallbackToken = 0;
     }
+    // Unsubscribe waits for admitted callbacks. Discard only the pending
+    // presentation samples of the detached engine, not its acquired history.
+    {
+        std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+        m_forceQueue.clear();
+    }
     m_measurementEngine = std::move(engine);
     if (!m_measurementEngine) return;
 
@@ -3099,14 +3106,47 @@ void OutlineTab::setMeasurementEngine(
             if (!sample.isValid() || sample.unit != "N" || !std::isfinite(sample.value))
                 return;
             const auto timestamp = QDateTime::fromMSecsSinceEpoch(sample.timestampUnixMs);
-            QMetaObject::invokeMethod(this, [this, value = std::abs(sample.value), timestamp,
-                                             ingress = sample.ingestMonotonicNs]() {
-                // A committed sample may be delivered after a patient change.
-                if (ingress < m_forceSeriesAdmissionNs) return;
-                if (m_forceGraph)
-                    m_forceGraph->addDataPoint(value, timestamp);
-            }, Qt::QueuedConnection);
+            enqueueForceSample({std::abs(sample.value), timestamp, sample.ingestMonotonicNs});
         });
+}
+
+void OutlineTab::enqueueForceSample(PendingForceSample sample)
+{
+    std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+    m_forceQueue.push_back(std::move(sample));
+    if (!m_forceDrainScheduled) {
+        m_forceDrainScheduled = true;
+        QMetaObject::invokeMethod(this, [this] { drainForceSamples(); }, Qt::QueuedConnection);
+    }
+}
+
+void OutlineTab::drainForceSamples()
+{
+    // Bound GUI work per dispatch, without dropping samples or changing
+    // acquisition. A queued continuation yields to other GUI events.
+    constexpr std::size_t MaximumBatch = 256;
+    std::deque<PendingForceSample> batch;
+    {
+        std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+        while (!m_forceQueue.empty() && batch.size() < MaximumBatch) {
+            batch.push_back(std::move(m_forceQueue.front()));
+            m_forceQueue.pop_front();
+        }
+    }
+    for (const auto& sample : batch) {
+        // A committed sample may be delivered after a patient change.
+        if (sample.ingress < m_forceSeriesAdmissionNs) continue;
+        if (m_forceGraph)
+            m_forceGraph->addDataPoint(sample.value, sample.timestamp);
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_forceQueueMutex);
+        if (m_forceQueue.empty()) {
+            m_forceDrainScheduled = false;
+        } else {
+            QMetaObject::invokeMethod(this, [this] { drainForceSamples(); }, Qt::QueuedConnection);
+        }
+    }
 }
 
 bool OutlineTab::isSerialConnected() const
