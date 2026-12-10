@@ -188,6 +188,7 @@ private:
     std::deque<PendingLogMessage> m_pendingMessages;
     std::mutex m_pendingMessageMutex;
     bool m_messageDrainScheduled{false};
+    quint64 m_pendingMessageEpoch{0}; // guarded by m_pendingMessageMutex
     void drainPendingMessages();
     std::mutex m_messageMutex;
 };

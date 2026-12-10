@@ -3,12 +3,41 @@
 #include "measurement/MeasurementEngine.hpp"
 #include "sensor/AcquisitionSerialDeviceAdapter.hpp"
 
+#include "sensor/Hx711MeasurementInput.hpp"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cmath>
 #include <iostream>
 #include <memory>
 
 int main() {
+    // BF-RPI-C21: all flag combinations for the three canonical HX711 dimensions.
+    for (const std::string unit : {"count", "kg", "N"}) {
+        for (bool valid : {false, true}) {
+            for (bool calibrated : {false, true}) {
+                for (bool timestamp : {false, true}) {
+                    sensor::SensorData fixture{};
+                    fixture.value = -42;
+                    fixture.calibratedValue = 250.0;
+                    fixture.timestamp = 123;
+                    fixture.isValid = valid;
+                    fixture.hasCalibratedValue = calibrated;
+                    fixture.hasTimestamp = timestamp;
+                    const auto input = sensor::detail::makeHx711Input(fixture, "fixture", unit);
+                    const double expected = unit == "count" ? -42.0 :
+                        unit == "kg" ? 0.25 : 0.25 * 9.80665;
+                    assert(input.unit == unit && input.source == "fixture");
+                    assert(input.rawValue == -42 && std::abs(input.value - expected) < 1e-12);
+                    assert(input.hasTimestamp == timestamp);
+                    assert(input.deviceTimestampMs == (timestamp ? 123u : 0u));
+                    assert(input.sensorValid == (valid && (unit == "count" || calibrated)));
+                }
+            }
+        }
+    }
+
     auto engine = std::make_shared<biofeedback::measurement::MeasurementEngine>();
     auto measurements = std::make_shared<biofeedback::application::MeasurementService>(engine);
     auto acquisition = std::make_shared<biofeedback::application::AcquisitionService>(measurements);
