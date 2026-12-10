@@ -1380,6 +1380,9 @@ void OutlineTab::loadOutlines(const QString& directory)
     
     loadOutlineFiles(directory);
     populateOutlineCombo();
+    // Repopulation blocks combo signals. Explicitly reset the underlying
+    // selection to match the placeholder now visible to the operator.
+    onOutlineSelected(m_outlineCombo->currentIndex());
 }
 
 void OutlineTab::loadOutlineFiles(const QString& directory)
@@ -1690,6 +1693,7 @@ void OutlineTab::updateProgressIndicators()
         m_currentExerciseLabel->setText(tr("Ćwiczenie: - / -"));
         m_prevButton->setEnabled(false);
         m_nextButton->setEnabled(false);
+        m_nextButton->setText(tr("Dalej"));
         return;
     }
     
