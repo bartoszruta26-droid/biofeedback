@@ -97,7 +97,7 @@ void DebugManager::sendDebugMessage(const QString& message, DebugLevel level, co
 void DebugManager::sendDebugMessage(const QString& message, DebugLevel level, const QString& source, const QString& type)
 {
     // Check minimum log level filter
-    if (level < m_minimumLogLevel) {
+    if (level < m_minimumLogLevel.load(std::memory_order_relaxed)) {
         return;
     }
     
@@ -121,8 +121,9 @@ bool DebugManager::hasCallback() const
 
 void DebugManager::setMinimumLogLevel(DebugLevel level)
 {
-    QMutexLocker locker(&m_mutex);
-    m_minimumLogLevel = level;
+    // The filter is independent of callback ownership and counters.
+    // A callback may read or set it while dispatch holds m_mutex.
+    m_minimumLogLevel.store(level, std::memory_order_relaxed);
 #if DEBUG_DEBUGMANAGER
     qInfo() << "[DEBUG_MANAGER] Minimum log level set to:" << levelToString(level);
 #endif
@@ -130,8 +131,7 @@ void DebugManager::setMinimumLogLevel(DebugLevel level)
 
 DebugLevel DebugManager::minimumLogLevel() const
 {
-    QMutexLocker locker(&m_mutex);
-    return m_minimumLogLevel;
+    return m_minimumLogLevel.load(std::memory_order_relaxed);
 }
 
 void DebugManager::setConsoleOutputEnabled(bool enabled)

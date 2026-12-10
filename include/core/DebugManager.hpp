@@ -278,7 +278,7 @@ private:
     std::function<void(const QString&, const QString&)> m_debugCallback;
     mutable QMutex m_mutex;
     
-    DebugLevel m_minimumLogLevel;           ///< Minimalny poziom logowania
+    std::atomic<DebugLevel> m_minimumLogLevel;           ///< Minimalny poziom logowania
     bool m_consoleOutputEnabled;            ///< Czy wyjście na konsolę jest włączone
     
     // Statystyki
