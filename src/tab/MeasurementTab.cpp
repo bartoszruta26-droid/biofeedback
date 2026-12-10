@@ -2923,7 +2923,24 @@ void MeasurementTab::updateTrendsView()
     layout->addWidget(lblInfo);
     if (m_patientSessions.isEmpty()) return;
     
+    // Count rows once and avoid showing an empty plot for a session with no series.
+    int seriesCount = 0;
+    for (const auto& session : std::as_const(m_patientSessions))
+        seriesCount += session.series.size();
+    if (seriesCount == 0) {
+        auto* empty = new QLabel(this);
+        empty->setTextFormat(Qt::PlainText);
+        empty->setText(tr("Zapisane sesje nie zawierają serii pomiarowych."));
+        empty->setWordWrap(true);
+        layout->addWidget(empty);
+        return;
+    }
+
     QTableWidget* trendsTable = new QTableWidget(this);
+    trendsTable->setObjectName(QStringLiteral("measurementTrendsTable"));
+    trendsTable->setAccessibleName(tr("Archiwalne serie pomiarowe"));
+    trendsTable->setAccessibleDescription(tr("Tabela wyników archiwalnych, tylko do odczytu."));
+    trendsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     trendsTable->setColumnCount(6);
     trendsTable->setHorizontalHeaderLabels({
         "Data", "Seria", "Śr. Szczyt [N]", "Maks. Szczyt [N]", 
@@ -2932,10 +2949,7 @@ void MeasurementTab::updateTrendsView()
     trendsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     trendsTable->setAlternatingRowColors(true);
     
-    // Count rows once, then populate both presentation surfaces together.
-    int seriesCount = 0;
-    for (const auto& session : std::as_const(m_patientSessions))
-        seriesCount += session.series.size();
+    // Populate both presentation surfaces from the same series traversal.
     trendsTable->setRowCount(seriesCount);
 
     QVector<double> dates;
@@ -2972,6 +2986,8 @@ void MeasurementTab::updateTrendsView()
     QVBoxLayout* plotLayout = new QVBoxLayout();
     
     TrendsPlotWidget* trendsPlot = new TrendsPlotWidget(this);
+    trendsPlot->setAccessibleName(tr("Wykres archiwalnej siły szczytowej"));
+    trendsPlot->setAccessibleDescription(tr("Średnie i maksymalne wartości siły szczytowej według serii. Dane liczbowe znajdują się w tabeli."));
     trendsPlot->setMinimumHeight(250);
     
     trendsPlot->setData(dates, avgForces, maxForces);
