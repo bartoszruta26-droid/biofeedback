@@ -29,6 +29,21 @@ namespace {
 constexpr int MaximumPatientCsvBytes = 16 * 1024 * 1024;
 constexpr int MaximumPatientCsvRows = 100000;
 
+// Normalize only the lookup key: stored identifiers and chart labels stay intact.
+QString patientSearchKey(const QString& value)
+{
+    const QString normalized = value.toCaseFolded().normalized(QString::NormalizationForm_D);
+    QString key;
+    key.reserve(normalized.size());
+    for (const QChar ch : normalized) {
+        const auto category = ch.category();
+        if (category == QChar::Mark_NonSpacing || category == QChar::Mark_SpacingCombining ||
+            category == QChar::Mark_Enclosing) continue;
+        key.append(ch == QChar(0x0142) ? QChar(QLatin1Char('l')) : ch);
+    }
+    return key;
+}
+
 QString csvField(QString field)
 {
     if (!field.contains(',') && !field.contains('"') &&
@@ -737,7 +752,7 @@ void PatientTab::updateActionAvailability()
     m_exportAction->setEnabled(!m_isEditMode && patientCount() > 0);
     m_searchEdit->setEnabled(!m_isEditMode);
     const bool canSearch = !m_isEditMode && patientCount() > 0 &&
-                           !m_searchEdit->text().trimmed().isEmpty();
+                           !patientSearchKey(m_searchEdit->text()).trimmed().isEmpty();
     m_findNextButton->setEnabled(canSearch);
     m_findPreviousButton->setEnabled(canSearch);
 }
@@ -755,7 +770,7 @@ void PatientTab::findPreviousPatient()
 void PatientTab::findPatientInDirection(bool forward)
 {
     if (m_isEditMode || m_deleteConfirmationActive) return;
-    const auto terms = m_searchEdit->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    const auto terms = patientSearchKey(m_searchEdit->text()).simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
     const int count = patientCount();
     if (terms.isEmpty() || count == 0) return;
     const int current = selectedPatientRow();
@@ -767,11 +782,11 @@ void PatientTab::findPatientInDirection(bool forward)
         const auto* first = m_patientTable->item(row, 1);
         const auto* last = m_patientTable->item(row, 2);
         if (!key || key->text().isEmpty() || !first || !last) continue;
-        const QString candidate = key->text() + QLatin1Char(' ') + first->text() +
-                                  QLatin1Char(' ') + last->text();
+        const QString candidate = patientSearchKey(key->text() + QLatin1Char(' ') + first->text() +
+                                                   QLatin1Char(' ') + last->text());
         bool matches = true;
         for (const auto& term : terms) {
-            if (!candidate.contains(term, Qt::CaseInsensitive)) {
+            if (!candidate.contains(term)) {
                 matches = false;
                 break;
             }
