@@ -180,6 +180,9 @@ outline_samples = outline[outline.index("void OutlineTab::setMeasurementEngine("
 assert "enqueueForceSample({std::abs(sample.value), timestamp, sample.ingestMonotonicNs});" in outline_samples
 assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) continue;") < outline_samples.index("m_forceGraph->addDataPoint(sample.value, sample.timestamp)")
 assert "if (!m_forceDrainScheduled)" in outline_samples
+assert "std::lock_guard<std::mutex> lock(m_forceQueueMutex);" in patient_context
+assert "m_forceQueue.erase(std::remove_if(" in patient_context
+assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) return;") < outline_samples.index("m_forceQueue.push_back(std::move(sample));")
 assert "batch.size() < MaximumBatch" in outline_samples
 assert "m_forceDrainScheduled = false;" in outline_samples
 assert "patient.value(QStringLiteral(\"id\")).toString()" in application
