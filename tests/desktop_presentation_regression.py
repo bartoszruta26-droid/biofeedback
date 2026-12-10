@@ -174,14 +174,19 @@ patient_context = outline[outline.index("void OutlineTab::setCurrentPatientConte
                           outline.index("void OutlineTab::setResourceRepository(")]
 assert "const QString nextPatient = patientUuid.trimmed();" in patient_context
 assert "m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0" in patient_context
-assert patient_context.index("if (m_isSessionActive) endSession();") < patient_context.index("m_forceSeriesAdmissionNs =") < patient_context.index("m_currentPatientUuid = nextPatient;") < patient_context.index("emit forceSeriesContextChanged();")
+assert patient_context.index("if (m_isSessionActive) endSession();") < patient_context.index("retirePendingForceSamples();") < patient_context.index("m_currentPatientUuid = nextPatient;") < patient_context.index("emit forceSeriesContextChanged();")
 outline_samples = outline[outline.index("void OutlineTab::setMeasurementEngine("):
                           outline.index("bool OutlineTab::isSerialConnected()")]
 assert "enqueueForceSample({std::abs(sample.value), timestamp, sample.ingestMonotonicNs});" in outline_samples
 assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) continue;") < outline_samples.index("m_forceGraph->addDataPoint(sample.value, sample.timestamp)")
 assert "if (!m_forceDrainScheduled)" in outline_samples
-assert "std::lock_guard<std::mutex> lock(m_forceQueueMutex);" in patient_context
-assert "m_forceQueue.erase(std::remove_if(" in patient_context
+retire_samples = outline[outline.index("void OutlineTab::retirePendingForceSamples()"):
+                         outline.index("void OutlineTab::enqueueForceSample(")]
+assert "std::lock_guard<std::mutex> lock(m_forceQueueMutex);" in retire_samples
+assert "m_forceQueue.erase(std::remove_if(" in retire_samples
+assert retire_samples.index("m_forceSeriesAdmissionNs =") < retire_samples.index("m_forceQueue.erase(")
+clear_graph = outline[outline.index("connect(clearGraphButton,"):outline.index("connect(exportGraphButton,")]
+assert clear_graph.index("if (m_isSessionActive || patient != m_currentPatientUuid) return;") < clear_graph.index("retirePendingForceSamples();") < clear_graph.index("m_forceGraph->clear();")
 assert outline_samples.index("if (sample.ingress < m_forceSeriesAdmissionNs) return;") < outline_samples.index("m_forceQueue.push_back(std::move(sample));")
 assert "batch.size() < MaximumBatch" in outline_samples
 assert "m_forceDrainScheduled = false;" in outline_samples
