@@ -399,6 +399,9 @@ private:
     void updateStatsTableUnits();
     void updateRawTableUnits();
     bool loadCalibrationProfile(QString* error = nullptr);
+    bool readCalibrationProfile(QString* error);
+    void updateCalibrationStatus();
+    void showCalibrationDetails();
     bool rawToNewtons(std::int32_t rawValue, double& forceNewtons) const;
     
     // Komponenty UI
@@ -415,6 +418,9 @@ private:
     
     // Wybór jednostki siły
     QComboBox* m_unitSelector;
+    QLabel* m_calibrationStatusLabel{nullptr};
+    QString m_calibrationProfilePath;
+    QString m_calibrationLoadError;
     
     // Panel żywy z wykresem
     QGroupBox* m_liveBox;

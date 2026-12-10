@@ -90,4 +90,18 @@ assert "if (m_recordedSamples.size() == 1) updateUnitSelection();" in source
 assert 'QGroupBox(tr("Ustawienia karty")' in source
 if "if (!m_serialPort || !m_serialPort->isConnected())" not in source:
     raise SystemExit("Measurement must refuse to start without a connected sensor")
+# MENU-019: calibration details show only the last validation snapshot.
+# No operator presentation action reloads the file or mutates acquisition.
+assert 'measurementCalibrationStatus' in source and 'measurementCalibrationDetails' in source
+assert 'm_calibrationStatusLabel->setTextFormat(Qt::PlainText);' in source
+assert '&MeasurementTab::showCalibrationDetails' in source
+details = source[source.index("void MeasurementTab::showCalibrationDetails()"):source.index("bool MeasurementTab::loadCalibrationProfile(")]
+assert 'dialog.setTextFormat(Qt::PlainText);' in details
+assert 'dialog.setDetailedText(' in details
+assert 'm_calibrationProfilePath' in details and 'm_calibrationLoadError' in details
+for forbidden in ("loadCalibrationProfile(", "readCalibrationProfile(", "clearHistory(", "setCurrentUnit(", "resetSession(", "QFile"):
+    assert forbidden not in details, forbidden
+wrapper = source[source.index("bool MeasurementTab::loadCalibrationProfile("):source.index("bool MeasurementTab::readCalibrationProfile(")]
+assert wrapper.index("readCalibrationProfile(&loadError)") < wrapper.index("m_calibrationLoadError = loadError;") < wrapper.index("updateCalibrationStatus();")
+assert 'm_calibrationProfilePath = profilePath;' in source
 print("Single-reader measurement regression passed")
