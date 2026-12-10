@@ -7,6 +7,12 @@ Changes: bounded retained history (default 1000, max 10000 entries, 4096 charact
 
 The card restores the operator's previous autoscroll choice; a new profile defaults to on. Only this view preference is written to the card's per-user settings. The filter starts at All on every launch so a previous session cannot silently hide diagnostic categories. The retained buffer, exports, acquisition and log generation are unchanged. The Qt regression uses a temporary settings directory to verify that the checkbox reads and saves the preference without producing a log event.
 
+## Filtrowanie treści i kategorii
+
+W polu **Szukaj w treści logów** wpisz fragment komunikatu. Wielkość liter nie ma znaczenia, a spacje na początku i końcu wpisu są pomijane. Gdy wybierzesz również kategorię, widoczne są tylko komunikaty spełniające oba warunki. Puste pole tekstowe zostawia sam filtr kategorii.
+
+Wyczyszczenie pola wyszukiwania nie kasuje dziennika. Gdy znikną wszystkie wyniki, wyczyść pole lub zmień kategorię, aby znów zobaczyć zapisane wpisy. Eksport obejmuje tylko widoczne wyniki. Filtr tekstu nie jest zapamiętywany po ponownym uruchomieniu.
+
 ## Ręczna próba: widoczność fokusu dziennika
 
 Użyj profilu testowego bez połączenia ze sprzętem i bez rzeczywistych danych. Otwórz kartę **Diagnostyka**.
