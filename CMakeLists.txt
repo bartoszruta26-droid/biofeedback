@@ -432,6 +432,18 @@ if(Qt5_FOUND)
     # Create executable
     add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
 
+    # Patient card menu and form behavior on real Qt widgets.
+    add_executable(patient_card_menu_regression
+        tests/patient_card_menu_regression.cpp
+        src/tab/PatientTab.cpp
+        include/tab/PatientTab.hpp)
+    set_target_properties(patient_card_menu_regression PROPERTIES AUTOMOC ON)
+    target_include_directories(patient_card_menu_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(patient_card_menu_regression PRIVATE Qt5::Core Qt5::Widgets)
+    add_test(NAME patient_card_menu_regression COMMAND patient_card_menu_regression)
+    set_tests_properties(patient_card_menu_regression PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+
     # Graph rendering regression: bounded presentation memory, out-of-order
     # timestamps, and offscreen paint path.
     add_executable(graph_widget_regression
