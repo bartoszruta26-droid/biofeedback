@@ -2,6 +2,7 @@
 #include "tab/TrainingAnalyticsWidget.hpp"
 
 #include <QApplication>
+#include <QEvent>
 #include <QDir>
 #include <QDebug>
 #include <QMessageBox>
@@ -46,6 +47,7 @@ public:
         if (mode == "--validate-csv-metric") return validateCsvMetric(root);
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
         if (mode == "--validate-menu-ownership") return validateMenuOwnership();
+        if (mode == "--validate-progress-repaint") return validateProgressRepaint();
         if (mode == "--validate-game-signal-loss") return validateGameSignalLoss(root);
         if (mode == "--validate-force-freshness") return validateForceFreshness(root);
         if (mode == "--validate-sensor-resume") return validateSensorResume(root);
@@ -68,6 +70,48 @@ private:
         void render(QPainter&) override {}
         bool handleInput(double) override { ++delivered; return true; }
     };
+
+    static int validateProgressRepaint()
+    {
+        class PaintCounter final : public QObject {
+        public:
+            int paints{0};
+            bool eventFilter(QObject* object, QEvent* event) override
+            {
+                if (event->type() == QEvent::Paint) ++paints;
+                return QObject::eventFilter(object, event);
+            }
+        };
+        TrainingProgressWidget progress;
+        PaintCounter counter;
+        progress.installEventFilter(&counter);
+        progress.resize(800, 300);
+        progress.show();
+        QApplication::processEvents();
+        QCoreApplication::sendPostedEvents(&progress, QEvent::UpdateRequest);
+        const auto verify = [&](auto setter) {
+            const int before = counter.paints;
+            setter();
+            QCoreApplication::sendPostedEvents(&progress, QEvent::UpdateRequest);
+            assert(counter.paints > before);
+            const int changed = counter.paints;
+            setter();
+            QCoreApplication::sendPostedEvents(&progress, QEvent::UpdateRequest);
+            assert(counter.paints == changed);
+        };
+        verify([&] { progress.setCurrentExercise(1, 3); });
+        verify([&] { progress.setCurrentExercise(1, 4); });
+        verify([&] { progress.setCurrentSeries(1, 2); });
+        verify([&] { progress.setCurrentRep(2, 8); });
+        verify([&] { progress.setTargetForce(25.0); });
+        verify([&] { progress.setSessionTime(12); });
+        // Equal force at a new timestamp is still a new trace point.
+        progress.setCurrentForce(10.0, 1000000000ULL);
+        progress.setCurrentForce(10.0, 1010000000ULL);
+        assert(progress.m_forceHistory.size() == 2);
+        progress.removeEventFilter(&counter);
+        return 0;
+    }
 
     static int validateMenuOwnership()
     {
@@ -883,6 +927,7 @@ int main(int argc, char** argv)
         QStringLiteral("--validate-csv-metric"),
         QStringLiteral("--validate-plan-limits"),
         QStringLiteral("--validate-menu-ownership"),
+        QStringLiteral("--validate-progress-repaint"),
         QStringLiteral("--validate-force-freshness"),
         QStringLiteral("--validate-game-signal-loss"),
         QStringLiteral("--validate-sensor-resume"),
