@@ -117,6 +117,18 @@ add_executable(session_state_machine_regression tests/session_state_machine_regr
 target_include_directories(session_state_machine_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME session_state_machine_regression COMMAND session_state_machine_regression)
 
+# Standalone QtCore diagnostic filter and callback regression.
+add_executable(debug_manager_concurrency_regression
+    tests/debug_manager_concurrency_regression.cpp
+    src/core/DebugManager.cpp
+    include/core/DebugManager.hpp)
+set_target_properties(debug_manager_concurrency_regression PROPERTIES AUTOMOC ON)
+target_include_directories(debug_manager_concurrency_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(debug_manager_concurrency_regression PRIVATE Qt5::Core Threads::Threads)
+add_test(NAME debug_manager_concurrency_regression COMMAND debug_manager_concurrency_regression)
+set_tests_properties(debug_manager_concurrency_regression PROPERTIES TIMEOUT 15)
+
+
 add_executable(training_session_clock_regression tests/training_session_clock_regression.cpp)
 target_include_directories(training_session_clock_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME training_session_clock_regression COMMAND training_session_clock_regression)

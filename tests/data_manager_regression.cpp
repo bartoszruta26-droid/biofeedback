@@ -89,6 +89,42 @@ int main() {
         DataManager dm;
         dm.setEncryptionKey("regression-key-material-32-bytes");
 
+        // BF-RPI-C13: direct typed exercise and plan JSON round-trip.
+        Exercise fixture{};
+        fixture.id = "synthetic-exercise-a";
+        fixture.name = "Ćwiczenie \"A\"";
+        fixture.description = "Zażółć gęślą\nNowa linia";
+        fixture.category = "synthetic";
+        fixture.sets = 3;
+        fixture.reps = 7;
+        fixture.weight = 2.5;
+        fixture.notes = "Ścieżka\\test";
+        const auto verifyExercise = [&](const Exercise& actual, const Exercise& expected) {
+            expect(actual.id == expected.id && actual.name == expected.name &&
+                   actual.description == expected.description && actual.category == expected.category &&
+                   actual.notes == expected.notes, "exercise text round-trip");
+            expect(actual.sets == expected.sets && actual.reps == expected.reps &&
+                   actual.weight == expected.weight, "exercise numeric round-trip");
+        };
+        verifyExercise(Exercise::fromJson(fixture.toJson()), fixture);
+        auto secondFixture = fixture;
+        secondFixture.id = "synthetic-exercise-b";
+        secondFixture.reps = 11;
+        TrainingPlan fixturePlan{};
+        fixturePlan.id = "synthetic-plan";
+        fixturePlan.name = "Plan \"Ł\"";
+        fixturePlan.description = "Próba\nOpis";
+        fixturePlan.exercises = {secondFixture, fixture};
+        const auto decodedPlan = TrainingPlan::fromJson(fixturePlan.toJson());
+        expect(decodedPlan.id == fixturePlan.id && decodedPlan.name == fixturePlan.name &&
+               decodedPlan.description == fixturePlan.description && decodedPlan.exercises.size() == 2,
+               "training plan metadata round-trip");
+        verifyExercise(decodedPlan.exercises[0], secondFixture);
+        verifyExercise(decodedPlan.exercises[1], fixture);
+        expect(Exercise::fromJson(R"({"id":"synthetic","sets":"3"})").id.empty(), "text sets rejected");
+        expect(Exercise::fromJson(R"({"id":"synthetic","reps":true})").id.empty(), "boolean reps rejected");
+        expect(Exercise::fromJson(R"({"id":"synthetic","weight":"2.5"})").id.empty(), "text weight rejected");
+
         std::vector<Exercise> exercises;
         Exercise ex1;
         ex1.id = "ex-1";
