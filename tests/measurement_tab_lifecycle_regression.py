@@ -572,6 +572,13 @@ assert trends_view.index("delete item->widget();") < trends_view.index("if (m_pa
 assert 'tr("Wybierz kartotekę pacjenta, aby wyświetlić trendy.")' in trends_view
 assert 'tr("Brak zapisanych sesji pomiarowych dla tego pacjenta.")' in trends_view
 assert "lblInfo->setTextFormat(Qt::PlainText);" in trends_view
+# Derived archive summaries are read-only and have accessible labels.
+assert 'trendsTable->setObjectName(QStringLiteral("measurementTrendsTable"));' in trends_view
+assert "trendsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);" in trends_view
+assert "trendsTable->setAccessibleName(" in trends_view
+assert "trendsPlot->setAccessibleName(" in trends_view
+assert trends_view.index("if (seriesCount == 0)") < trends_view.index("new QTableWidget")
+assert 'tr("Zapisane sesje nie zawierają serii pomiarowych.")' in trends_view
 
 
 # Trend table and plot must use the same series traversal and maxima.
