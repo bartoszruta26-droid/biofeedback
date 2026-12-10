@@ -17,6 +17,7 @@
 #include <QMessageBox>
 #include <QFileDialog>
 #include <QDateEdit>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QGroupBox>
 #include <QScrollArea>
@@ -203,6 +204,7 @@ private:
     QLineEdit* m_firstNameEdit;
     QLineEdit* m_lastNameEdit;
     QDateEdit* m_birthDateEdit;
+    QCheckBox* m_birthDateUnknown{nullptr};
     QComboBox* m_genderCombo;
     QTextEdit* m_notesEdit;
     

@@ -180,6 +180,13 @@ void PatientTab::setupPatientForm()
     m_birthDateEdit->setDate(QDate::currentDate().addYears(-18));
     m_birthDateEdit->setMinimumHeight(30);
     m_birthDateEdit->setFont(QFont("Arial", 7));
+    m_birthDateEdit->setObjectName(QStringLiteral("patientBirthDate"));
+    m_birthDateUnknown = new QCheckBox(tr("Nieznana data urodzenia"), this);
+    m_birthDateUnknown->setObjectName(QStringLiteral("patientBirthDateUnknown"));
+    m_birthDateUnknown->setToolTip(tr("Zapisz pustą datę, bez wprowadzania danych zastępczych"));
+    connect(m_birthDateUnknown, &QCheckBox::toggled, this, [this](bool unknown) {
+        m_birthDateEdit->setEnabled(!unknown);
+    });
     
     m_genderCombo = new QComboBox(this);
     fillGenderCombo(m_genderCombo);
@@ -198,6 +205,7 @@ void PatientTab::setupPatientForm()
     m_formLayout->addRow(tr("Imię:"), m_firstNameEdit);
     m_formLayout->addRow(tr("Nazwisko:"), m_lastNameEdit);
     m_formLayout->addRow(tr("Data urodzenia:"), m_birthDateEdit);
+    m_formLayout->addRow(QString(), m_birthDateUnknown);
     m_formLayout->addRow(tr("Płeć:"), m_genderCombo);
     m_formLayout->addRow(tr("Uwagi:"), m_notesEdit);
 
@@ -689,6 +697,7 @@ void PatientTab::resetPatientForm()
     m_lastNameEdit->clear();
     m_notesEdit->clear();
     m_birthDateEdit->setDate(QDate::currentDate().addYears(-18));
+    m_birthDateUnknown->setChecked(false);
     m_genderCombo->setCurrentIndex(0);
     m_addButton->setText(tr("Dodaj pacjenta"));
     gui::navigation::configureButton(*m_addButton, gui::navigation::ButtonRole::Primary,
@@ -886,7 +895,8 @@ void PatientTab::openAddPatientDialog()
     QString pesel = m_peselEdit->text().trimmed();
     QString firstName = m_firstNameEdit->text().trimmed();
     QString lastName = m_lastNameEdit->text().trimmed();
-    QDate birthDate = m_birthDateEdit->date();
+    const QDate birthDate = m_birthDateUnknown->isChecked()
+        ? QDate{} : m_birthDateEdit->date();
     QString gender = m_genderCombo->currentData().toString();
     
     if (pesel.isEmpty()) {
@@ -950,9 +960,11 @@ void PatientTab::editSelectedPatient()
     m_lastNameEdit->setText(m_patientTable->item(currentRow, 2)->text());
     
     QDate birthDate = QDate::fromString(m_patientTable->item(currentRow, 3)->text(), "yyyy-MM-dd");
-    if (birthDate.isValid()) {
-        m_birthDateEdit->setDate(birthDate);
-    }
+    // Older CSV records can contain no birth date. Do not retain the
+    // previous editor value or silently replace an unknown date on save.
+    m_birthDateEdit->setDate(birthDate.isValid()
+        ? birthDate : QDate::currentDate().addYears(-18));
+    m_birthDateUnknown->setChecked(!birthDate.isValid());
     
     QString gender = m_patientTable->item(currentRow, 4)->text();
     int genderIndex = m_genderCombo->findData(gender);

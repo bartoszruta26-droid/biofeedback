@@ -227,6 +227,43 @@ int main(int argc, char** argv)
         assert(destTable->item(row - 1, 1)->text().localeAwareCompare(destTable->item(row, 1)->text()) >= 0);
     QObject::disconnect(layoutConnection);
 
+    // Editing an imported record without a date must preserve the absence
+    // of that date unless the operator explicitly supplies it.
+    auto* unknown = destination.findChild<QCheckBox*>("patientBirthDateUnknown");
+    auto* birth = destination.findChild<QDateEdit*>("patientBirthDate");
+    auto* destSave = destination.findChild<QPushButton*>("patientSave");
+    auto* destFirst = destination.findChild<QLineEdit*>("patientFirstName");
+    auto* destEdit = destination.findChild<QPushButton*>("patientEdit");
+    assert(unknown && birth && destSave && destFirst && destEdit);
+    const auto selectFixture = [&] {
+        for (int row = 0; row < destTable->rowCount(); ++row)
+            if (destTable->item(row, 0)->text() == "fixture-f") {
+                destTable->selectRow(row);
+                return;
+            }
+        assert(false);
+    };
+    QDate persistedDate;
+    int fixtureEdits = 0;
+    QObject::connect(&destination, &tab::PatientTab::patientRecordChanged,
+        [&](const QString& key, const QString&, const QString&, const QDate& date) {
+            if (key == "fixture-f") { persistedDate = date; ++fixtureEdits; }
+        });
+    selectFixture();
+    destEdit->click();
+    assert(unknown->isChecked() && !birth->isEnabled());
+    destFirst->setText("Edited");
+    destSave->click();
+    assert(fixtureEdits == 1 && !persistedDate.isValid());
+    selectFixture();
+    destEdit->click();
+    assert(unknown->isChecked() && !birth->isEnabled());
+    unknown->setChecked(false);
+    assert(birth->isEnabled());
+    birth->setDate(QDate(2000, 2, 29));
+    destSave->click();
+    assert(fixtureEdits == 2 && persistedDate == QDate(2000, 2, 29));
+
     // Import must also preserve an explicitly disabled sort/update state.
     tab::PatientTab unsorted;
     auto* unsortedTable = unsorted.findChild<QTableWidget*>("patientTable");
