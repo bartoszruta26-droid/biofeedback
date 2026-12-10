@@ -915,6 +915,18 @@ static bool waitForCondition(const std::function<bool()>& condition, int timeout
 }
 
 namespace games {
+struct SubmarinePilotGameTestAccess {
+    static void tick(SubmarinePilotGame& game, double force, int count) {
+        for (int i = 0; i < count; ++i) {
+            game.handleSensorInput(force);
+            game.update(0.02);
+        }
+    }
+    static void expire(SubmarinePilotGame& game) {
+        game.m_inputClock.invalidate();
+        game.update(0.02);
+    }
+};
 struct SpaceDockingGameTestAccess {
     static void tick(SpaceDockingGame& game, double force, int count) {
         for (int i = 0; i < count; ++i) {
@@ -952,7 +964,8 @@ int main(int argc, char **argv)
         QStringLiteral("force_maze"),
         QStringLiteral("balance_tower"),
         QStringLiteral("reaction_force"),
-        QStringLiteral("space_docking")
+        QStringLiteral("space_docking"),
+        QStringLiteral("submarine_pilot")
     };
 
     // Every visible catalog entry and every historical alias must construct
@@ -1026,6 +1039,46 @@ int main(int argc, char **argv)
         dock->stop();
     }
 
+    // Submarine: exercise the full route through the public force path,
+    // verify neutral arming, stale freeze, collision and reset.
+    {
+        using Sub = games::SubmarinePilotGame;
+        using Step = games::SubmarinePilotGameTestAccess;
+        std::unique_ptr<games::GameEngine> base(games::createGame(QStringLiteral("submarine-pilot")));
+        auto* sub = dynamic_cast<Sub*>(base.get());
+        REQUIRE(sub != nullptr);
+        sub->resize(640, 480);
+        sub->start();
+        Step::tick(*sub, 50.0, 40);
+        REQUIRE(!sub->hasFreshSignal() && sub->progress() == 0.0);
+        Step::tick(*sub, 0.0, 1);
+        Step::tick(*sub, 50.0, 20);
+        REQUIRE(sub->hasFreshSignal() && sub->progress() > 0.0);
+        Step::expire(*sub);
+        const double frozenProgress = sub->progress(), frozenDepth = sub->depth();
+        Step::tick(*sub, 100.0, 40);
+        REQUIRE(sub->progress() == frozenProgress && sub->depth() == frozenDepth);
+        REQUIRE(!sub->hasFreshSignal());
+        Step::tick(*sub, 0.0, 1);
+        for (int gate = 0; gate < 15; ++gate) {
+            const double force = (sub->nextGateDepth() - 0.10) / 0.008;
+            for (int i = 0; i < 500 && sub->passedGates() == gate; ++i)
+                Step::tick(*sub, force, 1);
+            REQUIRE(sub->passedGates() == gate+1 && sub->lives() == 3);
+            REQUIRE(sub->treasures() == gate+1);
+        }
+        REQUIRE(!sub->isRunning() && sub->getScore() == 2250);
+        sub->start();
+        REQUIRE(sub->passedGates() == 0 && sub->treasures() == 0 && sub->getScore() == 0);
+        Step::tick(*sub, 0.0, 1);
+        Step::tick(*sub, 100.0, 200);
+        REQUIRE(sub->passedGates() == 1 && sub->lives() == 2);
+        REQUIRE(sub->getScore() == 0 && !sub->hasFreshSignal());
+        sub->reset();
+        REQUIRE(sub->passedGates() == 0 && sub->lives() == 3 && sub->progress() == 0.0);
+        sub->stop();
+    }
+
     // BF-131/136: the same elapsed interval yields the same filter response.
     for (double gain : {0.45,0.65}) {
         REQUIRE(std::abs(games::forceSmoothingGain(gain,games::nominalForceSampleSeconds())-gain)<1e-12);
@@ -1041,7 +1094,7 @@ int main(int argc, char **argv)
     const QVector<RenderFixture> newEntities{{2,18},{3,99}};
     REQUIRE(games::previousEntity(oldEntities,newEntities[0])->x==20);
     REQUIRE(games::previousEntity(oldEntities,newEntities[1])==oldEntities.cend());
-    REQUIRE(ids.size() == 19);
+    REQUIRE(ids.size() == 20);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));
         REQUIRE(game != nullptr);

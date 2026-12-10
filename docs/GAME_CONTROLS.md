@@ -193,3 +193,11 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 - Zmiana osi: przytrzymanie ≥85% przez 0,65–2 s i zwolnienie do ≤18%; w trakcie gestu statek hamuje. Przerwany lub zbyt długi gest nie przełącza osi.
 - Pięć dokowań, trzy próby, 100–150 punktów za udane dokowanie, rosnąca trudność przez zwężenie tolerancji położenia i prędkości. Brak świeżej próbki przez 350 ms zamraża ruch i anuluje gest.
 - Gra rozrywkowa; wartości prędkości to jednostki symulacji, nie parametry kliniczne. Korzysta ze wspólnej symulacji 240 Hz i interpolacji renderowania.
+
+### Submarine Pilot — Łódź podwodna
+
+- Jedyny kontroler: skalibrowana siła 0–100% przekazywana przez wspólny silnik gry. Większa siła zwiększa głębokość, a strefa spoczynku (≤18%) spowalnia ruch do przodu.
+- Przepłyń przez 15 skalnych bram w pięciu sektorach. Szczeliny zwężają się, a prędkość rośnie wraz z sektorem.
+- Przejście bez kolizji daje 100 punktów; przejście środkiem i zebranie skarbu daje dodatkowe 50. Kolizja zużywa jedno z trzech żyć i wymaga neutralnej próbki przed dalszym ruchem.
+- Po starcie, pauzie lub 350 ms bez świeżej próbki wymagane jest ponowne uzbrojenie przez zwolnienie nacisku. Utrata sygnału nie przesuwa łodzi ani trasy. Gra wykorzystuje wspólny krok symulacji 240 Hz i interpolację obrazu.
+- Wynik jest wynikiem rozrywkowym, a nie oceną kliniczną.
