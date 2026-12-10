@@ -371,6 +371,18 @@ if "Fritsch-Carlson limiter" not in source or "qBound(qMin(y0, y1), value, qMax(
     raise SystemExit("Measurement plot must use bounded shape-preserving interpolation")
 if "m_lastSampleArrival.elapsed() > 250" not in source:
     raise SystemExit("120 Hz repaint timer must stop after the sensor stream becomes idle")
+# Hidden plot pages must retain acquisition but suspend the presentation timer.
+schedule_start = source.index("void ForcePlotWidget::scheduleRepaint()")
+hide_start = source.index("void ForcePlotWidget::hideEvent(", schedule_start)
+show_start = source.index("void ForcePlotWidget::showEvent(", hide_start)
+unit_start = source.index("void ForcePlotWidget::setUnit(", show_start)
+assert "isVisible() && !m_repaintTimer.isActive()" in source[schedule_start:hide_start]
+assert "m_repaintTimer.stop();" in source[hide_start:show_start]
+assert "update();" in source[show_start:unit_start]
+assert "m_lastSampleArrival.elapsed() <= 250" in source[show_start:unit_start]
+assert "scheduleRepaint();" in source[show_start:unit_start]
+assert "!isVisible() || !m_lastSampleArrival.isValid()" in source
+assert "isVisible()" not in source[add_sample_start:add_sample_end]
 if "m_repaintTimer.setTimerType(Qt::PreciseTimer);" not in source:
     raise SystemExit("Measurement force plot must use precise timer scheduling")
 if "Qt::PreciseTimer" not in game_engine_source:

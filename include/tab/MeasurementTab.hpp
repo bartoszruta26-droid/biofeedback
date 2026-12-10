@@ -89,6 +89,8 @@ public:
     
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
 
 private:
     // O(1) amortized append/expiry for the live trace. Monotonic candidate
