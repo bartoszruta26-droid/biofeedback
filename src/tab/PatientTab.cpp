@@ -1115,12 +1115,18 @@ void PatientTab::onSelectionChanged()
 
 void PatientTab::onTableRowDoubleClicked(int row, int column)
 {
-    Q_UNUSED(column);
-    
-    if (row >= 0 && !m_isEditMode) {
-        m_patientTable->selectRow(row);
-        editSelectedPatient();
-    }
+    // Reject invalid coordinates before changing selection or opening an editor.
+    if (m_isEditMode || row < 0 || row >= m_patientTable->rowCount() ||
+        column < 0 || column >= m_patientTable->columnCount()) return;
+    const auto* identifier = m_patientTable->item(row, 0);
+    if (!identifier || identifier->text().isEmpty()) return;
+    const QString requestedIdentity = identifier->text();
+    m_patientTable->selectRow(row);
+    // Selection callbacks can change the table or redirect the selection.
+    const int selected = selectedPatientRow();
+    if (m_isEditMode || selected < 0 ||
+        m_patientTable->item(selected, 0)->text() != requestedIdentity) return;
+    editSelectedPatient();
 }
 
 } // namespace tab
