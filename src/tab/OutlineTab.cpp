@@ -14,6 +14,8 @@
 #include <QFileDialog>
 #include <QPdfWriter>
 #include <QFile>
+#include <QSaveFile>
+#include <QFormLayout>
 #include <QDir>
 #include <QFileInfo>
 #include <QPageSize>
@@ -662,14 +664,15 @@ void OutlineTab::setupUI()
     setupControlPanel();
     setupGameArea();
 
-    // Ustawienia konspektu, gry i sterowania mają odrębne karty. Dzięki temu
-    // panel boczny nie wymaga przewijania przez wszystkie grupy jednocześnie.
+    // Session commands must remain visible regardless of the settings page.
+    m_rightLayout->removeWidget(m_controlGroup);
+    m_mainLayout->insertWidget(0, m_controlGroup);
+    // Secondary configuration stays in the card settings.
     auto* settingsTabs = new QTabWidget(settingsPanel);
     settingsTabs->setObjectName(QStringLiteral("outlineSettingsTabs"));
     for (const auto& page : {
              QPair<QWidget*, QString>(m_outlineGroup, tr("Konspekt")),
-             QPair<QWidget*, QString>(m_gameSelectionGroup, tr("Gra")),
-             QPair<QWidget*, QString>(m_controlGroup, tr("Sterowanie"))}) {
+             QPair<QWidget*, QString>(m_gameSelectionGroup, tr("Gra"))}) {
         m_rightLayout->removeWidget(page.first);
         settingsTabs->addTab(page.first, page.second);
     }
@@ -690,7 +693,11 @@ void OutlineTab::setupUI()
     // Panel sterowania wykresem: zakres czasu, autoskalowanie, skala ręczna,
     // siatka, etykiety wartości oraz eksport surowych próbek do CSV.
     auto* graphToolbar = new QHBoxLayout();
-    auto* timeRangeCombo = new QComboBox(graphGroup);
+    auto* graphSettings = new QWidget(settingsTabs);
+    graphSettings->setObjectName(QStringLiteral("outlineGraphSettings"));
+    auto* graphSettingsLayout = new QFormLayout(graphSettings);
+    graphSettingsLayout->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    auto* timeRangeCombo = new QComboBox(graphSettings);
     timeRangeCombo->setObjectName(QStringLiteral("outlineGraphTimeRange"));
     timeRangeCombo->addItem(tr("10 s"), 10);
     timeRangeCombo->addItem(tr("30 s"), 30);
@@ -698,11 +705,11 @@ void OutlineTab::setupUI()
     timeRangeCombo->addItem(tr("120 s"), 120);
     timeRangeCombo->addItem(tr("300 s"), 300);
     timeRangeCombo->setCurrentIndex(1);
-    auto* autoScaleCheck = new QCheckBox(tr("Autoskalowanie Y"), graphGroup);
+    auto* autoScaleCheck = new QCheckBox(tr("Autoskalowanie Y"), graphSettings);
     autoScaleCheck->setObjectName(QStringLiteral("outlineGraphAutoScale"));
     autoScaleCheck->setChecked(true);
-    auto* yMinSpin = new QDoubleSpinBox(graphGroup);
-    auto* yMaxSpin = new QDoubleSpinBox(graphGroup);
+    auto* yMinSpin = new QDoubleSpinBox(graphSettings);
+    auto* yMaxSpin = new QDoubleSpinBox(graphSettings);
     yMinSpin->setObjectName(QStringLiteral("outlineGraphYMin"));
     yMaxSpin->setObjectName(QStringLiteral("outlineGraphYMax"));
     for (QDoubleSpinBox* spin : {yMinSpin, yMaxSpin}) {
@@ -714,23 +721,29 @@ void OutlineTab::setupUI()
     }
     yMinSpin->setValue(0.0);
     yMaxSpin->setValue(100.0);
-    auto* gridCheck = new QCheckBox(tr("Siatka"), graphGroup);
+    auto* gridCheck = new QCheckBox(tr("Siatka"), graphSettings);
     gridCheck->setChecked(true);
-    auto* valuesCheck = new QCheckBox(tr("Wartości"), graphGroup);
+    auto* valuesCheck = new QCheckBox(tr("Wartości"), graphSettings);
     valuesCheck->setChecked(false);
-    auto* exportGraphButton = new QPushButton(tr("Eksport CSV"), graphGroup);
-    auto* clearGraphButton = new QPushButton(tr("Wyczyść"), graphGroup);
-    graphToolbar->addWidget(new QLabel(tr("Okno:"), graphGroup));
-    graphToolbar->addWidget(timeRangeCombo);
-    graphToolbar->addWidget(autoScaleCheck);
-    graphToolbar->addWidget(new QLabel(tr("Y min:"), graphGroup));
-    graphToolbar->addWidget(yMinSpin);
-    graphToolbar->addWidget(new QLabel(tr("Y max:"), graphGroup));
-    graphToolbar->addWidget(yMaxSpin);
-    graphToolbar->addWidget(gridCheck);
-    graphToolbar->addWidget(valuesCheck);
+    graphSettingsLayout->addRow(tr("Okno czasu:"), timeRangeCombo);
+    graphSettingsLayout->addRow(autoScaleCheck);
+    graphSettingsLayout->addRow(tr("Y min [N]:"), yMinSpin);
+    graphSettingsLayout->addRow(tr("Y max [N]:"), yMaxSpin);
+    graphSettingsLayout->addRow(gridCheck);
+    graphSettingsLayout->addRow(valuesCheck);
+    settingsTabs->addTab(graphSettings, tr("Wykres"));
+
+    auto* exportGraphButton = new QPushButton(tr("Eksport przebiegu CSV…"), graphGroup);
+    exportGraphButton->setObjectName(QStringLiteral("outlineGraphExport"));
+    exportGraphButton->setToolTip(tr("Zapisz próbki znajdujące się w buforze wykresu, nie całą sesję"));
+    auto* clearGraphButton = new QPushButton(tr("Wyczyść przebieg…"), graphGroup);
+    clearGraphButton->setObjectName(QStringLiteral("outlineGraphClear"));
+    clearGraphButton->setToolTip(tr("Usuń niezapisane próbki z bufora wykresu; nie usuwa zapisanych sesji"));
+    exportGraphButton->setEnabled(false);
+    clearGraphButton->setEnabled(false);
     graphToolbar->addWidget(exportGraphButton);
     graphToolbar->addWidget(clearGraphButton);
+    graphToolbar->addStretch();
     graphLayout->addLayout(graphToolbar);
 
     auto* graphStatusLabel = new QLabel(tr("Brak próbek — oczekiwanie na dane z czujnika."), graphGroup);
@@ -925,6 +938,10 @@ void OutlineTab::setupUI()
     auto applyManualYRange = [this, autoScaleCheck, yMinSpin, yMaxSpin]() {
         if (autoScaleCheck->isChecked()) return;
         if (yMinSpin->value() >= yMaxSpin->value()) {
+            const QSignalBlocker minBlocker(yMinSpin);
+            const QSignalBlocker maxBlocker(yMaxSpin);
+            if (yMinSpin->value() >= yMaxSpin->maximum())
+                yMinSpin->setValue(yMaxSpin->maximum() - 0.01);
             yMaxSpin->setValue(yMinSpin->value() + 0.01);
         }
         if (m_forceGraph)
@@ -936,18 +953,39 @@ void OutlineTab::setupUI()
             this, [applyManualYRange](double) { applyManualYRange(); });
     connect(gridCheck, &QCheckBox::toggled, m_forceGraph, &gui::GraphWidget::setShowGrid);
     connect(valuesCheck, &QCheckBox::toggled, m_forceGraph, &gui::GraphWidget::setShowValues);
-    connect(clearGraphButton, &QPushButton::clicked, m_forceGraph, &gui::GraphWidget::clear);
+    auto updateGraphActions = [this, exportGraphButton, clearGraphButton]() {
+        const bool hasSamples = m_forceGraph && m_forceGraph->dataPointCount() > 0;
+        exportGraphButton->setEnabled(hasSamples);
+        clearGraphButton->setEnabled(hasSamples && !m_isSessionActive);
+    };
+    connect(this, &OutlineTab::sessionStarted, this, updateGraphActions);
+    connect(this, &OutlineTab::sessionEnded, this, updateGraphActions);
+    connect(clearGraphButton, &QPushButton::clicked, this, [this, updateGraphActions]() {
+        if (!m_forceGraph || m_isSessionActive || m_forceGraph->dataPointCount() == 0) return;
+        const QString patient = m_currentPatientUuid;
+        if (QMessageBox::question(this, tr("Wyczyść przebieg"),
+                tr("Usunąć niezapisane próbki z bufora wykresu? Zapisane sesje pozostaną bez zmian."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
+        if (m_isSessionActive || patient != m_currentPatientUuid) return;
+        m_forceGraph->clear();
+        updateGraphActions();
+    });
     connect(exportGraphButton, &QPushButton::clicked, this, [this]() {
         if (!m_forceGraph || m_forceGraph->dataPointCount() == 0) {
             QMessageBox::information(this, tr("Eksport wykresu"),
                                      tr("Brak próbek do wyeksportowania."));
             return;
         }
-        const QString path = QFileDialog::getSaveFileName(
+        // Freeze the export before opening a dialog: the live graph can
+        // change while the dialog runs its nested event loop.
+        const auto samples = m_forceGraph->getData();
+        const QString patient = m_currentPatientUuid;
+        QString path = QFileDialog::getSaveFileName(
             this, tr("Eksportuj próbki biofeedback"), QStringLiteral("biofeedback.csv"),
             tr("Pliki CSV (*.csv)"));
-        if (path.isEmpty()) return;
-        QFile file(path);
+        if (path.isEmpty() || patient != m_currentPatientUuid) return;
+        QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
             QMessageBox::warning(this, tr("Eksport wykresu"),
                                  tr("Nie można zapisać pliku: %1").arg(file.errorString()));
@@ -955,13 +993,17 @@ void OutlineTab::setupUI()
         }
         QTextStream stream(&file);
         stream << "timestamp_iso8601;force_n\n";
-        for (const gui::DataPoint& point : m_forceGraph->getData())
+        for (const gui::DataPoint& point : samples)
             stream << point.timestamp.toString(Qt::ISODateWithMs) << ';'
                    << QString::number(point.value, 'g', 15) << '\n';
-        file.close();
+        stream.flush();
+        if (stream.status() != QTextStream::Ok || !file.commit()) {
+            QMessageBox::warning(this, tr("Eksport wykresu"), tr("Nie udało się zapisać przebiegu."));
+            return;
+        }
         QMessageBox::information(this, tr("Eksport wykresu"),
                                  tr("Zapisano %1 próbek do pliku:\n%2")
-                                     .arg(m_forceGraph->dataPointCount()).arg(path));
+                                     .arg(samples.size()).arg(path));
     });
     connect(m_forceGraph, &gui::GraphWidget::hovered, this,
             [graphStatusLabel](const gui::DataPoint& point, const QPointF&) {
@@ -980,6 +1022,7 @@ void OutlineTab::setupUI()
     auto* graphStatusTimer = new QTimer(graphGroup);
     graphStatusTimer->setInterval(1000);
     connect(graphStatusTimer, &QTimer::timeout, this, updateGraphStatus);
+    connect(graphStatusTimer, &QTimer::timeout, this, updateGraphActions);
     graphStatusTimer->start();
     m_leftLayout->insertWidget(1, graphGroup);
 
@@ -1104,8 +1147,11 @@ void OutlineTab::setupExerciseView()
     m_videoWidget->setStyleSheet("QWidget { background-color: #000; }");
     
     QVBoxLayout* videoLayout = new QVBoxLayout(m_videoWidget);
-    m_playVideoButton = new QPushButton(tr("▶ Odtwórz film"), this);
+    m_playVideoButton = new QPushButton(tr("Otwórz film…"), this);
+    m_playVideoButton->setObjectName(QStringLiteral("outlineVideo"));
     m_playVideoButton->setMinimumHeight(40);
+    m_playVideoButton->setEnabled(false);
+    m_playVideoButton->setToolTip(tr("Brak dostępnego lokalnego filmu instruktażowego"));
     videoLayout->addWidget(m_playVideoButton);
     
     m_mediaLayout->addWidget(m_exerciseImageLabel);
@@ -1136,26 +1182,37 @@ void OutlineTab::setupExerciseView()
 
 void OutlineTab::setupControlPanel()
 {
-    m_controlGroup = new QGroupBox(tr("Sterowanie Sesją"), this);
+    m_controlGroup = new QGroupBox(tr("Sterowanie sesją konspektu"), this);
+    m_controlGroup->setObjectName(QStringLiteral("outlineSessionControls"));
     m_controlLayout = new QHBoxLayout();
     
     m_startButton = new QPushButton(tr("▶ Start"), this);
+    m_startButton->setObjectName(QStringLiteral("outlineStart"));
+    m_startButton->setMinimumHeight(36);
     m_startButton->setToolTip(tr("Rozpocznij sesję z wybranym konspektem"));
     m_startButton->setEnabled(false);
     
     m_stopButton = new QPushButton(tr("■ Stop"), this);
+    m_stopButton->setObjectName(QStringLiteral("outlineStop"));
+    m_stopButton->setMinimumHeight(36);
     m_stopButton->setToolTip(tr("Zatrzymaj sesję"));
     m_stopButton->setEnabled(false);
     
     m_pauseResumeButton = new QPushButton(tr("❚❚ Pauza"), this);
+    m_pauseResumeButton->setObjectName(QStringLiteral("outlinePause"));
+    m_pauseResumeButton->setMinimumHeight(36);
     m_pauseResumeButton->setToolTip(tr("Pauzuj/Wznów sesję"));
     m_pauseResumeButton->setEnabled(false);
     
     m_prevButton = new QPushButton(tr("◀ Wstecz"), this);
+    m_prevButton->setObjectName(QStringLiteral("outlinePrevious"));
+    m_prevButton->setMinimumHeight(36);
     m_prevButton->setToolTip(tr("Poprzednie ćwiczenie"));
     m_prevButton->setEnabled(false);
     
     m_nextButton = new QPushButton(tr("Dalej ▶"), this);
+    m_nextButton->setObjectName(QStringLiteral("outlineNext"));
+    m_nextButton->setMinimumHeight(36);
     m_nextButton->setToolTip(tr("Następne ćwiczenie"));
     m_nextButton->setEnabled(false);
     
@@ -1520,6 +1577,8 @@ void OutlineTab::setCurrentExerciseIndex(int index)
 
 void OutlineTab::updateExerciseDisplay()
 {
+    m_playVideoButton->setEnabled(false);
+    m_playVideoButton->setToolTip(tr("Brak dostępnego lokalnego filmu instruktażowego"));
     if (m_currentExerciseIndex < 0 || 
         m_currentExerciseIndex >= m_currentOutline.exercises.size()) {
         m_exerciseNameLabel->setText(tr("Brak ćwiczenia"));
@@ -1533,7 +1592,11 @@ void OutlineTab::updateExerciseDisplay()
     
     m_exerciseNameLabel->setText(exercise.name);
     m_exerciseDescriptionLabel->setText(exercise.description);
-    
+    const QFileInfo video(exercise.videoPath);
+    const bool hasVideo = !exercise.videoPath.isEmpty() && video.isFile() && video.isReadable();
+    m_playVideoButton->setEnabled(hasVideo);
+    if (hasVideo) m_playVideoButton->setToolTip(tr("Otwórz film w systemowym odtwarzaczu"));
+
     // Załaduj obraz jeśli istnieje
     if (!exercise.imagePath.isEmpty()) {
         QPixmap pixmap(exercise.imagePath);
@@ -1705,14 +1768,17 @@ void OutlineTab::onVideoPlayerButtonClicked()
     
     const ExerciseData& exercise = m_currentOutline.exercises[m_currentExerciseIndex];
     
-    if (exercise.videoPath.isEmpty()) {
+    const QFileInfo video(exercise.videoPath);
+    if (exercise.videoPath.isEmpty() || !video.isFile() || !video.isReadable()) {
+        m_playVideoButton->setEnabled(false);
+        m_playVideoButton->setToolTip(tr("Brak dostępnego lokalnego filmu instruktażowego"));
         QMessageBox::information(this, tr("Brak wideo"),
-                                tr("Nie ma filmu instruktażowego dla tego ćwiczenia."));
+                                tr("Nie ma dostępnego pliku filmu instruktażowego."));
         return;
     }
     
     // Spróbuj otworzyć plik wideo
-    QUrl url = QUrl::fromLocalFile(exercise.videoPath);
+    QUrl url = QUrl::fromLocalFile(video.absoluteFilePath());
     if (!QDesktopServices::openUrl(url)) {
         QMessageBox::warning(this, tr("Błąd"),
                             tr("Nie można otworzyć pliku wideo."));
