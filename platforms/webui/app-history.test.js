@@ -235,6 +235,44 @@ test("measurement counts distinguish real zero from unavailable summary values",
   }
 });
 
+test("measurement search filters returned summaries without extra requests and clears on logout", async () => {
+  let calls = 0;
+  let load = async () => ({ items: [
+    { id: "synthetic-alpha", started_at: "2026-01-03", status: "completed", sample_count: 0 },
+    { id: "synthetic-beta", started_at: "2026-01-04", status: "cancelled", sample_count: 7 }
+  ] });
+  const view = page({
+    listResources: () => { calls += 1; return load(); },
+    logout: async () => {}
+  });
+  const search = view.select("measurementSearch");
+  const filter = value => { search.value = value; search.invoke("input"); };
+  await view.refreshMeasurements();
+  assert.equal(search.disabled, false);
+  filter("  ALPHA  COMPLETED ");
+  assert.match(view.text("measurementRecords"), /2026-01-03/);
+  assert.doesNotMatch(view.text("measurementRecords"), /2026-01-04/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 1\/2/);
+  filter("2026-01-04");
+  assert.match(view.text("measurementRecords"), /2026-01-04/);
+  filter("no-match");
+  assert.match(view.text("measurementRecords"), /Nie znaleziono pasujących sesji/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 0\/2/);
+  filter("");
+  assert.match(view.text("measurementRecords"), /2026-01-03/);
+  assert.equal(calls, 1);
+  load = failure;
+  await view.refreshMeasurements();
+  assert.equal(search.disabled, true);
+  filter("alpha");
+  assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć/);
+  await view.logout();
+  assert.equal(search.value, "");
+  filter("alpha");
+  assert.equal(view.text("measurementRecords"), "");
+  assert.equal(search.disabled, true);
+});
+
 test("failed measurement refresh marks old rows unavailable until recovery", async () => {
   let load = withId("previous-measurement");
   const view = page({ listResources: () => load() });
