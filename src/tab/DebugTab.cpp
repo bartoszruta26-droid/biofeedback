@@ -10,6 +10,7 @@
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QSaveFile>
+#include <QSettings>
 #include <QTextCursor>
 #include <QTextCharFormat>
 #include <limits>
@@ -92,6 +93,12 @@ void DebugTab::setupUI()
     
     m_chkAutoScroll = new QCheckBox(tr("Przewijaj automatycznie"), this);
     m_chkAutoScroll->setObjectName(QStringLiteral("diagnosticAutoScroll"));
+    {
+        QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                           QStringLiteral("Biofeedback"), QStringLiteral("DebugTab"));
+        settings.setFallbacksEnabled(false);
+        m_autoScroll = settings.value(QStringLiteral("view/autoScroll"), true).toBool();
+    }
     m_chkAutoScroll->setChecked(m_autoScroll);
     connect(m_chkAutoScroll, &QCheckBox::toggled, this, &DebugTab::onAutoScrollToggled);
     
@@ -464,6 +471,10 @@ void DebugTab::onExportButtonClicked()
 void DebugTab::onAutoScrollToggled(bool checked)
 {
     m_autoScroll = checked;
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                       QStringLiteral("Biofeedback"), QStringLiteral("DebugTab"));
+    settings.setFallbacksEnabled(false);
+    settings.setValue(QStringLiteral("view/autoScroll"), checked);
     updateLogControls();
 }
 
