@@ -27,6 +27,8 @@
 #include "data/JsonResourceRepository.hpp"
 #include "tab/ExercisePrescription.hpp"
 #include <memory>
+#include <mutex>
+#include <deque>
 #include "sensor/SerialCommunication.hpp"
 #include "measurement/MeasurementEngine.hpp"
 
@@ -406,6 +408,16 @@ private:
     sensor::SerialCommunication::CallbackToken m_dataCallbackToken = 0;
     std::shared_ptr<biofeedback::measurement::MeasurementEngine> m_measurementEngine;
     biofeedback::measurement::MeasurementEngine::CallbackToken m_measurementCallbackToken{0};
+    struct PendingForceSample {
+        double value;
+        QDateTime timestamp;
+        std::uint64_t ingress;
+    };
+    std::mutex m_forceQueueMutex;
+    std::deque<PendingForceSample> m_forceQueue;
+    bool m_forceDrainScheduled{false}; // guarded by m_forceQueueMutex
+    void enqueueForceSample(PendingForceSample sample);
+    void drainForceSamples();
     
 public:
     /**
