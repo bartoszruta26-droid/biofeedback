@@ -1,9 +1,13 @@
 #include "application/ApplicationServices.hpp"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <memory>
 #include <string>
 #include <functional>
 #include <stdexcept>
+#include <vector>
 using namespace biofeedback::application;
 class FakeDevice final : public DeviceAdapter {
 public:
@@ -80,13 +84,27 @@ int main() {
     throwing->throwOnConnect = true;
     descriptor.id = "sensor-04";
     assert(services.devices().registerDevice(descriptor, throwing));
+    std::vector<DeviceDescriptor> recoveryEvents;
+    const auto recoveryToken = services.devices().subscribe([&](const DeviceDescriptor& event) {
+        if (event.id == descriptor.id) recoveryEvents.push_back(event);
+    });
+    assert(recoveryToken != 0);
     assert(!services.devices().connectDevice(descriptor.id));
     assert(!throwing->isConnected());
     assert(services.devices().device(descriptor.id, current));
-    assert(current.state == DeviceState::Error && !current.lastError.empty());
+    assert(current.state == DeviceState::Error);
+    assert(current.lastError == "Nie udało się połączyć z urządzeniem.");
+    assert(recoveryEvents.size() == 2);
+    assert(recoveryEvents[0].state == DeviceState::Connecting && recoveryEvents[0].lastError.empty());
+    assert(recoveryEvents[1].state == DeviceState::Error && recoveryEvents[1].lastError == current.lastError);
     throwing->throwOnConnect = false;
     assert(services.devices().connectDevice(descriptor.id));
     assert(services.devices().disconnectDevice(descriptor.id));
+    assert(recoveryEvents.size() == 5);
+    assert(recoveryEvents[2].state == DeviceState::Connecting && recoveryEvents[2].lastError.empty());
+    assert(recoveryEvents[3].state == DeviceState::Connected && recoveryEvents[3].lastError.empty());
+    assert(recoveryEvents[4].state == DeviceState::Disconnected && recoveryEvents[4].lastError.empty());
+    services.devices().unsubscribe(recoveryToken);
     assert(services.devices().unregisterDevice(descriptor.id));
 
     auto& measurements = services.measurements();
