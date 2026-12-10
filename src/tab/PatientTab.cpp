@@ -1,5 +1,7 @@
 #include "tab/PatientTab.hpp"
 #include "gui/NavigationStyle.hpp"
+#include "gui/ConfirmationDialog.hpp"
+#include <QScopedValueRollback>
 #include "core/RuntimePaths.hpp"
 #include <QFileInfo>
 #include <QTextStream>
@@ -669,21 +671,37 @@ int PatientTab::patientCount() const
 
 void PatientTab::clearAllPatients()
 {
-    if (m_isEditMode) return;
-    if (m_patientTable->rowCount() > 0) {
-        QMessageBox::StandardButton reply = QMessageBox::question(
-            this, tr("Potwierdzenie"),
-            tr("Czy na pewno chcesz usunąć wszystkich pacjentów?"),
-            QMessageBox::Yes | QMessageBox::No);
-        
-        if (reply == QMessageBox::Yes) {
-            for (int row = 0; row < m_patientTable->rowCount(); ++row)
-                emit patientRecordDeleted(m_patientTable->item(row, 0)->text());
-            m_patientTable->setRowCount(0);
-            resetPatientForm();
-            onSelectionChanged();
+    if (m_isEditMode || m_deleteConfirmationActive) return;
+    if (m_patientTable->rowCount() == 0) return;
+    const QScopedValueRollback<bool> confirming(m_deleteConfirmationActive, true);
+    // Capture identities, not mutable row positions, before the modal dialog.
+    const auto patientKeys = [this]() {
+        QStringList keys;
+        for (int row = 0; row < m_patientTable->rowCount(); ++row) {
+            const auto* item = m_patientTable->item(row, 0);
+            if (!item || item->text().isEmpty()) return QStringList{};
+            keys.append(item->text());
         }
+        keys.sort();
+        return keys;
+    };
+    const QStringList confirmedKeys = patientKeys();
+    if (confirmedKeys.isEmpty()) return;
+    if (!gui::confirmDestructiveAction(this, tr("Usuwanie kartotek"),
+            tr("Usunąć wszystkie kartoteki z bieżącej listy (%1)?").arg(confirmedKeys.size()),
+            tr("Ta operacja zgłasza usunięcie kartotek do repozytorium danych. Nie jest zwykłym czyszczeniem widoku.")))
+        return;
+    // Timers and queued signals can still change state during exec().
+    if (m_isEditMode || patientKeys() != confirmedKeys) return;
+    {
+        const QSignalBlocker blocker(m_patientTable);
+        m_patientTable->setRowCount(0);
+        m_patientTable->clearSelection();
+        m_patientTable->setCurrentCell(-1, -1);
     }
+    for (const auto& key : confirmedKeys) emit patientRecordDeleted(key);
+    resetPatientForm();
+    onSelectionChanged();
 }
 
 bool PatientTab::exportToCSV(const QString& filename)
@@ -863,7 +881,8 @@ void PatientTab::editSelectedPatient()
 
 void PatientTab::deleteSelectedPatient()
 {
-    if (m_isEditMode) return;
+    if (m_isEditMode || m_deleteConfirmationActive) return;
+    const QScopedValueRollback<bool> confirming(m_deleteConfirmationActive, true);
     int currentRow = selectedPatientRow();
     if (currentRow < 0) {
         QMessageBox::information(this, tr("Informacja"), 
@@ -872,13 +891,12 @@ void PatientTab::deleteSelectedPatient()
     }
     
     const QString deletedPesel = m_patientTable->item(currentRow, 0)->text();
-    QMessageBox::StandardButton reply = QMessageBox::question(
-        this, tr("Potwierdzenie"),
-        tr("Czy na pewno chcesz usunąć wybraną kartotekę?"),
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-    if (reply != QMessageBox::Yes) return;
+    if (!gui::confirmDestructiveAction(this, tr("Usuwanie kartoteki"),
+            tr("Usunąć wybraną kartotekę?"),
+            tr("Ta operacja zgłasza usunięcie kartoteki do repozytorium danych.")))
+        return;
     currentRow = findPatientByPesel(deletedPesel);
-    if (currentRow < 0) return;
+    if (m_isEditMode || currentRow < 0 || currentRow != selectedPatientRow()) return;
     {
         const QSignalBlocker blocker(m_patientTable);
         m_patientTable->removeRow(currentRow);
