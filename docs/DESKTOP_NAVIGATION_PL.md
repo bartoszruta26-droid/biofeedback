@@ -1,6 +1,6 @@
 # Menu i ustawienia Biofeedback Desktop
 
-Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `9eb783b90ef15da3b886fb3bcb665c2a76639e9c`. Nie dotyczy WebUI, TUI ani klienta Android. Nazwy przycisków mogą się różnić w starszych kompilacjach.
+Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `24f52cb24c4d8c3e3d16951e15c29e05973854aa`. Nie dotyczy WebUI, TUI ani klienta Android. Nazwy przycisków mogą się różnić w starszych kompilacjach.
 
 | Chcę… | Gdzie szukać | Co robi ta opcja |
 |---|---|---|
@@ -11,6 +11,7 @@ Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `9eb783b90ef15da3b886f
 | Przywrócić wygląd wykresu konspektu | **Konspekty → Wykres → Domyślna prezentacja** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
 | Zmienić okno bufora konspektu | **Konspekty → Wykres → Okno bufora** | Dostępne poza sesją, gdy wykres nie zawiera próbek. **Eksport przebiegu CSV…** zapisuje próbki z bufora, nie całą sesję. |
 | Wyeksportować lub wyczyścić logi | **Diagnostyka → Eksportuj widok…** albo **Wyczyść logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa całą bieżącą historię, także wpisy ukryte przez filtr. |
+| Zatrzymać automatyczne przewijanie logów | **Diagnostyka → Ustawienia widoku logów → Przewijaj automatycznie** | Odznacz, aby program nie przewijał listy automatycznie na koniec. Program zapamiętuje przewijanie dla bieżącego użytkownika; w nowym profilu jest włączone. Filtr po ponownym uruchomieniu zaczyna od **Wszystkie**. |
 | Sprawdzić, kiedy program otrzymał dane | **Diagnostyka → Status Arduino Nano z HX711 → Ostatnie dane** | To czas odebrania ostatniej poprawnej próbki wyświetlonej w karcie, podany jako godzina lokalna. Samo odświeżenie ekranu go nie zmienia. Pole pokazuje `---` po rozłączeniu. |
 
 
@@ -27,5 +28,6 @@ Gdy **Diagnostyka** jest ukryta, karta nie odświeża widoku. Po powrocie może 
 1. W testowym profilu otwórz polskie **Ustawienia programu**. Sprawdź kolejno **Alt+R** i **Alt+M**: każdy skrót powinien przenieść fokus do właściwego pola, nie zmieniając wyboru. Zmień motyw i kliknij **Anuluj**. Po ponownym otwarciu poprzedni wybór powinien pozostać bez zmian.
 2. Przejdź do karty **Pomiary** i sprawdź, czy menu **Wczytaj…** wyraźnie odróżnia CSV od JSON. Nie używaj rzeczywistych danych.
 3. Na fikcyjnych wpisach diagnostycznych sprawdź, czy zmiana filtra zmienia liczbę widocznych wpisów, a nie liczbę wszystkich zachowanych wpisów.
+4. W testowym profilu odznacz **Przewijaj automatycznie**, ustaw filtr inny niż **Wszystkie** i zamknij program. Po ponownym uruchomieniu pole przewijania powinno pozostać odznaczone, a filtr powrócić do **Wszystkie**.
 
 To scenariusze do wykonania na testowej instancji, nie deklaracja przejścia testu na pulpicie. Zobacz też [audyt menu Desktop](audit/DESKTOP_MENU_MODERNIZATION.md) i [opis karty diagnostyki](audit/DIAGNOSTIC_CARD_MENU.md).
