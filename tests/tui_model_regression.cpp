@@ -43,10 +43,14 @@ int main() {
         rest.update(origin + 10s);
         expect(rest.remainingSeconds() == 2, "paused time does not count");
         rest.resume(origin + 10s);
+        rest.resume(origin + 10500ms);
         rest.update(origin + 11s);
-        expect(rest.remainingSeconds() == 1, "resume preserves remainder");
-        rest.update(origin + 12s);
-        expect(rest.remainingSeconds() == 0, "countdown expires without underflow");
+        expect(rest.remainingSeconds() == 1, "repeated resume preserves elapsed running time");
+        rest.update(origin + 11750ms);
+        expect(rest.remainingSeconds() == 0, "countdown expires at original deadline");
+        rest.resume(origin + 20s);
+        rest.update(origin + 21s);
+        expect(rest.remainingSeconds() == 0, "resume cannot restart expired countdown");
         biofeedback::measurement::MeasurementSample sample;
         sample.quality = biofeedback::measurement::Quality::Valid;
         sample.unit = "kg";
