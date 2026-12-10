@@ -226,6 +226,7 @@ private:
     // Stan
     QString m_editPesel;
     bool m_isEditMode;
+    bool m_deleteConfirmationActive{false};
     
     // Aktualnie załadowany pacjent
     QString m_currentPatientPesel;

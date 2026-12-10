@@ -3,6 +3,8 @@
 #include <QTemporaryDir>
 #include <QMenu>
 #include <QItemSelectionModel>
+#include <QTimer>
+#include <QMessageBox>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -76,4 +78,33 @@ int main(int argc, char** argv)
     table->clearSelection();
     assert(!edit->isEnabled() && !remove->isEnabled() && !icf->isEnabled());
     assert(card.getCurrentPatientPesel().isEmpty());
+
+    QStringList deleted;
+    QObject::connect(&card, &tab::PatientTab::patientRecordDeleted,
+                     [&](const QString& key) { deleted.append(key); });
+    auto respond = [&](QMessageBox::StandardButton answer, bool changeSelection) {
+        QTimer::singleShot(0, &card, [&, answer, changeSelection]() {
+            auto* dialog = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            assert(dialog && dialog->objectName() == "destructiveConfirmation");
+            assert(dialog->defaultButton() == dialog->button(QMessageBox::No));
+            assert(dialog->escapeButton() == dialog->button(QMessageBox::No));
+            assert(dialog->textFormat() == Qt::PlainText);
+            if (changeSelection) table->selectRow(rowFor(b));
+            dialog->button(answer)->click();
+        });
+    };
+    table->selectRow(rowFor(a));
+    respond(QMessageBox::No, false);
+    remove->click();
+    assert(deleted.isEmpty() && card.patientCount() == 2);
+    respond(QMessageBox::No, false);
+    card.clearAllPatients();
+    assert(deleted.isEmpty() && card.patientCount() == 2);
+    respond(QMessageBox::Yes, true);
+    remove->click(); // selected identity changed during the dialog
+    assert(deleted.isEmpty() && card.patientCount() == 2);
+    table->selectRow(rowFor(a));
+    respond(QMessageBox::Yes, false);
+    remove->click();
+    assert(deleted == QStringList({a}) && card.patientCount() == 1 && rowFor(b) >= 0);
 }
