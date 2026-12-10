@@ -170,7 +170,15 @@ assert 'tr("🎮 Trening (Outline)")' not in main
 # The rehabilitation workspace receives the repository UUID, not the PESEL
 # or the legacy per-patient filesystem path.
 assert "setCurrentPatientContext(const QString& patientUuid" in read("include/tab/OutlineTab.hpp")
-assert "m_currentPatientUuid = patientUuid.trimmed();" in outline
+patient_context = outline[outline.index("void OutlineTab::setCurrentPatientContext("):
+                          outline.index("void OutlineTab::setResourceRepository(")]
+assert "const QString nextPatient = patientUuid.trimmed();" in patient_context
+assert "m_currentPatientUuid.compare(nextPatient, Qt::CaseInsensitive) != 0" in patient_context
+assert patient_context.index("if (m_isSessionActive) endSession();") < patient_context.index("m_forceSeriesAdmissionNs =") < patient_context.index("m_currentPatientUuid = nextPatient;") < patient_context.index("emit forceSeriesContextChanged();")
+outline_samples = outline[outline.index("void OutlineTab::setMeasurementEngine("):
+                          outline.index("bool OutlineTab::isSerialConnected()")]
+assert "ingress = sample.ingestMonotonicNs" in outline_samples
+assert outline_samples.index("if (ingress < m_forceSeriesAdmissionNs) return;") < outline_samples.index("m_forceGraph->addDataPoint(value, timestamp)")
 assert "patient.value(QStringLiteral(\"id\")).toString()" in application
 assert "m_outlineTab->setCurrentPatientContext(" in application
 assert "rehabilitationPatientContext" in outline
