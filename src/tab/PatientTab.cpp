@@ -37,7 +37,6 @@ PatientTab::PatientTab(QWidget *parent)
     , m_actionButtonsLayout(nullptr)
     , m_exportButton(nullptr)
     , m_importButton(nullptr)
-    , m_refreshButton(nullptr)
     , m_currentRow(-1)
     , m_isEditMode(false)
     , m_currentPatientPesel("")
@@ -139,7 +138,7 @@ void PatientTab::setupPatientForm()
     m_deleteButton->setMinimumHeight(35);
     m_deleteButton->setFont(QFont("Arial", 7));
     
-    m_clearButton = new QPushButton(tr("Wyczyść"), this);
+    m_clearButton = new QPushButton(tr("Wyczyść formularz"), this);
     m_clearButton->setToolTip(tr("Wyczyść formularz"));
     m_clearButton->setMinimumHeight(35);
     m_clearButton->setFont(QFont("Arial", 7));
@@ -216,14 +215,9 @@ void PatientTab::setupButtons()
     m_importButton->setMinimumHeight(35);
     m_importButton->setFont(QFont("Arial", 7));
     
-    m_refreshButton = new QPushButton(tr("Odśwież"), this);
-    m_refreshButton->setToolTip(tr("Odśwież widok"));
-    m_refreshButton->setMinimumHeight(35);
-    m_refreshButton->setFont(QFont("Arial", 7));
 
     m_actionButtonsLayout->addWidget(m_exportButton);
     m_actionButtonsLayout->addWidget(m_importButton);
-    m_actionButtonsLayout->addWidget(m_refreshButton);
     m_actionButtonsLayout->addStretch();
 
     m_mainLayout->addLayout(m_actionButtonsLayout);
@@ -247,10 +241,6 @@ void PatientTab::createConnections()
     
     connect(m_exportButton, &QPushButton::clicked, this, &PatientTab::exportPatients);
     connect(m_importButton, &QPushButton::clicked, this, &PatientTab::importPatients);
-    connect(m_refreshButton, &QPushButton::clicked, this, [this]() {
-        // Odświeżenie widoku (możliwe rozszerzenie w przyszłości)
-    });
-    
     connect(m_patientTable, &QTableWidget::itemSelectionChanged, 
             this, &PatientTab::onSelectionChanged);
     connect(m_patientTable, &QTableWidget::cellDoubleClicked,

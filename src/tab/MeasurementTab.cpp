@@ -14,6 +14,10 @@
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QSignalBlocker>
+#include <QToolButton>
+#include <QMenu>
+#include <QAction>
+#include <QKeySequence>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygon>
@@ -535,10 +539,6 @@ MeasurementTab::MeasurementTab(QWidget *parent)
     , m_controlLayout(nullptr)
     , m_btnStartStop(nullptr)
     , m_btnReadManual(nullptr)
-    , m_btnSave(nullptr)
-    , m_btnLoad(nullptr)
-    , m_btnSaveJSON(nullptr)
-    , m_btnLoadJSON(nullptr)
     , m_btnToggleRaw(nullptr)
     , m_btnReset(nullptr)
     , m_unitSelector(nullptr)
@@ -1055,30 +1055,37 @@ void MeasurementTab::setupUI()
     m_btnReadManual->setFont(QFont("Arial", 7));
     connect(m_btnReadManual, &QPushButton::clicked, this, &MeasurementTab::onReadSingleSample);
     
-    m_btnSave = new QPushButton("ZAPISZ CSV", this);
-    m_btnSave->setMinimumHeight(30);
-    m_btnSave->setToolTip(tr("Zapisz dane pomiarowe do pliku CSV"));
-    m_btnSave->setFont(QFont("Arial", 7));
-    connect(m_btnSave, &QPushButton::clicked, this, &MeasurementTab::onSaveData);
-    
-    m_btnLoad = new QPushButton("WCZYTAJ CSV", this);
-    m_btnLoad->setMinimumHeight(30);
-    m_btnLoad->setToolTip(tr("Wczytaj dane pomiarowe z pliku CSV"));
-    m_btnLoad->setFont(QFont("Arial", 7));
-    connect(m_btnLoad, &QPushButton::clicked, this, &MeasurementTab::onLoadData);
-    
-    m_btnSaveJSON = new QPushButton("ZAPISZ JSON", this);
-    m_btnSaveJSON->setMinimumHeight(30);
-    m_btnSaveJSON->setToolTip(tr("Zapisz kompletną sesję pomiarową w formacie JSON"));
-    m_btnSaveJSON->setFont(QFont("Arial", 7));
-    connect(m_btnSaveJSON, &QPushButton::clicked, this, &MeasurementTab::onSaveMeasurementJSON);
-    
-    m_btnLoadJSON = new QPushButton("WCZYTAJ JSON", this);
-    m_btnLoadJSON->setMinimumHeight(30);
-    m_btnLoadJSON->setToolTip(tr("Wczytaj kompletną sesję pomiarową z formatu JSON"));
-    m_btnLoadJSON->setFont(QFont("Arial", 7));
-    connect(m_btnLoadJSON, &QPushButton::clicked, this, &MeasurementTab::onLoadMeasurementJSON);
-    
+    // One visible control per intent; the formats remain separate actions.
+    m_btnFileSave = new QToolButton(this);
+    m_btnFileSave->setObjectName(QStringLiteral("measurementSaveMenu"));
+    m_btnFileSave->setText(tr("Zapisz…"));
+    m_btnFileSave->setMinimumHeight(30);
+    m_btnFileSave->setToolTip(tr("Eksport statystyk lub zapis sesji w kartotece"));
+    m_btnFileSave->setPopupMode(QToolButton::InstantPopup);
+    auto* saveMenu = new QMenu(m_btnFileSave);
+    auto* csvExport = saveMenu->addAction(tr("Eksport statystyk do CSV…"));
+    csvExport->setObjectName(QStringLiteral("measurementExportCsv"));
+    csvExport->setShortcut(QKeySequence::Save);
+    csvExport->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    addAction(csvExport);
+    connect(csvExport, &QAction::triggered, this, &MeasurementTab::onSaveData);
+    auto* jsonSave = saveMenu->addAction(tr("Zapisz sesję w kartotece (JSON)"));
+    connect(jsonSave, &QAction::triggered, this, &MeasurementTab::onSaveMeasurementJSON);
+    m_btnFileSave->setMenu(saveMenu);
+
+    m_btnFileLoad = new QToolButton(this);
+    m_btnFileLoad->setObjectName(QStringLiteral("measurementLoadMenu"));
+    m_btnFileLoad->setText(tr("Wczytaj…"));
+    m_btnFileLoad->setMinimumHeight(30);
+    m_btnFileLoad->setToolTip(tr("Wczytaj statystyki CSV lub sesję JSON"));
+    m_btnFileLoad->setPopupMode(QToolButton::InstantPopup);
+    auto* loadMenu = new QMenu(m_btnFileLoad);
+    auto* csvLoad = loadMenu->addAction(tr("Wczytaj statystyki CSV…"));
+    connect(csvLoad, &QAction::triggered, this, &MeasurementTab::onLoadData);
+    auto* jsonLoad = loadMenu->addAction(tr("Wczytaj sesję JSON…"));
+    connect(jsonLoad, &QAction::triggered, this, &MeasurementTab::onLoadMeasurementJSON);
+    m_btnFileLoad->setMenu(loadMenu);
+
     // Przełącznik RAW jest dostępny przed pierwszą próbką; tryb jest blokowany, aby nie mieszać jednostek w jednej sesji.
     m_btnToggleRaw = new QPushButton("RAW / SI", this);
     m_btnToggleRaw->setCheckable(true);
@@ -1103,7 +1110,7 @@ void MeasurementTab::setupUI()
     m_btnReset->setMinimumHeight(30);
     m_btnReset->setToolTip(tr("Wyczyść bieżącą sesję pomiarową"));
     m_btnReset->setFont(QFont("Arial", 7));
-    connect(m_btnReset, &QPushButton::clicked, this, [this]() { resetSession(); });
+    connect(m_btnReset, &QPushButton::clicked, this, &MeasurementTab::requestResetSession);
     
     // Wybór jednostki siły
     m_unitSelector = new QComboBox(this);
@@ -1128,10 +1135,8 @@ void MeasurementTab::setupUI()
     
     m_controlLayout->addWidget(m_btnStartStop);
     m_controlLayout->addWidget(m_btnReadManual);
-    m_controlLayout->addWidget(m_btnSave);
-    m_controlLayout->addWidget(m_btnLoad);
-    m_controlLayout->addWidget(m_btnSaveJSON);
-    m_controlLayout->addWidget(m_btnLoadJSON);
+    m_controlLayout->addWidget(m_btnFileSave);
+    m_controlLayout->addWidget(m_btnFileLoad);
     m_controlLayout->addWidget(m_btnToggleRaw);
     m_controlLayout->addWidget(m_unitSelector);
     m_controlLayout->addWidget(m_chkShowTrends);
@@ -1478,6 +1483,10 @@ void MeasurementTab::startMeasurement()
         m_btnToggleRaw->setStyleSheet("background-color: #808080; color: #C0C0C0;");  // Szary kolor
     }
     
+    m_btnReadManual->setEnabled(false);
+    m_btnFileSave->setEnabled(false);
+    m_btnFileLoad->setEnabled(false);
+    m_btnReset->setEnabled(false);
     m_btnStartStop->setText("STOP");
     m_btnStartStop->setStyleSheet("background-color: #f44336; color: white;");
     m_lblStatus->setText("Status: REJESTRACJA...");
@@ -1544,6 +1553,10 @@ void MeasurementTab::stopMeasurement()
         }
     }
     
+    m_btnReadManual->setEnabled(true);
+    m_btnFileSave->setEnabled(true);
+    m_btnFileLoad->setEnabled(true);
+    m_btnReset->setEnabled(true);
     m_btnStartStop->setText("START");
     m_btnStartStop->setStyleSheet("background-color: #4CAF50; color: white;");
     m_lblStatus->setText("Status: ZATRZYMANO");
@@ -1570,6 +1583,22 @@ void MeasurementTab::stopMeasurement()
     emit measurementStopped();
     
     std::cout << "[DEBUG] stopMeasurement END" << std::endl;
+}
+
+void MeasurementTab::requestResetSession()
+{
+    if (m_isMeasuring) {
+        QMessageBox::warning(this, tr("Pomiar w toku"), tr("Zatrzymaj pomiar przed resetem sesji."));
+        return;
+    }
+    if (!m_recordedSamples.isEmpty() || !m_completedSeriesStats.isEmpty() ||
+        !m_rawForceBuffer.isEmpty() || !m_sampleJournalPath.isEmpty()) {
+        if (QMessageBox::question(this, tr("Reset sesji"),
+                tr("Reset wyczyści bieżące dane sesji z widoku. Upewnij się, że potrzebne wyniki zostały zapisane. Kontynuować?"),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
+    }
+    resetSession();
 }
 
 void MeasurementTab::resetSession()
@@ -2412,6 +2441,11 @@ void MeasurementTab::onSelectionChanged()
 
 void MeasurementTab::onSaveData()
 {
+    if (m_isMeasuring) {
+        QMessageBox::warning(this, tr("Pomiar w toku"),
+                             tr("Zatrzymaj pomiar przed zapisaniem wyników."));
+        return;
+    }
     QString filename = QFileDialog::getSaveFileName(this, "Zapisz dane sesji", 
                                                      "sesja_pomiarowa.csv", "CSV Files (*.csv)");
     if (filename.isEmpty()) return;
@@ -2421,6 +2455,11 @@ void MeasurementTab::onSaveData()
 
 void MeasurementTab::onLoadData()
 {
+    if (m_isMeasuring) {
+        QMessageBox::warning(this, tr("Pomiar w toku"),
+                             tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
+        return;
+    }
     QString filename = QFileDialog::getOpenFileName(this, "Wczytaj dane sesji",
                                                      "", "CSV Files (*.csv)");
     if (filename.isEmpty()) return;
@@ -2430,6 +2469,11 @@ void MeasurementTab::onLoadData()
 
 void MeasurementTab::onSaveMeasurementJSON()
 {
+    if (m_isMeasuring) {
+        QMessageBox::warning(this, tr("Pomiar w toku"),
+                             tr("Zatrzymaj pomiar przed zapisaniem wyników."));
+        return;
+    }
     const bool hasCompletedRepetition = std::any_of(
         m_completedSeriesStats.cbegin(), m_completedSeriesStats.cend(),
         [](const SeriesStats& series) { return !series.reps.isEmpty(); });
@@ -2463,6 +2507,11 @@ void MeasurementTab::onSaveMeasurementJSON()
 
 void MeasurementTab::onLoadMeasurementJSON()
 {
+    if (m_isMeasuring) {
+        QMessageBox::warning(this, tr("Pomiar w toku"),
+                             tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
+        return;
+    }
     QString filename = QFileDialog::getOpenFileName(this, "Otwórz pomiar JSON",
                                                      "", "JSON Files (*.json)");
     if (filename.isEmpty()) return;
@@ -2519,6 +2568,11 @@ bool MeasurementTab::exportToCSV(const QString& filename)
 
 bool MeasurementTab::importFromCSV(const QString& filename)
 {
+    if (m_isMeasuring) {
+        QMessageBox::warning(this, tr("Pomiar w toku"),
+                             tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
+        return false;
+    }
     QFile file(filename);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QMessageBox::critical(this, "Błąd", "Nie można otworzyć pliku: " + filename);
