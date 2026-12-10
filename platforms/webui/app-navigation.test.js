@@ -1413,3 +1413,23 @@ test("pending login keeps the focused submit button and restores its availabilit
   assert.equal(ui.active(), "loginButton");
   assert.equal(ui.loginMessage.textContent, "Fikcyjna nieudana próba.");
 });
+
+test("API readiness timeout is not labelled unreachable and manual retry still succeeds", async () => {
+  let calls = 0;
+  const ui = loadMenu(undefined, "#diagnostics", async () => {
+    if (++calls === 1) throw { status: 0, code: "REQUEST_TIMEOUT", message: "private fixture detail" };
+    return { status: "ready" };
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.apiStatus.textContent, "Przekroczono czas oczekiwania na API");
+  assert.equal(ui.apiSummary.textContent, ui.apiStatus.textContent);
+  assert.match(ui.apiDiagnosticDetail.textContent, /limicie czasu/);
+  assert.doesNotMatch(ui.apiDiagnosticDetail.textContent, /private fixture detail/);
+  assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
+  assert.equal(ui.loginMessage.textContent, ui.apiDiagnosticDetail.textContent);
+  await ui.reopenApi.activate();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.apiStatus.textContent, "ready");
+  assert.equal(ui.loginMessage.textContent, "");
+  assert.equal(calls, 2);
+});
