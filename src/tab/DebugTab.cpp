@@ -8,7 +8,10 @@
 #include <QScrollBar>
 #include <QMessageBox>
 #include <QMetaObject>
-#include <QFile>
+#include <QSaveFile>
+#include <QTextCursor>
+#include <QTextCharFormat>
+#include <limits>
 #include <QThread>
 #include <iostream>
 #include <mutex>
@@ -70,26 +73,31 @@ void DebugTab::setupUI()
     // ============================================
     m_controlLayout = new QHBoxLayout();
     
-    m_btnClear = new QPushButton(tr("🗑️ Wyczyść"), this);
+    m_btnClear = new QPushButton(tr("Wyczyść logi"), this);
+    m_btnClear->setObjectName(QStringLiteral("diagnosticClear"));
+    m_btnClear->setToolTip(tr("Usuń wszystkie wiadomości z bieżącej historii diagnostycznej"));
     m_btnClear->setMaximumWidth(120);
     connect(m_btnClear, &QPushButton::clicked, this, &DebugTab::onClearButtonClicked);
     
-    m_btnExport = new QPushButton(tr("💾 Eksportuj logi"), this);
+    m_btnExport = new QPushButton(tr("Eksportuj widok…"), this);
+    m_btnExport->setObjectName(QStringLiteral("diagnosticExport"));
+    m_btnExport->setToolTip(tr("Zapisz tylko wiadomości widoczne po zastosowaniu filtra"));
     m_btnExport->setMaximumWidth(150);
     connect(m_btnExport, &QPushButton::clicked, this, &DebugTab::onExportButtonClicked);
     
-    m_chkAutoScroll = new QCheckBox(tr("📜 Auto-przewijanie"), this);
+    m_chkAutoScroll = new QCheckBox(tr("Przewijaj automatycznie"), this);
+    m_chkAutoScroll->setObjectName(QStringLiteral("diagnosticAutoScroll"));
     m_chkAutoScroll->setChecked(m_autoScroll);
     connect(m_chkAutoScroll, &QCheckBox::toggled, this, &DebugTab::onAutoScrollToggled);
     
     m_lblConnectionStatus = new QLabel(tr("🔴 Rozłączony"), this);
     m_lblConnectionStatus->setStyleSheet("QLabel { color: red; font-weight: bold; }");
     
-    m_lblMessageCount = new QLabel(tr("Wiadomości: 0"), this);
+    m_lblMessageCount = new QLabel(tr("Widoczne: 0 / 0"), this);
+    m_lblMessageCount->setObjectName(QStringLiteral("diagnosticMessageCount"));
     
     m_controlLayout->addWidget(m_btnClear);
     m_controlLayout->addWidget(m_btnExport);
-    m_controlLayout->addWidget(m_chkAutoScroll);
     m_controlLayout->addStretch();
     m_controlLayout->addWidget(m_lblConnectionStatus);
     m_controlLayout->addWidget(m_lblMessageCount);
@@ -99,11 +107,13 @@ void DebugTab::setupUI()
     // ============================================
     // Filtr wiadomości
     // ============================================
-    m_filterBox = new QGroupBox(tr("🔍 Filtr wiadomości"), this);
+    m_filterBox = new QGroupBox(tr("Ustawienia widoku logów"), this);
     m_filterLayout = new QHBoxLayout();
     
     m_lblFilter = new QLabel(tr("Pokaż:"), this);
     m_filterCombo = new QComboBox(this);
+    m_filterCombo->setObjectName(QStringLiteral("diagnosticFilter"));
+    m_lblFilter->setBuddy(m_filterCombo);
     m_filterCombo->addItem("Wszystkie", "ALL");
     m_filterCombo->addItem("INFO", "INFO");
     m_filterCombo->addItem("ERROR", "ERROR");
@@ -111,12 +121,17 @@ void DebugTab::setupUI()
     m_filterCombo->addItem("DATA", "DATA");
     m_filterCombo->addItem("SERIAL", "SERIAL");
     m_filterCombo->addItem("ARDUINO", "ARDUINO");
+    m_filterCombo->addItem("DEBUG", "DEBUG");
+    m_filterCombo->addItem("VERBOSE", "VERBOSE");
+    m_filterCombo->addItem("CRITICAL", "CRITICAL");
+    m_filterCombo->addItem(tr("Inne"), "OTHER");
     
     connect(m_filterCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), 
             this, &DebugTab::onFilterTypeChanged);
     
     m_filterLayout->addWidget(m_lblFilter);
     m_filterLayout->addWidget(m_filterCombo);
+    m_filterLayout->addWidget(m_chkAutoScroll);
     m_filterLayout->addStretch();
     m_filterBox->setLayout(m_filterLayout);
     
@@ -126,6 +141,8 @@ void DebugTab::setupUI()
     // Terminal debugowania (główna część)
     // ============================================
     m_debugTerminal = new QTextEdit(this);
+    m_debugTerminal->setObjectName(QStringLiteral("diagnosticLog"));
+    m_debugTerminal->setUndoRedoEnabled(false);
     m_debugTerminal->setReadOnly(true);
     m_debugTerminal->setFont(QFont("Courier New", 7));
     m_debugTerminal->setStyleSheet(
@@ -198,93 +215,126 @@ void DebugTab::setupDebugTerminal()
     addDebugMessage("Oczekiwanie na dane z Arduino Nano z HX711...", "SERIAL");
 }
 
-void DebugTab::addDebugMessage(const QString& message, const QString& type)
+bool DebugTab::matchesFilter(const LogEntry& entry) const
 {
-    std::lock_guard<std::mutex> lock(m_messageMutex);
-    
-    if (!m_debugTerminal) return;
-    
-    // Sprawdź filtr
-    QString currentFilter = m_filterCombo->currentData().toString();
-    if (currentFilter != "ALL" && currentFilter != type) {
-        // Wiadomość nie spełnia filtra, ale nadal ją dodajemy do licznika
-        m_messageCount++;
-        m_lblMessageCount->setText(QString("Wiadomości: %1").arg(m_messageCount));
+    const QString filter = m_filterCombo->currentData().toString();
+    if (filter == QStringLiteral("ALL")) return true;
+    if (filter == QStringLiteral("OTHER")) {
+        const int index = m_filterCombo->findData(entry.type);
+        return index <= 0 || entry.type == QStringLiteral("OTHER");
+    }
+    return filter == entry.type;
+}
+
+void DebugTab::appendVisibleEntry(const LogEntry& entry)
+{
+    QTextCursor cursor(m_debugTerminal->document());
+    cursor.movePosition(QTextCursor::End);
+    if (m_visibleCount != 0) cursor.insertBlock();
+    QTextCharFormat format;
+    format.setForeground(getMessageColor(entry.type));
+    cursor.insertText(QStringLiteral("[%1] [%2] %3").arg(entry.timestamp, entry.type, entry.message), format);
+    ++m_visibleCount;
+}
+
+void DebugTab::removeFirstVisibleEntry()
+{
+    if (m_visibleCount <= 1) {
+        m_debugTerminal->clear();
+        m_visibleCount = 0;
         return;
     }
-    
-    QString timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    QString formattedMessage;
-    
-    // Kolorowanie w zależności od typu wiadomości
-    if (type == "ERROR") {
-        formattedMessage = QString("<span style=\"color: #ff6b6b; font-weight: bold;\">[%1] [%2] %3</span><br>").arg(timestamp, type, message);
-    } else if (type == "WARNING") {
-        formattedMessage = QString("<span style=\"color: #ffd93d; font-weight: bold;\">[%1] [%2] %3</span><br>").arg(timestamp, type, message);
-    } else if (type == "DATA") {
-        formattedMessage = QString("<span style=\"color: #6bcb77;\">[%1] [DATA] %2</span><br>").arg(timestamp, message);
-    } else if (type == "SERIAL") {
-        formattedMessage = QString("<span style=\"color: #4d96ff;\">[%1] [SERIAL] %2</span><br>").arg(timestamp, message);
-    } else if (type == "ARDUINO") {
-        formattedMessage = QString("<span style=\"color: #ff9f43; font-weight: bold;\">[%1] [ARDUINO] %2</span><br>").arg(timestamp, message);
-    } else {
-        formattedMessage = QString("<span style=\"color: #c4c4c4;\">[%1] [INFO] %2</span><br>").arg(timestamp, message);
-    }
-    
-    m_debugTerminal->append(formattedMessage);
+    QTextCursor cursor(m_debugTerminal->document());
+    cursor.movePosition(QTextCursor::Start);
+    cursor.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
+    cursor.removeSelectedText();
+    --m_visibleCount;
+}
 
-    // Bound terminal history at the document level. Rebuilding the entire
-    // QTextDocument via toPlainText()/clear()/append() per log row is O(n)
-    // and creates avoidable GUI stalls as the log grows.
-    if (QTextDocument* document = m_debugTerminal->document()) {
-        document->setMaximumBlockCount(qMax(1, m_maxLines));
-    }
-    
-    // Przewiń do ostatniej linii jeśli auto-scroll jest włączony
-    if (m_autoScroll) {
+void DebugTab::updateLogControls()
+{
+    m_lblMessageCount->setText(tr("Widoczne: %1 / %2").arg(m_visibleCount).arg(m_logEntries.size()));
+    m_btnClear->setEnabled(!m_logEntries.isEmpty());
+    m_btnExport->setEnabled(m_visibleCount > 0);
+    if (m_autoScroll)
         m_debugTerminal->verticalScrollBar()->setValue(m_debugTerminal->verticalScrollBar()->maximum());
+}
+
+void DebugTab::rebuildFilteredView()
+{
+    m_debugTerminal->clear();
+    m_visibleCount = 0;
+    for (const auto& entry : m_logEntries)
+        if (matchesFilter(entry)) appendVisibleEntry(entry);
+    updateLogControls();
+}
+
+void DebugTab::addDebugMessage(const QString& message, const QString& type)
+{
+    // All widget and history changes belong to the GUI thread. Use a typed
+    // functor: the ordinary public method is not a named Qt slot.
+    if (QThread::currentThread() != thread()) {
+        QMetaObject::invokeMethod(this, [this, message, type]() {
+            addDebugMessage(message, type);
+        }, Qt::QueuedConnection);
+        return;
     }
-    
-    m_messageCount++;
-    m_lblMessageCount->setText(QString("Wiadomości: %1").arg(m_messageCount));
-    
+    {
+        std::lock_guard<std::mutex> lock(m_messageMutex);
+        if (!m_debugTerminal) return;
+        // Bound both the number and size of retained entries. One plain-text
+        // block per message makes eviction independent of the selected filter.
+        auto singleLine = [](QString value, int limit) {
+            value = value.left(limit);
+            value.replace(QChar('\r'), QChar(' '));
+            value.replace(QChar('\n'), QChar(' '));
+            value.replace(QChar(0x2028), QChar(' '));
+            value.replace(QChar(0x2029), QChar(' '));
+            return value;
+        };
+        LogEntry entry{QDateTime::currentDateTime().toString("HH:mm:ss.zzz"),
+                       singleLine(type, 64), singleLine(message, 4096)};
+        if (m_logEntries.size() >= m_maxLines) {
+            if (matchesFilter(m_logEntries.head())) removeFirstVisibleEntry();
+            m_logEntries.dequeue();
+        }
+        m_logEntries.enqueue(entry);
+        if (matchesFilter(entry)) appendVisibleEntry(entry);
+        if (m_messageCount < std::numeric_limits<int>::max()) ++m_messageCount;
+        updateLogControls();
+    }
     emit debugMessageAdded(message, type);
 }
 
 void DebugTab::clearTerminal()
 {
-    {
-        std::lock_guard<std::mutex> lock(m_messageMutex);
-        if (m_debugTerminal) {
-            m_debugTerminal->clear();
-            m_messageCount = 0;
-            if (m_lblMessageCount) m_lblMessageCount->setText("Wiadomości: 0");
-        }
-    }
-    // addDebugMessage acquires the same mutex; call it after releasing the lock.
-    addDebugMessage("Terminal wyczyszczony", "INFO");
+    std::lock_guard<std::mutex> lock(m_messageMutex);
+    m_logEntries.clear();
+    m_messageCount = 0;
+    rebuildFilteredView();
 }
 
 bool DebugTab::exportLogsToFile(const QString& filename)
 {
-    if (!m_debugTerminal) return false;
-    
-    QFile file(filename);
+    if (!m_debugTerminal || m_visibleCount == 0) return false;
+    QSaveFile file(filename);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::critical(this, tr("Błąd eksportu"), 
+        QMessageBox::critical(this, tr("Błąd eksportu"),
                              tr("Nie można zapisać pliku: %1").arg(file.errorString()));
         return false;
     }
-    
     QTextStream out(&file);
     out << "=== Debug Log Export ===\n";
     out << "Date: " << QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss") << "\n";
-    out << "Total messages: " << m_messageCount << "\n\n";
+    out << "Filter: " << m_filterCombo->currentData().toString() << "\n";
+    out << "Visible messages: " << m_visibleCount << "\n";
+    out << "Retained messages: " << m_logEntries.size() << "\n\n";
     out << m_debugTerminal->toPlainText();
-    
-    file.close();
-    
-    addDebugMessage(QString("Wyeksportowano logi do: %1").arg(filename), "INFO");
+    out.flush();
+    if (out.status() != QTextStream::Ok || !file.commit()) {
+        QMessageBox::critical(this, tr("Błąd eksportu"), tr("Nie udało się zapisać logów."));
+        return false;
+    }
     return true;
 }
 
@@ -327,7 +377,10 @@ int DebugTab::getMessageCount() const
 
 void DebugTab::setMaxLines(int maxLines)
 {
-    m_maxLines = maxLines;
+    std::lock_guard<std::mutex> lock(m_messageMutex);
+    m_maxLines = qBound(1, maxLines, 10000);
+    while (m_logEntries.size() > m_maxLines) m_logEntries.dequeue();
+    rebuildFilteredView();
 }
 
 void DebugTab::registerAsDebugReceiver()
@@ -335,15 +388,7 @@ void DebugTab::registerAsDebugReceiver()
     // Rejestrujemy lambda jako callback do DebugManager
     // Dzięki temu wszystkie wiadomości z innych zakładek trafią do DebugTab
     auto debugCallback = [this](const QString& message, const QString& type) {
-        // Wywołujemy addDebugMessage w głównym wątku GUI
-        if (QThread::currentThread() != this->thread()) {
-            QMetaObject::invokeMethod(this, "addDebugMessage", 
-                                      Qt::QueuedConnection,
-                                      Q_ARG(QString, message), 
-                                      Q_ARG(QString, type));
-        } else {
-            addDebugMessage(message, type);
-        }
+        addDebugMessage(message, type);
     };
     
     core::DebugManager::instance().registerDebugCallback(debugCallback);
@@ -401,7 +446,7 @@ void DebugTab::onExportButtonClicked()
 {
     QString filename = QFileDialog::getSaveFileName(
         this,
-        tr("Eksportuj logi debugowania"),
+        tr("Eksportuj widoczne logi diagnostyczne"),
         QString(),
         tr("Pliki tekstowe (*.txt);;Wszystkie pliki (*)")
     );
@@ -414,16 +459,13 @@ void DebugTab::onExportButtonClicked()
 void DebugTab::onAutoScrollToggled(bool checked)
 {
     m_autoScroll = checked;
-    addDebugMessage(QString("Auto-przewijanie %1").arg(checked ? "włączone" : "wyłączone"), "INFO");
+    updateLogControls();
 }
 
 void DebugTab::onFilterTypeChanged(int /*index*/)
 {
-    QString filter = m_filterCombo->currentData().toString();
-    addDebugMessage(QString("Filtr ustawiony na: %1").arg(filter), "INFO");
-    
-    // Odśwież widok terminala
-    // (wiadomości są filtrowane w addDebugMessage)
+    std::lock_guard<std::mutex> lock(m_messageMutex);
+    rebuildFilteredView();
 }
 
 void DebugTab::updateConnectionStatus(bool connected)
@@ -453,7 +495,7 @@ QString DebugTab::formatMessageType(const QString& type) const
 
 QColor DebugTab::getMessageColor(const QString& type) const
 {
-    if (type == "ERROR") return QColor(255, 107, 107);
+    if (type == "ERROR" || type == "CRITICAL") return QColor(255, 107, 107);
     if (type == "WARNING") return QColor(255, 217, 61);
     if (type == "DATA") return QColor(107, 203, 119);
     if (type == "SERIAL") return QColor(77, 150, 255);

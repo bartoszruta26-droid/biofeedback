@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QDateTime>
 #include <QVector>
+#include <QQueue>
 #include <QString>
 #include <QFont>
 #include <QScrollBar>
@@ -111,6 +112,14 @@ private slots:
     void onFilterTypeChanged(int index);
 
 private:
+    struct LogEntry { QString timestamp; QString type; QString message; };
+    QQueue<LogEntry> m_logEntries;
+    int m_visibleCount{0};
+    bool matchesFilter(const LogEntry& entry) const;
+    void appendVisibleEntry(const LogEntry& entry);
+    void removeFirstVisibleEntry();
+    void updateLogControls();
+    void rebuildFilteredView();
     void setupUI();
     void updateConnectionStatus(bool connected);
     QString formatMessageType(const QString& type) const;
