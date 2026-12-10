@@ -817,10 +817,14 @@ void OutlineTab::setupUI()
         *renderedRevision = m_forceGraph->dataRevision();
     };
     refreshForceMetrics();
-    auto refreshChangedForceMetrics = [this, renderedRevision, refreshForceMetrics]() {
-        if (m_forceGraph && m_forceGraph->dataRevision() != *renderedRevision)
+    auto refreshChangedForceMetrics = [this, metricsBrowser, renderedRevision, refreshForceMetrics]() {
+        // Visibility includes the parent outline card and the selected analysis page.
+        // Keep the dirty revision pending until the operator can see the analysis.
+        if (metricsBrowser->isVisible() && m_forceGraph &&
+            m_forceGraph->dataRevision() != *renderedRevision)
             refreshForceMetrics();
     };
+    connect(analysisTabs, &QTabWidget::currentChanged, this, refreshChangedForceMetrics);
 
     refreshForceSeriesArchive();
     connect(saveSeriesButton, &QPushButton::clicked, this,
@@ -1073,6 +1077,7 @@ void OutlineTab::setupUI()
                     .arg(m_forceGraph->getRenderStats()));
     };
     auto* graphStatusTimer = new QTimer(graphGroup);
+    graphStatusTimer->setObjectName(QStringLiteral("outlineGraphStatusTimer"));
     graphStatusTimer->setInterval(1000);
     connect(graphStatusTimer, &QTimer::timeout, this, updateGraphStatus);
     connect(graphStatusTimer, &QTimer::timeout, this, refreshChangedForceMetrics);
