@@ -128,6 +128,8 @@ private:
     void rebuildFilteredView();
     void setupUI();
     void updateConnectionStatus(bool connected);
+    void resetSensorSnapshot();
+    void invalidateSerialBinding();
     QString formatMessageType(const QString& type) const;
     QColor getMessageColor(const QString& type) const;
 
@@ -157,6 +159,13 @@ private:
     QLabel* m_lblCalibratedValue;
     
     // Dane
+    // The serial service copies callbacks before invoking them. This gate
+    // invalidates even those copies and protects the widget's lifetime.
+    struct SerialBinding {
+        std::mutex mutex;
+        DebugTab* owner{nullptr};
+    };
+    std::shared_ptr<SerialBinding> m_serialBinding;
     std::shared_ptr<sensor::SerialCommunication> m_serialPort;
     sensor::SerialCommunication::CallbackToken m_dataCallbackToken = 0;
     sensor::SerialCommunication::CallbackToken m_connectionCallbackToken = 0;
