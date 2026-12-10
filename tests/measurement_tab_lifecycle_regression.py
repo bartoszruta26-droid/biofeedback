@@ -528,3 +528,10 @@ for required in (
     "session.series.append(std::move(series));",
 ):
     assert required in decode, required
+
+
+# All archive readers pass UTF-8 bytes directly to the decoder.
+assert source.count("measurementjson::readArchiveJson(file, jsonContent)") == 3
+assert "deserializeSessionFromJSON(const QByteArray& json, bool includeSamples)" in source
+assert "QJsonDocument::fromJson(json)" in decode
+assert "json.toUtf8()" not in decode

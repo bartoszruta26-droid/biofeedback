@@ -1418,11 +1418,11 @@ void MeasurementTab::loadAllHistoricalMeasurements()
     for (const QString& fileName : jsonFiles) {
         QString filePath = dataDir + "/" + fileName;
         QFile file(filePath);
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            QTextStream in(&file);
-            QString jsonContent = in.readAll();
+        if (file.open(QIODevice::ReadOnly)) {
+            QByteArray jsonContent;
+            if (!measurementjson::readArchiveJson(file, jsonContent)) continue;
             file.close();
-            
+
             MeasurementSession session = deserializeSessionFromJSON(jsonContent, false);
             if (!session.sessionId.isEmpty()) {
                 // Sprawdź czy sesja już istnieje (unikaj duplikatów)
@@ -2759,14 +2759,13 @@ bool MeasurementTab::importFromJSON(const QString& filename)
     }
 
     QFile file(filename);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    if (!file.open(QIODevice::ReadOnly)) {
         QMessageBox::critical(this, "Błąd", "Nie można otworzyć pliku: " + filename);
         return false;
     }
     
-    QTextStream in(&file);
-    QString jsonContent = in.readAll();
-    if (in.status() != QTextStream::Ok || file.error() != QFileDevice::NoError) return false;
+    QByteArray jsonContent;
+    if (!measurementjson::readArchiveJson(file, jsonContent)) return false;
     file.close();
 
     MeasurementSession session = deserializeSessionFromJSON(jsonContent);
@@ -2908,11 +2907,11 @@ void MeasurementTab::loadPatientTrends()
     for (const QString& fileName : jsonFiles) {
         QString filePath = dataDir + "/" + fileName;
         QFile file(filePath);
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            QTextStream in(&file);
-            QString jsonContent = in.readAll();
+        if (file.open(QIODevice::ReadOnly)) {
+            QByteArray jsonContent;
+            if (!measurementjson::readArchiveJson(file, jsonContent)) continue;
             file.close();
-            
+
             MeasurementSession session = deserializeSessionFromJSON(jsonContent, false);
             if (!session.sessionId.isEmpty()) {
                 m_patientSessions.append(session);
@@ -3140,11 +3139,11 @@ QByteArray MeasurementTab::serializeSessionToJSON(const MeasurementSession& sess
     return doc.toJson(QJsonDocument::Indented);
 }
 
-MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QString& json, bool includeSamples) const
+MeasurementSession MeasurementTab::deserializeSessionFromJSON(const QByteArray& json, bool includeSamples) const
 {
     MeasurementSession session;
     
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
     if (doc.isNull()) return session;
     
     const QJsonObject root = doc.object();

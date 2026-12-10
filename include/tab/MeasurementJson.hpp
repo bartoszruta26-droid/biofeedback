@@ -1,9 +1,37 @@
 #pragma once
+#include <QByteArray>
+#include <QFile>
+#include <QTextStream>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <cmath>
 
 namespace tab::measurementjson {
+
+// Native archives are UTF-8. Retain the former QTextStream Unicode BOM
+// compatibility only when a legacy wide encoding actually requires decoding.
+inline bool readArchiveJson(QFile& file, QByteArray& json)
+{
+    json.clear();
+    if (!file.isOpen() || !file.isReadable()) return false;
+    const QByteArray prefix = file.peek(4);
+    if (file.error() != QFileDevice::NoError) return false;
+    QByteArray bytes;
+    if (prefix.startsWith("\xff\xfe") || prefix.startsWith("\xfe\xff") ||
+        prefix.startsWith(QByteArray("\0\0\xfe\xff", 4))) {
+        QTextStream stream(&file);
+        stream.setCodec("UTF-8");
+        stream.setAutoDetectUnicode(true);
+        bytes = stream.readAll().toUtf8();
+        if (stream.status() != QTextStream::Ok) return false;
+    } else {
+        bytes = file.readAll();
+        if (bytes.startsWith("\xef\xbb\xbf")) bytes.remove(0, 3);
+    }
+    if (file.error() != QFileDevice::NoError) return false;
+    json.swap(bytes);
+    return true;
+}
 
 inline bool finiteNumber(const QJsonValue& value)
 {
