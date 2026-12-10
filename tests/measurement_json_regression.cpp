@@ -32,6 +32,14 @@ int main()
         R"({"sessionId":"x","patientId":"test","series":[{"seriesNumber":1,"repetitions":[{"repNumber":1,"peakForce":null}]}]})"
     }) assert(!validSession(fixture(json)));
 
+    // UTF-8 JSON bytes can be persisted directly, without a QString round-trip.
+    QJsonObject unicodeFixture = good;
+    unicodeFixture.insert(QStringLiteral("sessionId"), QStringLiteral("Zażółć — 測定"));
+    const QByteArray payload = QJsonDocument(unicodeFixture).toJson(QJsonDocument::Indented);
+    assert(payload == QString::fromUtf8(payload).toUtf8());
+    assert(QJsonDocument::fromJson(payload).object() == unicodeFixture);
+    assert(validSession(QJsonDocument::fromJson(payload).object()));
+
     // Compare the bounded presentation window to the original full scan.
     struct Sample { QString unit; };
     using tab::measurementview::visibleSuffixStart;

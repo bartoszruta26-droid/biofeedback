@@ -15,6 +15,7 @@
 #include <QProgressBar>
 #include <QVector>
 #include <QString>
+#include <QByteArray>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QScrollArea>
@@ -388,7 +389,7 @@ private:
                                    const QVector<double>& times) const;
     void setupTrendsUI();
     void updateTrendsView();
-    QString serializeSessionToJSON(const MeasurementSession& session) const;
+    QByteArray serializeSessionToJSON(const MeasurementSession& session) const;
     MeasurementSession deserializeSessionFromJSON(const QString& json, bool includeSamples = true) const;
     
     // Konwersja jednostek

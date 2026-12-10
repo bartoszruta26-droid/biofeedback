@@ -983,7 +983,7 @@ bool MeasurementTab::recoverSampleJournals(const QString& dataDir)
                 QStringLiteral("pomiar_odzyskany_%1_%2.json")
                     .arg(QDateTime::currentMSecsSinceEpoch())
                     .arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
-            const QByteArray recoveredPayload = serializeSessionToJSON(session).toUtf8();
+            const QByteArray recoveredPayload = serializeSessionToJSON(session);
             QSaveFile recoveredFile(recoveredPath);
             if (recoveredFile.open(QIODevice::WriteOnly) &&
                 recoveredFile.write(recoveredPayload) == recoveredPayload.size() &&
@@ -2715,7 +2715,7 @@ bool MeasurementTab::exportToJSON(const QString& filename)
     session.patientMassKg = m_patientMassInput
         ? m_patientMassInput->value() : 0.0;
 
-    const QByteArray payload = serializeSessionToJSON(session).toUtf8();
+    const QByteArray payload = serializeSessionToJSON(session);
     QSaveFile file(filename);
     if (!file.open(QIODevice::WriteOnly) ||
         file.write(payload) != payload.size() ||
@@ -3020,7 +3020,7 @@ void MeasurementTab::updateTrendsView()
     layout->addWidget(plotGroup);
 }
 
-QString MeasurementTab::serializeSessionToJSON(const MeasurementSession& session) const
+QByteArray MeasurementTab::serializeSessionToJSON(const MeasurementSession& session) const
 {
     QJsonObject root;
     root["sessionId"] = session.sessionId;
