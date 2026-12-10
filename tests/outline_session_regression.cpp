@@ -12,6 +12,7 @@
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QSettings>
+#include <QTimer>
 #include "gui/GraphWidget.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -65,6 +66,9 @@ int main(int argc, char** argv)
     auto* video = outline.findChild<QPushButton*>("outlineVideo");
     auto* clear = outline.findChild<QPushButton*>("outlineGraphClear");
     auto* exportGraph = outline.findChild<QPushButton*>("outlineGraphExport");
+    auto* saveSeries = outline.findChild<QPushButton*>("saveForceSeries");
+    auto* compareSeries = outline.findChild<QPushButton*>("compareForceSeries");
+    REQUIRE(saveSeries && compareSeries);
     auto* range = outline.findChild<QComboBox*>("outlineGraphTimeRange");
     auto* automatic = outline.findChild<QCheckBox*>("outlineGraphAutoScale");
     auto* minY = outline.findChild<QDoubleSpinBox*>("outlineGraphYMin");
@@ -96,6 +100,7 @@ int main(int argc, char** argv)
     REQUIRE(graphSettings->isAncestorOf(range) && graphSettings->isAncestorOf(automatic));
     REQUIRE(!start->isEnabled() && !stop->isEnabled() && !pause->isEnabled());
     REQUIRE(!video->isEnabled() && !clear->isEnabled() && !exportGraph->isEnabled());
+    REQUIRE(!saveSeries->isEnabled() && !compareSeries->isEnabled());
     range->setCurrentIndex(range->findData(60));
     REQUIRE(graph->timeRange() == 60);
     automatic->click();
@@ -139,6 +144,7 @@ int main(int argc, char** argv)
     REQUIRE(outline.isSessionActive());
     REQUIRE(!start->isEnabled() && stop->isEnabled() && pause->isEnabled());
     REQUIRE(!clear->isEnabled() && exportGraph->isEnabled() && !range->isEnabled());
+    REQUIRE(!saveSeries->isEnabled() && !compareSeries->isEnabled());
     REQUIRE(starts.size() == 1 && starts.last() == QStringLiteral("archer"));
     REQUIRE(!outline.loadOutlineFromFile(filename));
     outline.setGameForCurrentExercise(QStringLiteral("galaga"));
@@ -169,5 +175,13 @@ int main(int argc, char** argv)
     outline.stopSession();
     outline.onGameFinished(100);
     REQUIRE(ended == 1 && completed.size() == 3);
+    graph->addDataPoint(4.0);
+    graph->addDataPoint(5.0);
+    // Existing status timer reconciles availability without a second timer.
+    for (auto* timer : outline.findChildren<QTimer*>()) {
+        if (timer->isActive() && timer->interval() == 1000)
+            QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection);
+    }
+    REQUIRE(compareSeries->isEnabled() && !saveSeries->isEnabled());
     return 0;
 }
