@@ -76,6 +76,60 @@ bool validTrainingExercise(const tab::TrainingExercise& exercise)
         std::floor(exercise.restTime) == exercise.restTime;
 }
 
+// Plan CSV uses one physical line per exercise. Quote commas and quotes;
+// reject multiline fields rather than producing a file we cannot reload.
+bool singleLinePlanField(const QString& field)
+{
+    return !field.contains('\n') && !field.contains('\r');
+}
+
+QString encodePlanField(QString field)
+{
+    if (!field.contains(',') && !field.contains('"')) return field;
+    field.replace(QStringLiteral("\""), QStringLiteral("\"\""));
+    return QStringLiteral("\"") + field + QStringLiteral("\"");
+}
+
+bool splitPlanRow(const QString& line, QStringList& fields)
+{
+    QString field;
+    bool quoted = false, closed = false, atStart = true;
+    for (int i = 0; i < line.size(); ++i) {
+        const QChar ch = line.at(i);
+        if (quoted) {
+            if (ch == '"') {
+                if (i + 1 < line.size() && line.at(i + 1) == '"') {
+                    field += ch;
+                    ++i;
+                } else {
+                    quoted = false;
+                    closed = true;
+                }
+            } else {
+                field += ch;
+            }
+        } else if (ch == ',') {
+            fields.append(field);
+            field.clear();
+            atStart = true;
+            closed = false;
+            if (fields.size() >= 6) return false;
+        } else if (closed) {
+            return false;
+        } else if (ch == '"') {
+            if (!atStart) return false;
+            quoted = true;
+            atStart = false;
+        } else {
+            field += ch;
+            atStart = false;
+        }
+    }
+    if (quoted || !singleLinePlanField(line)) return false;
+    fields.append(field);
+    return true;
+}
+
 // Preserve the existing completed-series boundary, but never trust cached
 // numerical summaries when exporting measurement records.
 QVector<biofeedback::training::SeriesSummary> validatedCompletedSeries(
@@ -1437,12 +1491,13 @@ bool TrainingTab::importTrainingPlan(const QString& filename)
     // Validate the entire candidate plan before replacing the live plan.
     QVector<TrainingExercise> staged;
     QTextStream in(&file);
+    in.setCodec("UTF-8");
     if (in.readLine().isEmpty()) return false; // header
     while (!in.atEnd()) {
         const QString line = in.readLine();
         if (line.trimmed().isEmpty()) continue;
-        const QStringList parts = line.split(",");
-        if (parts.size() < 5 || parts.size() > 6 ||
+        QStringList parts;
+        if (!splitPlanRow(line, parts) || parts.size() < 5 || parts.size() > 6 ||
             staged.size() >= MaximumPlanExercises) return false;
         TrainingExercise ex;
         ex.name = parts[0];
@@ -1460,7 +1515,7 @@ bool TrainingTab::importTrainingPlan(const QString& filename)
         }
         staged.append(ex);
     }
-    if (in.status() != QTextStream::Ok || staged.isEmpty()) return false;
+    if (in.status() != QTextStream::Ok || file.error() != QFileDevice::NoError || staged.isEmpty()) return false;
     file.close();
 
     clearPlan();
@@ -1471,6 +1526,9 @@ bool TrainingTab::importTrainingPlan(const QString& filename)
 bool TrainingTab::exportTrainingPlan(const QString& filename)
 {
     if (m_stateMachine.running()) return false;
+    for (const auto& ex : m_exercisePlan) {
+        if (!singleLinePlanField(ex.name) || !singleLinePlanField(ex.gameType)) return false;
+    }
     QSaveFile file(filename);
     file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
@@ -1484,12 +1542,12 @@ bool TrainingTab::exportTrainingPlan(const QString& filename)
     out << "Nazwa,Serie,Powtórzenia,Siła_celu,Odpoczynek,Typ_gry\n";
     
     for (const auto& ex : m_exercisePlan) {
-        out << ex.name << ","
+        out << encodePlanField(ex.name) << ","
             << ex.seriesCount << ","
             << ex.repsPerSeries << ","
             << ex.targetForce << ","
             << ex.restTime << ","
-            << ex.gameType << "\n";
+            << encodePlanField(ex.gameType) << "\n";
     }
     
     out.flush();
