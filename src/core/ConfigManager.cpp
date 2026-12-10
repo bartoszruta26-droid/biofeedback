@@ -93,27 +93,31 @@ bool ConfigManager::load(const std::string& path, bool validate) {
             file >> j;
             file.close();
             
-            // Flatten JSON to dot-notation keys
-            for (auto& [key, value] : j.items()) {
-                flattenJson("", key, value);
+            // Stage a complete replacement under the existing mutex. Keep
+            // the prior snapshot until flattening and validation succeed.
+            decltype(m_config) previous;
+            previous.swap(m_config);
+            try {
+                for (auto& [key, value] : j.items()) {
+                    flattenJson("", key, value);
+                }
+                if (validate && !validateConfiguration()) {
+                    logMessage(ConfigManagerLogLevel::ERROR,
+                               "Configuration validation failed", "load");
+                    m_statistics.validationErrors.fetch_add(1);
+                    m_statistics.loadsFailed.fetch_add(1);
+                    m_config.swap(previous);
+                    return false;
+                }
+                logMessage(ConfigManagerLogLevel::INFO,
+                           QString("Configuration loaded successfully (%1 keys)").arg(m_config.size()).toStdString(),
+                           "load");
+            } catch (...) {
+                m_config.swap(previous);
+                throw;
             }
-            
-            // Validate configuration if requested
-            if (validate && !validateConfiguration()) {
-                logMessage(ConfigManagerLogLevel::ERROR, 
-                          "Configuration validation failed",
-                          "load");
-                m_statistics.validationErrors.fetch_add(1);
-                m_statistics.loadsFailed.fetch_add(1);
-                return false;
-            }
-            
             m_loaded = true;
             m_statistics.loadsSuccessful.fetch_add(1);
-            
-            logMessage(ConfigManagerLogLevel::INFO, 
-                      QString("Configuration loaded successfully (%1 keys)").arg(m_config.size()).toStdString(),
-                      "load");
             return true;
         }
         catch (const json::parse_error& e) {
