@@ -1,5 +1,8 @@
 #include "tab/MeasurementTab.hpp"
 #include "gui/NavigationStyle.hpp"
+#include "gui/ConfirmationDialog.hpp"
+#include "tab/MeasurementCsv.hpp"
+#include <QScopedValueRollback>
 #include <utility>
 #include <chrono>
 #include <vector>
@@ -1576,17 +1579,37 @@ void MeasurementTab::stopMeasurement()
     std::cout << "[DEBUG] stopMeasurement END" << std::endl;
 }
 
+bool MeasurementTab::hasSessionContent() const
+{
+    return !m_recordedSamples.isEmpty() || !m_completedSeriesStats.isEmpty() ||
+        !m_rawForceBuffer.isEmpty() || !m_sampleJournalPath.isEmpty() ||
+        m_sampleJournalWriter.isAccepting() || m_sampleJournalFailed;
+}
+
 void MeasurementTab::requestResetSession()
 {
+    if (m_resetConfirmationActive) return;
     if (m_isMeasuring) {
         QMessageBox::warning(this, tr("Pomiar w toku"), tr("Zatrzymaj pomiar przed resetem sesji."));
         return;
     }
-    if (!m_recordedSamples.isEmpty() || !m_completedSeriesStats.isEmpty() ||
-        !m_rawForceBuffer.isEmpty() || !m_sampleJournalPath.isEmpty()) {
-        if (QMessageBox::question(this, tr("Reset sesji"),
-                tr("Reset wyczyści bieżące dane sesji z widoku. Upewnij się, że potrzebne wyniki zostały zapisane. Kontynuować?"),
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+    const QScopedValueRollback<bool> confirming(m_resetConfirmationActive, true);
+    if (hasSessionContent()) {
+        const QString patient = m_patientId;
+        const QString session = m_activeSessionId;
+        const QString journal = m_sampleJournalPath;
+        const auto sampleCount = m_recordedSamples.size();
+        const auto rawCount = m_rawForceBuffer.size();
+        const int series = m_currentSeries, repetition = m_currentRepInSeries;
+        if (!gui::confirmDestructiveAction(this, tr("Reset sesji"),
+                tr("Wyczyścić dane bieżącej sesji z widoku?"),
+                tr("Przed resetem zapisz potrzebne wyniki. Zapisane pliki sesji pozostają na dysku.")))
+            return;
+        // A modal dialog may process queued session or patient changes.
+        if (m_isMeasuring || patient != m_patientId || session != m_activeSessionId ||
+            journal != m_sampleJournalPath || sampleCount != m_recordedSamples.size() ||
+            rawCount != m_rawForceBuffer.size() || series != m_currentSeries ||
+            repetition != m_currentRepInSeries)
             return;
     }
     resetSession();
@@ -2439,10 +2462,10 @@ void MeasurementTab::onSaveData()
                              tr("Zatrzymaj pomiar przed zapisaniem wyników."));
         return;
     }
-    QString filename = QFileDialog::getSaveFileName(this, "Zapisz dane sesji", 
-                                                     "sesja_pomiarowa.csv", "CSV Files (*.csv)");
-    if (filename.isEmpty()) return;
-    
+    const QString patient = m_patientId;
+    const QString filename = QFileDialog::getSaveFileName(this, tr("Eksport statystyk pomiaru"),
+        QStringLiteral("sesja_pomiarowa.csv"), tr("Pliki CSV (*.csv)"));
+    if (filename.isEmpty() || m_isMeasuring || patient != m_patientId) return;
     exportToCSV(filename);
 }
 
@@ -2453,10 +2476,10 @@ void MeasurementTab::onLoadData()
                              tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
         return;
     }
-    QString filename = QFileDialog::getOpenFileName(this, "Wczytaj dane sesji",
-                                                     "", "CSV Files (*.csv)");
-    if (filename.isEmpty()) return;
-    
+    const QString patient = m_patientId;
+    const QString filename = QFileDialog::getOpenFileName(this, tr("Wczytaj statystyki pomiaru"),
+        QString(), tr("Pliki CSV (*.csv)"));
+    if (filename.isEmpty() || m_isMeasuring || patient != m_patientId) return;
     importFromCSV(filename);
 }
 
@@ -2505,11 +2528,11 @@ void MeasurementTab::onLoadMeasurementJSON()
                              tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
         return;
     }
-    QString filename = QFileDialog::getOpenFileName(this, "Otwórz pomiar JSON",
-                                                     "", "JSON Files (*.json)");
-    if (filename.isEmpty()) return;
-    
-    importFromJSON(filename);
+    const QString patient = m_patientId;
+    const QString filename = QFileDialog::getOpenFileName(this, tr("Wczytaj sesję pomiarową"),
+        QString(), tr("Pliki JSON (*.json)"));
+    if (filename.isEmpty() || m_isMeasuring || patient != m_patientId) return;
+    if (!importFromJSON(filename)) return;
     
     // Po wczytaniu, zaktualizuj trendy
     if (!m_patientId.isEmpty()) {
@@ -2519,18 +2542,22 @@ void MeasurementTab::onLoadMeasurementJSON()
 
 bool MeasurementTab::exportToCSV(const QString& filename)
 {
-    QFile file(filename);
+    if (m_isMeasuring) return false;
+    if (m_patientId.contains(',') || m_patientId.contains('\n') ||
+        m_patientId.contains('\r') || m_patientId.contains('"')) {
+        QMessageBox::warning(this, tr("Eksport statystyk"), tr("Identyfikator kartoteki nie pasuje do formatu CSV."));
+        return false;
+    }
+    QSaveFile file(filename);
+    file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QMessageBox::critical(this, "Błąd", "Nie można zapisać pliku: " + filename);
         return false;
     }
     
     QTextStream out(&file);
-    
-    // Nagłówek
-    out << "Pacjent,Seria,Powtorzenie,Szczyt_N,CzasDoSzczytu_s,RiseRate_N_s,FallRate_N_s,"
-        << "Duration_s,StartTime_s,EndTime_s,TimeInTop8_s,TimeInBottom8_s,Impuls_Ns,"
-        << "AvgForce_N,MedianForce_N,ModeForce_N\n";
+    out.setCodec("UTF-8");
+    out << measurementcsv::header(true) << '\n';
     
     // Dane
     for (const auto& series : m_completedSeriesStats) {
@@ -2554,8 +2581,12 @@ bool MeasurementTab::exportToCSV(const QString& filename)
         }
     }
     
-    file.close();
-    QMessageBox::information(this, "Sukces", "Dane zapisane do: " + filename);
+    out.flush();
+    if (out.status() != QTextStream::Ok || !file.commit()) {
+        QMessageBox::critical(this, tr("Eksport statystyk"), tr("Nie udało się zatwierdzić pliku CSV."));
+        return false;
+    }
+    QMessageBox::information(this, tr("Eksport statystyk"), tr("Zapisano plik CSV ze statystykami pomiaru."));
     return true;
 }
 
@@ -2566,62 +2597,54 @@ bool MeasurementTab::importFromCSV(const QString& filename)
                              tr("Zatrzymaj pomiar przed wczytaniem innej sesji."));
         return false;
     }
-    QFile file(filename);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QMessageBox::critical(this, "Błąd", "Nie można otworzyć pliku: " + filename);
+    if (hasSessionContent()) {
+        QMessageBox::warning(this, tr("Import statystyk"),
+            tr("Najpierw zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje niezapisanych danych."));
         return false;
     }
-    
-    resetSession();
-    
-    QTextStream in(&file);
-    QString line = in.readLine();  // Nagłówek
-    
-    while (!in.atEnd()) {
-        line = in.readLine();
-        QStringList parts = line.split(',');
-        if (parts.size() >= 14) {
-            m_patientId = parts[0];
-            
-            int seriesNum = parts[1].toInt();
-            int repNum = parts[2].toInt();
-            
-            // Utwórz serię jeśli nie istnieje
-            while (m_completedSeriesStats.size() < seriesNum) {
-                SeriesStats newSeries;
-                newSeries.seriesNumber = m_completedSeriesStats.size() + 1;
-                m_completedSeriesStats.append(newSeries);
-            }
-            
-            RepetitionStats stats;
-            stats.repNumber = repNum;
-            stats.peakForce = parts[3].toDouble();
-            stats.timeToPeak = parts[4].toDouble();
-            stats.riseRate = parts[5].toDouble();
-            stats.fallRate = parts[6].toDouble();
-            stats.duration = parts[7].toDouble();
-            const bool hasTimeBounds = parts.size() >= 16;
-            const int metricOffset = hasTimeBounds ? 2 : 0;
-            if (hasTimeBounds) {
-                stats.startTime = parts[8].toDouble();
-                stats.endTime = parts[9].toDouble();
-            }
-            stats.timeInTop8pct = parts[8 + metricOffset].toDouble();
-            stats.timeInBottom8pct = parts[9 + metricOffset].toDouble();
-            stats.areaUnderCurve = parts[10 + metricOffset].toDouble();
-            stats.avgForce = parts[11 + metricOffset].toDouble();
-            stats.medianForce = parts[12 + metricOffset].toDouble();
-            stats.modeForce = parts[13 + metricOffset].toDouble();
-            stats.isValid = true;
-            
-            m_completedSeriesStats[seriesNum - 1].reps.append(stats);
-        }
+    QFile file(filename);
+    if (!file.open(QIODevice::ReadOnly)) {
+        QMessageBox::critical(this, tr("Import statystyk"), tr("Nie można otworzyć pliku CSV."));
+        return false;
     }
-    
-    file.close();
-    
-    // Odśwież widok
-    m_statsTable->setRowCount(0);
+    const QByteArray payload = file.read(measurementcsv::MaximumBytes + 1);
+    QVector<measurementcsv::Row> rows;
+    if (file.error() != QFileDevice::NoError || payload.size() > measurementcsv::MaximumBytes ||
+        !file.atEnd() || !measurementcsv::parse(QString::fromUtf8(payload), m_patientId, rows)) {
+        QMessageBox::warning(this, tr("Import statystyk"),
+            tr("Plik nie jest poprawnym eksportem statystyk wybranej kartoteki. Nie zmieniono bieżących danych."));
+        return false;
+    }
+    // Stage all rows before touching the session. CSV imports never select
+    // another patient or create a synthetic sample stream.
+    QVector<SeriesStats> staged;
+    for (const auto& row : rows) {
+        while (staged.size() < row.series) {
+            SeriesStats series;
+            series.seriesNumber = staged.size() + 1;
+            staged.append(series);
+        }
+        const auto& v = row.metrics;
+        RepetitionStats stats;
+        stats.repNumber = row.repetition;
+        stats.peakForce = v[0];
+        stats.timeToPeak = v[1];
+        stats.riseRate = v[2];
+        stats.fallRate = v[3];
+        stats.duration = v[4];
+        stats.startTime = v[5];
+        stats.endTime = v[6];
+        stats.timeInTop8pct = v[7];
+        stats.timeInBottom8pct = v[8];
+        stats.areaUnderCurve = v[9];
+        stats.avgForce = v[10];
+        stats.medianForce = v[11];
+        stats.modeForce = v[12];
+        stats.isValid = true;
+        staged[row.series - 1].reps.append(stats);
+    }
+    resetSession();
+    m_completedSeriesStats = std::move(staged);
     for (const auto& series : m_completedSeriesStats) {
         for (const auto& rep : series.reps) {
             m_currentRepStats = rep;
@@ -2630,10 +2653,9 @@ bool MeasurementTab::importFromCSV(const QString& filename)
             updateStatsTable();
         }
     }
-    
     updateUnitSelection();
     updateSeriesProgress();
-    QMessageBox::information(this, "Sukces", "Dane wczytane z: " + filename);
+    QMessageBox::information(this, tr("Import statystyk"), tr("Wczytano statystyki CSV dla wybranej kartoteki."));
     return true;
 }
 
@@ -2708,12 +2730,17 @@ bool MeasurementTab::importFromJSON(const QString& filename)
     
     QTextStream in(&file);
     QString jsonContent = in.readAll();
+    if (in.status() != QTextStream::Ok || file.error() != QFileDevice::NoError) return false;
     file.close();
-    
+
     MeasurementSession session = deserializeSessionFromJSON(jsonContent);
     if (!session.sessionId.isEmpty()) {
+        if (hasSessionContent() || session.patientId != m_patientId) {
+            QMessageBox::warning(this, tr("Import sesji"),
+                tr("Wybierz kartotekę zapisaną w pliku i zapisz oraz zresetuj bieżącą sesję przed importem."));
+            return false;
+        }
         m_patientSessions.append(session);
-        m_patientId = session.patientId;
         m_sampleJournalPath.clear();
         m_activeSessionId.clear();
         m_sampleJournalFailed = false;

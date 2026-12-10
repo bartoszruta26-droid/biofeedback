@@ -440,6 +440,12 @@ if(Qt5_FOUND)
     set_tests_properties(device_port_controls_regression PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
 
+    # Validate measurement CSV without touching patient data or live acquisition.
+    add_executable(measurement_csv_regression tests/measurement_csv_regression.cpp)
+    target_include_directories(measurement_csv_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(measurement_csv_regression PRIVATE Qt5::Core)
+    add_test(NAME measurement_csv_regression COMMAND measurement_csv_regression)
+
     # Patient card menu and form behavior on real Qt widgets.
     add_executable(patient_card_menu_regression
         tests/patient_card_menu_regression.cpp
