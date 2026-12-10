@@ -1090,9 +1090,11 @@ void PatientTab::clearTable()
 
 void PatientTab::onSelectionChanged()
 {
+    const auto revision = ++m_selectionRevision;
+    updateActionAvailability();
+    if (revision != m_selectionRevision) return;
     const int currentRow = selectedPatientRow();
     const bool hasSelection = currentRow >= 0;
-    updateActionAvailability();
     
     // Emituj sygnał patientSelected gdy wybrano pacjenta
     if (hasSelection) {
@@ -1105,6 +1107,9 @@ void PatientTab::onSelectionChanged()
         m_currentPatientDataPath = biofeedback::runtime::patientDirectory(pesel);
         
         emit patientSelected(pesel, firstName, lastName);
+        // A direct receiver may synchronously select another record or clear
+        // selection. Let that newer notification own the context publication.
+        if (revision != m_selectionRevision) return;
         emit currentPatientChanged(m_currentPatientPesel, m_currentPatientDataPath);
     } else if (!m_currentPatientPesel.isEmpty()) {
         m_currentPatientPesel.clear();
