@@ -310,6 +310,31 @@ int main(int argc, char** argv)
             || readOnly.dataPointCount() != 3
             || readOnly.getData().constData() == snapshot.constData()) return 38;
     }
+    // An out-of-order buffer can expire to a singleton or become empty.
+    // New ordered points must keep their order and revision through pruning.
+    for (bool keepRecent : {false, true}) {
+        gui::GraphWidget order;
+        order.setTimeRange(300);
+        const auto now = QDateTime::currentDateTime();
+        order.addDataPoint(3.0, now.addSecs(keepRecent ? -10 : -100));
+        order.addDataPoint(4.0, now.addSecs(-200));
+        order.setTimeRange(60);
+        if (order.dataPointCount() != (keepRecent ? 1 : 0)) return 46;
+        order.addDataPoint(5.0, now.addSecs(-5));
+        order.addDataPoint(6.0, now);
+        const auto revision = order.dataRevision();
+        const auto snapshot = order.getData();
+        order.pruneOldData();
+        if (order.dataRevision() != revision ||
+            order.getData().constData() != snapshot.constData() ||
+            snapshot.size() != (keepRecent ? 3 : 2) ||
+            snapshot.constLast().value != 6.0) return 47;
+        // A later delayed sample must still invalidate the ordered fast path.
+        order.addDataPoint(7.0, now.addSecs(-120));
+        order.pruneOldData();
+        if (order.dataPointCount() != snapshot.size() ||
+            order.getData().constLast().value != 6.0) return 48;
+    }
     // Compare every explicit autoscale with a full scan of the retained data.
     {
         gui::GraphWidget extrema;

@@ -497,3 +497,9 @@ for card in (patient, measurement, training, outline, debug):
     assert 'ButtonRole::Destructive' in card
 assert 'ButtonRole::Stop' in measurement and 'ButtonRole::Stop' in training and 'ButtonRole::Stop' in outline
 print("desktop_presentation_regression: PASS")
+
+
+# Expiry to a singleton or empty buffer restores the chronological fast path.
+prune_graph = graph[graph.index("void GraphWidget::pruneOldData()"):
+                    graph.index("void GraphWidget::invalidateRemovedExtremum(")]
+assert prune_graph.index("m_dataPoints.erase(newEnd, m_dataPoints.end());") < prune_graph.index("if (m_dataPoints.size() <= 1) m_timestampsMonotonic = true;") < prune_graph.index("++m_dataRevision;")
