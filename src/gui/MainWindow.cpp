@@ -35,6 +35,8 @@
 #include <QTabBar>
 #include <QEvent>
 #include "gui/NavigationStyle.hpp"
+#include "gui/DevicePortControls.hpp"
+#include <QCheckBox>
 #include <QSignalBlocker>
 #include <cmath>
 #include <chrono>
@@ -94,7 +96,6 @@ MainWindow::MainWindow(QWidget *parent)
             const QString detail = QString::fromStdString(message);
             QMetaObject::invokeMethod(this, [this, connected, deviceName, detail]() {
                 updateConnectionStatus(connected, deviceName);
-                if (m_connectDeviceButton) m_connectDeviceButton->setText(connected ? tr("Rozłącz") : tr("Połącz"));
                 if (!detail.isEmpty()) addDebugMessage(detail, connected ? "INFO" : "WARNING");
             }, Qt::QueuedConnection);
         });
@@ -300,44 +301,51 @@ void MainWindow::setupTabs()
     dashboardLayout->addWidget(deviceHeading);
     QHBoxLayout* deviceControls = new QHBoxLayout();
     m_devicePortCombo = new QComboBox(dashboard);
+    m_devicePortCombo->setObjectName(QStringLiteral("devicePort"));
+    deviceHeading->setBuddy(m_devicePortCombo);
     m_devicePortCombo->setMinimumWidth(260);
     m_devicePortCombo->setMinimumHeight(40);
-    QPushButton* scanPortsButton = new QPushButton(tr("Skanuj porty"), dashboard);
+    m_scanPortsButton = new QPushButton(tr("Odśwież porty"), dashboard);
+    m_scanPortsButton->setObjectName(QStringLiteral("deviceScan"));
     m_connectDeviceButton = new QPushButton(tr("Połącz"), dashboard);
-    scanPortsButton->setProperty("buttonRole", QStringLiteral("secondary"));
-    scanPortsButton->setIcon(navigation::icon(*this, QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
+    m_connectDeviceButton->setObjectName(QStringLiteral("deviceConnect"));
+    m_scanPortsButton->setToolTip(tr("Sprawdź listę portów bez nawiązywania połączenia"));
+    m_scanPortsButton->setProperty("buttonRole", QStringLiteral("secondary"));
+    m_scanPortsButton->setIcon(navigation::icon(*this, QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
     m_connectDeviceButton->setIcon(navigation::icon(*this, QStringLiteral("network-connect"), QStyle::SP_DriveHDIcon));
     patientsButton->setIcon(m_tabWidget->style()->standardIcon(QStyle::SP_FileDialogListView));
     measurementsButton->setIcon(m_tabWidget->style()->standardIcon(QStyle::SP_ComputerIcon));
     trainingButton->setIcon(m_tabWidget->style()->standardIcon(QStyle::SP_MediaPlay));
     deviceControls->addWidget(m_devicePortCombo, 2);
-    deviceControls->addWidget(scanPortsButton);
+    deviceControls->addWidget(m_scanPortsButton);
     deviceControls->addWidget(m_connectDeviceButton);
     deviceControls->addStretch();
     dashboardLayout->addLayout(deviceControls);
-    connect(scanPortsButton, &QPushButton::clicked, this, [this]() {
+    connect(m_scanPortsButton, &QPushButton::clicked, this, [this]() {
         refreshSerialPorts();
         if (statusBar()) {
-            const int count = m_devicePortCombo ? m_devicePortCombo->count() : 0;
-            const bool hasPorts = count > 0 && !m_devicePortCombo->currentData().toString().isEmpty();
+            const int count = m_devicePortCombo ? devicecontrols::availablePorts(*m_devicePortCombo).size() : 0;
+            const bool hasPorts = count > 0;
             statusBar()->showMessage(hasPorts
                 ? tr("Skanowanie zakończone. Wykryto %1 portów szeregowych.").arg(count)
                 : tr("Skanowanie zakończone. Nie wykryto portów. Sprawdź USB, zasilanie i uprawnienia systemowe."), 6000);
         }
     });
     connect(m_connectDeviceButton, &QPushButton::clicked, this, &MainWindow::toggleSerialConnection);
+    connect(m_devicePortCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) { updateDeviceControls(); });
     refreshSerialPorts();
 
-    // Detect hot-plugged Arduino boards without requiring an application restart.
-    auto* serialScanTimer = new QTimer(this);
-    serialScanTimer->setInterval(2000);
-    connect(serialScanTimer, &QTimer::timeout, this, [this]() {
+    // Automatic discovery is a program preference, not an acquisition setting.
+    m_serialScanTimer = new QTimer(this);
+    m_serialScanTimer->setInterval(2000);
+    connect(m_serialScanTimer, &QTimer::timeout, this, [this]() {
         if (!m_serialPort || m_serialPort->isConnected() ||
             !m_devicePortCombo || m_devicePortCombo->view()->isVisible())
             return;
         refreshSerialPorts();
     });
-    serialScanTimer->start();
+    applyDeviceDiscoveryPreference(m_autoScanPorts);
 
     dashboardLayout->addStretch();
     m_tabWidget->addTab(dashboard, navigation::icon(*this, QStringLiteral("go-home"), QStyle::SP_DirHomeIcon), tr("Pulpit"));
@@ -483,6 +491,19 @@ void MainWindow::showSettingsDialog()
         groupLayout->addWidget(hint);
         layout->addWidget(group);
 
+        auto* devices = new QGroupBox(tr("Urządzenia i komunikacja"), m_settingsWidget);
+        auto* deviceLayout = new QVBoxLayout(devices);
+        m_autoScanPortsCheck = new QCheckBox(tr("Automatycznie odświeżaj porty USB"), devices);
+        m_autoScanPortsCheck->setObjectName(QStringLiteral("deviceAutoScan"));
+        deviceLayout->addWidget(m_autoScanPortsCheck);
+        auto* deviceHint = new QLabel(tr("Odświeżanie co 2 sekundy, tylko bez połączenia i poza otwartą listą portów. "
+            "Ręczne odświeżanie pozostaje dostępne na pulpicie. Ta opcja nie nawiązuje połączenia automatycznie."), devices);
+        deviceHint->setWordWrap(true);
+        deviceLayout->addWidget(deviceHint);
+        auto* baudLabel = new QLabel(tr("Szybkość protokołu urządzenia: %1 baud (stała)").arg(sensor::protocol::DefaultBaudRate), devices);
+        deviceLayout->addWidget(baudLabel);
+        layout->addWidget(devices);
+
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                                              Qt::Horizontal, m_settingsWidget);
         buttons->button(QDialogButtonBox::Ok)->setText(tr("Zastosuj"));
@@ -495,12 +516,15 @@ void MainWindow::showSettingsDialog()
             QSettings settings("Biofeedback", "MainWindow");
             settings.setValue("navigation/comfortable", comfortable);
             settings.setValue("navigation/theme", m_navigationTheme);
+            applyDeviceDiscoveryPreference(m_autoScanPortsCheck->isChecked());
+            settings.setValue("devices/autoScanPorts", m_autoScanPorts);
             m_settingsWidget->accept();
         });
         connect(buttons, &QDialogButtonBox::rejected, m_settingsWidget, &QDialog::reject);
     }
     m_navigationDensityCombo->setCurrentIndex(m_comfortableNavigation ? 1 : 0);
     m_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));
+    m_autoScanPortsCheck->setChecked(m_autoScanPorts);
     m_settingsWidget->adjustSize();
     m_settingsWidget->show();
     m_settingsWidget->raise();
@@ -604,6 +628,7 @@ void MainWindow::loadSettings()
     move(settings.value("window/position", QPoint(100, 100)).toPoint());
     m_navigationTheme = navigation::normalizedTheme(settings.value("navigation/theme", QStringLiteral("light")).toString());
     applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());
+    applyDeviceDiscoveryPreference(settings.value("devices/autoScanPorts", true).toBool());
 }
 
 void MainWindow::saveSettings()
@@ -614,46 +639,43 @@ void MainWindow::saveSettings()
     // The preference is persisted only by the explicit Apply action.
 }
 
+void MainWindow::applyDeviceDiscoveryPreference(bool enabled)
+{
+    m_autoScanPorts = enabled;
+    if (!m_serialScanTimer) return;
+    if (enabled && !m_serialScanTimer->isActive()) m_serialScanTimer->start();
+    else if (!enabled) m_serialScanTimer->stop();
+}
+
+void MainWindow::updateDeviceControls()
+{
+    if (!m_devicePortCombo || !m_scanPortsButton || !m_connectDeviceButton) return;
+    // The serial service, not a queued presentation callback, owns the state.
+    const bool connected = m_serialPort && m_serialPort->isConnected();
+    devicecontrols::apply(*m_devicePortCombo, *m_scanPortsButton,
+                          *m_connectDeviceButton, bool(m_serialPort), connected);
+    m_connectDeviceButton->setText(connected ? tr("Rozłącz") : tr("Połącz"));
+    m_connectDeviceButton->setToolTip(connected ? tr("Rozłącz urządzenie pomiarowe") :
+        (m_connectDeviceButton->isEnabled() ? tr("Połącz z wybranym portem") : tr("Wybierz dostępny port")));
+}
+
 void MainWindow::refreshSerialPorts()
 {
     if (!m_devicePortCombo) return;
-
-    const QString previousPort = m_devicePortCombo->currentData().toString();
+    // Do not change the presented port while a connection is active.
+    if (m_serialPort && m_serialPort->isConnected()) {
+        updateDeviceControls();
+        return;
+    }
     const auto discoveredPorts = sensor::SerialCommunication::scanAvailablePorts();
-
-    QStringList nextItems;
-    nextItems.reserve(static_cast<int>(discoveredPorts.size()));
+    QStringList ports;
     for (const auto& port : discoveredPorts)
-        nextItems.push_back(QString::fromStdString(port));
-
-    QStringList currentItems;
-    for (int i = 0; i < m_devicePortCombo->count(); ++i) {
-        const QString value = m_devicePortCombo->itemData(i).toString();
-        if (!value.isEmpty()) currentItems.push_back(value);
-    }
-
-    // Avoid resetting the combo box on every background poll when nothing changed.
-    if (currentItems == nextItems &&
-        (!nextItems.isEmpty() || (m_devicePortCombo->count() == 1 &&
-                                  m_devicePortCombo->currentData().toString().isEmpty())))
-        return;
-
-    m_devicePortCombo->clear();
-    for (const QString& port : nextItems)
-        m_devicePortCombo->addItem(port, port);
-
-    if (nextItems.isEmpty()) {
-        m_devicePortCombo->addItem(tr("Brak wykrytych portów"), QString());
-        m_devicePortCombo->setToolTip(
-            tr("Nie znaleziono urządzeń szeregowych. Podłącz Arduino i sprawdź, czy system utworzył /dev/ttyACM* lub /dev/ttyUSB*."));
-        return;
-    }
-
-    const int previousIndex = m_devicePortCombo->findData(previousPort);
-    if (previousIndex >= 0)
-        m_devicePortCombo->setCurrentIndex(previousIndex);
-    m_devicePortCombo->setToolTip(
-        tr("Wykryte porty szeregowe. Wybierz port odpowiadający płytce Arduino."));
+        ports.push_back(QString::fromStdString(port));
+    devicecontrols::refresh(*m_devicePortCombo, ports, tr("Wybierz port"), tr("Brak wykrytych portów"));
+    m_devicePortCombo->setToolTip(ports.isEmpty()
+        ? tr("Nie znaleziono portów. Sprawdź USB, zasilanie i uprawnienia systemowe.")
+        : tr("Wybierz port odpowiadający urządzeniu pomiarowemu."));
+    updateDeviceControls();
 }
 
 void MainWindow::toggleSerialConnection()
@@ -665,7 +687,7 @@ void MainWindow::toggleSerialConnection()
     if (m_serialPort->isConnected()) {
         m_serialPort->disconnect();
         updateConnectionStatus(false);
-        if (m_connectDeviceButton) m_connectDeviceButton->setText(tr("Połącz"));
+        refreshSerialPorts();
         addDebugMessage(tr("Rozłączono urządzenie pomiarowe"), "SERIAL");
         return;
     }
@@ -693,7 +715,6 @@ void MainWindow::toggleSerialConnection()
     }
     m_serialPort->startAsyncReading();
     updateConnectionStatus(true, port);
-    if (m_connectDeviceButton) m_connectDeviceButton->setText(tr("Rozłącz"));
     addDebugMessage(tr("Uruchomiono odczyt z portu %1 przy %2 baud").arg(port).arg(sensor::protocol::DefaultBaudRate), "SERIAL");
 }
 
@@ -710,7 +731,7 @@ void MainWindow::updateConnectionStatus(bool connected, const QString& deviceNam
     m_isConnected = connected;
     if (!connected) pauseGameForSignalLoss();
     m_currentDevice = connected ? deviceName : QString();
-    if (m_connectDeviceButton) m_connectDeviceButton->setText(connected ? tr("Rozłącz") : tr("Połącz"));
+    updateDeviceControls();
     
     const QString device = deviceName.isEmpty() ? tr("Urządzenie") : deviceName;
     if (connected) {

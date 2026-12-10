@@ -1,0 +1,5 @@
+# MENU-018 — Device discovery and command availability
+
+Baseline f7cc3fd87c5dd37b2b6968659136c08567da0528. The old dashboard permitted port selection and scan while connected, enabled Connect without a port, and could silently switch to another port after removal. Automatic scanning had no application preference.
+
+Changes: shared port widget helper, explicit choice, normalized list, selection preserved only while the same port survives, no implicit connection, connect disabled without a choice, disconnect remains available, scan and choice locked during connection. The auto-scan preference lives in program settings and is applied only on confirmation, default on for compatibility. Protocol baud remains a read-only fact; no change to firmware, calibration, acquisition, reconnect, or safety-stop policy. Qt widget regression checks discovery, duplicate/empty entries, selection disappearance, availability and disconnect. Hardware integration and actual settings-dialog persistence still need acceptance. Context7 reference: https://doc.qt.io/qt-6/qcombobox.html and https://doc.qt.io/qt-6/qtimer.html. Qt5 remains build baseline.
