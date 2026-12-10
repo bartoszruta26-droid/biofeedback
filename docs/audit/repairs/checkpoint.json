@@ -2,8 +2,8 @@
   "version": 1,
   "repository": "bartoszruta26-droid/biofeedback",
   "branch": "main",
-  "head": "d0d766c9775b79de1108462357478d5ee4d67efd",
-  "checkpointRevision": 60,
+  "head": "6233792fd7c6fc1abf3b9f8977aa4afdd8347836",
+  "checkpointRevision": 61,
   "tasks": [
     {
       "id": "BF-031-merge",
@@ -1919,14 +1919,15 @@
     },
     {
       "id": "BF-RPI-C01",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "Configuration replacement and rollback; refs #453; RED reproduced; fixed CTest 44/44; PR #694 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "Configuration replacement and rollback; refs #453; RED reproduced; fixed CTest 44/44; PR #694 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C01",
       "commitSha": "4c9c5a6e33bb13a93ea0bc968f3d63a05cd4021c",
@@ -1934,14 +1935,15 @@
     },
     {
       "id": "BF-RPI-C05",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "23 aliases and mixed case; refs #457; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "23 aliases and mixed case; refs #457; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C05",
       "commitSha": "a05394677f64489cce236f9b4d65a03737eec429",
@@ -1949,14 +1951,15 @@
     },
     {
       "id": "BF-RPI-C06",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "logger reset; refs #458; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "logger reset; refs #458; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C06",
       "commitSha": "176c503984d3afa4d3778c886e3d76c81cbf11a8",
@@ -1964,14 +1967,15 @@
     },
     {
       "id": "BF-RPI-C12",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "65 parameter mapping; refs #464; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "65 parameter mapping; refs #464; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C12",
       "commitSha": "b6530840ef11d36168f0c9601cc8a1554d02197b",
@@ -1979,14 +1983,15 @@
     },
     {
       "id": "BF-RPI-C04",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "median limits and permutations; refs #456; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "median limits and permutations; refs #456; PR #697 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C04",
       "commitSha": "a395d996b5a4266f27837a3ef01fdb33d62378db",
@@ -1994,14 +1999,15 @@
     },
     {
       "id": "BF-RPI-C21",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "24 HX711 flag combinations; refs #474; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "24 HX711 flag combinations; refs #474; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C21",
       "commitSha": "0a876f600db4018a19920ee36e7dd4e1461e9216",
@@ -2009,14 +2015,15 @@
     },
     {
       "id": "BF-RPI-C13",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "typed JSON metadata round-trip; refs #465; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "typed JSON metadata round-trip; refs #465; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C13",
       "commitSha": "4f21a718125aa078d18f5fbc55d183e93d8d1f6c",
@@ -2024,14 +2031,15 @@
     },
     {
       "id": "BF-RPI-C10",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "repetition duration and gap boundaries; refs #462; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "repetition duration and gap boundaries; refs #462; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C10",
       "commitSha": "12236a1d7526bd2d11cb2d72cf3da9a20032e443",
@@ -2039,14 +2047,15 @@
     },
     {
       "id": "BF-RPI-C22",
-      "state": "VERIFY",
+      "state": "DONE",
       "dependsOn": [],
       "acceptance": [
         "Regression scope meets linked issue criteria",
         "Exact combined CI passes and code merged"
       ],
       "evidence": [
-        "simultaneous synthetic session starts; refs #475; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge."
+        "simultaneous synthetic session starts; refs #475; PR #698 passed 5/5 individual CI. Combined PR #703 head 72662766a43eb5433c88d3c52fbbefb3ffaac977 awaits full CI and merge.",
+        "PR #703 exact combined head 72662766a43eb5433c88d3c52fbbefb3ffaac977 passed all 5 workflows (48597566755, 48597566734, 48597566866, 48597566721, 48597566922); merge 6233792fd7c6fc1abf3b9f8977aa4afdd8347836 independently read back with identical tested tree 9e50f793269e6dc122be10583fbc296788cb7dc2. Software verification only."
       ],
       "operationKey": "bartoszruta26-droid/biofeedback:main:BF-RPI-C22",
       "commitSha": "412104c9bb719bd7e11e7af56002b4af9a495584",

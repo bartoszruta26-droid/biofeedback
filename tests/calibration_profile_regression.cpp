@@ -1,5 +1,9 @@
 #include "sensor/CalibrationProfile.hpp"
 
+#include <algorithm>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cmath>
 #include <filesystem>
@@ -45,6 +49,22 @@ int main()
     if (!boundaryMedian || *boundaryMedian != -0.5) return 1;
     boundary.push_back(1);
     if (sensor::CalibrationMath::medianRaw(boundary)) return 1;
+
+    // BF-RPI-C04: odd/even boundary counts and input-order invariance.
+    const auto low = std::numeric_limits<int32_t>::min();
+    const auto high = std::numeric_limits<int32_t>::max();
+    for (const std::size_t count : {1u, 2u, 999u, 1000u}) {
+        std::vector<int32_t> fixture(count, low);
+        for (std::size_t i = (count + 1) / 2; i < count; ++i) fixture[i] = high;
+        const double expected = count % 2 == 0 ? -0.5 : static_cast<double>(low);
+        for (int order = 0; order < 2; ++order) {
+            const auto before = fixture;
+            const auto result = sensor::CalibrationMath::medianRaw(fixture);
+            assert(result && *result == expected && fixture == before);
+            std::reverse(fixture.begin(), fixture.end());
+        }
+    }
+    assert(!sensor::CalibrationMath::medianRaw(std::vector<int32_t>(1001, 0)));
 
     const auto directory = std::filesystem::temp_directory_path() / "biofeedback-calibration-regression";
     std::filesystem::create_directories(directory);
