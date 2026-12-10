@@ -93,7 +93,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
     },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window, Option: function(text, value) { this.text = text; this.value = value; } });
-  return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), settingsTheme: element('themeToggleSettings'),
+  return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), themeStatus: element('themeStatus'),
     apiLastCheckTime: element("apiLastCheckTime"),
     loginMessage: element("loginMessage"), loginForm: element("loginForm"), loginButton: element("loginButton"),
     authGate: element("authGate"), appShell: element("appShell"), logout: element("logoutButton"),
@@ -434,27 +434,27 @@ test("compact sidebar avoids sliding when reduced motion is requested", () => {
 });
 
 
-test("both theme controls announce and update the restored light preference", () => {
+test("one theme control and the settings status reflect the restored light preference", () => {
   const view = loadMenu("light");
   assert.equal(view.themeState(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
   view.theme.click();
   assert.equal(view.savedTheme(), "dark");
   assert.equal(view.theme.getAttribute("aria-pressed"), "false");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
-  view.settingsTheme.click();
+  assert.equal(view.themeStatus.textContent, "Ciemny");
+  view.theme.click();
   assert.equal(view.savedTheme(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
 });
 
-test("a theme change in another tab updates both controls without saving it again", () => {
+test("a theme change in another tab updates the control and status without saving it again", () => {
   const view = loadMenu("dark");
   view.receivePreference("biofeedback-theme", "light");
   assert.equal(view.themeState(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
   assert.equal(view.savedTheme(), "light");
   assert.equal(view.themeWrites(), 0);
   view.receivePreference("unrelated", "dark");
@@ -462,7 +462,7 @@ test("a theme change in another tab updates both controls without saving it agai
   assert.equal(view.themeState(), "light");
   view.receivePreference("biofeedback-theme", "dark");
   assert.equal(view.themeState(), "dark");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.themeStatus.textContent, "Ciemny");
 });
 
 test("an invalid stored theme falls back consistently in existing and newly opened tabs", () => {
@@ -471,7 +471,7 @@ test("an invalid stored theme falls back consistently in existing and newly open
   const fresh = loadMenu("invalid");
   assert.equal(view.themeState(), fresh.themeState());
   assert.equal(view.theme.getAttribute("aria-pressed"), "false");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.themeStatus.textContent, "Ciemny");
   assert.equal(view.savedTheme(), "invalid");
   assert.equal(view.themeWrites(), 0);
 });
@@ -484,7 +484,7 @@ test("queued theme notifications cannot overwrite a more recent local choice", (
     view.deliverQueuedPreference(key, queuedValue);
     assert.equal(view.themeState(), "light");
     assert.equal(view.theme.getAttribute("aria-pressed"), "true");
-    assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+    assert.equal(view.themeStatus.textContent, "Jasny");
     assert.equal(view.themeWrites(), 1);
   }
 });
@@ -587,7 +587,7 @@ test("skip control precedes the sidebar and page headings accept focus", () => {
   assert.ok(headings.every(([tag]) => tag.includes('tabindex="-1"')));
 });
 
-test("removing the persisted theme in another tab restores the default in both controls", () => {
+test("removing the persisted theme in another tab restores the default in the control and status", () => {
   for (const key of ["biofeedback-theme", null]) {
     const view = loadMenu("light");
     view.receivePreference(key, null, {});
@@ -597,17 +597,17 @@ test("removing the persisted theme in another tab restores the default in both c
     view.receivePreference(key, null);
     assert.equal(view.themeState(), undefined);
     assert.equal(view.theme.getAttribute("aria-pressed"), "false");
-    assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+    assert.equal(view.themeStatus.textContent, "Ciemny");
     assert.equal(view.savedTheme(), null);
     assert.equal(view.themeWrites(), 0);
   }
 });
 
 
-test("both theme switches have an explicit theme-aware keyboard focus indicator", () => {
+test("the single theme switch has an explicit theme-aware keyboard focus indicator", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
-  const rule = css.match(/#themeToggle:focus-visible,\s*#themeToggleSettings:focus-visible\s*\{([^}]+)\}/);
-  assert.ok(rule, "both visible theme controls need a shared focus rule");
+  const rule = css.match(/#themeToggle:focus-visible\s*\{([^}]+)\}/);
+  assert.ok(rule, "the visible theme control needs a focus rule");
   assert.match(rule[1], /outline:\s*2px solid var\(--text\)/);
   assert.match(rule[1], /outline-offset:\s*2px/);
 });
@@ -640,12 +640,12 @@ test("restoring a cached page reads the current theme preference without writing
   view.showPage(true);
   assert.equal(view.themeState(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
   view.changeStoredTheme(null);
   view.showPage(true);
   assert.equal(view.themeState(), undefined);
   assert.equal(view.theme.getAttribute("aria-pressed"), "false");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.themeStatus.textContent, "Ciemny");
   assert.equal(view.savedTheme(), null);
   assert.equal(view.themeWrites(), 0);
 });
@@ -672,7 +672,7 @@ test("restoring a cached page preserves the current theme if storage is unavaila
   view.showPage(true);
   assert.equal(view.themeState(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
-  assert.equal(view.settingsTheme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
   assert.equal(view.themeWrites(), 0);
 });
 
@@ -768,13 +768,43 @@ test("dashboard shortcuts hide decorative symbols without hiding their text", ()
   }
 });
 
-test("settings theme toggle references its visible help text exactly once", () => {
+test("settings shows the current theme without a duplicate toggle", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-  const button = html.match(/<button\b[^>]*\bid="themeToggleSettings"[^>]*>/)?.[0];
-  const descriptionId = button?.match(/\baria-describedby="([^"]+)"/)?.[1];
-  assert.equal(descriptionId, "themeSettingsHelp");
-  assert.equal(html.split(' id="' + descriptionId + '"').length, 2);
-  assert.match(html, /<p class="muted" id="themeSettingsHelp">Przełącz jasny i ciemny wygląd aplikacji\.<\/p>/);
+  assert.equal((html.match(/<button\b[^>]*\bid="themeToggle"[^>]*>/g) || []).length, 1);
+  assert.doesNotMatch(html, /id="themeToggleSettings"/);
+  assert.match(html, /<strong id="themeStatus"[^>]*>Ciemny<\/strong>/);
+  assert.match(html, /id="themeSettingsHelp"[^>]*>[^<]*górnym pasku/);
+});
+
+test("shared appearance tokens have readable foregrounds in both themes", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rules = [css.match(/:root\{([^}]+)\}/)?.[1],
+    css.match(/:root\[data-theme="light"\]\{([^}]+)\}/)?.[1]];
+  const tokens = rule => Object.fromEntries([...rule.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,6})(?=;|$)/gi)]
+    .map(match => [match[1], match[2]]));
+  const luminance = hex => {
+    assert.ok(hex, "missing color token");
+    let digits = hex.slice(1);
+    if (digits.length === 3) digits = [...digits].map(ch => ch + ch).join("");
+    const [r, g, b] = digits.match(/../g).map(ch => parseInt(ch, 16) / 255)
+      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  };
+  const dark = tokens(rules[0]);
+  for (const palette of [dark, { ...dark, ...tokens(rules[1]) }]) {
+    for (const [fg, bg] of [["text", "surface"], ["muted", "surface2"],
+      ["accent-text", "accent"], ["danger", "surface"], ["green", "surface"],
+      ["cyan", "surface"], ["violet", "surface"], ["amber", "surface"]]) {
+      const pair = [luminance(palette[fg]), luminance(palette[bg])].sort((a,b) => b-a);
+      assert.ok((pair[0] + .05) / (pair[1] + .05) >= 4.5, fg + " on " + bg);
+    }
+  }
+  for (const name of ["panel", "border", "page-bg"]) {
+    assert.doesNotMatch(css, new RegExp("var\\(--" + name + "(?:,|\\))"));
+  }
+  assert.match(css, /button\[aria-disabled="true"\]/);
+  assert.match(css, /input\[type="search"\]/);
+  assert.match(css, /button:focus-visible/);
 });
 
 test("dashboard metric cards hide only decorative glyphs", () => {
