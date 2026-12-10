@@ -83,6 +83,9 @@ public:
      */
     int timeRange() const { return m_timeRangeSeconds; }
 
+    // Cards with guarded retention controls must not bypass them via wheel input.
+    void setWheelTimeRangeEnabled(bool enabled) { m_wheelTimeRangeEnabled = enabled; }
+
     /**
      * @brief Ustawia ręczny zakres osi Y
      * @param min Wartość minimalna
@@ -240,6 +243,7 @@ private:
     double m_yMax;
     bool m_autoScaleY;
     int m_timeRangeSeconds;
+    bool m_wheelTimeRangeEnabled{true};
     
     // Wygląd
     QString m_title;
