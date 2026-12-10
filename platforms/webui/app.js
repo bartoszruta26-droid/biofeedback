@@ -43,10 +43,11 @@
       else item.removeAttribute("aria-current");
     });
     updatePageLabel(name);
-    const menuWasOpen = sidebar.classList.contains("open");
+    // A queued viewport event may leave the mobile open flag set on desktop.
+    const closesCompactOverlay = sidebar.classList.contains("open") && compactLayout?.matches !== false;
     setMobileMenuOpen(false);
     window.location.hash = name;
-    if (focusDestination || menuWasOpen || hidesFocusedPage) breadcrumb.focus();
+    if (focusDestination || closesCompactOverlay || hidesFocusedPage) breadcrumb.focus();
   }
 
   function shouldHandleRouteClick(item, event) {

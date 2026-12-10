@@ -1499,3 +1499,18 @@ test("browser Back after widening moves focus away from the hidden mobile toggle
     assert.deepEqual(view.focusCalls, ["mobileMenu", "breadcrumb"]);
   }
 });
+
+
+test("sidebar activation after widening keeps focus in the visible sidebar", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
+  view.viewport(false, false);
+  view.nav.click();
+  assert.equal(view.measurements.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "nav-measurements");
+  view.deliverQueuedViewport(false);
+  assert.deepEqual(view.focusCalls, ["mobileMenu", "nav-measurements"]);
+});
