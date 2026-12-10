@@ -20,6 +20,9 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <QShortcut>
+#include <QToolButton>
+#include <QMenu>
+#include <QAction>
 #include <QKeySequence>
 #include <QElapsedTimer>
 #include <QPainterPath>
@@ -361,8 +364,6 @@ TrainingTab::TrainingTab(QWidget *parent)
     , m_btnStartStop(nullptr)
     , m_btnPauseResume(nullptr)
     , m_btnSave(nullptr)
-    , m_btnLoad(nullptr)
-    , m_btnExport(nullptr)
     , m_progressBox(nullptr)
     , m_progressWidget(nullptr)
     , m_lblCurrentExercise(nullptr)
@@ -610,6 +611,24 @@ void TrainingTab::setupUI()
     m_btnRemoveExercise->setFont(QFont("Arial", 7));
     configLayout->addWidget(m_btnRemoveExercise);
     
+    // Plan file operations belong to the configuration pane. They inherit
+    // the same disabled state as exercise editing during active/paused sessions.
+    auto* planFiles = new QToolButton(m_configBox);
+    planFiles->setObjectName(QStringLiteral("trainingPlanFiles"));
+    planFiles->setText(tr("Plan…"));
+    planFiles->setToolTip(tr("Wczytaj lub eksportuj plan ćwiczeń w formacie CSV"));
+    planFiles->setMinimumHeight(35);
+    planFiles->setPopupMode(QToolButton::InstantPopup);
+    planFiles->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    auto* planMenu = new QMenu(planFiles);
+    auto* importPlan = planMenu->addAction(tr("Wczytaj plan CSV…"));
+    importPlan->setObjectName(QStringLiteral("trainingImportPlan"));
+    connect(importPlan, &QAction::triggered, this, &TrainingTab::onLoadPlan);
+    auto* exportPlan = planMenu->addAction(tr("Eksportuj plan CSV…"));
+    exportPlan->setObjectName(QStringLiteral("trainingExportPlan"));
+    connect(exportPlan, &QAction::triggered, this, &TrainingTab::onExportPlan);
+    planFiles->setMenu(planMenu);
+    configLayout->addWidget(planFiles);
     optionsLayout->addWidget(m_configBox);
     
     // Panel sterowania
@@ -627,20 +646,12 @@ void TrainingTab::setupUI()
     m_btnPauseResume->setEnabled(false);
     m_controlLayout->addWidget(m_btnPauseResume);
     
-    m_btnSave = new QPushButton("Zapisz wyniki", this);
+    m_btnSave = new QPushButton(tr("Eksport wyników CSV…"), this);
+    m_btnSave->setObjectName(QStringLiteral("trainingExportResults"));
+    m_btnSave->setToolTip(tr("Eksportuj wyniki treningu do pliku CSV. Historia sesji jest zapisywana osobno."));
     m_btnSave->setMinimumHeight(35);
     m_btnSave->setFont(QFont("Arial", 7));
     m_controlLayout->addWidget(m_btnSave);
-    
-    m_btnLoad = new QPushButton("Wczytaj plan", this);
-    m_btnLoad->setMinimumHeight(35);
-    m_btnLoad->setFont(QFont("Arial", 7));
-    m_controlLayout->addWidget(m_btnLoad);
-    
-    m_btnExport = new QPushButton("Eksportuj plan", this);
-    m_btnExport->setMinimumHeight(35);
-    m_btnExport->setFont(QFont("Arial", 7));
-    m_controlLayout->addWidget(m_btnExport);
     
     visualLayout->addLayout(m_controlLayout);
     
@@ -746,8 +757,6 @@ void TrainingTab::setupUI()
     connect(m_btnStartStop, &QPushButton::clicked, this, &TrainingTab::onStartStopClicked);
     connect(m_btnPauseResume, &QPushButton::clicked, this, &TrainingTab::onPauseResumeClicked);
     connect(m_btnSave, &QPushButton::clicked, this, &TrainingTab::onSaveResults);
-    connect(m_btnLoad, &QPushButton::clicked, this, &TrainingTab::onLoadPlan);
-    connect(m_btnExport, &QPushButton::clicked, this, &TrainingTab::onExportPlan);
     connect(m_btnAddExercise, &QPushButton::clicked, this, [this]() {
         TrainingExercise ex;
         ex.name = QString("Ćwiczenie %1").arg(m_exercisePlan.size() + 1);
@@ -904,6 +913,7 @@ void TrainingTab::startTraining()
     m_btnPauseResume->setEnabled(true);
     m_btnPauseResume->setText("Pauza");
     m_configBox->setEnabled(false);
+    m_btnSave->setEnabled(false);
     
     if (!saveExecutionCheckpoint())
         addDebugMessage("Nie udało się utworzyć początkowego punktu kontrolnego sesji.", "ERROR");
@@ -950,6 +960,7 @@ void TrainingTab::stopTraining(bool completed)
     m_btnPauseResume->setEnabled(false);
     m_btnPauseResume->setText("Pauza");
     m_configBox->setEnabled(true);
+    m_btnSave->setEnabled(true);
     
     // Reset wyświetlaczy
     m_progressWidget->setCurrentExercise(0, 0);
@@ -1454,6 +1465,11 @@ bool TrainingTab::exportTrainingPlan(const QString& filename)
 
 void TrainingTab::onSaveResults()
 {
+    if (m_stateMachine.running()) {
+        QMessageBox::information(this, tr("Trening w toku"),
+                                 tr("Zakończ trening przed wykonaniem tej operacji."));
+        return;
+    }
     QString filename = QFileDialog::getSaveFileName(this, "Zapisz wyniki", 
                                                      "", "CSV Files (*.csv)");
     if (!filename.isEmpty()) {
@@ -1467,6 +1483,11 @@ void TrainingTab::onSaveResults()
 
 void TrainingTab::onLoadPlan()
 {
+    if (m_stateMachine.running()) {
+        QMessageBox::information(this, tr("Trening w toku"),
+                                 tr("Zakończ trening przed wykonaniem tej operacji."));
+        return;
+    }
     QString filename = QFileDialog::getOpenFileName(this, "Wczytaj plan treningowy",
                                                      "", "CSV Files (*.csv)");
     if (!filename.isEmpty()) {
@@ -1480,6 +1501,11 @@ void TrainingTab::onLoadPlan()
 
 void TrainingTab::onExportPlan()
 {
+    if (m_stateMachine.running()) {
+        QMessageBox::information(this, tr("Trening w toku"),
+                                 tr("Zakończ trening przed wykonaniem tej operacji."));
+        return;
+    }
     QString filename = QFileDialog::getSaveFileName(this, "Eksportuj plan",
                                                      "", "CSV Files (*.csv)");
     if (!filename.isEmpty()) {
@@ -2441,6 +2467,7 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     for (const auto& exercise : m_exercisePlan) m_exerciseSelector->addItem(exercise.name);
     m_exerciseSelector->setCurrentIndex(m_currentExerciseIndex);
     m_configBox->setEnabled(false);
+    m_btnSave->setEnabled(false);
     m_btnStartStop->setText("Stop");
     m_btnStartStop->setStyleSheet("background-color: #cc4444; color: white;");
     m_btnPauseResume->setEnabled(true);

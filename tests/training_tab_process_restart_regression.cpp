@@ -9,6 +9,9 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QLabel>
+#include <QToolButton>
+#include <QMenu>
+#include <QAction>
 #include <QProgressBar>
 #include <QFile>
 #include <QJsonArray>
@@ -42,6 +45,7 @@ public:
         if (mode == "--validate-queue-loss") return validateQueueLoss();
         if (mode == "--validate-csv-metric") return validateCsvMetric(root);
         if (mode == "--validate-plan-limits") return validatePlanLimits(root);
+        if (mode == "--validate-menu-ownership") return validateMenuOwnership();
         if (mode == "--validate-game-signal-loss") return validateGameSignalLoss(root);
         if (mode == "--validate-force-freshness") return validateForceFreshness(root);
         if (mode == "--validate-sensor-resume") return validateSensorResume(root);
@@ -64,6 +68,27 @@ private:
         void render(QPainter&) override {}
         bool handleInput(double) override { ++delivered; return true; }
     };
+
+    static int validateMenuOwnership()
+    {
+        tab::TrainingTab training;
+        auto* planFiles = training.findChild<QToolButton*>(QStringLiteral("trainingPlanFiles"));
+        auto* results = training.findChild<QPushButton*>(QStringLiteral("trainingExportResults"));
+        assert(planFiles && results && planFiles->menu());
+        assert(training.m_configBox->isAncestorOf(planFiles));
+        assert(!training.m_configBox->isAncestorOf(results));
+        assert(planFiles->popupMode() == QToolButton::InstantPopup);
+        const auto actions = planFiles->menu()->actions();
+        assert(actions.size() == 2);
+        assert(actions.at(0)->objectName() == QStringLiteral("trainingImportPlan"));
+        assert(actions.at(1)->objectName() == QStringLiteral("trainingExportPlan"));
+        assert(planFiles->isEnabled() && results->isEnabled());
+        training.m_configBox->setEnabled(false);
+        assert(!planFiles->isEnabled() && results->isEnabled());
+        training.m_configBox->setEnabled(true);
+        assert(planFiles->isEnabled());
+        return 0;
+    }
 
     static int validateGameSignalLoss(const QString& root)
     {
@@ -768,6 +793,7 @@ int main(int argc, char** argv)
         QStringLiteral("--validate-queue-loss"),
         QStringLiteral("--validate-csv-metric"),
         QStringLiteral("--validate-plan-limits"),
+        QStringLiteral("--validate-menu-ownership"),
         QStringLiteral("--validate-force-freshness"),
         QStringLiteral("--validate-game-signal-loss"),
         QStringLiteral("--validate-sensor-resume"),
