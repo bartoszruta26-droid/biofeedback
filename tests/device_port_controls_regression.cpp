@@ -50,7 +50,14 @@ int main(int argc, char** argv)
     assert(connect.isEnabled());
     // Updated labels must be reflected even if discovery returns the same ports.
     // Keep the selected instrument and avoid rebuilding its model.
+    int selectionChanges = 0;
+    const auto signal = QObject::connect(&ports, QOverload<int>::of(&QComboBox::currentIndexChanged),
+        [&](int) { ++selectionChanges; });
+    refresh(ports, {"port-b", "port-a", "port-a"}, choose, empty);
+    assert(selectionChanges == 0 && ports.currentData().toString() == "port-b");
     refresh(ports, {"port-a", "port-b"}, QStringLiteral("Select instrument"), empty);
+    assert(selectionChanges == 0);
+    QObject::disconnect(signal);
     assert(ports.itemText(0) == QStringLiteral("Select instrument"));
     assert(ports.currentData().toString() == "port-b");
     refresh(ports, {"port-b", "port-c"}, choose, empty);
