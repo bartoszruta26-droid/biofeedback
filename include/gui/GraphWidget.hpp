@@ -121,6 +121,9 @@ public:
      */
     int dataPointCount() const { return m_dataPoints.size(); }
 
+    // GUI-thread revision of the presentation buffer, including retention.
+    quint64 dataRevision() const { return m_dataRevision; }
+
     /**
      * @brief Eksportuje dane do wektora
      * @return Wektor wszystkich punktów danych
@@ -217,6 +220,7 @@ private:
 
     // Dane wykresu
     QVector<DataPoint> m_dataPoints;
+    quint64 m_dataRevision{0};
     int m_samplesSinceAutoScale{0};
     QTimer* m_presentationTimer{nullptr};
     mutable QDateTime m_renderNow;

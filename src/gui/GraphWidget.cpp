@@ -92,6 +92,7 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
             m_timestampsMonotonic = false;
         }
         m_dataPoints.append(DataPoint(timestamp, value));
+        ++m_dataRevision;
         if (m_dataPoints.size() > MaximumGraphPoints) {
             const int evicted = m_dataPoints.size() - MaximumGraphPoints;
             if (m_isHovering) {
@@ -138,6 +139,7 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
 void GraphWidget::clear()
 {
     m_presentationTimer->stop();
+    if (!m_dataPoints.isEmpty()) ++m_dataRevision;
     m_dataPoints.clear();
     // Never carry a highlighted sample or drag interaction into a new dataset.
     m_isHovering = false;
@@ -259,6 +261,7 @@ void GraphWidget::pruneOldData()
     }
 
     if (removeCount > 0) {
+        ++m_dataRevision;
         if (m_isHovering && m_hoveredPoint.timestamp < cutoff) {
             m_isHovering = false;
             m_hoveredPoint = DataPoint{};

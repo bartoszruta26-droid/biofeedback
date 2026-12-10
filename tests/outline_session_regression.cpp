@@ -12,6 +12,8 @@
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QSettings>
+#include <QTextDocument>
+#include <QTimer>
 #include "gui/GraphWidget.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +37,39 @@ int main(int argc, char** argv)
         preferences.setValue(QStringLiteral("graph/values"), true);
         preferences.sync();
         REQUIRE(preferences.status() == QSettings::NoError);
+    }
+    {
+        tab::OutlineTab preview;
+        auto* analysis = preview.findChild<QTabWidget*>("forceAnalysisTabs");
+        auto* metrics = preview.findChild<QTextBrowser*>("forceAnalysisMetrics");
+        auto* timer = preview.findChild<QTimer*>("outlineGraphStatusTimer");
+        auto* graph = preview.findChild<gui::GraphWidget*>();
+        REQUIRE(analysis && metrics && timer && graph);
+        preview.show();
+        analysis->setCurrentIndex(1);
+        REQUIRE(!metrics->isVisible());
+        const auto initialText = metrics->toPlainText();
+        const auto now = QDateTime::currentDateTime();
+        graph->addDataPoint(3.0, now.addMSecs(-200));
+        graph->addDataPoint(4.0, now.addMSecs(-100));
+        graph->addDataPoint(5.0, now);
+        // Dispatch the same connected status update without wall-clock sleeps.
+        REQUIRE(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+        REQUIRE(metrics->toPlainText() == initialText);
+        analysis->setCurrentIndex(0);
+        REQUIRE(metrics->isVisible());
+        REQUIRE(metrics->toPlainText().contains(QStringLiteral("Liczba próbek")));
+        int changes = 0;
+        QObject::connect(metrics->document(), &QTextDocument::contentsChanged, &preview, [&] { ++changes; });
+        REQUIRE(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+        REQUIRE(changes == 0);
+        preview.hide();
+        graph->addDataPoint(6.0, now.addMSecs(100));
+        REQUIRE(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+        REQUIRE(changes == 0);
+        preview.show();
+        REQUIRE(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+        REQUIRE(changes > 0);
     }
     QJsonArray exercises;
     int index = 0;

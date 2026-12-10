@@ -808,14 +808,23 @@ void OutlineTab::setupUI()
     metricsLayout->addWidget(overlay, 1);
     analysisTabs->addTab(metricsPage, tr("Analiza i porównanie"));
 
-    auto refreshForceMetrics = [this, metricsBrowser]() {
-        if (m_forceGraph) metricsBrowser->setHtml(forceMetricsHtml(m_forceGraph->getData()));
+    // Share the last rendered revision across explicit and periodic refreshes.
+    // The buffer can change while its size stays constant (retention/eviction).
+    const auto renderedRevision = std::make_shared<quint64>(0);
+    auto refreshForceMetrics = [this, metricsBrowser, renderedRevision]() {
+        if (!m_forceGraph) return;
+        metricsBrowser->setHtml(forceMetricsHtml(m_forceGraph->getData()));
+        *renderedRevision = m_forceGraph->dataRevision();
     };
     refreshForceMetrics();
-    auto* metricsTimer = new QTimer(metricsPage);
-    metricsTimer->setInterval(1000);
-    connect(metricsTimer, &QTimer::timeout, this, refreshForceMetrics);
-    metricsTimer->start();
+    auto refreshChangedForceMetrics = [this, metricsBrowser, renderedRevision, refreshForceMetrics]() {
+        // Visibility includes the parent outline card and the selected analysis page.
+        // Keep the dirty revision pending until the operator can see the analysis.
+        if (metricsBrowser->isVisible() && m_forceGraph &&
+            m_forceGraph->dataRevision() != *renderedRevision)
+            refreshForceMetrics();
+    };
+    connect(analysisTabs, &QTabWidget::currentChanged, this, refreshChangedForceMetrics);
 
     auto updateForceSeriesActions = [this, saveSeriesButton, compareSeriesButton, savedSeriesList]() {
         const int count = m_forceGraph ? m_forceGraph->dataPointCount() : 0;
@@ -1076,8 +1085,10 @@ void OutlineTab::setupUI()
                     .arg(m_forceGraph->getRenderStats()));
     };
     auto* graphStatusTimer = new QTimer(graphGroup);
+    graphStatusTimer->setObjectName(QStringLiteral("outlineGraphStatusTimer"));
     graphStatusTimer->setInterval(1000);
     connect(graphStatusTimer, &QTimer::timeout, this, updateGraphStatus);
+    connect(graphStatusTimer, &QTimer::timeout, this, refreshChangedForceMetrics);
     connect(graphStatusTimer, &QTimer::timeout, this, updateGraphActions);
     graphStatusTimer->start();
     m_leftLayout->insertWidget(1, graphGroup);
