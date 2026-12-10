@@ -1364,3 +1364,38 @@ test("Escape clears only the active history search without fetching again", asyn
   key(training, "Escape");
   assert.equal(prevented, 2);
 });
+
+test("history search matches Polish letters and canonical Unicode forms without changing labels", async () => {
+  let measurementReads = 0, trainingReads = 0;
+  const view = page({
+    listResources: async () => { measurementReads += 1; return { items: [
+      { id: "synthetic-ŁÓDŹ", status: "zakończony" }, { id: "synthetic-other" }
+    ] }; },
+    getTrainingSessions: empty,
+    getTrainingResults: async () => { trainingReads += 1; return { items: [
+      { id: "synthetic-elbow", exercise_name: "Łokieć – zgięcie" },
+      { id: "synthetic-other", exercise_name: "Stopa" }
+    ] }; },
+    getGameSessions: empty, getGameResults: empty
+  });
+  await view.refreshMeasurements();
+  await view.refresh();
+  const measurement = view.select("measurementSearch");
+  const training = view.select("trainingHistorySearch");
+  measurement.value = "lodz zakonczony";
+  measurement.invoke("input");
+  assert.match(view.text("measurementRecords"), /synthetic-ŁÓDŹ/);
+  assert.doesNotMatch(view.text("measurementRecords"), /synthetic-other/);
+  for (const query of ["lokiec zgiecie", "ŁOKIEĆ", "łokiec\u0301"]) {
+    training.value = query;
+    training.invoke("input");
+    assert.match(view.text("trainingResults"), /Łokieć – zgięcie/);
+    assert.doesNotMatch(view.text("trainingResults"), /Stopa/);
+  }
+  training.value = "stopa";
+  training.invoke("input");
+  assert.match(view.text("trainingResults"), /Stopa/);
+  assert.doesNotMatch(view.text("trainingResults"), /Łokieć/);
+  assert.equal(measurementReads, 1);
+  assert.equal(trainingReads, 1);
+});
