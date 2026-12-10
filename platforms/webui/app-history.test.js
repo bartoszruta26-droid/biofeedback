@@ -1011,7 +1011,8 @@ test("manual game entry distinguishes an omitted score from explicit zero", asyn
 test("manual training entry distinguishes omitted counts from explicit zeros", async () => {
   for (const [series, repetitions, expected] of [
     ["", "0", []], ["0", "", []], ["  ", "2", []], ["1", "  ", []],
-    ["0", "0", [[0, 0], [0, 0]]], ["1", "2", [[1, 2], [1, 2]]]
+    ["0", "0", [[0, 0], [0, 0]]], ["1", "2", [[1, 2], [1, 2]]],
+    ["9007199254740993", "2", []], ["2", "9007199254740993", []]
   ]) {
     const saved = [];
     const counts = data => [data.completed_series, data.completed_repetitions];

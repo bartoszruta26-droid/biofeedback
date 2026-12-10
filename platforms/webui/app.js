@@ -683,7 +683,7 @@
       const repetitions = repetitionsInput === "" ? NaN : Number(repetitionsInput);
       const targetRaw = document.getElementById("trainingTargetForce").value;
       const targetForce = targetRaw === "" ? null : Number(targetRaw);
-      if (!patientId || !exercise || !Number.isInteger(series) || !Number.isInteger(repetitions) ||
+      if (!patientId || !exercise || !Number.isSafeInteger(series) || !Number.isSafeInteger(repetitions) ||
           series < 0 || repetitions < 0 || (targetForce !== null && (!Number.isFinite(targetForce) || targetForce < 0))) {
         throw new Error("Sprawdź pacjenta oraz wartości treningu.");
       }
