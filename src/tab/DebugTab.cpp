@@ -302,12 +302,15 @@ void DebugTab::rebuildFilteredView()
 
 void DebugTab::addDebugMessage(const QString& message, const QString& type)
 {
-    // All widget and history changes belong to the GUI thread. Use a typed
-    // functor: the ordinary public method is not a named Qt slot.
+    // All widget and history changes belong to the GUI thread. Queue
+    // worker messages in FIFO order with at most one scheduled drain.
     if (QThread::currentThread() != thread()) {
-        QMetaObject::invokeMethod(this, [this, message, type]() {
-            addDebugMessage(message, type);
-        }, Qt::QueuedConnection);
+        std::lock_guard<std::mutex> lock(m_pendingMessageMutex);
+        m_pendingMessages.push_back({message, type});
+        if (!m_messageDrainScheduled) {
+            m_messageDrainScheduled = true;
+            QMetaObject::invokeMethod(this, [this] { drainPendingMessages(); }, Qt::QueuedConnection);
+        }
         return;
     }
     {
@@ -335,6 +338,31 @@ void DebugTab::addDebugMessage(const QString& message, const QString& type)
         updateLogControls();
     }
     emit debugMessageAdded(message, type);
+}
+
+void DebugTab::drainPendingMessages()
+{
+    // Bound the work per event so a diagnostic burst yields to other GUI
+    // events. Do not truncate messages or alter the existing retention policy.
+    constexpr std::size_t MaximumBatch = 128;
+    std::deque<PendingLogMessage> batch;
+    {
+        std::lock_guard<std::mutex> lock(m_pendingMessageMutex);
+        while (!m_pendingMessages.empty() && batch.size() < MaximumBatch) {
+            batch.push_back(std::move(m_pendingMessages.front()));
+            m_pendingMessages.pop_front();
+        }
+    }
+    for (const auto& entry : batch)
+        addDebugMessage(entry.message, entry.type);
+    {
+        std::lock_guard<std::mutex> lock(m_pendingMessageMutex);
+        if (m_pendingMessages.empty()) {
+            m_messageDrainScheduled = false;
+        } else {
+            QMetaObject::invokeMethod(this, [this] { drainPendingMessages(); }, Qt::QueuedConnection);
+        }
+    }
 }
 
 void DebugTab::clearTerminal()
