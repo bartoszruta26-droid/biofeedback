@@ -1037,3 +1037,20 @@ test("manual training entry distinguishes omitted counts from explicit zeros", a
     assert.match(view.text("trainingMessage"), expected.length ? /zostały zapisane/ : /Sprawdź.*wartości/);
   }
 });
+
+test("nested history lists with placeholders do not report fabricated counts", async () => {
+  for (const [nested, expected] of [[[], "0"], [[{}], "1"], [[{}, {}], "2"],
+      [[null], "brak danych"], [[{}, null], "brak danych"],
+      [[7], "brak danych"], [[["item"]], "brak danych"], [["item"], "brak danych"]]) {
+    const view = page({
+      listResources: async () => ({ items: [{ id: "synthetic-measurement", sample_count: 7, series: nested }] }),
+      getTrainingSessions: async () => ({ items: [{ id: "synthetic-session", exercise_results: nested }] }),
+      getTrainingResults: empty, getGameSessions: empty, getGameResults: empty
+    });
+    await Promise.all([view.refreshMeasurements(), view.refresh()]);
+    assert.match(view.text("measurementRecords"), /synthetic-measurement/);
+    assert.ok(view.text("measurementRecords").endsWith("Próbki: 7 · Serie: " + expected));
+    assert.match(view.text("trainingSessions"), /synthetic-session/);
+    assert.ok(view.text("trainingSessions").endsWith("Ćwiczenia: " + expected));
+  }
+});

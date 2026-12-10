@@ -332,6 +332,12 @@
     return "Rekord bez tytułu";
   }
 
+  function historyRecordCount(items) {
+    return Array.isArray(items) && items.every(item =>
+      item !== null && typeof item === "object" && !Array.isArray(item))
+      ? items.length : "brak danych";
+  }
+
   function patientDisplayName(patient) {
     return [patient.firstName, patient.lastName]
       .filter((name) => typeof name === "string")
@@ -537,7 +543,7 @@
           const sampleCount = item.sample_count;
           parts.push("Próbki: " + (Number.isSafeInteger(sampleCount) && sampleCount >= 0
             ? sampleCount : "brak danych"));
-          parts.push("Serie: " + (Array.isArray(item.series) ? item.series.length : "brak danych"));
+          parts.push("Serie: " + historyRecordCount(item.series));
           const version = historyLabel(item.version);
           if (version !== undefined) parts.push("Wersja: " + version);
           return parts.join(" · ");
@@ -571,7 +577,7 @@
       ["trainingSessions", () => api.getTrainingSessions(),
         (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
         (item) => "Status: " + historyStatus(item.status) + " · Ćwiczenia: " +
-          (Array.isArray(item.exercise_results) ? item.exercise_results.length : "brak danych")],
+          historyRecordCount(item.exercise_results)],
       ["trainingResults", () => api.getTrainingResults(),
         (item) => firstHistoryLabel(item.exercise_name, item.id),
         (item) => "Powtórzenia: " + (Number.isSafeInteger(item.completed_repetitions)
