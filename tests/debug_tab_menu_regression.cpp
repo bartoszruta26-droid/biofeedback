@@ -41,6 +41,11 @@ int main(int argc, char** argv)
     auto* count = tab.findChild<QLabel*>("diagnosticMessageCount");
     auto* scroll = tab.findChild<QCheckBox*>("diagnosticAutoScroll");
     assert(filter && log && clear && exportButton && count && scroll);
+    const QString logStyle = log->styleSheet();
+    const auto focusRule = logStyle.indexOf(QStringLiteral("QTextEdit:focus"));
+    assert(focusRule >= 0);
+    assert(logStyle.left(focusRule).contains(QStringLiteral("border: 2px solid #3e3e3e;")));
+    assert(logStyle.mid(focusRule).contains(QStringLiteral("border: 2px solid #93c5fd;")));
     const auto labels = tab.findChildren<QLabel*>();
     bool filterMnemonicFound = false;
     for (const auto* label : labels) {

@@ -165,11 +165,11 @@ void DebugTab::setupUI()
         "QTextEdit { "
         "    background-color: #1e1e1e; "
         "    color: #d4d4d4; "
-        "    border: 1px solid #3e3e3e; "
+        "    border: 2px solid #3e3e3e; "
         "    border-radius: 5px; "
         "} "
         "QTextEdit:focus { "
-        "    border: 1px solid #5e5e5e; "
+        "    border: 2px solid #93c5fd; "
         "}"
     );
     m_debugTerminal->setPlaceholderText(tr("Terminal debugowania - dane z Arduino Nano z HX711 i zdarzenia systemowe"));
