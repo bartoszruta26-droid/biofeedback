@@ -309,6 +309,26 @@ int main(int argc, char** argv)
     REQUIRE(engine->ingest(input).isValid());
     QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
     REQUIRE(graph->dataPointCount() == 601);
+
+    // A patient transition must retire an entire queued backlog without
+    // scheduling extra drains or discarding a new patient's fresh sample.
+    counter.calls = 0;
+    for (int i = 0; i < 600; ++i) {
+        input.deviceTimestampMs = 606 + i;
+        REQUIRE(engine->ingest(input).isValid());
+    }
+    outline.setCurrentPatientContext(QStringLiteral("synthetic-next"), QStringLiteral("Next"));
+    REQUIRE(graph->dataPointCount() == 0);
+    input.deviceTimestampMs = 1206;
+    input.value = 42.0;
+    REQUIRE(engine->ingest(input).isValid());
+    // Updating the display name for the same patient must preserve the queue.
+    outline.setCurrentPatientContext(QStringLiteral("synthetic-next"), QStringLiteral("Renamed"));
+    for (int i = 0; i < 5; ++i)
+        QCoreApplication::sendPostedEvents(&outline, QEvent::MetaCall);
+    REQUIRE(counter.calls == 1);
+    REQUIRE(graph->dataPointCount() == 1);
+    REQUIRE(graph->getData().constLast().value == 42.0);
     outline.removeEventFilter(&counter);
     return 0;
 }
