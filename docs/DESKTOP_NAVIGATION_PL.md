@@ -1,0 +1,21 @@
+# Menu i ustawienia Biofeedback Desktop
+
+Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `9eb783b90ef15da3b886fb3bcb665c2a76639e9c`. Nie dotyczy WebUI, TUI ani klienta Android. Nazwy przycisków mogą się różnić w starszych kompilacjach.
+
+| Chcę… | Gdzie szukać | Co robi ta opcja |
+|---|---|---|
+| Zmienić motyw lub rozmiar elementów | **Aplikacja → Ustawienia programu → Wygląd i nawigacja** | Motyw obejmuje menu, główne zakładki i pulpit. Nie zmienia kolorów wykresów ani ustawień pomiaru. **Anuluj** nie zapisuje zmian. |
+| Włączyć pełny ekran głównego okna | **Widok → Pełny ekran** lub **F11** | Skrót dotyczy głównego okna. |
+| Zobaczyć stan profilu kalibracji | **Pomiary → Ustawienia karty → Szczegóły profilu…** | Pokazuje wynik ostatniego wczytania. Nie wczytuje ponownie pliku i nie potwierdza dokładności czujnika. |
+| Wczytać plik pomiaru | **Pomiary → Wczytaj… → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Opcja jest niedostępna podczas aktywnego pomiaru. CSV i JSON mają odrębne polecenia. |
+| Przywrócić wygląd wykresu konspektu | **Konspekty → Wykres → Domyślna prezentacja** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
+| Zmienić okno bufora konspektu | **Konspekty → Wykres → Okno bufora** | Dostępne poza sesją, gdy wykres nie zawiera próbek. **Eksport przebiegu CSV…** zapisuje próbki z bufora, nie całą sesję. |
+| Wyeksportować lub wyczyścić logi | **Diagnostyka → Eksportuj widok…** albo **Wyczyść logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa całą bieżącą historię, także wpisy ukryte przez filtr. |
+
+## Kontrola po zmianie menu
+
+1. W testowym profilu otwórz **Ustawienia programu**, zmień motyw i kliknij **Anuluj**. Po ponownym otwarciu poprzedni wybór powinien pozostać bez zmian.
+2. Przejdź do karty **Pomiary** i sprawdź, czy menu **Wczytaj…** wyraźnie odróżnia CSV od JSON. Nie używaj rzeczywistych danych.
+3. Na fikcyjnych wpisach diagnostycznych sprawdź, czy zmiana filtra zmienia liczbę widocznych wpisów, a nie liczbę wszystkich zachowanych wpisów.
+
+To scenariusze do wykonania na testowej instancji, nie deklaracja przejścia testu na pulpicie. Zobacz też [audyt menu Desktop](audit/DESKTOP_MENU_MODERNIZATION.md) i [opis karty diagnostyki](audit/DIAGNOSTIC_CARD_MENU.md).
