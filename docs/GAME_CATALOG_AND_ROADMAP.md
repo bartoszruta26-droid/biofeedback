@@ -321,6 +321,8 @@ Wszystkie nowe gry mają korzystać z istniejącego wspólnego potoku siły i si
 
 ### 4.8. Memory Force — pamięć sekwencji
 
+**Zakres pierwszej implementacji:** pięć rund, sekwencje 2–6 symboli, trzy pasma siły i dwa czasy impulsu, trzy życia, punktacja ukończonych sekwencji, ponowny pokaz po utracie sygnału, interpolacja obrazu i wspólny katalog. CI oraz odbiór sprzętowy wymagają osobnego potwierdzenia.
+
 - **Grafika:** kolorowe pola lub symbole prezentujące sekwencję, pasek postępu i wyraźne potwierdzenia.
 - **Funkcje:** zapamiętywanie i odtwarzanie sekwencji o różnej długości, tempie i sile.
 - **Tensometr:** każdy element sekwencji jest kodowany poziomem siły i długością impulsu. Gracz odtwarza kolejność, siłę i rytm wyłącznie przez nacisk.

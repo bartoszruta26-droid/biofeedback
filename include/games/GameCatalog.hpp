@@ -36,7 +36,8 @@ inline const QVector<GameCatalogEntry>& gameCatalog()
         {QStringLiteral("balance_tower"), QStringLiteral("Balance Tower — Wieża równowagi"), {QStringLiteral("balance-tower"), QStringLiteral("balance tower")}},
         {QStringLiteral("reaction_force"), QStringLiteral("Reaction Force — Refleks siły"), {QStringLiteral("reaction-force"), QStringLiteral("reaction force")}},
         {QStringLiteral("space_docking"), QStringLiteral("Space Docking — Dokowanie statku"), {QStringLiteral("space-docking"), QStringLiteral("space docking")}},
-        {QStringLiteral("submarine_pilot"), QStringLiteral("Submarine Pilot — Łódź podwodna"), {QStringLiteral("submarine-pilot"), QStringLiteral("submarine pilot")}}
+        {QStringLiteral("submarine_pilot"), QStringLiteral("Submarine Pilot — Łódź podwodna"), {QStringLiteral("submarine-pilot"), QStringLiteral("submarine pilot")}},
+        {QStringLiteral("memory_force"), QStringLiteral("Memory Force — Pamięć sekwencji"), {QStringLiteral("memory-force"), QStringLiteral("memory force")}}
     };
     return entries;
 }

@@ -915,6 +915,22 @@ static bool waitForCondition(const std::function<bool()>& condition, int timeout
 }
 
 namespace games {
+struct MemoryForceGameTestAccess {
+    static void tick(MemoryForceGame& game, double force, int count) {
+        for (int i = 0; i < count; ++i) {
+            game.handleSensorInput(force);
+            game.update(0.02);
+        }
+    }
+    static void expire(MemoryForceGame& game) {
+        game.m_inputClock.invalidate();
+        game.update(0.02);
+    }
+    static void pulse(MemoryForceGame& game, int code) {
+        tick(game, 32.0 + 20.0 * (code/2), code%2 ? 40 : 12);
+        tick(game, 0.0, 1);
+    }
+};
 struct SubmarinePilotGameTestAccess {
     static void tick(SubmarinePilotGame& game, double force, int count) {
         for (int i = 0; i < count; ++i) {
@@ -965,7 +981,8 @@ int main(int argc, char **argv)
         QStringLiteral("balance_tower"),
         QStringLiteral("reaction_force"),
         QStringLiteral("space_docking"),
-        QStringLiteral("submarine_pilot")
+        QStringLiteral("submarine_pilot"),
+        QStringLiteral("memory_force")
     };
 
     // Every visible catalog entry and every historical alias must construct
@@ -1079,6 +1096,48 @@ int main(int argc, char **argv)
         sub->stop();
     }
 
+    // Memory Force: test the entire five-round sequence with public input,
+    // missed/ambiguous impulses and reconnect without a stale partial action.
+    {
+        using Memory = games::MemoryForceGame;
+        using Step = games::MemoryForceGameTestAccess;
+        std::unique_ptr<games::GameEngine> base(games::createGame(QStringLiteral("memory-force")));
+        auto* memory = dynamic_cast<Memory*>(base.get());
+        REQUIRE(memory != nullptr);
+        memory->resize(640, 480);
+        memory->start();
+        Step::tick(*memory, 70.0, 50);
+        REQUIRE(memory->phase() == Memory::Phase::AwaitNeutral);
+        Step::tick(*memory, 0.0, 150);
+        REQUIRE(memory->phase() == Memory::Phase::Recall);
+        Step::tick(*memory, 32.0, 6);
+        Step::expire(*memory);
+        Step::tick(*memory, 32.0, 50);
+        REQUIRE(memory->phase() == Memory::Phase::AwaitNeutral && memory->lives() == 3);
+        REQUIRE(memory->recalled() == 0 && memory->getScore() == 0);
+        Step::tick(*memory, 0.0, 150);
+        Step::tick(*memory, 42.0, 12); // ambiguous band
+        Step::tick(*memory, 0.0, 1);
+        REQUIRE(memory->lives() == 2 && memory->recalled() == 0 && memory->getScore() == 0);
+        memory->stop();
+        memory->start();
+        const int codes[5][6] = {{0,3},{2,5,1},{4,1,3,2},{1,4,2,5,0},{3,0,5,2,1,4}};
+        for (int round = 0; round < 5; ++round) {
+            Step::tick(*memory, 0.0, 350);
+            REQUIRE(memory->round() == round && memory->phase() == Memory::Phase::Recall);
+            for (int i = 0; i < round+2; ++i) Step::pulse(*memory,codes[round][i]);
+        }
+        REQUIRE(!memory->isRunning() && memory->phase() == Memory::Phase::Completed);
+        REQUIRE(memory->getScore() == 2000 && memory->lives() == 3);
+        memory->start();
+        Step::tick(*memory, 0.0, 150);
+        Step::tick(*memory, 32.0, 80); // too long: once, not repeated while held
+        REQUIRE(memory->lives() == 2 && memory->phase() == Memory::Phase::AwaitNeutral);
+        memory->reset();
+        REQUIRE(memory->round() == 0 && memory->lives() == 3 && memory->getScore() == 0);
+        memory->stop();
+    }
+
     // BF-131/136: the same elapsed interval yields the same filter response.
     for (double gain : {0.45,0.65}) {
         REQUIRE(std::abs(games::forceSmoothingGain(gain,games::nominalForceSampleSeconds())-gain)<1e-12);
@@ -1094,7 +1153,7 @@ int main(int argc, char **argv)
     const QVector<RenderFixture> newEntities{{2,18},{3,99}};
     REQUIRE(games::previousEntity(oldEntities,newEntities[0])->x==20);
     REQUIRE(games::previousEntity(oldEntities,newEntities[1])==oldEntities.cend());
-    REQUIRE(ids.size() == 20);
+    REQUIRE(ids.size() == 21);
     for (const QString& id : ids) {
         std::unique_ptr<games::GameEngine> game(games::createGame(id));
         REQUIRE(game != nullptr);
