@@ -3,6 +3,8 @@
 #include <QVector>
 #include <QString>
 #include <QJsonDocument>
+#include <QTemporaryFile>
+#include <QTextCodec>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -39,6 +41,38 @@ int main()
     assert(payload == QString::fromUtf8(payload).toUtf8());
     assert(QJsonDocument::fromJson(payload).object() == unicodeFixture);
     assert(validSession(QJsonDocument::fromJson(payload).object()));
+
+    // Exercise the actual archive reader with native UTF-8, BOM and
+    // explicitly encoded legacy Unicode files, using only synthetic data.
+    using tab::measurementjson::readArchiveJson;
+    QTemporaryFile archive;
+    QByteArray decoded;
+    assert(!readArchiveJson(archive, decoded));
+    assert(archive.open());
+    const auto verifyArchive = [&](const QByteArray& encoded) {
+        assert(archive.resize(0));
+        assert(archive.seek(0));
+        assert(archive.write(encoded) == encoded.size());
+        assert(archive.flush());
+        assert(archive.seek(0));
+        assert(readArchiveJson(archive, decoded));
+        assert(decoded == payload);
+        assert(QJsonDocument::fromJson(decoded).object() == unicodeFixture);
+    };
+    verifyArchive(payload);
+    verifyArchive(QByteArray::fromHex("efbbbf") + payload);
+    const QString unicodeText = QString::fromUtf8(payload);
+    const auto legacyArchive = [&](const char* codecName, const char* bom) {
+        auto* codec = QTextCodec::codecForName(codecName);
+        assert(codec);
+        QTextCodec::ConverterState state(QTextCodec::IgnoreHeader);
+        return QByteArray::fromHex(bom) +
+            codec->fromUnicode(unicodeText.constData(), unicodeText.size(), &state);
+    };
+    verifyArchive(legacyArchive("UTF-16LE", "fffe"));
+    verifyArchive(legacyArchive("UTF-16BE", "feff"));
+    verifyArchive(legacyArchive("UTF-32LE", "fffe0000"));
+    verifyArchive(legacyArchive("UTF-32BE", "0000feff"));
 
     // Compare the bounded presentation window to the original full scan.
     struct Sample { QString unit; };
