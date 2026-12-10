@@ -309,8 +309,26 @@ void PatientTab::setupPatientTable()
     m_patientTable->setColumnWidth(4, 80);  // Płeć
     // Kolumna 5 (Uwagi) rozciąga się
     
-    m_tableGroup->setLayout(new QVBoxLayout());
-    m_tableGroup->layout()->addWidget(m_patientTable);
+    m_searchEdit = new QLineEdit(m_tableGroup);
+    m_searchEdit->setObjectName(QStringLiteral("patientSearch"));
+    m_searchEdit->setAccessibleName(tr("Szukaj pacjenta"));
+    m_searchEdit->setPlaceholderText(tr("Identyfikator, imię lub nazwisko"));
+    m_searchEdit->setClearButtonEnabled(true);
+    m_findNextButton = new QPushButton(tr("Znajdź następnego"), m_tableGroup);
+    m_findNextButton->setObjectName(QStringLiteral("patientFindNext"));
+    gui::navigation::configureButton(*m_findNextButton, gui::navigation::ButtonRole::Secondary,
+        QStringLiteral("edit-find"), QStyle::SP_FileDialogContentsView);
+    m_searchStatus = new QLabel(m_tableGroup);
+    m_searchStatus->setObjectName(QStringLiteral("patientSearchStatus"));
+    m_searchStatus->setTextFormat(Qt::PlainText);
+    m_searchStatus->setWordWrap(true);
+    auto* searchRow = new QHBoxLayout();
+    searchRow->addWidget(m_searchEdit, 1);
+    searchRow->addWidget(m_findNextButton);
+    auto* tableLayout = new QVBoxLayout(m_tableGroup);
+    tableLayout->addLayout(searchRow);
+    tableLayout->addWidget(m_searchStatus);
+    tableLayout->addWidget(m_patientTable);
     
     m_mainLayout->addWidget(m_tableGroup);
 }
@@ -351,6 +369,12 @@ void PatientTab::createConnections()
             this, &PatientTab::onSelectionChanged);
     connect(m_patientTable, &QTableWidget::cellDoubleClicked,
             this, &PatientTab::onTableRowDoubleClicked);
+    connect(m_searchEdit, &QLineEdit::textChanged, this, [this] {
+        m_searchStatus->clear();
+        updateActionAvailability();
+    });
+    connect(m_searchEdit, &QLineEdit::returnPressed, this, &PatientTab::findNextPatient);
+    connect(m_findNextButton, &QPushButton::clicked, this, &PatientTab::findNextPatient);
 }
 
 void PatientTab::setPatientIcfAssessment(const QString& pesel, const QJsonObject& assessment, const QJsonArray& history)
@@ -687,6 +711,46 @@ void PatientTab::updateActionAvailability()
     m_icfMenuButton->setEnabled(selected && !m_isEditMode);
     m_fileMenuButton->setEnabled(!m_isEditMode);
     m_exportAction->setEnabled(!m_isEditMode && patientCount() > 0);
+    m_searchEdit->setEnabled(!m_isEditMode);
+    m_findNextButton->setEnabled(!m_isEditMode && patientCount() > 0 &&
+                                 !m_searchEdit->text().trimmed().isEmpty());
+}
+
+void PatientTab::findNextPatient()
+{
+    if (m_isEditMode || m_deleteConfirmationActive) return;
+    const auto terms = m_searchEdit->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    const int count = patientCount();
+    if (terms.isEmpty() || count == 0) return;
+    const int current = selectedPatientRow();
+    for (int step = 1; step <= count; ++step) {
+        const int row = (current + step) % count;
+        const auto* key = m_patientTable->item(row, 0);
+        const auto* first = m_patientTable->item(row, 1);
+        const auto* last = m_patientTable->item(row, 2);
+        if (!key || key->text().isEmpty() || !first || !last) continue;
+        const QString candidate = key->text() + QLatin1Char(' ') + first->text() +
+                                  QLatin1Char(' ') + last->text();
+        bool matches = true;
+        for (const auto& term : terms) {
+            if (!candidate.contains(term, Qt::CaseInsensitive)) {
+                matches = false;
+                break;
+            }
+        }
+        if (!matches) continue;
+        const QString identity = key->text();
+        m_patientTable->selectRow(row);
+        const int selected = selectedPatientRow();
+        if (selected >= 0 && m_patientTable->item(selected, 0)->text() == identity) {
+            m_patientTable->scrollToItem(m_patientTable->item(selected, 0));
+            m_searchStatus->setText(tr("Znaleziono pasującą kartotekę."));
+        } else {
+            m_searchStatus->setText(tr("Zaznaczenie zmieniło się podczas wyszukiwania."));
+        }
+        return;
+    }
+    m_searchStatus->setText(tr("Nie znaleziono pasującej kartoteki."));
 }
 
 void PatientTab::resetPatientForm()
