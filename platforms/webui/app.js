@@ -919,10 +919,21 @@
 
   document.getElementById("refreshPatients")?.addEventListener("click", () => refreshPatients());
   document.getElementById("refreshMeasurements")?.addEventListener("click", refreshMeasurements);
-  document.getElementById("measurementSearch")?.addEventListener("input", renderMeasurementHistory);
+  function bindHistorySearch(id, render) {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener("input", render);
+    field.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || event.isComposing || field.disabled || !field.value) return;
+      event.preventDefault();
+      field.value = "";
+      render();
+    });
+  }
+  bindHistorySearch("measurementSearch", renderMeasurementHistory);
   document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
-  document.getElementById("trainingHistorySearch")?.addEventListener("input", renderTrainingHistory);
+  bindHistorySearch("trainingHistorySearch", renderTrainingHistory);
 
   function setApiDiagnosticDetail(detail) {
     const field = document.getElementById("apiDiagnosticDetail");
