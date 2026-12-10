@@ -565,14 +565,37 @@
       search.disabled = true;
       if (clearQuery) search.value = "";
     }
+    const sort = document.getElementById("measurementSort");
+    if (sort) {
+      sort.disabled = true;
+      if (clearQuery) sort.value = "server";
+    }
+  }
+
+  function measurementStartTime(value) {
+    // Do not infer a timezone for legacy or malformed timestamps.
+    if (typeof value !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)) return null;
+    const day = Date.parse(value.slice(0, 10));
+    if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== value.slice(0, 10)) return null;
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? time : null;
   }
 
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
     const query = (document.getElementById("measurementSearch")?.value || "").trim().toLowerCase();
     const terms = query ? query.split(/\s+/) : [];
-    const rows = terms.length ? measurementHistoryRows.filter(row =>
+    let rows = terms.length ? measurementHistoryRows.filter(row =>
       terms.every(term => row.searchText.includes(term))) : measurementHistoryRows;
+    const order = document.getElementById("measurementSort")?.value;
+    if (order === "newest" || order === "oldest") {
+      rows = [...rows].sort((a, b) => {
+        if (a.startTime === null) return b.startTime === null ? 0 : 1;
+        if (b.startTime === null) return -1;
+        return order === "newest" ? b.startTime - a.startTime : a.startTime - b.startTime;
+      });
+    }
     const total = measurementHistoryRows.length;
     const emptyText = total && terms.length
       ? "Nie znaleziono pasujących sesji pomiarowych." : "Brak zapisanych sesji pomiarowych.";
@@ -609,6 +632,7 @@
         if (version !== undefined) parts.push("Wersja: " + version);
         return {
           title: firstHistoryLabel(item.started_at, item.session_id, item.id),
+          startTime: measurementStartTime(item.started_at),
           detail: parts.join(" · "),
           searchText: [item.started_at, item.session_id, item.id, item.status]
             .map(historyLabel).filter(value => value !== undefined).join(" ").toLowerCase()
@@ -616,6 +640,8 @@
       });
       const search = document.getElementById("measurementSearch");
       if (search) search.disabled = false;
+      const sort = document.getElementById("measurementSort");
+      if (sort) sort.disabled = false;
       renderMeasurementHistory();
     } catch {
       if (refreshId !== measurementRefreshId) return;
@@ -851,6 +877,7 @@
   document.getElementById("refreshPatients")?.addEventListener("click", () => refreshPatients());
   document.getElementById("refreshMeasurements")?.addEventListener("click", refreshMeasurements);
   document.getElementById("measurementSearch")?.addEventListener("input", renderMeasurementHistory);
+  document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
 
   function setApiDiagnosticDetail(detail) {
