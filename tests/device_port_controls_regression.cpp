@@ -12,6 +12,32 @@ int main(int argc, char** argv)
     QComboBox ports;
     QPushButton scan, connect;
     const QString choose = QStringLiteral("Choose port"), empty = QStringLiteral("No ports");
+
+    QTimer discovery;
+    discovery.setInterval(2000);
+    // Exhaustively check preferences, service availability and connection.
+    for (bool enabled : {false, true}) {
+        for (bool available : {false, true}) {
+            for (bool connected : {false, true}) {
+                for (bool initiallyActive : {false, true}) {
+                    if (initiallyActive) discovery.start();
+                    else discovery.stop();
+                    syncDiscoveryTimer(discovery, enabled, available, connected);
+                    assert(discovery.isActive() == (enabled && available && !connected));
+                    assert(discovery.interval() == 2000);
+                }
+            }
+        }
+    }
+    syncDiscoveryTimer(discovery, true, true, false);
+    assert(discovery.isActive());
+    syncDiscoveryTimer(discovery, true, true, true);
+    assert(!discovery.isActive());
+    syncDiscoveryTimer(discovery, true, true, false);
+    assert(discovery.isActive());
+    syncDiscoveryTimer(discovery, false, true, true);
+    syncDiscoveryTimer(discovery, false, true, false);
+    assert(!discovery.isActive());
     refresh(ports, {}, choose, empty);
     apply(ports, scan, connect, true, false);
     assert(ports.count() == 1 && !ports.isEnabled() && scan.isEnabled() && !connect.isEnabled());
