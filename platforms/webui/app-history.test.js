@@ -273,6 +273,40 @@ test("measurement search filters returned summaries without extra requests and c
   assert.equal(search.disabled, true);
 });
 
+test("measurement history can be sorted locally and unknown dates stay last", async () => {
+  let calls = 0;
+  let load = async () => ({ items: [
+    { id: "unknown", started_at: "unknown-date" },
+    { id: "old", started_at: "2026-01-03T13:00:00+02:00" },
+    { id: "new", started_at: "2026-01-03T12:00:00Z" },
+    { id: "missing" }
+  ] });
+  const view = page({ listResources: () => { calls += 1; return load(); }, logout: async () => {} });
+  const sort = view.select("measurementSort");
+  const order = value => { sort.value = value; sort.invoke("change"); };
+  const labels = () => view.select("measurementRecords").children.map(card => card.children[0].children[0].textContent);
+  const old = "2026-01-03T13:00:00+02:00", recent = "2026-01-03T12:00:00Z";
+  await view.refreshMeasurements();
+  assert.equal(sort.disabled, false);
+  assert.deepEqual(labels(), ["unknown-date", old, recent, "missing"]);
+  order("newest");
+  assert.deepEqual(labels(), [recent, old, "unknown-date", "missing"]);
+  order("oldest");
+  assert.deepEqual(labels(), [old, recent, "unknown-date", "missing"]);
+  order("server");
+  assert.deepEqual(labels(), ["unknown-date", old, recent, "missing"]);
+  assert.equal(calls, 1);
+  order("newest");
+  load = failure;
+  await view.refreshMeasurements();
+  assert.equal(sort.disabled, true);
+  order("oldest");
+  assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć/);
+  await view.logout();
+  assert.equal(sort.value, "server");
+  assert.equal(sort.disabled, true);
+});
+
 test("failed measurement refresh marks old rows unavailable until recovery", async () => {
   let load = withId("previous-measurement");
   const view = page({ listResources: () => load() });
