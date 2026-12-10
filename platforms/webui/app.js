@@ -4,6 +4,8 @@
   const breadcrumb = document.getElementById("breadcrumb");
   const sidebar = document.getElementById("sidebar");
   const mobileMenu = document.getElementById("mobileMenu");
+  // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
+  const compactLayout = window.matchMedia?.("(max-width: 700px)");
 
   function setMobileMenuOpen(open) {
     sidebar.classList.toggle("open", open);
@@ -87,10 +89,14 @@
     });
     updatePageLabel(name);
     const closesOverlay = fromHistory && sidebar.classList.contains("open");
-    const hidesFocusedNavigation = closesOverlay &&
+    // History can be delivered before the pending viewport change event.
+    // On desktop the sidebar remains visible, but its mobile toggle does not.
+    const hidesFocusedNavigation = closesOverlay && compactLayout?.matches !== false &&
       (!focused || focused === document.body || sidebar.contains(focused));
+    const hidesFocusedToggle = fromHistory && compactLayout?.matches === false &&
+      focused === mobileMenu;
     if (closesOverlay) setMobileMenuOpen(false);
-    if (hidesFocusedNavigation || hidesFocusedPage) breadcrumb.focus();
+    if (hidesFocusedNavigation || hidesFocusedPage || hidesFocusedToggle) breadcrumb.focus();
   }
   function reconcileHistoryPage() {
     // A queued notification may describe a route already made visible.
@@ -138,8 +144,6 @@
     // Read current storage even if the notification carries an invalid old value.
     restoreThemePreference();
   });
-  // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
-  const compactLayout = window.matchMedia?.("(max-width: 700px)");
   mobileMenu.addEventListener("click", () => {
     if (compactLayout?.matches === false) {
       setMobileMenuOpen(false);

@@ -1471,3 +1471,31 @@ test("dismissal after widening rescues focus from the now hidden menu button", (
     assert.deepEqual(view.focusCalls, ["mobileMenu", "breadcrumb"]);
   }
 });
+
+test("browser Back after widening preserves focus in the still visible sidebar", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
+  view.viewport(false, false);
+  view.restore("");
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "nav-measurements");
+  view.deliverQueuedViewport(false);
+  assert.deepEqual(view.focusCalls, ["mobileMenu", "nav-measurements"]);
+});
+
+test("browser Back after widening moves focus away from the hidden mobile toggle", () => {
+  for (const open of [false, true]) {
+    const view = loadMenu(undefined, "#measurements");
+    if (open) view.menu.click();
+    view.menu.focus();
+    view.viewport(false, false);
+    view.restore("");
+    assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+    assert.equal(view.active(), "breadcrumb");
+    view.deliverQueuedViewport(false);
+    assert.deepEqual(view.focusCalls, ["mobileMenu", "breadcrumb"]);
+  }
+});
