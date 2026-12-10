@@ -75,8 +75,13 @@ int main(int argc, char** argv) {
         assert(!offline.deleteResource(QStringLiteral("patients"), QString(), 1, &error));
         assert(error == QStringLiteral("INVALID_RESOURCE_DELETE"));
         assert(!listener.waitForNewConnection(0) && !listener.hasPendingConnections());
+        // Verify recovery on the same authenticated client, not only a different instance.
+        assert(!client.getResource(QStringLiteral("patients"), QString(), record, &error));
+        assert(error == QStringLiteral("INVALID_RESOURCE_PATH"));
+        assert(client.isAuthenticated());
         assert(client.listResources(QStringLiteral("patients"), rows, &error));
         assert(rows.isEmpty() && error.isEmpty());
+        assert(client.isAuthenticated());
     }
     assert(client.supportsCreateReplay(&error));
     // The full HTTP boundary must preserve create replay and distinguish a conflict.
