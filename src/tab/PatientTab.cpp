@@ -392,7 +392,12 @@ void PatientTab::createConnections()
     previousShortcut->setContext(Qt::WidgetShortcut);
     previousShortcut->setAutoRepeat(false);
     connect(previousShortcut, &QShortcut::activated, this, &PatientTab::findPreviousPatient);
-    m_searchEdit->setToolTip(tr("Enter lub F3: następna kartoteka; Shift+F3: poprzednia."));
+    auto* clearShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), m_searchEdit);
+    clearShortcut->setObjectName(QStringLiteral("patientSearchClearShortcut"));
+    clearShortcut->setContext(Qt::WidgetShortcut);
+    clearShortcut->setAutoRepeat(false);
+    connect(clearShortcut, &QShortcut::activated, m_searchEdit, &QLineEdit::clear);
+    m_searchEdit->setToolTip(tr("Enter lub F3: następna kartoteka; Shift+F3: poprzednia; Esc: wyczyść wyszukiwanie."));
     m_searchEdit->setAccessibleDescription(m_searchEdit->toolTip());
 }
 
@@ -1188,6 +1193,8 @@ void PatientTab::clearTable()
 void PatientTab::onSelectionChanged()
 {
     const auto revision = ++m_selectionRevision;
+    // Search publishes its result after selection; unrelated changes retire it.
+    m_searchStatus->clear();
     updateActionAvailability();
     if (revision != m_selectionRevision) return;
     const int currentRow = selectedPatientRow();
