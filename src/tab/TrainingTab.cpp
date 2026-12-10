@@ -191,6 +191,7 @@ TrainingProgressWidget::TrainingProgressWidget(QWidget *parent)
 
 void TrainingProgressWidget::setCurrentExercise(int current, int total)
 {
+    if (m_currentExercise == current && m_totalExercises == total) return;
     m_currentExercise = current;
     m_totalExercises = total;
     update();
@@ -198,6 +199,7 @@ void TrainingProgressWidget::setCurrentExercise(int current, int total)
 
 void TrainingProgressWidget::setCurrentSeries(int current, int total)
 {
+    if (m_currentSeries == current && m_totalSeries == total) return;
     m_currentSeries = current;
     m_totalSeries = total;
     update();
@@ -205,6 +207,7 @@ void TrainingProgressWidget::setCurrentSeries(int current, int total)
 
 void TrainingProgressWidget::setCurrentRep(int current, int total)
 {
+    if (m_currentRep == current && m_totalReps == total) return;
     m_currentRep = current;
     m_totalReps = total;
     update();
@@ -212,6 +215,7 @@ void TrainingProgressWidget::setCurrentRep(int current, int total)
 
 void TrainingProgressWidget::setTargetForce(double force)
 {
+    if (m_targetForce == force) return;
     m_targetForce = force;
     update();
 }
@@ -250,6 +254,7 @@ void TrainingProgressWidget::clearForceHistory()
 
 void TrainingProgressWidget::setSessionTime(int seconds)
 {
+    if (m_sessionTime == seconds) return;
     m_sessionTime = seconds;
     update();
 }
