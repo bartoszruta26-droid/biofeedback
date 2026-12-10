@@ -441,6 +441,11 @@ void MainWindow::applyNavigationStyle(bool comfortable)
 void MainWindow::changeEvent(QEvent* event)
 {
     QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange && m_actionFullscreen) {
+        // Keep F11's toggle in step with changes made outside this action.
+        const QSignalBlocker blocker(m_actionFullscreen);
+        m_actionFullscreen->setChecked(isFullScreen());
+    }
     if (event->type() == QEvent::ApplicationPaletteChange &&
         m_navigationTheme == QStringLiteral("system"))
         applyNavigationStyle(m_comfortableNavigation);
@@ -572,18 +577,15 @@ void MainWindow::setupMenuBar()
     m_actionExit->setShortcut(QKeySequence::Quit);
 
     QMenu* viewMenu = bar->addMenu(tr("&Widok"));
-    auto* fullScreen = viewMenu->addAction(tr("&Pełny ekran"));
-    fullScreen->setObjectName(QStringLiteral("applicationFullscreen"));
-    fullScreen->setIcon(navigation::icon(*this, QStringLiteral("view-fullscreen"), QStyle::SP_TitleBarMaxButton));
-    fullScreen->setCheckable(true);
-    fullScreen->setShortcut(QKeySequence(Qt::Key_F11));
-    connect(fullScreen, &QAction::toggled, this, [this](bool enabled) {
+    m_actionFullscreen = viewMenu->addAction(tr("&Pełny ekran"));
+    m_actionFullscreen->setObjectName(QStringLiteral("applicationFullscreen"));
+    m_actionFullscreen->setIcon(navigation::icon(*this, QStringLiteral("view-fullscreen"), QStyle::SP_TitleBarMaxButton));
+    m_actionFullscreen->setCheckable(true);
+    m_actionFullscreen->setChecked(isFullScreen());
+    m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));
+    connect(m_actionFullscreen, &QAction::toggled, this, [this](bool enabled) {
         if (enabled) showFullScreen();
         else showNormal();
-    });
-    connect(viewMenu, &QMenu::aboutToShow, this, [this, fullScreen]() {
-        const QSignalBlocker blocker(fullScreen);
-        fullScreen->setChecked(isFullScreen());
     });
 
     QMenu* helpMenu = bar->addMenu(tr("&Pomoc"));

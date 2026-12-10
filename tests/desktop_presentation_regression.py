@@ -394,6 +394,13 @@ assert "m_actionStart" not in main and "m_actionStop" not in main
 assert "m_actionClear" not in main and "m_actionExport" not in main
 assert "QKeySequence::Delete" not in menu
 assert "showFullScreen();" in menu and "showNormal();" in menu
+# F11 uses the actual window state even if the menu was never opened.
+window_change = main[main.index("void MainWindow::changeEvent("):main.index("void MainWindow::showSettingsDialog()")]
+assert "QEvent::WindowStateChange" in window_change, "Fullscreen action does not observe external window-state changes"
+assert "m_actionFullscreen->setChecked(isFullScreen());" in window_change
+assert "QSignalBlocker blocker(m_actionFullscreen);" in window_change
+assert "m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));" in menu
+
 assert 'settings.setValue("navigation/comfortable", comfortable);' in main
 assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());' in main
 assert 'settings.setValue("sampling/rate"' not in main

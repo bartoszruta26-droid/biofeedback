@@ -303,6 +303,7 @@ private:
     QAction* m_actionExit;
     QAction* m_actionConfig;
     QAction* m_actionAbout;
+    QAction* m_actionFullscreen{nullptr};
     
     // Grupy ustawień w panelu sterowania
     QGroupBox* m_actionsGroup;
