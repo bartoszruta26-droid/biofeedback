@@ -3,6 +3,7 @@
 #undef NDEBUG // Keep regression assertions active in Release.
 #endif
 #include <cassert>
+#include <initializer_list>
 using biofeedback::training::SessionState;
 using biofeedback::training::SessionStateMachine;
 using biofeedback::training::RestTarget;
@@ -14,6 +15,17 @@ int main() {
     assert(!machine.start());
     assert(machine.pause() && machine.state() == SessionState::Paused);
     assert(!machine.pause() && machine.resume() && machine.state() == SessionState::Active);
+
+    // Invalid rest targets must leave all observable session state unchanged.
+    for (const int invalid : {-1, 2, 99}) {
+        const auto state = machine.state();
+        const auto resume = machine.resumeState();
+        const auto target = machine.restTarget();
+        assert(!machine.beginRest(static_cast<RestTarget>(invalid)));
+        assert(machine.state() == state);
+        assert(machine.resumeState() == resume);
+        assert(machine.restTarget() == target);
+    }
 
     // Rest between sets preserves its target while paused and after recovery.
     assert(machine.beginRest(RestTarget::NextSeries));
