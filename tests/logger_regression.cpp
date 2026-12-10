@@ -4,9 +4,34 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <stdexcept>
 int main() {
+    // BF-RPI-C06: reset per-message counters, not lifetime I/O counters.
+    biofeedback::LoggerStatistics counters;
+    counters.verboseCount = 1;
+    counters.debugCount = 2;
+    counters.infoCount = 3;
+    counters.warningCount = 4;
+    counters.errorCount = 5;
+    counters.criticalCount = 6;
+    counters.totalMessages = 21;
+    counters.rotationCount = 7;
+    counters.writeErrors = 8;
+    counters.flushOperations = 9;
+    for (int repeat = 0; repeat < 2; ++repeat) {
+        counters.reset();
+        assert(counters.verboseCount.load() == 0 && counters.debugCount.load() == 0);
+        assert(counters.infoCount.load() == 0 && counters.warningCount.load() == 0);
+        assert(counters.errorCount.load() == 0 && counters.criticalCount.load() == 0);
+        assert(counters.totalMessages.load() == 0);
+        assert(counters.rotationCount.load() == 7 && counters.writeErrors.load() == 8);
+        assert(counters.flushOperations.load() == 9);
+    }
+
     QTemporaryDir directory;
     assert(directory.isValid());
     biofeedback::ConfigManager config;

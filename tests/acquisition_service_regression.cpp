@@ -1,5 +1,8 @@
 #include "application/AcquisitionService.hpp"
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <atomic>
 #include <chrono>
@@ -16,6 +19,45 @@ int main() {
     auto engine = std::make_shared<measurement::MeasurementEngine>();
     auto measurementService = std::make_shared<application::MeasurementService>(engine);
     application::AcquisitionService acquisition(measurementService);
+
+    // BF-RPI-C22: release two synthetic session starts from one barrier.
+    {
+        application::AcquisitionSession first{"race-a", "fixture-a", "fixture-device", "fixture", false};
+        application::AcquisitionSession second{"race-b", "fixture-b", "fixture-device", "fixture", false};
+        std::promise<void> firstReady, secondReady, start;
+        auto firstReadyFuture = firstReady.get_future();
+        auto secondReadyFuture = secondReady.get_future();
+        auto gate = start.get_future().share();
+        std::string firstError, secondError;
+        auto a = std::async(std::launch::async, [&] {
+            firstReady.set_value();
+            gate.wait();
+            return acquisition.startSession(first, firstError);
+        });
+        auto b = std::async(std::launch::async, [&] {
+            secondReady.set_value();
+            gate.wait();
+            return acquisition.startSession(second, secondError);
+        });
+        using namespace std::chrono_literals;
+        if (firstReadyFuture.wait_for(3s) != std::future_status::ready ||
+            secondReadyFuture.wait_for(3s) != std::future_status::ready) std::abort();
+        start.set_value();
+        if (a.wait_for(3s) != std::future_status::ready ||
+            b.wait_for(3s) != std::future_status::ready) std::abort();
+        const bool firstWon = a.get();
+        const bool secondWon = b.get();
+        assert(firstWon != secondWon);
+        assert((firstWon ? firstError : secondError).empty());
+        assert((firstWon ? secondError : firstError) == "ACQUISITION_ALREADY_ACTIVE");
+        application::AcquisitionSession active;
+        assert(acquisition.activeSession(active));
+        assert(active.id == (firstWon ? first.id : second.id));
+        assert(measurementService->isRunning());
+        std::string stopError;
+        assert(acquisition.stopSession(active.id, stopError));
+        assert(!acquisition.activeSession(active) && !measurementService->isRunning());
+    }
 
     std::string error;
     application::AcquisitionSession invalid;
