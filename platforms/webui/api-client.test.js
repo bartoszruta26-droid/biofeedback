@@ -217,3 +217,33 @@ test("WebSocket separates invalid JSON from a local message handler error", () =
   assert.deepEqual(states.map(({ state }) => state), ["invalid-message", "handler-error"]);
   assert.equal(states[1].error, handlerError);
 });
+
+
+test("WebSocket reports a rejected async message handler without dropping the next event", async () => {
+  let receive;
+  class FixtureSocket {
+    addEventListener(name, callback) {
+      if (name === "message") receive = callback;
+    }
+  }
+  const api = createApiClient({ WebSocketImpl: FixtureSocket });
+  const calls = [], states = [];
+  const handlerError = new Error("synthetic async handler failure");
+  let rejectHandler;
+  const outcome = new Promise((resolve, reject) => { rejectHandler = reject; });
+  // Keep the red test deterministic; the client still needs to observe this rejection.
+  outcome.catch(() => {});
+  api.subscribeEvents((payload) => {
+    calls.push(payload.label);
+    if (payload.label === "first") return outcome;
+  }, (state) => states.push(state));
+
+  receive({ data: '{"label":"first"}' });
+  assert.deepEqual(states, []);
+  rejectHandler(handlerError);
+  await new Promise(resolve => setImmediate(resolve));
+  receive({ data: '{"label":"second"}' });
+
+  assert.deepEqual(calls, ["first", "second"]);
+  assert.deepEqual(states, [{ state: "handler-error", error: handlerError }]);
+});
