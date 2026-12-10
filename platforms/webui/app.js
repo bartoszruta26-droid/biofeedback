@@ -328,6 +328,7 @@
     patientRefreshId += 1;
     patientCardActions.clear();
     measurementRefreshId += 1;
+    discardMeasurementHistory(true);
     trainingRefreshId += 1;
     // Do not keep selections or unsaved drafts from the ended session.
     ["patientForm", "trainingEntryForm", "gameEntryForm"].forEach((id) => {
@@ -548,15 +549,42 @@
   }
 
   function markMeasurementsUnavailable() {
+    discardMeasurementHistory();
     setCollectionStatus("measurementRecords", "Nie udało się odświeżyć tej listy.");
     setMessage("measurementMessage", "Nie można pobrać pomiarów.");
   }
 
   let measurementRefreshId = 0;
+  // Retain display summaries only, not raw measurement samples.
+  let measurementHistoryRows = null;
+
+  function discardMeasurementHistory(clearQuery = false) {
+    measurementHistoryRows = null;
+    const search = document.getElementById("measurementSearch");
+    if (search) {
+      search.disabled = true;
+      if (clearQuery) search.value = "";
+    }
+  }
+
+  function renderMeasurementHistory() {
+    if (measurementHistoryRows === null) return;
+    const query = (document.getElementById("measurementSearch")?.value || "").trim().toLowerCase();
+    const terms = query ? query.split(/\s+/) : [];
+    const rows = terms.length ? measurementHistoryRows.filter(row =>
+      terms.every(term => row.searchText.includes(term))) : measurementHistoryRows;
+    const total = measurementHistoryRows.length;
+    const emptyText = total && terms.length
+      ? "Nie znaleziono pasujących sesji pomiarowych." : "Brak zapisanych sesji pomiarowych.";
+    renderSimpleCollection("measurementRecords", rows, row => row.title, row => row.detail, emptyText);
+    const message = total ? "Pobrano sesji: " + total : emptyText;
+    setMessage("measurementMessage", message + (terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
+  }
 
   async function refreshMeasurements() {
     if (!api) return;
     const refreshId = ++measurementRefreshId;
+    discardMeasurementHistory();
     const records = document.getElementById("measurementRecords");
     records?.setAttribute("aria-busy", "true");
     setCollectionStatus("measurementRecords", "Pobieranie listy pomiarów…");
@@ -570,21 +598,25 @@
         markMeasurementsUnavailable();
         return;
       }
-      const emptyText = "Brak zapisanych sesji pomiarowych.";
-      renderSimpleCollection("measurementRecords", items,
-        (item) => firstHistoryLabel(item.started_at, item.session_id, item.id),
-        (item) => {
-          const parts = [];
-          parts.push("Status: " + historyStatus(item.status));
-          const sampleCount = item.sample_count;
-          parts.push("Próbki: " + (Number.isSafeInteger(sampleCount) && sampleCount >= 0
-            ? sampleCount : "brak danych"));
-          parts.push("Serie: " + historyRecordCount(item.series));
-          const version = historyLabel(item.version);
-          if (version !== undefined) parts.push("Wersja: " + version);
-          return parts.join(" · ");
-        }, emptyText);
-      setMessage("measurementMessage", items.length ? "Pobrano sesji: " + items.length : emptyText);
+      measurementHistoryRows = items.map(item => {
+        const parts = [];
+        parts.push("Status: " + historyStatus(item.status));
+        const sampleCount = item.sample_count;
+        parts.push("Próbki: " + (Number.isSafeInteger(sampleCount) && sampleCount >= 0
+          ? sampleCount : "brak danych"));
+        parts.push("Serie: " + historyRecordCount(item.series));
+        const version = historyLabel(item.version);
+        if (version !== undefined) parts.push("Wersja: " + version);
+        return {
+          title: firstHistoryLabel(item.started_at, item.session_id, item.id),
+          detail: parts.join(" · "),
+          searchText: [item.started_at, item.session_id, item.id, item.status]
+            .map(historyLabel).filter(value => value !== undefined).join(" ").toLowerCase()
+        };
+      });
+      const search = document.getElementById("measurementSearch");
+      if (search) search.disabled = false;
+      renderMeasurementHistory();
     } catch {
       if (refreshId !== measurementRefreshId) return;
       markMeasurementsUnavailable();
@@ -818,6 +850,7 @@
 
   document.getElementById("refreshPatients")?.addEventListener("click", () => refreshPatients());
   document.getElementById("refreshMeasurements")?.addEventListener("click", refreshMeasurements);
+  document.getElementById("measurementSearch")?.addEventListener("input", renderMeasurementHistory);
   document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
 
   function setApiDiagnosticDetail(detail) {
