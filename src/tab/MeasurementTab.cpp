@@ -2877,26 +2877,11 @@ void MeasurementTab::showCurrentMeasurementData()
 
 void MeasurementTab::loadPatientTrends()
 {
-    if (m_patientId.isEmpty()) {
-        m_patientSessions.clear();
-        updateTrendsView();
-        QMessageBox::warning(this, "Ostrzeżenie", "Najpierw ustaw ID pacjenta!");
-        return;
-    }
-
+    // Patient selection also refreshes this history. Empty states belong
+    // inside the trends card, not in a modal dialog that interrupts selection.
     m_patientSessions.clear();
-    const QString dataDir = biofeedback::runtime::patientDirectory(m_patientId);
-    if (!QDir(dataDir).exists()) {
-        updateTrendsView();
-        QMessageBox::information(this, "Informacja", "Brak zapisanych sesji dla tego pacjenta.");
-        return;
-    }
-
-    loadAllHistoricalMeasurements();
+    if (!m_patientId.isEmpty()) loadAllHistoricalMeasurements();
     updateTrendsView();
-    if (m_patientSessions.isEmpty()) {
-        QMessageBox::information(this, "Informacja", "Brak zapisanych sesji JSON dla tego pacjenta.");
-    }
 }
 
 void MeasurementTab::onShowTrends()
@@ -2921,8 +2906,19 @@ void MeasurementTab::updateTrendsView()
         delete item;
     }
     
-    QLabel* lblInfo = new QLabel("Wczytano " + QString::number(m_patientSessions.size()) + 
-                                  " sesji pomiarowych dla pacjenta: " + m_patientId, this);
+    QString status;
+    if (m_patientId.isEmpty())
+        status = tr("Wybierz kartotekę pacjenta, aby wyświetlić trendy.");
+    else if (m_patientSessions.isEmpty())
+        status = tr("Brak zapisanych sesji pomiarowych dla tego pacjenta.");
+    else
+        status = tr("Wczytano sesji pomiarowych: %1. Pacjent: %2")
+            .arg(m_patientSessions.size()).arg(m_patientId);
+    QLabel* lblInfo = new QLabel(this);
+    lblInfo->setTextFormat(Qt::PlainText);
+    lblInfo->setText(status);
+    lblInfo->setWordWrap(true);
+    lblInfo->setObjectName(QStringLiteral("measurementTrendsStatus"));
     lblInfo->setFont(QFont("Arial", 8, QFont::Bold));
     layout->addWidget(lblInfo);
     if (m_patientSessions.isEmpty()) return;
