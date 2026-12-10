@@ -3,6 +3,7 @@
 #include <QTemporaryDir>
 #include <QFile>
 #include <QTextEdit>
+#include <QTextDocument>
 #include <QComboBox>
 #include <QPushButton>
 #include <QLabel>
@@ -44,6 +45,35 @@ int main(int argc, char** argv)
     clear->click();
     assert(log->toPlainText().isEmpty() && tab.getMessageCount() == 0);
     assert(!clear->isEnabled() && !exportButton->isEnabled());
+    // Growing/repeating the retention limit must not rebuild the document.
+    tab.setMaxLines(3);
+    tab.addDebugMessage("HIDDEN-OLD", "INFO");
+    tab.addDebugMessage("VISIBLE-NEW", "ERROR");
+    filter->setCurrentIndex(filter->findData("ERROR"));
+    int documentChanges = 0;
+    const auto connection = QObject::connect(log->document(), &QTextDocument::contentsChanged,
+        &tab, [&] { ++documentChanges; });
+    const auto visible = log->toPlainText();
+    tab.setMaxLines(10);
+    tab.setMaxLines(10);
+    tab.setMaxLines(2);
+    assert(documentChanges == 0 && log->toPlainText() == visible);
+    tab.setMaxLines(1); // only the filtered-out INFO is evicted
+    assert(documentChanges == 0 && log->toPlainText() == visible);
+    assert(count->text().contains("1 / 1"));
+    filter->setCurrentIndex(filter->findData("ALL"));
+    assert(!log->toPlainText().contains("HIDDEN-OLD"));
+    assert(log->toPlainText().contains("VISIBLE-NEW"));
+    tab.setMaxLines(3);
+    tab.addDebugMessage("SECOND-VISIBLE", "ERROR");
+    documentChanges = 0;
+    tab.setMaxLines(1); // a displayed entry is evicted
+    assert(documentChanges > 0);
+    assert(!log->toPlainText().contains("VISIBLE-NEW"));
+    assert(log->toPlainText().contains("SECOND-VISIBLE"));
+    assert(count->text().contains("1 / 1"));
+    QObject::disconnect(connection);
+    clear->click();
     tab.setMaxLines(3);
     tab.addDebugMessage("FIRST <b>literal</b>", "INFO");
     tab.addDebugMessage("SECOND", "ERROR");

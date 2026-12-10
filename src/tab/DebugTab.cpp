@@ -400,8 +400,17 @@ void DebugTab::setMaxLines(int maxLines)
 {
     std::lock_guard<std::mutex> lock(m_messageMutex);
     m_maxLines = qBound(1, maxLines, 10000);
-    while (m_logEntries.size() > m_maxLines) m_logEntries.dequeue();
-    rebuildFilteredView();
+    if (m_logEntries.size() <= m_maxLines) return;
+
+    // A larger limit or eviction of filtered-out entries does not change
+    // the visible document. Rebuild only if a displayed entry was removed.
+    bool visibleEntryRemoved = false;
+    while (m_logEntries.size() > m_maxLines) {
+        if (matchesFilter(m_logEntries.head())) visibleEntryRemoved = true;
+        m_logEntries.dequeue();
+    }
+    if (visibleEntryRemoved) rebuildFilteredView();
+    else updateLogControls();
 }
 
 void DebugTab::registerAsDebugReceiver()
