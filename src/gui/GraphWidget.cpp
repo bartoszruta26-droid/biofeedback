@@ -5,6 +5,7 @@
 #include <QGradient>
 #include <QLinearGradient>
 #include <QElapsedTimer>
+#include <QHideEvent>
 #include <cmath>
 #include <iostream>
 #include <sstream>
@@ -40,10 +41,11 @@ GraphWidget::GraphWidget(QWidget *parent)
     setMinimumSize(400, 300);
     setMouseTracking(true);
     
-    // Automatyczne odświeżanie co 50ms
-    QTimer* pruneTimer = new QTimer(this);
-    connect(pruneTimer, &QTimer::timeout, this, &GraphWidget::pruneOldData);
-    pruneTimer->start(50);
+    // Retention must work even when hidden, but an empty buffer needs no timer.
+    m_pruneTimer = new QTimer(this);
+    m_pruneTimer->setObjectName(QStringLiteral("graphPruneTimer"));
+    m_pruneTimer->setInterval(50);
+    connect(m_pruneTimer, &QTimer::timeout, this, &GraphWidget::pruneOldData);
 
     // Coalesce sample-driven paints without running a periodic idle repaint loop.
     m_presentationTimer = new QTimer(this);
@@ -93,6 +95,7 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
         }
         m_dataPoints.append(DataPoint(timestamp, value));
         ++m_dataRevision;
+        if (!m_pruneTimer->isActive()) m_pruneTimer->start();
         if (m_dataPoints.size() > MaximumGraphPoints) {
             const int evicted = m_dataPoints.size() - MaximumGraphPoints;
             if (m_isHovering) {
@@ -117,7 +120,7 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
         }
         
         m_cacheValid = false;
-        if (!m_presentationTimer->isActive())
+        if (isVisible() && !m_presentationTimer->isActive())
             m_presentationTimer->start();
     } catch (const std::exception& e) {
         m_errorCount++;
@@ -139,6 +142,7 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
 void GraphWidget::clear()
 {
     m_presentationTimer->stop();
+    m_pruneTimer->stop();
     if (!m_dataPoints.isEmpty()) ++m_dataRevision;
     m_dataPoints.clear();
     // Never carry a highlighted sample or drag interaction into a new dataset.
@@ -233,7 +237,10 @@ void GraphWidget::refresh()
 
 void GraphWidget::pruneOldData()
 {
-    if (m_dataPoints.isEmpty()) return;
+    if (m_dataPoints.isEmpty()) {
+        m_pruneTimer->stop();
+        return;
+    }
 
     const QDateTime cutoff = QDateTime::currentDateTime().addSecs(-m_timeRangeSeconds);
     int removeCount = 0;
@@ -260,6 +267,7 @@ void GraphWidget::pruneOldData()
         }
     }
 
+    if (m_dataPoints.isEmpty()) m_pruneTimer->stop();
     if (removeCount > 0) {
         ++m_dataRevision;
         if (m_isHovering && m_hoveredPoint.timestamp < cutoff) {
@@ -390,6 +398,12 @@ void GraphWidget::paintEvent(QPaintEvent *event)
     } catch (...) {
 
     }
+}
+
+void GraphWidget::hideEvent(QHideEvent *event)
+{
+    m_presentationTimer->stop();
+    QWidget::hideEvent(event);
 }
 
 void GraphWidget::resizeEvent(QResizeEvent *event)

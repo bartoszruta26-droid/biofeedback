@@ -50,8 +50,32 @@ int main(int argc, char** argv)
         if (revisionGraph.dataRevision() == pruned || revisionGraph.dataPointCount() != 0) return 24;
     }
 
+    {
+        QWidget parent;
+        gui::GraphWidget child(&parent);
+        auto* prune = child.findChild<QTimer*>("graphPruneTimer");
+        auto* paint = child.findChild<QTimer*>("graphPresentationTimer");
+        if (!prune || !paint || prune->isActive() || paint->isActive()) return 26;
+        const auto now = QDateTime::currentDateTime();
+        child.addDataPoint(3.0, now);
+        if (!prune->isActive() || paint->isActive() || child.dataPointCount() != 1) return 27;
+        parent.show();
+        child.show();
+        child.addDataPoint(4.0, now);
+        if (!paint->isActive()) return 28;
+        parent.hide();
+        if (paint->isActive() || !prune->isActive()) return 29;
+        child.clear();
+        if (prune->isActive() || paint->isActive()) return 30;
+        child.addDataPoint(1.0, now.addSecs(-120));
+        if (!prune->isActive() || paint->isActive()) return 31;
+        child.pruneOldData();
+        if (child.dataPointCount() != 0 || prune->isActive()) return 32;
+    }
+
     gui::GraphWidget graph;
     graph.resize(800, 420);
+    graph.show();
     graph.setTimeRange(300);
 
     QTimer* presentation = graph.findChild<QTimer*>(QStringLiteral("graphPresentationTimer"));
