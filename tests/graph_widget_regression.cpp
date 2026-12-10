@@ -278,5 +278,37 @@ int main(int argc, char** argv)
         std::cerr << "Narrow manual axis must preserve coordinate accuracy\n";
         return 18;
     }
+    // Read-only graph operations must not detach a shared presentation buffer.
+    // Exercise both chronological and out-of-order retention paths.
+    for (bool monotonic : {true, false}) {
+        gui::GraphWidget readOnly;
+        readOnly.resize(800, 420);
+        readOnly.setTimeRange(300);
+        const auto now = QDateTime::currentDateTime();
+        readOnly.addDataPoint(20.0, now.addSecs(monotonic ? -20 : -10));
+        readOnly.addDataPoint(30.0, now.addSecs(monotonic ? -10 : -20));
+        const auto snapshot = readOnly.getData();
+        const auto revision = readOnly.dataRevision();
+        if (snapshot.size() != 2) return 33;
+        auto remainsShared = [&]() {
+            return readOnly.getData().constData() == snapshot.constData()
+                && readOnly.dataRevision() == revision;
+        };
+        readOnly.pruneOldData();
+        if (!remainsShared()) return 34;
+        readOnly.setYRange(0.0, 100.0, true);
+        if (!remainsShared()) return 35;
+        QImage image(readOnly.size(), QImage::Format_ARGB32_Premultiplied);
+        readOnly.render(&image);
+        if (!remainsShared()) return 36;
+        QMouseEvent move(QEvent::MouseMove, QPointF(400.0, 200.0),
+                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&readOnly, &move);
+        if (!remainsShared()) return 37;
+        readOnly.addDataPoint(40.0, now);
+        if (snapshot.size() != 2 || snapshot.constLast().value != 30.0
+            || readOnly.dataPointCount() != 3
+            || readOnly.getData().constData() == snapshot.constData()) return 38;
+    }
     return 0;
 }
