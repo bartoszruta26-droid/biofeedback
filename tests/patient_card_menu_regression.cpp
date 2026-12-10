@@ -429,5 +429,38 @@ int main(int argc, char** argv)
     assert(unsortedTable->item(0, 0)->text() == "batch-0");
     assert(unsortedTable->item(31, 0)->text() == "batch-31");
 
+    // Polish keyboard accents and decomposed Unicode affect search only.
+    tab::PatientTab accents;
+    accents.addPatient("fixture-accent-a", QStringLiteral("Łucja"), QStringLiteral("Żółć"),
+                       QDate(2000, 1, 1), "K", QStringLiteral(""));
+    accents.addPatient("fixture-accent-b", "Anna", "Test",
+                       QDate(2000, 1, 1), "K", QStringLiteral(""));
+    auto* accentTable = accents.findChild<QTableWidget*>("patientTable");
+    auto* accentSearch = accents.findChild<QLineEdit*>("patientSearch");
+    auto* accentNext = accents.findChild<QPushButton*>("patientFindNext");
+    auto* accentPrevious = accents.findChild<QPushButton*>("patientFindPrevious");
+    assert(accentTable && accentSearch && accentNext && accentPrevious);
+    const auto selectAccent = [&](const QString& query, QPushButton* button) {
+        accentTable->clearSelection();
+        accentSearch->setText(query);
+        assert(button->isEnabled());
+        button->click();
+        assert(accents.getCurrentPatientPesel() == "fixture-accent-a");
+        const int row = accentTable->currentRow();
+        assert(row >= 0);
+        assert(accentTable->item(row, 1)->text() == QStringLiteral("Łucja"));
+        assert(accentTable->item(row, 2)->text() == QStringLiteral("Żółć"));
+    };
+    selectAccent(QStringLiteral("  LUCJA zolc  "), accentNext);
+    selectAccent(QStringLiteral("ŁUCJA ŻÓŁĆ"), accentPrevious);
+    selectAccent(QStringLiteral("Łucja Żółć").normalized(QString::NormalizationForm_D), accentNext);
+    accentSearch->setText(QStringLiteral("no-synthetic-match"));
+    accentNext->click();
+    assert(accents.getCurrentPatientPesel() == "fixture-accent-a");
+    assert(accents.patientCount() == 2);
+    for (int row = 0; row < accentTable->rowCount(); ++row) assert(!accentTable->isRowHidden(row));
+    accentSearch->setText(QString(QChar(0x0301)));
+    assert(!accentNext->isEnabled() && !accentPrevious->isEnabled());
+
 
 }
