@@ -189,6 +189,7 @@ void PatientTab::setupPatientForm()
     });
     
     m_genderCombo = new QComboBox(this);
+    m_genderCombo->setObjectName(QStringLiteral("patientGender"));
     fillGenderCombo(m_genderCombo);
     m_genderCombo->setMinimumHeight(30);
     m_genderCombo->setFont(QFont("Arial", 7));
@@ -629,6 +630,7 @@ void PatientTab::fillGenderCombo(QComboBox* combo)
     combo->addItem(tr("Mężczyzna"), "M");
     combo->addItem(tr("Kobieta"), "K");
     combo->addItem(tr("Inna"), "I");
+    combo->addItem(tr("Nie podano"), QStringLiteral(""));
 }
 
 bool PatientTab::validatePesel(const QString& pesel)
@@ -693,11 +695,14 @@ void PatientTab::resetPatientForm()
     m_editPesel.clear();
     m_peselEdit->setReadOnly(false);
     m_peselEdit->clear();
+    m_peselEdit->setMaxLength(11);
     m_firstNameEdit->clear();
     m_lastNameEdit->clear();
     m_notesEdit->clear();
     m_birthDateEdit->setDate(QDate::currentDate().addYears(-18));
     m_birthDateUnknown->setChecked(false);
+    // Remove any temporary archival value before editing another record.
+    fillGenderCombo(m_genderCombo);
     m_genderCombo->setCurrentIndex(0);
     m_addButton->setText(tr("Dodaj pacjenta"));
     gui::navigation::configureButton(*m_addButton, gui::navigation::ButtonRole::Primary,
@@ -955,7 +960,10 @@ void PatientTab::editSelectedPatient()
     }
     
     // Wczytanie danych do formularza
-    m_peselEdit->setText(m_patientTable->item(currentRow, 0)->text());
+    const QString storedIdentifier = m_patientTable->item(currentRow, 0)->text();
+    // Imported identifiers may be longer than a newly entered PESEL.
+    m_peselEdit->setMaxLength(qMax(11, storedIdentifier.size()));
+    m_peselEdit->setText(storedIdentifier);
     m_firstNameEdit->setText(m_patientTable->item(currentRow, 1)->text());
     m_lastNameEdit->setText(m_patientTable->item(currentRow, 2)->text());
     
@@ -968,9 +976,12 @@ void PatientTab::editSelectedPatient()
     
     QString gender = m_patientTable->item(currentRow, 4)->text();
     int genderIndex = m_genderCombo->findData(gender);
-    if (genderIndex >= 0) {
-        m_genderCombo->setCurrentIndex(genderIndex);
+    if (genderIndex < 0) {
+        // Preserve the exact historical code unless explicitly replaced.
+        m_genderCombo->addItem(tr("Wartość archiwalna: %1").arg(gender), gender);
+        genderIndex = m_genderCombo->count() - 1;
     }
+    m_genderCombo->setCurrentIndex(genderIndex);
     
     m_notesEdit->setPlainText(m_patientTable->item(currentRow, 5)->text());
     m_editPesel = m_patientTable->item(currentRow, 0)->text();
