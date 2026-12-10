@@ -808,14 +808,19 @@ void OutlineTab::setupUI()
     metricsLayout->addWidget(overlay, 1);
     analysisTabs->addTab(metricsPage, tr("Analiza i porównanie"));
 
-    auto refreshForceMetrics = [this, metricsBrowser]() {
-        if (m_forceGraph) metricsBrowser->setHtml(forceMetricsHtml(m_forceGraph->getData()));
+    // Share the last rendered revision across explicit and periodic refreshes.
+    // The buffer can change while its size stays constant (retention/eviction).
+    const auto renderedRevision = std::make_shared<quint64>(0);
+    auto refreshForceMetrics = [this, metricsBrowser, renderedRevision]() {
+        if (!m_forceGraph) return;
+        metricsBrowser->setHtml(forceMetricsHtml(m_forceGraph->getData()));
+        *renderedRevision = m_forceGraph->dataRevision();
     };
     refreshForceMetrics();
-    auto* metricsTimer = new QTimer(metricsPage);
-    metricsTimer->setInterval(1000);
-    connect(metricsTimer, &QTimer::timeout, this, refreshForceMetrics);
-    metricsTimer->start();
+    auto refreshChangedForceMetrics = [this, renderedRevision, refreshForceMetrics]() {
+        if (m_forceGraph && m_forceGraph->dataRevision() != *renderedRevision)
+            refreshForceMetrics();
+    };
 
     refreshForceSeriesArchive();
     connect(saveSeriesButton, &QPushButton::clicked, this,
@@ -1070,6 +1075,7 @@ void OutlineTab::setupUI()
     auto* graphStatusTimer = new QTimer(graphGroup);
     graphStatusTimer->setInterval(1000);
     connect(graphStatusTimer, &QTimer::timeout, this, updateGraphStatus);
+    connect(graphStatusTimer, &QTimer::timeout, this, refreshChangedForceMetrics);
     connect(graphStatusTimer, &QTimer::timeout, this, updateGraphActions);
     graphStatusTimer->start();
     m_leftLayout->insertWidget(1, graphGroup);
