@@ -391,6 +391,8 @@ private:
     double convertForce(double newtons, ForceUnit targetUnit) const;
     ForceUnit getCurrentUnit() const { return m_currentUnit; }
     void setCurrentUnit(ForceUnit unit);
+    bool canChangeUnit() const;
+    void updateUnitSelection();
     void updateUnitDisplay();
     
     // Komponenty UI - pomocnicze
@@ -409,7 +411,6 @@ private:
     QPushButton* m_btnReadManual;
     QToolButton* m_btnFileSave{nullptr};
     QToolButton* m_btnFileLoad{nullptr};
-    QPushButton* m_btnToggleRaw;      // Przełącznik trybu Raw/Calibrated
     QPushButton* m_btnReset;
     
     // Wybór jednostki siły
