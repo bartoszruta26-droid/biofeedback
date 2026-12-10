@@ -486,3 +486,15 @@ assert "Moduł siły" in training_source
 assert "Siła ze znakiem" in training_source
 assert 'state.insert("force_quantity", QStringLiteral("force_magnitude_n"));' in training_source
 assert 'QStringLiteral("force_magnitude_n")' in training_source
+
+
+# Do not open a file chooser for an import that cannot replace the current
+# session. Keep the underlying import guards for direct calls and dialog races.
+for handler, next_handler, importer in (
+    ("onLoadData", "void MeasurementTab::onSaveMeasurementJSON", "importFromCSV"),
+    ("onLoadMeasurementJSON", "bool MeasurementTab::exportToCSV", "importFromJSON"),
+):
+    body = source[source.index("void MeasurementTab::" + handler + "()"):
+                  source.index(next_handler)]
+    assert body.index("if (m_isMeasuring)") < body.index("if (hasSessionContent())") < body.index("QFileDialog::getOpenFileName")
+    assert body.index("patient != m_patientId") < body.index(importer + "(filename)")
