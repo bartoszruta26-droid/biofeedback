@@ -1320,3 +1320,47 @@ test("nested history lists with placeholders do not report fabricated counts", a
     assert.ok(view.text("trainingSessions").endsWith("Ćwiczenia: " + expected));
   }
 });
+
+test("Escape clears only the active history search without fetching again", async () => {
+  let measurementReads = 0, trainingReads = 0;
+  const items = { items: [{ id: "synthetic-alpha" }, { id: "synthetic-beta" }] };
+  const view = page({
+    listResources: async () => { measurementReads += 1; return items; },
+    getTrainingSessions: async () => { trainingReads += 1; return items; },
+    getTrainingResults: empty, getGameSessions: empty, getGameResults: empty,
+    logout: async () => {}
+  });
+  await view.refreshMeasurements();
+  await view.refresh();
+  const measurement = view.select("measurementSearch");
+  const training = view.select("trainingHistorySearch");
+  for (const field of [measurement, training]) {
+    field.value = "alpha";
+    field.invoke("input");
+  }
+  let prevented = 0;
+  const key = (field, name, composing = false) => field.invoke("keydown", {
+    key: name, isComposing: composing, preventDefault() { prevented += 1; }
+  });
+  key(measurement, "Enter");
+  key(measurement, "Escape", true);
+  assert.equal(measurement.value, "alpha");
+  assert.equal(prevented, 0);
+  key(measurement, "Escape");
+  assert.equal(measurement.value, "");
+  assert.match(view.text("measurementRecords"), /synthetic-beta/);
+  assert.equal(training.value, "alpha");
+  assert.doesNotMatch(view.text("trainingSessions"), /synthetic-beta/);
+  key(training, "Escape");
+  assert.equal(training.value, "");
+  assert.match(view.text("trainingSessions"), /synthetic-beta/);
+  key(training, "Escape");
+  assert.equal(prevented, 2);
+  assert.equal(measurementReads, 1);
+  assert.equal(trainingReads, 1);
+  await view.logout();
+  assert.equal(measurement.disabled, true);
+  assert.equal(training.disabled, true);
+  key(training, "Escape");
+  assert.equal(prevented, 2);
+});
