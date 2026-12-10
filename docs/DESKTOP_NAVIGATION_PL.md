@@ -23,11 +23,25 @@ CSV odtwarza statystyki powtórzeń (do 3 serii po 8 powtórzeń), bez tworzenia
 
 Gdy **Diagnostyka** jest ukryta, karta nie odświeża widoku. Po powrocie może pokazać najnowszą oczekującą próbkę wraz z jej wcześniejszym czasem odbioru, a nie czasem ponownego otwarcia karty. Ten czas nie pochodzi z zegara urządzenia i nie potwierdza, że dane nadal napływają.
 
+### Dlaczego skrót na Pulpicie bywa nieaktywny?
+
+Skróty na **Pulpicie** i odpowiadające im zakładki mają te same ograniczenia:
+
+| Stan sesji | Nieaktywne zakładki i skróty |
+|---|---|
+| Trwa pomiar | **Pacjenci**, **Gry** |
+| Trwa trening albo jest wstrzymany | **Pacjenci**, **Pomiary** |
+| Nie trwa pomiar ani trening | **Pacjenci**, **Pomiary** i **Gry** znów są dostępne |
+
+Wstrzymanie treningu nie kończy sesji i nie odblokowuje **Pomiarów**. Aby otworzyć zablokowaną kartę, zakończ trening albo pomiar w jego własnej karcie. Nie trzeba restartować programu.
+
 ## Kontrola po zmianie menu
 
 1. W testowym profilu otwórz polskie **Ustawienia programu**. Sprawdź kolejno **Alt+R** i **Alt+M**: każdy skrót powinien przenieść fokus do właściwego pola, nie zmieniając wyboru. Zmień motyw i kliknij **Anuluj**. Po ponownym otwarciu poprzedni wybór powinien pozostać bez zmian.
 2. Przejdź do karty **Pomiary** i sprawdź, czy menu **Wczytaj…** wyraźnie odróżnia CSV od JSON. Nie używaj rzeczywistych danych.
 3. Na fikcyjnych wpisach diagnostycznych sprawdź, czy zmiana filtra zmienia liczbę widocznych wpisów, a nie liczbę wszystkich zachowanych wpisów.
 4. W testowym profilu odznacz **Przewijaj automatycznie**, ustaw filtr inny niż **Wszystkie** i zamknij program. Po ponownym uruchomieniu pole przewijania powinno pozostać odznaczone, a filtr powrócić do **Wszystkie**.
+
+5. W testowej sesji bez rzeczywistych danych porównaj skróty na **Pulpicie** i karty: podczas pomiaru, podczas treningu, po wstrzymaniu treningu i po zakończeniu sesji. Sprawdź, czy oba miejsca odpowiadają tabeli powyżej.
 
 To scenariusze do wykonania na testowej instancji, nie deklaracja przejścia testu na pulpicie. Zobacz też [audyt menu Desktop](audit/DESKTOP_MENU_MODERNIZATION.md) i [opis karty diagnostyki](audit/DIAGNOSTIC_CARD_MENU.md).
