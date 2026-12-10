@@ -717,7 +717,8 @@
       const patientId = document.getElementById("gamePatient").value;
       const gameId = document.getElementById("gameIdentifier").value.trim();
       const exerciseName = document.getElementById("gameExerciseName").value.trim();
-      const score = Number(document.getElementById("gameScore").value);
+      const scoreInput = document.getElementById("gameScore").value.trim();
+      const score = scoreInput === "" ? NaN : Number(scoreInput);
       if (!patientId || !gameId || !Number.isSafeInteger(score) || score < 0) {
         throw new Error("Sprawdź pacjenta, identyfikator gry i wynik.");
       }

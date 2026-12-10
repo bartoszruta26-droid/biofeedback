@@ -986,3 +986,24 @@ test("refreshing a patient card keeps its pending action locked", async () => {
   await next.invoke("click");
   assert.equal(deletions, 2);
 });
+
+test("manual game entry distinguishes an omitted score from explicit zero", async () => {
+  for (const [input, expected] of [["", null], ["   ", null], ["0", 0], ["17", 17]]) {
+    const saved = [];
+    const view = page({
+      createGameSession: async (data) => { saved.push(data.score); return { id: "demo" }; },
+      createGameResult: async (data) => { saved.push(data.score); },
+      getTrainingSessions: empty, getTrainingResults: empty,
+      getGameSessions: empty, getGameResults: empty
+    }, { withSelectors: true });
+    view.select("gamePatient").value = "demo";
+    view.select("gameIdentifier").value = "demo-game";
+    view.select("gameExerciseName").value = "";
+    view.select("gameScore").value = input;
+    view.select("gameEntryForm").reset = () => {};
+    await view.select("gameEntryForm").invoke("submit", { preventDefault() {} });
+    assert.deepEqual(saved, expected === null ? [] : [expected, expected], JSON.stringify(input));
+    assert.equal(view.select("saveGameEntry").disabled, false);
+    assert.match(view.text("trainingMessage"), expected === null ? /Sprawdź.*wynik/ : /zostały zapisane/);
+  }
+});
