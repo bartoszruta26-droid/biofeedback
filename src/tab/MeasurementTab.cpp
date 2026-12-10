@@ -1424,7 +1424,8 @@ void MeasurementTab::loadAllHistoricalMeasurements()
             }
         }
     }
-    // Finalized sessions take precedence over duplicate unfinished journals.
+    // Prefer a finalized JSON session over its still-present journal.
+    // The admission pass above must precede recovery of unfinished sessions.
     recoverSampleJournals(dataDir);
 }
 
