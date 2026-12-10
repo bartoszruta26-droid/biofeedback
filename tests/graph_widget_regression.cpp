@@ -25,6 +25,31 @@ int main(int argc, char** argv)
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
 
+    // Revision must track changes to the content, not just its size or paint count.
+    {
+        gui::GraphWidget revisionGraph;
+        revisionGraph.setTimeRange(300);
+        const auto initial = revisionGraph.dataRevision();
+        revisionGraph.clear();
+        revisionGraph.setShowGrid(false);
+        revisionGraph.addDataPoint(std::numeric_limits<double>::quiet_NaN());
+        if (revisionGraph.dataRevision() != initial) return 19;
+        const auto now = QDateTime::currentDateTime();
+        revisionGraph.addDataPoint(3.0, now.addSecs(-120));
+        const auto added = revisionGraph.dataRevision();
+        if (added == initial) return 20;
+        revisionGraph.addDataPoint(4.0, now);
+        const auto beforePrune = revisionGraph.dataRevision();
+        if (beforePrune == added) return 21;
+        revisionGraph.setTimeRange(60);
+        const auto pruned = revisionGraph.dataRevision();
+        if (pruned == beforePrune || revisionGraph.dataPointCount() != 1) return 22;
+        revisionGraph.pruneOldData();
+        if (revisionGraph.dataRevision() != pruned) return 23;
+        revisionGraph.clear();
+        if (revisionGraph.dataRevision() == pruned || revisionGraph.dataPointCount() != 0) return 24;
+    }
+
     gui::GraphWidget graph;
     graph.resize(800, 420);
     graph.setTimeRange(300);
@@ -56,6 +81,11 @@ int main(int argc, char** argv)
                   << " points (expected 32000)\n";
         return 1;
     }
+
+    // At the buffer cap, appending changes content even with unchanged count.
+    const auto cappedRevision = graph.dataRevision();
+    graph.addDataPoint(11.0, start.addSecs(500));
+    if (graph.dataRevision() == cappedRevision || graph.dataPointCount() != 32000) return 25;
 
     const QVector<gui::DataPoint> samples = graph.getData();
     if (samples.size() != 32000 || samples.isEmpty()) {
