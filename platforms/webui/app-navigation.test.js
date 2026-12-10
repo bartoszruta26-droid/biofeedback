@@ -1527,3 +1527,18 @@ test("sidebar activation after widening moves focus away from the hidden compact
   view.deliverQueuedViewport(false);
   assert.deepEqual(view.focusCalls, ["mobileMenu", "breadcrumb"]);
 });
+
+
+test("browser Back after narrowing moves focus out of the newly hidden sidebar", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.viewport(false);
+  view.nav.focus();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  view.viewport(true, false);
+  view.restore("");
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+  view.deliverQueuedViewport(true);
+  assert.deepEqual(view.focusCalls, ["nav-measurements", "breadcrumb"]);
+});
