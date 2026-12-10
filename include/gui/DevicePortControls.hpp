@@ -25,11 +25,18 @@ inline void refresh(QComboBox& combo, QStringList ports,
     ports.removeAll(QString());
     ports.removeDuplicates();
     ports.sort();
-    if (combo.count() > 0 && availablePorts(combo) == ports) return;
+    const QString placeholder = ports.isEmpty() ? emptyLabel : chooseLabel;
+    if (combo.count() > 0 && availablePorts(combo) == ports) {
+        if (combo.itemText(0) != placeholder) {
+            const QSignalBlocker blocker(&combo);
+            combo.setItemText(0, placeholder);
+        }
+        return;
+    }
     const QString selected = combo.currentData().toString();
     const QSignalBlocker blocker(&combo);
     combo.clear();
-    combo.addItem(ports.isEmpty() ? emptyLabel : chooseLabel, QString());
+    combo.addItem(placeholder, QString());
     for (const auto& port : ports) combo.addItem(port, port);
     const int index = selected.isEmpty() ? 0 : combo.findData(selected);
     combo.setCurrentIndex(index < 0 ? 0 : index);
