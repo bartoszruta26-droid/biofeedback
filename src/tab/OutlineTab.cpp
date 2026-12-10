@@ -374,7 +374,6 @@ OutlineTab::OutlineTab(QWidget *parent)
     , m_gameAreaLayout(nullptr)
     , m_gameStack(nullptr)
     , m_gamePlaceholder(nullptr)
-    , m_sessionTimer(nullptr)
     , m_currentOutlineIndex(-1)
     , m_currentExerciseIndex(-1)
     , m_isSessionActive(false)
@@ -1384,11 +1383,6 @@ void OutlineTab::createConnections()
     
     connect(m_playVideoButton, &QPushButton::clicked,
             this, &OutlineTab::onVideoPlayerButtonClicked);
-    
-    // Timer sesji
-    m_sessionTimer = new QTimer(this);
-    connect(m_sessionTimer, &QTimer::timeout,
-            this, &OutlineTab::onSessionTimerTick);
 }
 
 void OutlineTab::loadOutlines(const QString& directory)
@@ -1765,9 +1759,6 @@ void OutlineTab::onStartSessionClicked()
     // Rozpocznij pierwsze ćwiczenie
     setCurrentExerciseIndex(0);
     
-    // Uruchom timer sesji
-    m_sessionTimer->start(1000); // aktualizacja co sekundę
-    
     emit sessionStarted(m_currentOutline.id);
     
     // Automatycznie uruchom grę dla pierwszego ćwiczenia
@@ -1794,12 +1785,10 @@ void OutlineTab::onPauseResumeClicked()
         m_pauseResumeButton->setText(tr("Wznów"));
         gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
             QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
-        m_sessionTimer->stop();
     } else {
         m_pauseResumeButton->setText(tr("Pauza"));
         gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
             QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
-        m_sessionTimer->start(1000);
     }
     updateProgressIndicators();
     emit requestGamePause(m_isPaused);
@@ -1872,17 +1861,6 @@ void OutlineTab::onVideoPlayerButtonClicked()
         QMessageBox::warning(this, tr("Błąd"),
                             tr("Nie można otworzyć pliku wideo."));
     }
-}
-
-void OutlineTab::onSessionTimerTick()
-{
-    if (!m_isSessionActive || m_isPaused) {
-        return;
-    }
-    
-    // Aktualizuj czas sesji (można dodać wyświetlanie czasu)
-    // qint64 elapsed = (QDateTime::currentMSecsSinceEpoch() - m_sessionStartTime) / 1000;
-    // Można dodać label do wyświetlania czasu
 }
 
 void OutlineTab::startSession()
@@ -2004,8 +1982,6 @@ void OutlineTab::endSession()
     m_isSessionActive = false;
     m_isPaused = false;
     emit requestGameStop();
-    
-    m_sessionTimer->stop();
     
     // Przywróć dostępność wyboru konspektu
     m_outlineCombo->setEnabled(true);

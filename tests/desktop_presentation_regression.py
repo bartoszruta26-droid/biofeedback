@@ -358,6 +358,10 @@ assert 'if (!m_isSessionActive || m_isPaused) return;' in outline
 # Outline pause is delegated to the game owner; a signal-loss pause is
 # latched until restart and a manual resume starts a fresh input epoch.
 assert 'emit requestGamePause(m_isPaused);' in outline
+# The former session timer had an empty callback; lifecycle remains event-driven.
+assert 'onSessionTimerTick' not in outline
+assert 'm_sessionTimer' not in outline
+assert 'm_sessionTimer' not in read('include/tab/OutlineTab.hpp')
 assert 'm_currentGame->resume()' not in outline
 pause_owner = main[main.index('void MainWindow::setOutlineGamePaused(bool paused)'):main.index('void MainWindow::pauseGameForSignalLoss()')]
 assert 'm_gameSignalLost || !m_serialPort' in pause_owner
