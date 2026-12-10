@@ -1,5 +1,8 @@
 #include "tui/MeasurementArchiveBuffer.hpp"
 #include <QJsonObject>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 
 int main() {
@@ -10,6 +13,8 @@ int main() {
     // and samples received while the request was in flight remain pending.
     assert(pending.size() == 3 && submitted.size() == 2);
     assert(!tui::acknowledgeMeasurementPrefix(pending, 4));
+    assert(!tui::acknowledgeMeasurementPrefix(pending, -1));
+    assert(pending.size() == 3 && pending.at(0) == submitted.at(0) && pending.at(1) == submitted.at(1));
     assert(!tui::acknowledgeMeasurementPrefix(pending, 0));
     assert(pending.size() == 3);
     assert(tui::acknowledgeMeasurementPrefix(pending, submitted.size()));
