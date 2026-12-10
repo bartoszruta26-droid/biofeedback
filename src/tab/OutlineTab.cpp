@@ -817,7 +817,14 @@ void OutlineTab::setupUI()
     connect(metricsTimer, &QTimer::timeout, this, refreshForceMetrics);
     metricsTimer->start();
 
+    auto updateForceSeriesActions = [this, saveSeriesButton, compareSeriesButton, savedSeriesList]() {
+        const int count = m_forceGraph ? m_forceGraph->dataPointCount() : 0;
+        saveSeriesButton->setEnabled(m_resourceRepository && !m_currentPatientUuid.isEmpty() && count >= 3);
+        compareSeriesButton->setEnabled(count >= 2 || !savedSeriesList->selectedItems().isEmpty());
+    };
+    connect(savedSeriesList, &QListWidget::itemSelectionChanged, this, updateForceSeriesActions);
     refreshForceSeriesArchive();
+    updateForceSeriesActions();
     connect(saveSeriesButton, &QPushButton::clicked, this,
             [this, savedSeriesList, refreshForceMetrics]() {
         if (!m_resourceRepository || m_currentPatientUuid.isEmpty()) {
@@ -1000,11 +1007,12 @@ void OutlineTab::setupUI()
         gridCheck->setChecked(true);
         valuesCheck->setChecked(false);
     });
-    auto updateGraphActions = [this, exportGraphButton, clearGraphButton, timeRangeCombo]() {
+    auto updateGraphActions = [this, exportGraphButton, clearGraphButton, timeRangeCombo, updateForceSeriesActions]() {
         const bool hasSamples = m_forceGraph && m_forceGraph->dataPointCount() > 0;
         exportGraphButton->setEnabled(hasSamples);
         clearGraphButton->setEnabled(hasSamples && !m_isSessionActive);
         timeRangeCombo->setEnabled(!hasSamples && !m_isSessionActive);
+        updateForceSeriesActions();
     };
     connect(this, &OutlineTab::sessionStarted, this, updateGraphActions);
     connect(this, &OutlineTab::sessionEnded, this, updateGraphActions);
@@ -2083,7 +2091,8 @@ void OutlineTab::refreshForceSeriesArchive()
     if (!m_forceSeriesList) return;
     m_forceSeriesList->clear();
     const bool canUseRepository = m_resourceRepository && !m_currentPatientUuid.isEmpty();
-    if (m_saveForceSeriesButton) m_saveForceSeriesButton->setEnabled(canUseRepository);
+    if (m_saveForceSeriesButton)
+        m_saveForceSeriesButton->setEnabled(canUseRepository && m_forceGraph && m_forceGraph->dataPointCount() >= 3);
     if (!canUseRepository) return;
 
     QString error;
