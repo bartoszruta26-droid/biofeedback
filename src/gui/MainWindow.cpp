@@ -645,8 +645,8 @@ void MainWindow::applyDeviceDiscoveryPreference(bool enabled)
 {
     m_autoScanPorts = enabled;
     if (!m_serialScanTimer) return;
-    if (enabled && !m_serialScanTimer->isActive()) m_serialScanTimer->start();
-    else if (!enabled) m_serialScanTimer->stop();
+    devicecontrols::syncDiscoveryTimer(*m_serialScanTimer, enabled,
+        bool(m_serialPort), m_serialPort && m_serialPort->isConnected());
 }
 
 void MainWindow::updateDeviceControls()
@@ -656,6 +656,10 @@ void MainWindow::updateDeviceControls()
     const bool connected = m_serialPort && m_serialPort->isConnected();
     devicecontrols::apply(*m_devicePortCombo, *m_scanPortsButton,
                           *m_connectDeviceButton, bool(m_serialPort), connected);
+    // Connection transitions re-evaluate the saved discovery preference.
+    if (m_serialScanTimer)
+        devicecontrols::syncDiscoveryTimer(*m_serialScanTimer, m_autoScanPorts,
+                                          bool(m_serialPort), connected);
     m_connectDeviceButton->setText(connected ? tr("Rozłącz") : tr("Połącz"));
     m_connectDeviceButton->setToolTip(connected ? tr("Rozłącz urządzenie pomiarowe") :
         (m_connectDeviceButton->isEnabled() ? tr("Połącz z wybranym portem") : tr("Wybierz dostępny port")));
