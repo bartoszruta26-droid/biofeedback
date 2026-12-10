@@ -710,7 +710,7 @@ void PatientTab::writePatientRow(int row, const QString& pesel, const QString& f
     // Suppress selection notifications until all six cells are consistent.
     const QSignalBlocker blocker(m_patientTable);
     const bool sorting = m_patientTable->isSortingEnabled();
-    m_patientTable->setSortingEnabled(false);
+    if (sorting) m_patientTable->setSortingEnabled(false);
     if (row < 0) {
         row = m_patientTable->rowCount();
         m_patientTable->insertRow(row);
@@ -721,7 +721,7 @@ void PatientTab::writePatientRow(int row, const QString& pesel, const QString& f
         if (item) item->setText(values.at(col));
         else m_patientTable->setItem(row, col, new QTableWidgetItem(values.at(col)));
     }
-    m_patientTable->setSortingEnabled(sorting);
+    if (sorting) m_patientTable->setSortingEnabled(true);
 }
 
 void PatientTab::addPatient(const QString& pesel, const QString& firstName,
@@ -854,6 +854,13 @@ bool PatientTab::importFromCSV(const QString& filename)
         if (!date.isEmpty() && !QDate::fromString(date, Qt::ISODate).isValid()) return false;
         identifiers.insert(fields.at(0));
     }
+    // Qt sorts immediately when sorting is enabled. Keep the table in
+    // insertion order throughout the validated batch, then restore its
+    // original sorting and update preferences once.
+    const bool sorting = m_patientTable->isSortingEnabled();
+    const bool updates = m_patientTable->updatesEnabled();
+    if (sorting) m_patientTable->setSortingEnabled(false);
+    if (updates) m_patientTable->setUpdatesEnabled(false);
     for (int i = 1; i < rows.size(); ++i) {
         const auto& fields = rows.at(i);
         // An explicitly empty note must not fall back to the edit form.
@@ -862,6 +869,12 @@ bool PatientTab::importFromCSV(const QString& filename)
         addPatient(fields.at(0), fields.at(1), fields.at(2),
                    QDate::fromString(fields.at(3).trimmed(), Qt::ISODate), fields.at(4), note);
     }
+    if (sorting) {
+        const QSignalBlocker blocker(m_patientTable);
+        m_patientTable->setSortingEnabled(true);
+    }
+    if (updates) m_patientTable->setUpdatesEnabled(true);
+    updateActionAvailability();
     return true;
 }
 
