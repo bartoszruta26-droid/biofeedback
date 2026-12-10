@@ -54,6 +54,8 @@ int main(int argc, char** argv)
         if (!verifySetting([&] { style.setShowGrid(false); })) return 54;
         if (!verifySetting([&] { style.setShowValues(true); })) return 55;
         if (!verifySetting([&] { style.setYRange(-25.0, 75.0, false); })) return 57;
+        if (!verifySetting([&] { style.setYRange(0.0, 100.0, true); })) return 67;
+        if (!style.isAutoScaling() || style.yMinimum() != 0.0 || style.yMaximum() != 100.0) return 68;
         const int beforeRefresh = paintCounter.count;
         style.refresh();
         QApplication::sendPostedEvents(&style, QEvent::UpdateRequest);
