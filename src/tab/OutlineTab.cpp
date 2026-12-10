@@ -1844,7 +1844,8 @@ void OutlineTab::onNextExerciseClicked()
 
 void OutlineTab::onGameSelectionChanged(int index)
 {
-    if (m_isSessionActive) return;
+    // A reset or invalid index is not an explicit choice of the no-game item.
+    if (m_isSessionActive || index < 0 || index >= m_gameCombo->count()) return;
     QString gameId = m_gameCombo->itemData(index).toString();
 
     // Per-session assignment is editable before start, not while a game runs.
