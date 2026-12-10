@@ -126,7 +126,7 @@ void DebugTab::setupUI()
     m_filterBox = new QGroupBox(tr("Ustawienia widoku logów"), this);
     m_filterLayout = new QHBoxLayout();
     
-    m_lblFilter = new QLabel(tr("Pokaż:"), this);
+    m_lblFilter = new QLabel(tr("&Filtr wpisów:"), this);
     m_filterCombo = new QComboBox(this);
     m_filterCombo->setObjectName(QStringLiteral("diagnosticFilter"));
     m_lblFilter->setBuddy(m_filterCombo);
