@@ -576,6 +576,10 @@ assert "lblInfo->setTextFormat(Qt::PlainText);" in trends_view
 assert 'trendsTable->setObjectName(QStringLiteral("measurementTrendsTable"));' in trends_view
 assert "trendsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);" in trends_view
 assert "trendsTable->setAccessibleName(" in trends_view
+assert "trendsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);" in trends_view
+assert "trendsTable->horizontalHeader()->setResizeContentsPrecision(100);" in trends_view
+assert "trendsTable->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);" in trends_view
+assert trends_view.index("++row;") < trends_view.index("trendsTable->resizeColumnsToContents();") < trends_view.index("layout->addWidget(trendsTable);")
 assert "trendsPlot->setAccessibleName(" in trends_view
 assert trends_view.index("if (seriesCount == 0)") < trends_view.index("new QTableWidget")
 assert 'tr("Zapisane sesje nie zawierają serii pomiarowych.")' in trends_view
