@@ -119,15 +119,17 @@
   });
 
   const root = document.documentElement;
-  const themeButtons = ["themeToggle", "themeToggleSettings"].map(id => document.getElementById(id));
-  function updateThemeButtons() {
-    const pressed = String(root.dataset.theme === "light");
-    themeButtons.forEach(button => button.setAttribute("aria-pressed", pressed));
+  const themeButton = document.getElementById("themeToggle");
+  const themeStatus = document.getElementById("themeStatus");
+  function updateThemeControls() {
+    const light = root.dataset.theme === "light";
+    themeButton?.setAttribute("aria-pressed", String(light));
+    if (themeStatus) themeStatus.textContent = light ? "Jasny" : "Ciemny";
   }
   function toggleTheme() {
     const next = root.dataset.theme === "light" ? "dark" : "light";
     root.dataset.theme = next;
-    updateThemeButtons();
+    updateThemeControls();
     try { window.localStorage.setItem("biofeedback-theme", next); } catch (_) { /* storage is optional */ }
   }
   function restoreThemePreference() {
@@ -136,10 +138,10 @@
       if (saved === "light" || saved === "dark") root.dataset.theme = saved;
       else delete root.dataset.theme;
     } catch (_) { /* storage is optional; retain the visible theme */ }
-    updateThemeButtons();
+    updateThemeControls();
   }
   restoreThemePreference();
-  themeButtons.forEach(button => button.addEventListener("click", toggleTheme));
+  themeButton?.addEventListener("click", toggleTheme);
   window.addEventListener("storage", (event) => {
     if (event.key !== "biofeedback-theme" && event.key !== null) return;
     let preferences;
