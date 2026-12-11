@@ -38,4 +38,24 @@ if "rebuildForceTraceChart(restored)" not in widget or "rebuildForceTraceChart(s
 main = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
 if "MeasurementTab::measurementStarted" not in main or "MeasurementTab::measurementStopped" not in main:
     raise SystemExit("Patient switching must be locked during measurement acquisition")
+
+# Missing historical measurements are not measured zeros.
+history_view = widget[widget.index("void TrainingAnalyticsWidget::rebuildHistoryTable()"):
+                      widget.index("void TrainingAnalyticsWidget::onHistoryEntryActivated(")]
+assert 'readNonnegativeInt(value, number) ? QString::number(number) : missing' in history_view
+assert "readFinite(value, number) ? QString::number(number, 'f', 2) : missing" in history_view
+assert 'const QString missing = tr("Brak danych");' in history_view
+assert 'countText(entry.value("duration_seconds"))' in history_view
+assert 'countText(entry.value("active_duration_seconds"))' in history_view
+assert 'countText(entry.value("exercise_count"))' in history_view
+assert 'countText(entry.value("series_count"))' in history_view
+assert 'countText(entry.value("repetition_count"))' in history_view
+assert 'countText(entry.value("game_points"))' in history_view
+assert 'forceText(entry.value("average_peak_force_n"))' in history_view
+assert 'forceText(entry.value("maximum_peak_force_n"))' in history_view
+assert 'm_historyTable, &QTableWidget::cellActivated' in widget
+assert 'm_historyTable->setAccessibleName(' in widget
+assert 'm_seriesTable->setAccessibleName(' in widget
+assert 'm_repetitionTable->setAccessibleName(' in widget
+
 print("Complete training history and patient-context regression passed")
