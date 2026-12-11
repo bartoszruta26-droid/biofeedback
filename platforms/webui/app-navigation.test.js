@@ -891,7 +891,7 @@ test("device empty state and diagnostic dots are decorative and keep their text"
     .split("</section>", 1)[0];
   const diagnostics = html.split('<section class="page" id="page-diagnostics"', 2)[1]
     .split("</section>", 1)[0];
-  assert.match(devices, /<span aria-hidden="true">⌘<\/span><h2>Brak podłączonego urządzenia<\/h2>/);
+  assert.match(devices, /<span aria-hidden="true">⌘<\/span><h2>Stan urządzenia nieznany<\/h2>/);
   const dots = [...diagnostics.matchAll(/<span class="status-dot[^"]*"[^>]*>/g)];
   assert.equal(dots.length, 4);
   assert.ok(dots.every(([tag]) => tag.includes('aria-hidden="true"')));
