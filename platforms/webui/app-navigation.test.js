@@ -191,6 +191,16 @@ test("collapsed navigation identifies the controlled sidebar", () => {
   assert.match(html, /id="breadcrumb"[^>]*tabindex="-1"/);
 });
 
+test("compact menu opener has a spoken label and remains outside the collapsible sidebar", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const toggle = html.match(/<button\b[^>]*\bid="mobileMenu"[^>]*>/)?.[0];
+  const sidebar = html.match(/<nav\b[^>]*\bid="sidebar"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(toggle && sidebar);
+  assert.ok(!sidebar.includes(toggle), "closing navigation must not hide its opener");
+  assert.match(toggle, /\baria-label="Menu nawigacji"/);
+  assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
+});
+
 test("Back to the initial URL restores the dashboard and active navigation", () => {
   const view = loadMenu();
   assert.equal(view.breadcrumb.textContent, "Pulpit");
