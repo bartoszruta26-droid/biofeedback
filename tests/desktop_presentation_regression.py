@@ -537,6 +537,42 @@ assert 'tr("Ostatnia próbka modułu pomiarów")' in main
 assert 'tr("Stan rejestracji sesji")' in main
 assert 'detailLabel->setWordWrap(true);' in main
 
+
+# All hardware connection indicators share text and theme-aware styling.
+assert 'inline void setConnectionState(QWidget& label, bool connected)' in navigation_style
+assert 'label.property("connectionState").toString() == state' in navigation_style
+assert 'label.setProperty("connectionState", state);' in navigation_style
+assert 'label.style()->unpolish(&label);' in navigation_style
+assert 'label.style()->polish(&label);' in navigation_style
+assert r'QLabel[connectionState=\"connected\"]' in navigation_style
+assert r'QLabel[connectionState=\"disconnected\"]' in navigation_style
+assert r'QLabel#dashboardValue[connectionState=\"connected\"]' in navigation_style
+assert r'QLabel#dashboardValue[connectionState=\"disconnected\"]' in navigation_style
+assert 'm_statusLabel->setStyleSheet(' not in main
+assert 'm_lblConnectionStatus->setStyleSheet(' not in debug
+assert 'navigation::setConnectionState(*m_statusLabel, false);' in main
+assert 'navigation::setConnectionState(*m_dashboardConnectionValue, false);' in main
+assert 'navigation::setConnectionState(*m_statusLabel, connected);' in main
+assert 'navigation::setConnectionState(*m_dashboardConnectionValue, connected);' in main
+assert 'navigation::setConnectionState(*m_lblConnectionStatus, false);' in debug
+assert 'navigation::setConnectionState(*m_lblConnectionStatus, connected);' in debug
+assert '🟢 Połączony' not in debug and '🔴 Rozłączony' not in debug
+# Check the actual color pairs selected by the stylesheet.
+import re
+def luminance(color):
+    channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels]
+    return sum(v * w for v, w in zip(linear, (.2126, .7152, .0722)))
+def contrast(a, b):
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + .05) / (lo + .05)
+def colors(token):
+    pattern = r'navigation\.replace\(QStringLiteral\("@' + token + r'@"\), dark \? QStringLiteral\("(#[0-9a-f]{6})"\) : QStringLiteral\("(#[0-9a-f]{6})"\)\);'
+    return re.search(pattern, navigation_style).groups()
+for state in ("connected", "disconnected"):
+    for fg, bg in zip(colors(state + "Text"), colors(state + "Bg")):
+        assert contrast(fg, bg) >= 4.5, (state, fg, bg)
+
 print("desktop_presentation_regression: PASS")
 
 

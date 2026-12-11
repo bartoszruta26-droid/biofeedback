@@ -258,6 +258,7 @@ void MainWindow::setupTabs()
     };
     cards->addWidget(makeDashboardCard(tr("POŁĄCZENIE"), tr("Rozłączono"),
         tr("Urządzenie pomiarowe"), &m_dashboardConnectionValue), 0, 0);
+    navigation::setConnectionState(*m_dashboardConnectionValue, false);
     cards->addWidget(makeDashboardCard(tr("OSTATNI ODCZYT"), tr("Brak próbki"),
         tr("Ostatnia próbka modułu pomiarów"), &m_dashboardForceValue), 0, 1);
     cards->addWidget(makeDashboardCard(tr("POMIAR"), tr("Bezczynny"),
@@ -365,7 +366,8 @@ void MainWindow::setupControlPanel()
     
     // Status bar at bottom of central widget
     m_statusLabel = new QLabel(tr("Status: Rozłączono"), this);
-    m_statusLabel->setStyleSheet("color: orange; font-weight: bold;");
+    navigation::setConnectionState(*m_statusLabel, false);
+    m_statusLabel->setWordWrap(true);
     m_statusLabel->setContentsMargins(10, 5, 10, 5);
     
     // Add status label to main layout
@@ -733,12 +735,14 @@ void MainWindow::updateConnectionStatus(bool connected, const QString& deviceNam
     updateDeviceControls();
     
     const QString device = deviceName.isEmpty() ? tr("Urządzenie") : deviceName;
-    if (connected) {
-        if (m_statusLabel) { m_statusLabel->setText(tr("Status: Połączono z %1").arg(device)); m_statusLabel->setStyleSheet("color:#087f82;font-weight:bold;"); }
-        if (m_dashboardConnectionValue) m_dashboardConnectionValue->setText(tr("Połączono"));
-    } else {
-        if (m_statusLabel) { m_statusLabel->setText(tr("Status: Rozłączono")); m_statusLabel->setStyleSheet("color:#b7791f;font-weight:bold;"); }
-        if (m_dashboardConnectionValue) m_dashboardConnectionValue->setText(tr("Rozłączono"));
+    if (m_statusLabel) {
+        m_statusLabel->setText(connected ? tr("Status: Połączono z %1").arg(device)
+                                         : tr("Status: Rozłączono"));
+        navigation::setConnectionState(*m_statusLabel, connected);
+    }
+    if (m_dashboardConnectionValue) {
+        m_dashboardConnectionValue->setText(connected ? tr("Połączono") : tr("Rozłączono"));
+        navigation::setConnectionState(*m_dashboardConnectionValue, connected);
     }
 }
 
