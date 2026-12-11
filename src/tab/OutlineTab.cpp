@@ -1293,10 +1293,8 @@ void OutlineTab::setupControlPanel()
     
     m_pauseResumeButton = new QPushButton(tr("Pauza"), this);
     m_pauseResumeButton->setObjectName(QStringLiteral("outlinePause"));
-    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
+    updatePauseResumePresentation();
     m_pauseResumeButton->setMinimumHeight(36);
-    m_pauseResumeButton->setToolTip(tr("Pauzuj/Wznów sesję"));
     m_pauseResumeButton->setEnabled(false);
     
     m_prevButton = new QPushButton(tr("Wstecz"), this);
@@ -1773,9 +1771,7 @@ void OutlineTab::onStartSessionClicked()
     m_startButton->setEnabled(false);
     m_stopButton->setEnabled(true);
     m_pauseResumeButton->setEnabled(true);
-    m_pauseResumeButton->setText(tr("Pauza"));
-    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
+    updatePauseResumePresentation();
     
     // Rozpocznij pierwsze ćwiczenie
     setCurrentExerciseIndex(0);
@@ -1794,6 +1790,18 @@ void OutlineTab::onStopSessionClicked()
     endSession();
 }
 
+void OutlineTab::updatePauseResumePresentation()
+{
+    m_pauseResumeButton->setText(m_isPaused ? tr("Wznów") : tr("Pauza"));
+    const auto hint = m_isPaused ? tr("Wznów wstrzymaną sesję konspektu.")
+                                : tr("Wstrzymaj sesję konspektu bez jej kończenia.");
+    m_pauseResumeButton->setToolTip(hint);
+    m_pauseResumeButton->setAccessibleDescription(hint);
+    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
+        m_isPaused ? QStringLiteral("media-playback-start") : QStringLiteral("media-playback-pause"),
+        m_isPaused ? QStyle::SP_MediaPlay : QStyle::SP_MediaPause);
+}
+
 void OutlineTab::onPauseResumeClicked()
 {
     if (!m_isSessionActive) {
@@ -1802,15 +1810,7 @@ void OutlineTab::onPauseResumeClicked()
     
     m_isPaused = !m_isPaused;
     
-    if (m_isPaused) {
-        m_pauseResumeButton->setText(tr("Wznów"));
-        gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-            QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
-    } else {
-        m_pauseResumeButton->setText(tr("Pauza"));
-        gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-            QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
-    }
+    updatePauseResumePresentation();
     updateProgressIndicators();
     emit requestGamePause(m_isPaused);
 }
@@ -2014,6 +2014,7 @@ void OutlineTab::endSession()
     m_startButton->setEnabled(true);
     m_stopButton->setEnabled(false);
     m_pauseResumeButton->setEnabled(false);
+    updatePauseResumePresentation();
     updateProgressIndicators();
     
     emit sessionEnded(m_completedExercises);
