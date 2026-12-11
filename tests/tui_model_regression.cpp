@@ -47,6 +47,14 @@ int main() {
         expect(TuiModel::visibleWindowStart(12, 4, 0) == 0, "first list page");
         expect(TuiModel::visibleWindowStart(12, 4, 7) == 4, "selected row remains visible");
         expect(TuiModel::visibleWindowStart(12, 4, 99) == 8, "clamp invalid selection");
+        // Do not scroll while the selected row still fits in the original window.
+        for (std::size_t selected = 0; selected < 4; ++selected)
+            expect(TuiModel::visibleWindowStart(7, 4, selected) == 0,
+                   "menu should not scroll before the selected row leaves the first window");
+        expect(TuiModel::visibleWindowStart(7, 4, 4) == 1,
+               "one step past the last visible row should scroll by one");
+        expect(TuiModel::visibleWindowStart(7, 4, 5) == 2,
+               "the next selected row should move the window by one more");
         for (std::size_t count = 1; count <= 32; ++count) {
             for (std::size_t capacity = 1; capacity <= 32; ++capacity) {
                 for (std::size_t selected = 0; selected <= count + 1; ++selected) {
