@@ -150,6 +150,8 @@ int main(int argc, char** argv)
     REQUIRE(pause->property("buttonRole").toString() == "secondary");
     REQUIRE(clear->property("buttonRole").toString() == "destructive");
     REQUIRE(exportGraph->property("buttonRole").toString() == "secondary");
+    REQUIRE(exportGraph->accessibleDescription() == QStringLiteral("Zapisz próbki znajdujące się w buforze wykresu, nie całą sesję"));
+    REQUIRE(clear->accessibleDescription() == QStringLiteral("Usuń niezapisane próbki z bufora wykresu; nie usuwa zapisanych sesji"));
     REQUIRE(!settings->isAncestorOf(controls));
     REQUIRE(settings->indexOf(graphSettings) >= 0);
     REQUIRE(graphSettings->isAncestorOf(range) && graphSettings->isAncestorOf(automatic));

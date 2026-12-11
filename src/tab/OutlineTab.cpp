@@ -761,11 +761,13 @@ void OutlineTab::setupUI()
     gui::navigation::configureButton(*exportGraphButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     exportGraphButton->setToolTip(tr("Zapisz próbki znajdujące się w buforze wykresu, nie całą sesję"));
+    exportGraphButton->setAccessibleDescription(exportGraphButton->toolTip());
     auto* clearGraphButton = new QPushButton(tr("Wyczyść przebieg…"), graphGroup);
     clearGraphButton->setObjectName(QStringLiteral("outlineGraphClear"));
     gui::navigation::configureButton(*clearGraphButton, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     clearGraphButton->setToolTip(tr("Usuń niezapisane próbki z bufora wykresu; nie usuwa zapisanych sesji"));
+    clearGraphButton->setAccessibleDescription(clearGraphButton->toolTip());
     exportGraphButton->setEnabled(false);
     clearGraphButton->setEnabled(false);
     graphToolbar->addWidget(exportGraphButton);
