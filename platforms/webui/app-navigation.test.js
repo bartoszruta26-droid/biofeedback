@@ -1635,3 +1635,12 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("the measurement archive has one named section with the visible archive heading", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const regions = [...html.matchAll(/<section\b[^>]*\baria-labelledby="measurementRecordsTitle"[^>]*>([\s\S]*?)<\/section>/g)];
+  assert.equal(regions.length, 1);
+  assert.match(regions[0][1], /<h2 id="measurementRecordsTitle">[^<]+<\/h2>/);
+  assert.match(regions[0][1], /<div id="measurementRecords"(?=\s|>)/);
+  assert.equal([...html.matchAll(/\bid="measurementRecordsTitle"/g)].length, 1);
+});
