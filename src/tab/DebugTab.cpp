@@ -107,8 +107,8 @@ void DebugTab::setupUI()
     m_chkAutoScroll->setChecked(m_autoScroll);
     connect(m_chkAutoScroll, &QCheckBox::toggled, this, &DebugTab::onAutoScrollToggled);
     
-    m_lblConnectionStatus = new QLabel(tr("🔴 Rozłączony"), this);
-    m_lblConnectionStatus->setStyleSheet("QLabel { color: red; font-weight: bold; }");
+    m_lblConnectionStatus = new QLabel(tr("Rozłączono"), this);
+    gui::navigation::setConnectionState(*m_lblConnectionStatus, false);
     
     m_lblMessageCount = new QLabel(tr("Widoczne: 0 / 0"), this);
     m_lblMessageCount->setObjectName(QStringLiteral("diagnosticMessageCount"));
@@ -635,14 +635,9 @@ void DebugTab::onFilterTypeChanged(int /*index*/)
 
 void DebugTab::updateConnectionStatus(bool connected)
 {
-    if (connected) {
-        m_lblConnectionStatus->setText(tr("🟢 Połączony"));
-        m_lblConnectionStatus->setStyleSheet("QLabel { color: green; font-weight: bold; }");
-        
-    } else {
-        m_lblConnectionStatus->setText(tr("🔴 Rozłączony"));
-        m_lblConnectionStatus->setStyleSheet("QLabel { color: red; font-weight: bold; }");
-    }
+    if (!m_lblConnectionStatus) return;
+    m_lblConnectionStatus->setText(connected ? tr("Połączono") : tr("Rozłączono"));
+    gui::navigation::setConnectionState(*m_lblConnectionStatus, connected);
 }
 
 QString DebugTab::formatMessageType(const QString& type) const
