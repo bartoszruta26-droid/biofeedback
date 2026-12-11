@@ -671,6 +671,7 @@ void TrainingTab::setupUI()
     updateSinusOptionsVisibility(m_gameTypeCombo->currentIndex());
     
     m_btnAddExercise = new QPushButton("Dodaj", this);
+    m_btnAddExercise->setAccessibleName(tr("Dodaj ćwiczenie do planu"));
     gui::navigation::configureButton(*m_btnAddExercise, gui::navigation::ButtonRole::Primary,
         QStringLiteral("list-add"), QStyle::SP_DialogApplyButton);
     m_btnAddExercise->setMaximumWidth(80);
@@ -679,6 +680,7 @@ void TrainingTab::setupUI()
     configLayout->addWidget(m_btnAddExercise);
     
     m_btnRemoveExercise = new QPushButton("Usuń", this);
+    m_btnRemoveExercise->setAccessibleName(tr("Usuń wybrane ćwiczenie z planu"));
     gui::navigation::configureButton(*m_btnRemoveExercise, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("list-remove"), QStyle::SP_TrashIcon);
     m_btnRemoveExercise->setMaximumWidth(80);
