@@ -602,3 +602,21 @@ assert "m_recordedSamples.at(static_cast<int>(index))" in source
 assert "m_recordedSamples[static_cast<int>(index)]" not in source
 assert "m_recordedSamples.constLast().elapsedTimeSeconds" in json_import
 assert "m_recordedSamples.last().elapsedTimeSeconds" not in json_import
+
+
+# The live plot names the measurement unit even without acquired samples.
+force_paint = source[source.index("void ForcePlotWidget::paintEvent("):
+                     source.index("MeasurementTab::MeasurementTab(")]
+assert 'case ForceUnit::Kilograms: return "kgf";' in source
+assert 'tr("Odczyt surowy [ADC]")' in force_paint
+assert 'tr("Siła [%1]").arg(getUnitLabel())' in force_paint
+assert 'tr("Brak próbek")' in force_paint
+assert force_paint.index('const QString axisTitle') < force_paint.index('if (m_forces.empty())')
+assert force_paint.count('tr("Czas [s]")') == 1
+assert 'painter.fontMetrics().height() + 4' in force_paint
+assert 'const int tickSteps = ' in force_paint
+assert 'i <= tickSteps' in force_paint
+assert 'new QLabel(tr("Aktualny odczyt: —"), this)' in source
+assert 'm_lblCurrentForce->setText(tr("Aktualny odczyt: —"));' in source
+assert '"Aktualna siła: 0.0 N"' not in source
+assert 'case ForceUnit::Kilograms: unitLabel = "kg";' not in source
