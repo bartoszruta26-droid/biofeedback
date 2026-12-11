@@ -762,7 +762,7 @@
       ? "Nie znaleziono pasujących sesji pomiarowych." : "Brak zapisanych sesji pomiarowych.";
     renderSimpleCollection("measurementRecords", rows, row => row.title, row => row.detail, emptyText);
     const message = total ? "Pobrano sesji: " + total : emptyText;
-    setMessage("measurementMessage", message + (terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
+    setMessage("measurementMessage", message + (total && terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
   }
 
   async function refreshMeasurements() {
