@@ -1597,3 +1597,32 @@ test("late patient editor save after logout cannot refresh or restore clinical d
   assert.equal(view.text("patientRecords"), "");
   assert.equal(view.text("patientMessage"), "");
 });
+
+test("mark-only and whitespace queries are empty in all three resource searches", async () => {
+  let reads = 0;
+  const load = async () => { reads++; return {items:[
+    {id:"fixture-a", firstName:"Łucja", exercise_name:"Łokieć"},
+    {id:"fixture-b", firstName:"Anna", exercise_name:"Stopa"}
+  ]}; };
+  const view = page({getPatients:load, listResources:load, getTrainingSessions:empty,
+    getTrainingResults:load, getGameSessions:empty, getGameResults:empty});
+  await Promise.all([view.refreshPatients(), view.refreshMeasurements(), view.refresh()]);
+  const cases = [
+    ["patientSearch","patientRecords","patientSearchMessage","Łucja"],
+    ["measurementSearch","measurementRecords","measurementMessage","fixture-a"],
+    ["trainingHistorySearch","trainingResults","trainingSearchMessage","Łokieć"]
+  ];
+  for (const [fieldId,listId,messageId,first] of cases) {
+    const field = view.select(fieldId);
+    field.value = "fixture-b";
+    field.invoke("input");
+    assert.doesNotMatch(view.text(listId), new RegExp(first));
+    for (const query of ["\u0301 \u0327", "\u0301\t\u0300", " \t "]) {
+      field.value = query;
+      field.invoke("input");
+      assert.match(view.text(listId), new RegExp(first));
+      assert.doesNotMatch(view.text(messageId), /Widoczne:/);
+    }
+  }
+  assert.equal(reads, 3);
+});
