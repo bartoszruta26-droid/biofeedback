@@ -164,21 +164,21 @@ assert "m_outlineTab->setMeasurementEngine(m_measurementTab->trainingMeasurement
 # User-facing desktop tab names: rehabilitation outlines and games.
 assert 'm_tabWidget->addTab(m_outlineTab, navigation::icon' in main and 'tr("Konspekty")' in main
 assert 'm_tabWidget->addTab(m_trainingTab, navigation::icon' in main and 'tr("Gry")' in main
-assert 'new QPushButton(tr("Gry"), dashboard)' in main
-# Session navigation has one availability policy shared by tab bar and shortcuts.
+# The persistent tab bar is the only module navigation on the desktop.
+for duplicate in ('patientsButton', 'measurementsButton', 'trainingButton', 'openAvailableTab'):
+    assert duplicate not in main, f"Redundant dashboard navigation: {duplicate}"
+assert 'Wybierz kartę na górnym pasku' in main
+# Session navigation has one availability policy in the tab bar.
 session_navigation = main[main.index("const auto refreshSessionNavigation"):
                           main.index("m_tabWidget->setCurrentWidget(dashboard);")]
 assert "m_trainingTab->isTrainingActive() || m_trainingTab->isTrainingPaused()" in session_navigation
 assert "m_tabWidget->setTabEnabled(m_tabWidget->indexOf(page), available);" in session_navigation
-assert "button->setEnabled(available);" in session_navigation
-assert "setAvailable(m_patientTab, patientsButton, !measuring && !training);" in session_navigation
-assert "setAvailable(m_measurementTab, measurementsButton, !training);" in session_navigation
-assert "setAvailable(m_trainingTab, trainingButton, !measuring);" in session_navigation
+assert "setAvailable(m_patientTab, !measuring && !training);" in session_navigation
+assert "setAvailable(m_measurementTab, !training);" in session_navigation
+assert "setAvailable(m_trainingTab, !measuring);" in session_navigation
 for signal in ("trainingStarted", "trainingStopped", "measurementStarted", "measurementStopped"):
     assert f"::{signal}, this, refreshSessionNavigation);" in session_navigation
-assert "if (index >= 0 && m_tabWidget->isTabEnabled(index))" in session_navigation
-for page in ("m_patientTab", "m_measurementTab", "m_trainingTab"):
-    assert f"openAvailableTab({page});" in session_navigation
+assert "button->setEnabled(available);" not in session_navigation
 assert "refreshSessionNavigation();" in session_navigation
 assert 'tr("🎮 Trening (Gry)")' not in main
 assert 'tr("🎮 Trening (Outline)")' not in main
