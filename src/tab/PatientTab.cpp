@@ -279,6 +279,7 @@ void PatientTab::setupPatientForm()
     m_icfMenuButton->setMinimumHeight(35);
     m_icfMenuButton->setPopupMode(QToolButton::InstantPopup);
     auto* icfMenu = new QMenu(m_icfMenuButton);
+    icfMenu->setAccessibleName(tr("Oceny ICF"));
     auto* assess = icfMenu->addAction(tr("Ocena funkcjonalna ICF"));
     assess->setObjectName(QStringLiteral("patientIcfAssessment"));
     connect(assess, &QAction::triggered, this, &PatientTab::openIcfAssessmentDialog);
@@ -366,6 +367,7 @@ void PatientTab::setupButtons()
     m_fileMenuButton->setMinimumHeight(35);
     m_fileMenuButton->setPopupMode(QToolButton::InstantPopup);
     auto* files = new QMenu(m_fileMenuButton);
+    files->setAccessibleName(tr("Kartoteki CSV"));
     auto* importAction = files->addAction(tr("Importuj kartoteki CSV…"));
     importAction->setObjectName(QStringLiteral("patientImport"));
     connect(importAction, &QAction::triggered, this, &PatientTab::importPatients);
