@@ -153,3 +153,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .content-grid{grid-template-columns:1fr}
 .activity-panel{display:none}
 @media(max-width:700px){.activity-panel{display:block}}
+
+.resource-form select{margin:0}
+/* Compact form ergonomics */
+@media(max-width:700px){
+  .resource-form input,.resource-form select,.resource-form textarea,
+  .page input[type="search"],.page select{font-size:16px;min-height:44px}
+  .resource-form > button{width:100%;min-height:44px}
+  .resource-actions button{flex:1 1 auto}
+  .logout-button{min-height:44px}
+  .resource-form textarea:disabled{color:var(--muted);cursor:not-allowed}
+}

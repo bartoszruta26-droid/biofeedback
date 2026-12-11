@@ -1623,3 +1623,15 @@ test("dashboard shortcuts appear only where the permanent sidebar is unavailable
   assert.match(css, /\.activity-panel\s*\{display:none\}/);
   assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.activity-panel\s*\{display:block\}\s*\}/);
 });
+
+test("compact resource forms have readable full-width touch controls", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /\.resource-form select\s*\{margin:0\}/);
+  const mobile = css.split("/* Compact form ergonomics */")[1] || "";
+  assert.match(mobile, /@media\(max-width:700px\)/);
+  assert.match(mobile, /\.resource-form input,\.resource-form select,\.resource-form textarea,\s*\.page input\[type="search"\],\.page select\s*\{[^}]*font-size:16px;[^}]*min-height:44px/);
+  assert.match(mobile, /\.resource-form > button\s*\{[^}]*width:100%;[^}]*min-height:44px/);
+  assert.match(mobile, /\.resource-actions button\s*\{[^}]*flex:1 1 auto/);
+  assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
+  assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
+});
