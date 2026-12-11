@@ -843,6 +843,15 @@ test("the API diagnostic row exposes its label and changing status together", ()
   assert.equal((diagnostics.match(/\brole="status"/g) || []).length, 1);
 });
 
+test("forced-colors keeps the active sidebar entry distinct from keyboard focus", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const contrast = css.match(/@media\s*\(forced-colors:\s*active\)\s*\{\s*\.sidebar\s+\.nav-item\.active\s*\{([^}]+)\}\s*\}/);
+  assert.ok(contrast, "The active marker needs a forced-colors fallback");
+  assert.match(contrast[1], /border-inline-start:\s*3px solid currentColor/);
+  assert.doesNotMatch(contrast[1], /outline\s*:/);
+  assert.match(css, /\.sidebar\s+\.nav-item:focus-visible,\s*\.mobile-menu:focus-visible\s*\{[^}]*outline:\s*2px solid currentColor/);
+});
+
 test("the sidebar can scroll when its navigation exceeds the viewport height", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const sidebar = css.match(/\.sidebar\{([^}]+)\}/)?.[1];
