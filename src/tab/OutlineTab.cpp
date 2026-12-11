@@ -35,6 +35,7 @@
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QTabWidget>
+#include <QTabBar>
 #include <QSizePolicy>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -674,6 +675,7 @@ void OutlineTab::setupUI()
     // Secondary configuration stays in the card settings.
     auto* settingsTabs = new QTabWidget(settingsPanel);
     settingsTabs->setObjectName(QStringLiteral("outlineSettingsTabs"));
+    settingsTabs->tabBar()->setAccessibleName(tr("Ustawienia karty konspektu"));
     for (const auto& page : {
              QPair<QWidget*, QString>(m_outlineGroup, tr("Konspekt")),
              QPair<QWidget*, QString>(m_gameSelectionGroup, tr("Gra"))}) {
@@ -780,6 +782,7 @@ void OutlineTab::setupUI()
     // z kolejnych powtórzeń lub sesji. Surowe próbki pozostają niezmienione.
     auto* analysisTabs = new QTabWidget(graphGroup);
     analysisTabs->setObjectName(QStringLiteral("forceAnalysisTabs"));
+    analysisTabs->tabBar()->setAccessibleName(tr("Analiza przebiegów konspektu"));
     auto* metricsPage = new QWidget(analysisTabs);
     auto* metricsLayout = new QVBoxLayout(metricsPage);
     auto* metricsBrowser = new QTextBrowser(metricsPage);
