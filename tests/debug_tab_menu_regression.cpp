@@ -37,6 +37,8 @@ int main(int argc, char** argv)
     tab::DebugTab tab;
     auto* filter = tab.findChild<QComboBox*>("diagnosticFilter");
     auto* log = tab.findChild<QTextEdit*>("diagnosticLog");
+    assert(log && log->accessibleName() == QStringLiteral("Dziennik diagnostyczny"));
+    assert(log->isReadOnly());
     auto* clear = tab.findChild<QPushButton*>("diagnosticClear");
     auto* exportButton = tab.findChild<QPushButton*>("diagnosticExport");
     auto* count = tab.findChild<QLabel*>("diagnosticMessageCount");

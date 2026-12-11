@@ -177,6 +177,7 @@ void DebugTab::setupUI()
     // ============================================
     m_debugTerminal = new QTextEdit(this);
     m_debugTerminal->setObjectName(QStringLiteral("diagnosticLog"));
+    m_debugTerminal->setAccessibleName(tr("Dziennik diagnostyczny"));
     m_debugTerminal->setUndoRedoEnabled(false);
     m_debugTerminal->setReadOnly(true);
     m_debugTerminal->setFont(QFont("Courier New", 7));
