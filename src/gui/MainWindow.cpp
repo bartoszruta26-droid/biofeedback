@@ -463,6 +463,7 @@ void MainWindow::showSettingsDialog()
         m_navigationDensityCombo->addItem(tr("Kompaktowy"), false);
         m_navigationDensityCombo->addItem(tr("Wygodny — większe pola nawigacji"), true);
         label->setBuddy(m_navigationDensityCombo);
+        m_navigationDensityCombo->setAccessibleDescription(tr("Zmienia tylko rozmiar elementów nawigacji, nie ustawienia pomiaru."));
         groupLayout->addWidget(label);
         groupLayout->addWidget(m_navigationDensityCombo);
         auto* themeLabel = new QLabel(tr("&Motyw menu i pulpitu:"), group);
@@ -472,6 +473,7 @@ void MainWindow::showSettingsDialog()
         m_navigationThemeCombo->addItem(tr("Ciemny"), QStringLiteral("dark"));
         m_navigationThemeCombo->addItem(tr("Systemowy"), QStringLiteral("system"));
         themeLabel->setBuddy(m_navigationThemeCombo);
+        m_navigationThemeCombo->setAccessibleDescription(tr("Zmienia motyw menu, głównych kart i pulpitu, nie kolory wykresów."));
         groupLayout->addWidget(themeLabel);
         groupLayout->addWidget(m_navigationThemeCombo);
         auto* scopeHint = new QLabel(tr("Motyw obejmuje menu, główne zakładki i pulpit. Wykresy i panele pomiarowe zachowują dotychczasowe kolory."), group);
