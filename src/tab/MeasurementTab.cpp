@@ -285,7 +285,7 @@ void ForcePlotWidget::setUnit(ForceUnit unit)
 QString ForcePlotWidget::getUnitLabel() const
 {
     switch (m_unit) {
-        case ForceUnit::Kilograms: return "kg";
+        case ForceUnit::Kilograms: return "kgf";
         case ForceUnit::Raw: return "ADC";
         default: return "N";
     }
@@ -398,10 +398,23 @@ void ForcePlotWidget::paintEvent(QPaintEvent *event)
     const int plotWidth = widgetWidth - 2 * margin;
     const int plotHeight = widgetHeight - 2 * margin;
 
-    if (plotWidth <= 0 || plotHeight <= 0 || m_forces.empty())
+    if (plotWidth <= 0 || plotHeight <= 0)
         return;
 
+    painter.fillRect(rect(), QColor(255, 255, 255));
     painter.fillRect(margin, margin, plotWidth, plotHeight, QColor(250, 250, 255));
+    painter.setFont(QFont("Arial", 7));
+    painter.setPen(Qt::black);
+    const QString axisTitle = m_unit == ForceUnit::Raw ? tr("Odczyt surowy [ADC]")
+        : tr("Siła [%1]").arg(getUnitLabel());
+    painter.drawText(QRect(margin, 0, plotWidth, margin), Qt::AlignLeft | Qt::AlignVCenter, axisTitle);
+    painter.drawText(QRect(margin, margin + plotHeight, plotWidth, margin),
+        Qt::AlignCenter, tr("Czas [s]"));
+    if (m_forces.empty()) {
+        painter.setPen(QColor(82, 100, 122));
+        painter.drawText(QRect(margin, margin, plotWidth, plotHeight), Qt::AlignCenter, tr("Brak próbek"));
+        return;
+    }
 
     painter.setPen(QPen(QColor(200, 200, 200), 1, Qt::DashLine));
     for (int i = 1; i <= 4; ++i) {
@@ -415,9 +428,11 @@ void ForcePlotWidget::paintEvent(QPaintEvent *event)
 
     painter.setFont(QFont("Arial", 7));
     painter.setPen(Qt::black);
-    for (int i = 0; i <= 10; ++i) {
-        const int y = margin + plotHeight - (plotHeight * i / 10);
-        const double force = (-m_maxForce + (2.0 * m_maxForce * i / 10)) *
+    const int tickGap = painter.fontMetrics().height() + 4;
+    const int tickSteps = plotHeight >= 10 * tickGap ? 10 : (plotHeight >= 4 * tickGap ? 4 : 2);
+    for (int i = 0; i <= tickSteps; ++i) {
+        const int y = margin + plotHeight - (plotHeight * i / tickSteps);
+        const double force = (-m_maxForce + (2.0 * m_maxForce * i / tickSteps)) *
             (m_unit == ForceUnit::Kilograms ? 1.0 / 9.80665 : 1.0);
         painter.drawText(5, y + 3,
             QString::number(force, 'f', m_unit == ForceUnit::Kilograms ? 2 : 0));
@@ -444,9 +459,6 @@ void ForcePlotWidget::paintEvent(QPaintEvent *event)
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(0, 100, 200));
         painter.drawEllipse(QPointF(margin + plotWidth / 2.0, y), 4.0, 4.0);
-        painter.setPen(Qt::black);
-        painter.drawText(margin + plotWidth / 2 - 20, widgetHeight - 15, "Czas [s]");
-        painter.drawText(5, margin - 5, QString("Siła [%1]").arg(getUnitLabel()));
         return;
     }
     if (m_forces.size() < 2)
@@ -548,9 +560,6 @@ void ForcePlotWidget::paintEvent(QPaintEvent *event)
         painter.drawPath(fillPath);
     }
 
-    painter.setPen(Qt::black);
-    painter.drawText(margin + plotWidth / 2 - 20, widgetHeight - 15, "Czas [s]");
-    painter.drawText(5, margin - 5, QString("Siła [%1]").arg(getUnitLabel()));
 }
 
 // ============================================================================
@@ -1189,7 +1198,7 @@ void MeasurementTab::setupUI()
     m_forcePlot->setMinimumHeight(360);
     m_forcePlot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     
-    m_lblCurrentForce = new QLabel("Aktualna siła: 0.0 N", this);
+    m_lblCurrentForce = new QLabel(tr("Aktualny odczyt: —"), this);
     m_lblCurrentForce->setFont(QFont("Arial", 8, QFont::Bold));
     m_lblCurrentForce->setAlignment(Qt::AlignCenter);
     m_lblCurrentForce->setMinimumHeight(30);
@@ -1197,7 +1206,7 @@ void MeasurementTab::setupUI()
     m_forceBar = new QProgressBar(this);
     m_forceBar->setRange(-100, 100);  // Zakres od -100 do +100 dla wartości ujemnych i dodatnich
     m_forceBar->setValue(0);
-    m_forceBar->setFormat("%v N");
+    m_forceBar->setFormat(QStringLiteral("—"));
     m_forceBar->setMinimumHeight(25);
     
     m_lblStatus = new QLabel("Status: GOTOWY", this);
@@ -1369,7 +1378,7 @@ void MeasurementTab::setPatientId(const QString& id)
     m_lastManualCaptureArrivalNs = 0;
     m_hasPreviewTimestampOrigin = false;
     if (m_forcePlot) m_forcePlot->clearData();
-    if (m_lblCurrentForce) m_lblCurrentForce->setText(tr("Aktualna siła: —"));
+    if (m_lblCurrentForce) m_lblCurrentForce->setText(tr("Aktualny odczyt: —"));
     if (m_forceBar) {
         m_forceBar->setValue(0);
         m_forceBar->setFormat(QStringLiteral("—"));
@@ -1662,8 +1671,9 @@ void MeasurementTab::resetSession()
     m_repPeakTime = 0;
     
     m_forcePlot->clearData();
-    m_lblCurrentForce->setText("Aktualna siła: 0.0 N");
+    m_lblCurrentForce->setText(tr("Aktualny odczyt: —"));
     m_forceBar->setValue(0);
+    m_forceBar->setFormat(QStringLiteral("—"));
     m_lblStatus->setText("Status: GOTOWY");
     m_lblStatus->setStyleSheet("color: blue; font-weight: bold;");
     m_lblSeriesInfo->setText("Seria: 0/3 | Powtórzenia: 0/8");
@@ -1890,7 +1900,7 @@ void MeasurementTab::updateLiveDisplay(double force)
     }
 
     m_lblCurrentForce->setText(
-        QString("Aktualna siła: %1 %2").arg(displayForce, 0, 'f', 1).arg(unitLabel));
+        QString("Aktualny odczyt: %1 %2").arg(displayForce, 0, 'f', 1).arg(unitLabel));
     m_forceBar->setValue(static_cast<int>(displayForce));
     m_forceBar->setFormat(QString("%v %1").arg(unitLabel));
 
@@ -2867,7 +2877,7 @@ void MeasurementTab::showCurrentMeasurementData()
     const QString unitLabel = m_showRawValues ? "ADC"
         : (m_currentUnit == ForceUnit::Kilograms ? "kgf" : "N");
     m_lblCurrentForce->setText(
-        QString("Aktualna siła: %1 %2").arg(displayedValue, 0, 'f', 1).arg(unitLabel));
+        QString("Aktualny odczyt: %1 %2").arg(displayedValue, 0, 'f', 1).arg(unitLabel));
     m_forceBar->setValue(static_cast<int>(displayedValue));
     m_forceBar->setFormat(QString("%v %1").arg(unitLabel));
     m_rawBox->setTitle(tr("Surowe dane (ostatnie 100 z %1 próbek)").arg(m_recordedSamples.size()));
@@ -3776,7 +3786,7 @@ void MeasurementTab::setCurrentUnit(ForceUnit unit)
         m_forcePlot->setUnit(unit);
     }
     m_hasPreviewTimestampOrigin = false;
-    if (m_lblCurrentForce) m_lblCurrentForce->setText(tr("Aktualna siła: —"));
+    if (m_lblCurrentForce) m_lblCurrentForce->setText(tr("Aktualny odczyt: —"));
     if (m_forceBar) {
         m_forceBar->setValue(0);
         m_forceBar->setFormat(QStringLiteral("—"));
@@ -3794,7 +3804,7 @@ void MeasurementTab::updateUnitDisplay()
         unitLabel = "ADC";
     } else {
         switch (m_currentUnit) {
-            case ForceUnit::Kilograms: unitLabel = "kg"; break;
+            case ForceUnit::Kilograms: unitLabel = "kgf"; break;
             case ForceUnit::Raw: unitLabel = "ADC"; break;
             case ForceUnit::Newtons: default: unitLabel = "N"; break;
         }
@@ -3809,7 +3819,7 @@ void MeasurementTab::updateUnitDisplay()
             displayForce = currentForce / 9.80665;
         }
         
-        m_lblCurrentForce->setText(QString("Aktualna siła: %1 %2").arg(displayForce, 0, 'f', 1).arg(unitLabel));
+        m_lblCurrentForce->setText(QString("Aktualny odczyt: %1 %2").arg(displayForce, 0, 'f', 1).arg(unitLabel));
     }
 }
 
