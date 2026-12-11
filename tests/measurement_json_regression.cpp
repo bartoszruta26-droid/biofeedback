@@ -86,6 +86,30 @@ int main()
     assert(decoded.isEmpty());
     verifyArchive(payload);
 
+    // An open write-only handle differs from an unopened file. It must also
+    // clear the caller's old bytes and must not be accepted for reading.
+    QTemporaryFile emptyArchive;
+    assert(emptyArchive.open());
+    emptyArchive.close();
+    QFile writeOnly(emptyArchive.fileName());
+    assert(writeOnly.open(QIODevice::WriteOnly));
+    assert(!decoded.isEmpty() && !writeOnly.isReadable());
+    assert(!readArchiveJson(writeOnly, decoded));
+    assert(decoded.isEmpty());
+    writeOnly.close();
+
+    // Reading an empty file can succeed as I/O without yielding a valid
+    // session. Do not use data from the preceding successful archive.
+    verifyArchive(payload);
+    assert(emptyArchive.open());
+    assert(emptyArchive.size() == 0);
+    assert(emptyArchive.seek(0));
+    assert(readArchiveJson(emptyArchive, decoded));
+    assert(decoded.isEmpty());
+    assert(QJsonDocument::fromJson(decoded).isNull());
+    emptyArchive.close();
+    verifyArchive(payload);
+
     // Finalized history must not accept duplicate session IDs or data from
     // a different patient, even when archive filenames are misplaced.
     QSet<QString> seen;
