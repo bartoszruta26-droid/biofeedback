@@ -16,6 +16,19 @@ int main() {
     try {
         using tui::Screen; using tui::TuiModel;
         expect(TuiModel::screenCount() == 7, "TUI should expose seven modules");
+        // A stale module identifier must not strand navigation outside the menu.
+        const auto unknown = static_cast<Screen>(-1);
+        expect(TuiModel::next(unknown) == Screen::Dashboard,
+               "next from an unknown module should recover to dashboard");
+        expect(TuiModel::previous(unknown) == Screen::Dashboard,
+               "previous from an unknown module should recover to dashboard");
+        bool unknownInfoRejected = false;
+        try {
+            (void)TuiModel::info(unknown);
+        } catch (const std::out_of_range&) {
+            unknownInfoRejected = true;
+        }
+        expect(unknownInfoRejected, "metadata lookup must not mislabel an unknown module");
         // Footer starts at column 2 of the minimum 72-column terminal.
         const std::string navigation = TuiModel::navigationHint();
         expect(navigation.size() <= 70 && navigation.find("HOME/END") != std::string::npos &&
