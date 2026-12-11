@@ -27,6 +27,20 @@ Następnie otwórz `http://localhost:8080`. Jest to wyłącznie serwer plików s
 
 Ręczny wpis treningu lub wyniku gry jest archiwizacją danych wprowadzonych przez operatora. Nie uruchamia rzeczywistego treningu z czujnikiem ani silnika gry biofeedback.
 
+## Jak czytać stan API w Diagnostyce
+
+W menu **Diagnostyka** wybierz **Sprawdź API ponownie**. To sprawdza odpowiedź usługi, nie odczytuje stanu czujnika i nie uruchamia pomiaru.
+
+| Wynik | Co oznacza |
+|---|---|
+| `ready` lub `ok` | Usługa zgłosiła gotowość. To nie potwierdza połączenia z czujnikiem ani dostępu do wszystkich danych. |
+| **Gotowość niepotwierdzona** | Usługa odpowiedziała, ale nie zgłosiła gotowości. Nie jest to to samo co brak połączenia. |
+| **Błąd HTTP**, np. **503**, lub **Odpowiedź API nieczytelna** | Serwer odpowiedział, ale kontrola nie potwierdziła stanu usługi. Przeczytaj komunikat pod wynikiem. |
+| **Przekroczono czas oczekiwania na API** albo **API nieosiągalne** | W pierwszym wypadku upłynął limit oczekiwania; w drugim nie udało się potwierdzić połączenia. Możesz ponowić próbę po jej zakończeniu. |
+| **Klient API niedostępny** | Nie udało się załadować klienta w przeglądarce. Przycisk nie ponowi kontroli, dopóki klient nie jest dostępny. |
+
+**Ostatnia zakończona próba** pokazuje czas z przeglądarki, także po nieudanej kontroli. Podczas nowej próby może nadal pokazywać czas poprzedniej, a gdy klient się nie załadował, czas nie jest wyświetlany. Nie jest to czas ostatniego pomiaru ani ostatniego poprawnego połączenia.
+
 ## Ograniczenia integracji
 
 - WebUI nie otwiera portu szeregowego i nie prowadzi akwizycji czujnika.
