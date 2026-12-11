@@ -880,7 +880,7 @@ test("API diagnostics stop showing pending styling only when the check settles",
     assert.equal(view.apiStatus.classList.contains("status-pending"), false);
     assert.equal(view.apiStatus.classList.contains("status-unavailable"), fail);
     assert.equal(view.apiStatus.classList.contains("status-ok"), !fail);
-    assert.equal(view.apiStatus.textContent, fail ? "Błąd HTTP 503" : "OK");
+    assert.equal(view.apiStatus.textContent, fail ? "Błąd HTTP 503" : "Gotowe");
     assert.equal(view.apiSummary.textContent, fail ? "Błąd HTTP 503" : "API dostępne");
   }
 });
@@ -989,7 +989,9 @@ test("API status distinguishes endpoint reachability from confirmed readiness", 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(view.apiStatus.classList.contains("status-ok"), true);
   assert.equal(view.apiSummary.textContent, "API dostępne");
-  assert.equal(view.apiStatus.textContent, "ready");
+  assert.equal(view.apiStatus.textContent, "Gotowe");
+  assert.equal(view.apiSummaryDetail.textContent, "API zgłosiło gotowość.");
+  assert.equal(view.apiDiagnosticDetail.textContent, view.apiSummaryDetail.textContent);
 });
 
 test("failed API diagnostics settle even when the adapter supplies no error details", async () => {
@@ -1029,7 +1031,7 @@ test("API diagnostics allow one manual retry without reloading or moving focus",
   assert.equal(ui.apiStatus.title, "");
   finish({ status: "ready" });
   await turn();
-  assert.equal(ui.apiStatus.textContent, "ready");
+  assert.equal(ui.apiStatus.textContent, "Gotowe");
   assert.equal(ui.apiSummary.textContent, "API dostępne");
   assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
   assert.equal(ui.active(), "retryApiStatus");
@@ -1459,7 +1461,7 @@ test("API readiness timeout is not labelled unreachable and manual retry still s
   assert.equal(ui.loginMessage.textContent, ui.apiDiagnosticDetail.textContent);
   await ui.reopenApi.activate();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(ui.apiStatus.textContent, "ready");
+  assert.equal(ui.apiStatus.textContent, "Gotowe");
   assert.equal(ui.loginMessage.textContent, "");
   assert.equal(calls, 2);
 });
