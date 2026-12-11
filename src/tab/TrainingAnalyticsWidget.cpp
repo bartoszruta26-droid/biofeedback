@@ -75,6 +75,7 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
 
     m_tabs = new QTabWidget(this);
     m_seriesTable = new QTableWidget(m_tabs);
+    m_seriesTable->setAccessibleName(tr("Analiza serii treningowych"));
     m_seriesTable->setColumnCount(9);
     m_seriesTable->setHorizontalHeaderLabels({
         tr("Ćwiczenie"), tr("Seria"), tr("Powtórzenia"),
@@ -87,6 +88,7 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
     m_seriesTable->horizontalHeaderItem(8)->setToolTip(
         tr("Liczba rekordów wykluczonych z agregacji z powodu niespójnych danych."));
     m_repetitionTable = new QTableWidget(m_tabs);
+    m_repetitionTable->setAccessibleName(tr("Wyniki powtórzeń treningowych"));
     m_repetitionTable->setColumnCount(9);
     m_repetitionTable->setHorizontalHeaderLabels({
         tr("Ćwiczenie"), tr("Seria"), tr("Powt."), tr("Szczyt [N]"),
@@ -105,6 +107,7 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
     }
 
     m_historyTable = new QTableWidget(m_tabs);
+    m_historyTable->setAccessibleName(tr("Historia sesji treningowych"));
     m_historyTable->setColumnCount(10);
     m_historyTable->setHorizontalHeaderLabels({
         tr("Zapisano"), tr("Status"), tr("Sesja [s]"), tr("Aktywnie [s]"),
@@ -117,8 +120,8 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
     m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_historyTable->horizontalHeader()->setStretchLastSection(true);
     m_historyTable->verticalHeader()->setVisible(false);
-    m_historyTable->setToolTip(tr("Kliknij dwukrotnie zapis sesji, aby odtworzyć jej szczegółowe wyniki."));
-    connect(m_historyTable, &QTableWidget::cellDoubleClicked,
+    m_historyTable->setToolTip(tr("Aktywuj zapis dwuklikiem lub klawiszem Enter, aby odtworzyć szczegółowe wyniki."));
+    connect(m_historyTable, &QTableWidget::cellActivated,
             this, &TrainingAnalyticsWidget::onHistoryEntryActivated);
 
     m_peakChart = new QtCharts::QChartView(m_tabs);
@@ -268,6 +271,15 @@ void TrainingAnalyticsWidget::loadHistory() {
 }
 
 void TrainingAnalyticsWidget::rebuildHistoryTable() {
+    const QString missing = tr("Brak danych");
+    const auto countText = [&](const QJsonValue& value) {
+        int number = 0;
+        return readNonnegativeInt(value, number) ? QString::number(number) : missing;
+    };
+    const auto forceText = [&](const QJsonValue& value) {
+        double number = 0.0;
+        return readFinite(value, number) ? QString::number(number, 'f', 2) : missing;
+    };
     m_historyTable->setRowCount(0);
     for (int entryIndex = 0; entryIndex < m_historyEntries.size(); ++entryIndex) {
         const QJsonValue value = m_historyEntries.at(entryIndex);
@@ -276,14 +288,14 @@ void TrainingAnalyticsWidget::rebuildHistoryTable() {
         const QStringList values = {
             entry.value("saved_at").toString(),
             entry.value("session_status").toString("legacy"),
-            QString::number(entry.value("duration_seconds").toInt()),
-            QString::number(entry.value("active_duration_seconds").toInt()),
-            QString::number(entry.value("exercise_count").toInt()),
-            QString::number(entry.value("series_count").toInt()),
-            QString::number(entry.value("repetition_count").toInt()),
-            QString::number(entry.value("average_peak_force_n").toDouble(), 'f', 2),
-            QString::number(entry.value("maximum_peak_force_n").toDouble(), 'f', 2),
-            QString::number(entry.value("game_points").toInt())
+            countText(entry.value("duration_seconds")),
+            countText(entry.value("active_duration_seconds")),
+            countText(entry.value("exercise_count")),
+            countText(entry.value("series_count")),
+            countText(entry.value("repetition_count")),
+            forceText(entry.value("average_peak_force_n")),
+            forceText(entry.value("maximum_peak_force_n")),
+            countText(entry.value("game_points"))
         };
         const int row = m_historyTable->rowCount();
         m_historyTable->insertRow(row);
