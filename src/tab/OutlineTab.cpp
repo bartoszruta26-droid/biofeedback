@@ -713,6 +713,7 @@ void OutlineTab::setupUI()
     timeRangeCombo->addItem(tr("300 s"), 300);
     timeRangeCombo->setCurrentIndex(1);
     timeRangeCombo->setToolTip(tr("Zmiana okna bufora jest dostępna tylko poza sesją, gdy wykres nie zawiera próbek."));
+    timeRangeCombo->setAccessibleDescription(timeRangeCombo->toolTip());
     auto* autoScaleCheck = new QCheckBox(tr("Autoskalowanie Y"), graphSettings);
     autoScaleCheck->setObjectName(QStringLiteral("outlineGraphAutoScale"));
     autoScaleCheck->setChecked(true);
@@ -747,6 +748,7 @@ void OutlineTab::setupUI()
     gui::navigation::configureButton(*resetView, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton);
     resetView->setToolTip(tr("Przywróć siatkę, etykiety i autoskalowanie. Nie zmienia okna bufora i nie usuwa próbek."));
+    resetView->setAccessibleDescription(resetView->toolTip());
     graphSettingsLayout->addRow(tr("Okno bufora:"), timeRangeCombo);
     graphSettingsLayout->addRow(autoScaleCheck);
     graphSettingsLayout->addRow(tr("Y min [N]:"), yMinSpin);
