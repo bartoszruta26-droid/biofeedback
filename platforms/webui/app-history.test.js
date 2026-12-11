@@ -1802,3 +1802,42 @@ test("training result ordering composes with search, partial failures and refres
   assert.match(view.text("trainingResults"),/Próba 2.*Próba 1/);
   assert.equal(reads,2);
 });
+
+test("manual training and game fields stay locked while saving and unlock after failure", async () => {
+  for (const fixture of [
+    {form:"trainingEntryForm",start:"createTrainingSession",fields:{trainingPatient:"demo",trainingExercise:"Exercise",trainingSeries:"1",trainingRepetitions:"2",trainingTargetForce:""}},
+    {form:"gameEntryForm",start:"createGameSession",fields:{gamePatient:"demo",gameIdentifier:"game",gameExerciseName:"",gameScore:"0"}}
+  ]) {
+    let rejectWrite;
+    const pending = new Promise((resolve,reject)=>{rejectWrite=reject;});
+    const view=page({[fixture.start]:()=>pending,logout:async()=>{}},{withSelectors:true});
+    for(const [id,value] of Object.entries(fixture.fields)) view.select(id).value=value;
+    const form=view.select(fixture.form); form.reset=()=>{};
+    const saving=form.invoke("submit",{preventDefault(){}});
+    try {
+      assert.equal(view.attr(fixture.form,"aria-busy"),"true");
+      for(const id of Object.keys(fixture.fields)) assert.equal(view.select(id).disabled,true,id);
+    } finally {rejectWrite(new Error("synthetic failure"));await saving;}
+    assert.equal(view.attr(fixture.form,"aria-busy"),undefined);
+    for(const [id,value] of Object.entries(fixture.fields)){
+      assert.equal(view.select(id).disabled,false,id);
+      assert.equal(view.select(id).value,value,id);
+    }
+  }
+});
+
+test("logout releases manual entry fields without restoring pending state", async()=>{
+  let finish;
+  const waiting=new Promise(resolve=>{finish=resolve;});
+  const view=page({createTrainingSession:()=>waiting,logout:async()=>{}},{withSelectors:true});
+  for(const [id,value] of Object.entries({trainingPatient:"demo",trainingExercise:"Exercise",trainingSeries:"1",trainingRepetitions:"2",trainingTargetForce:""})) view.select(id).value=value;
+  const form=view.select("trainingEntryForm");form.reset=()=>{};
+  const pending=form.invoke("submit",{preventDefault(){}});
+  try {
+    assert.equal(view.select("trainingExercise").disabled,true);
+    await view.logout();
+    assert.equal(view.select("trainingExercise").disabled,false);
+    assert.equal(view.attr("trainingEntryForm","aria-busy"),undefined);
+  } finally {finish({id:"synthetic"});await pending;}
+  assert.equal(view.select("trainingExercise").disabled,false);
+});
