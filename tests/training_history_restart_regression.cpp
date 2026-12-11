@@ -487,5 +487,31 @@ int main(int argc, char** argv)
         }
         assert(foundPeak && foundTrace && peakPoints == 2 && traceCount == 2);
     }
+
+    // Missing numeric fields in a legacy summary must never look like zeros.
+    {
+        const auto path = temporary.filePath(QStringLiteral("history-missing-summary.json"));
+        QFile file(path);
+        assert(file.open(QIODevice::WriteOnly));
+        assert(file.write(QJsonDocument(QJsonArray{
+            QJsonObject{{"saved_at", "fixture"}, {"duration_seconds", 0},
+                        {"exercise_count", -1}, {"maximum_peak_force_n", 0.0}}
+        }).toJson()) > 0);
+        file.close();
+        tab::TrainingAnalyticsWidget viewer;
+        viewer.setHistoryFilePath(path);
+        bool found = false;
+        for (auto* table : viewer.findChildren<QTableWidget*>()) {
+            if (table->columnCount() != 10) continue;
+            assert(table->rowCount() == 1);
+            assert(table->item(0, 2)->text() == QStringLiteral("0"));
+            assert(table->item(0, 3)->text() == QStringLiteral("Brak danych"));
+            assert(table->item(0, 4)->text() == QStringLiteral("Brak danych"));
+            assert(table->item(0, 7)->text() == QStringLiteral("Brak danych"));
+            assert(table->item(0, 8)->text() == QStringLiteral("0.00"));
+            found = true;
+        }
+        assert(found);
+    }
     return 0;
 }
