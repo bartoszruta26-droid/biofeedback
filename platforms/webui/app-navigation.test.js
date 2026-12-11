@@ -1587,3 +1587,21 @@ test("preview distinguishes unknown hardware and session state from disconnectio
   assert.match(diagnostics, /<b>Strumień pomiarowy<\/b><span class="status-pending">Brak integracji na żywo<\/span>/);
   assert.doesNotMatch(dashboard, />Rozłączono<|>Bezczynny</);
 });
+
+test("disabled destructive actions use neutral controls and retain keyboard focus", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const selectors = [...css.matchAll(/\.resource-actions button\.danger([^{]*)\{([^}]+)\}/g)];
+  assert.equal(selectors.length, 1);
+  assert.match(selectors[0][1], /:not\(:disabled\):not\(\[aria-disabled="true"\]\)/);
+  assert.match(selectors[0][2], /color:var\(--danger\)/);
+  const disabled = css.match(/button:disabled,button\[aria-disabled="true"\]\s*\{([^}]+)\}/);
+  assert.ok(disabled);
+  assert.match(disabled[1], /color:var\(--muted\)/);
+  assert.match(disabled[1], /background:var\(--surface2\)/);
+  assert.match(disabled[1], /cursor:not-allowed/);
+  assert.doesNotMatch(disabled[1], /pointer-events|opacity/);
+  const locked = css.match(/\.patient-editor (?:input|textarea):read-only,[^{]+\{([^}]+)\}/);
+  assert.ok(locked);
+  assert.match(locked[1], /cursor:wait/);
+  assert.match(css, /button:focus-visible/);
+});
