@@ -516,6 +516,27 @@ for card in (patient, measurement, training, outline, debug):
     assert 'ButtonRole::Secondary' in card
     assert 'ButtonRole::Destructive' in card
 assert 'ButtonRole::Stop' in measurement and 'ButtonRole::Stop' in training and 'ButtonRole::Stop' in outline
+
+# A missing or invalid reading is not a calibrated zero, and a previous
+# session/device reading must not be presented as the new session's sample.
+reading = main[main.index("void MainWindow::updateWeightDisplay("):
+               main.index("void MainWindow::updateConnectionStatus(")]
+assert 'if (!m_dashboardForceValue) return;' in reading
+assert reading.index('if (!std::isfinite(value))') < reading.index('QString("%1 ADC")')
+assert 'm_dashboardForceValue->setText(tr("Brak próbki"));' in reading
+assert 'QString("%1 N").arg(value, 0, \'f\', 2)' in reading
+connection = main[main.index("void MainWindow::updateConnectionStatus("):
+                  main.index("void MainWindow::startDataCollection(")]
+assert 'if (!connected) {' in connection
+assert connection.index('if (!connected) {') < connection.index('m_dashboardForceValue->setText(tr("Brak próbki"));') < connection.index('pauseGameForSignalLoss();')
+start = main[main.index('connect(m_measurementTab, &tab::MeasurementTab::measurementStarted,'):
+             main.index('connect(m_measurementTab, &tab::MeasurementTab::measurementStopped,')]
+assert 'm_dashboardForceValue->setText(tr("Brak próbki"));' in start
+assert 'makeDashboardCard(tr("OSTATNI ODCZYT"), tr("Brak próbki"),' in main
+assert 'tr("Ostatnia próbka modułu pomiarów")' in main
+assert 'tr("Stan rejestracji sesji")' in main
+assert 'detailLabel->setWordWrap(true);' in main
+
 print("desktop_presentation_regression: PASS")
 
 
