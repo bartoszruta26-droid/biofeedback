@@ -242,10 +242,30 @@ int main()
         require(!writer.finish(), "BF-042: nesting failure not reported");
     }
 
-    tab::SampleJournalWriter failedWriter;
-    require(!failedWriter.open(directory.filePath("missing/subdir/journal.jsonl"),
-                               header, nullptr),
+    // A failed open must close admission, but must not poison the next
+    // session created with the same writer.
+    tab::SampleJournalWriter retryWriter;
+    const auto unavailablePath = directory.filePath(QStringLiteral("missing/subdir/journal.jsonl"));
+    QString openError;
+    require(!retryWriter.open(unavailablePath, header, &openError),
             "writer unexpectedly opened a path with a missing parent");
+    require(!openError.isEmpty(), "failed open did not provide an error");
+    require(!retryWriter.isAccepting(), "failed open left journal accepting records");
+    require(!retryWriter.append("{\"sequence\":99}\n"),
+            "writer accepted a record after failed open");
+    require(!QFile::exists(unavailablePath), "failed open created an unexpected journal");
+
+    const auto retryPath = directory.filePath(QStringLiteral("retry.jsonl"));
+    const QByteArray firstRetryRecord = "{\"recordType\":\"sample\",\"sequence\":1}\n";
+    require(retryWriter.open(retryPath, header, &openError), "writer did not recover after failed open");
+    require(openError.isEmpty() && retryWriter.isAccepting(),
+            "a successful retry did not clear the previous error and reopen admission");
+    require(retryWriter.appendDurably(firstRetryRecord), "recovered journal did not accept a durable record");
+    require(retryWriter.finish(), "recovered journal did not finish");
+    QFile retryFile(retryPath);
+    require(retryFile.open(QIODevice::ReadOnly), "recovered journal could not be read");
+    require(retryFile.readAll() == header + firstRetryRecord,
+            "recovered journal contains a stale record or lost accepted data");
 
     std::cout << "Sample journal writer regression passed" << std::endl;
     return 0;
