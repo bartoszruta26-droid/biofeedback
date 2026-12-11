@@ -544,10 +544,10 @@ assert 'label.property("connectionState").toString() == state' in navigation_sty
 assert 'label.setProperty("connectionState", state);' in navigation_style
 assert 'label.style()->unpolish(&label);' in navigation_style
 assert 'label.style()->polish(&label);' in navigation_style
-assert 'QLabel[connectionState=\"connected\"]' in navigation_style
-assert 'QLabel[connectionState=\"disconnected\"]' in navigation_style
-assert 'QLabel#dashboardValue[connectionState=\"connected\"]' in navigation_style
-assert 'QLabel#dashboardValue[connectionState=\"disconnected\"]' in navigation_style
+assert r'QLabel[connectionState=\"connected\"]' in navigation_style
+assert r'QLabel[connectionState=\"disconnected\"]' in navigation_style
+assert r'QLabel#dashboardValue[connectionState=\"connected\"]' in navigation_style
+assert r'QLabel#dashboardValue[connectionState=\"disconnected\"]' in navigation_style
 assert 'm_statusLabel->setStyleSheet(' not in main
 assert 'm_lblConnectionStatus->setStyleSheet(' not in debug
 assert 'navigation::setConnectionState(*m_statusLabel, false);' in main
