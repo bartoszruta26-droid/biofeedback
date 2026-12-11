@@ -164,6 +164,7 @@ void MainWindow::setupTabs()
     m_tabWidget = new QTabWidget(this);
     m_tabWidget->setDocumentMode(true);
     m_tabWidget->tabBar()->setObjectName(QStringLiteral("mainNavigationBar"));
+    m_tabWidget->tabBar()->setAccessibleName(tr("Główna nawigacja"));
     
     // Create tabs
     m_patientTab = new tab::PatientTab(this);
