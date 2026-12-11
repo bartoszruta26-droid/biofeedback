@@ -487,9 +487,11 @@ void MainWindow::showSettingsDialog()
         auto* deviceLayout = new QVBoxLayout(devices);
         m_autoScanPortsCheck = new QCheckBox(tr("Automatycznie odświeżaj porty USB"), devices);
         m_autoScanPortsCheck->setObjectName(QStringLiteral("deviceAutoScan"));
+        const auto deviceDiscoveryDescription = tr("Odświeżanie co 2 sekundy, tylko bez połączenia i poza otwartą listą portów. "
+            "Ręczne odświeżanie pozostaje dostępne na pulpicie. Ta opcja nie nawiązuje połączenia automatycznie.");
+        m_autoScanPortsCheck->setAccessibleDescription(deviceDiscoveryDescription);
         deviceLayout->addWidget(m_autoScanPortsCheck);
-        auto* deviceHint = new QLabel(tr("Odświeżanie co 2 sekundy, tylko bez połączenia i poza otwartą listą portów. "
-            "Ręczne odświeżanie pozostaje dostępne na pulpicie. Ta opcja nie nawiązuje połączenia automatycznie."), devices);
+        auto* deviceHint = new QLabel(deviceDiscoveryDescription, devices);
         deviceHint->setWordWrap(true);
         deviceLayout->addWidget(deviceHint);
         auto* baudLabel = new QLabel(tr("Szybkość protokołu urządzenia: %1 baud (stała)").arg(sensor::protocol::DefaultBaudRate), devices);
