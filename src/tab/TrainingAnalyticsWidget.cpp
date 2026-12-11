@@ -2,6 +2,7 @@
 #include "core/RuntimePaths.hpp"
 
 #include <QHeaderView>
+#include <QFontMetrics>
 #include <QPushButton>
 #include <QMessageBox>
 #include <QFile>
@@ -58,6 +59,21 @@ bool readFinite(const QJsonValue& value, double& output)
     output = value.toDouble();
     return true;
 }
+void configureResultColumns(QTableWidget* table)
+{
+    auto* header = table->horizontalHeader();
+    header->setSectionResizeMode(QHeaderView::Interactive);
+    header->setResizeContentsPrecision(100);
+    header->setStretchLastSection(false);
+    table->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    table->setTextElideMode(Qt::ElideRight);
+    const QFontMetrics metrics(header->font());
+    for (int column = 0; column < table->columnCount(); ++column) {
+        const auto* heading = table->horizontalHeaderItem(column);
+        if (heading) table->setColumnWidth(column,
+            qBound(84, metrics.horizontalAdvance(heading->text()) + 32, 240));
+    }
+}
 } // namespace
 
 TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
@@ -99,8 +115,7 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
         table->setEditTriggers(QAbstractItemView::NoEditTriggers);
         table->setSelectionBehavior(QAbstractItemView::SelectRows);
         table->setAlternatingRowColors(true);
-        table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-        table->horizontalHeader()->setStretchLastSection(true);
+        configureResultColumns(table);
         table->verticalHeader()->setVisible(false);
     }
 
@@ -114,8 +129,7 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
     m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_historyTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_historyTable->setAlternatingRowColors(true);
-    m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_historyTable->horizontalHeader()->setStretchLastSection(true);
+    configureResultColumns(m_historyTable);
     m_historyTable->verticalHeader()->setVisible(false);
     m_historyTable->setToolTip(tr("Kliknij dwukrotnie zapis sesji, aby odtworzyć jej szczegółowe wyniki."));
     connect(m_historyTable, &QTableWidget::cellDoubleClicked,
@@ -289,7 +303,10 @@ void TrainingAnalyticsWidget::rebuildHistoryTable() {
         m_historyTable->insertRow(row);
         for (int column = 0; column < values.size(); ++column) {
             auto* item = new QTableWidgetItem(values[column]);
-            if (column == 0) item->setData(Qt::UserRole, entryIndex);
+            if (column == 0) {
+                item->setData(Qt::UserRole, entryIndex);
+                item->setToolTip(values[column]);
+            } else if (column == 1) item->setToolTip(values[column]);
             m_historyTable->setItem(row, column, item);
         }
     }
@@ -620,8 +637,11 @@ void TrainingAnalyticsWidget::rebuildSeriesTable(const QVector<ExerciseStats>& s
                 QString::number(series.peakForceCoefficientOfVariationPercent, 'f', 1),
                 QString::number(static_cast<qulonglong>(series.excludedRepetitionCount))
             };
-            for (int column = 0; column < values.size(); ++column)
-                m_seriesTable->setItem(row, column, new QTableWidgetItem(values[column]));
+            for (int column = 0; column < values.size(); ++column) {
+                auto* cell = new QTableWidgetItem(values[column]);
+                if (column == 0) cell->setToolTip(values[column]);
+                m_seriesTable->setItem(row, column, cell);
+            }
         }
     }
 }
@@ -644,8 +664,11 @@ void TrainingAnalyticsWidget::rebuildRepetitionTable(const QVector<ExerciseStats
                 biofeedback::training::isValidRepetitionRecord(rep)
                     ? tr("Prawidłowy") : tr("Wykluczony")
             };
-            for (int column = 0; column < values.size(); ++column)
-                m_repetitionTable->setItem(row, column, new QTableWidgetItem(values[column]));
+            for (int column = 0; column < values.size(); ++column) {
+                auto* cell = new QTableWidgetItem(values[column]);
+                if (column == 0) cell->setToolTip(values[column]);
+                m_repetitionTable->setItem(row, column, cell);
+            }
         }
     }
 }
