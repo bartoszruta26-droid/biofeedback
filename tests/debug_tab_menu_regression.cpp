@@ -148,6 +148,26 @@ int main(int argc, char** argv)
         assert(preferences.allKeys() == QStringList{QStringLiteral("view/autoScroll")});
         assert(preferences.value(QStringLiteral("view/autoScroll")).toBool());
     }
+    // The preference survives creation of a fresh card; temporary filters
+    // must not follow it or hide the first entries of the new view.
+    {
+        filter->setCurrentIndex(filter->findData("ERROR"));
+        textFilter->setText(QStringLiteral("synthetic-query"));
+        ::tab::DebugTab reopened;
+        auto* reopenedScroll = reopened.findChild<QCheckBox*>("diagnosticAutoScroll");
+        auto* reopenedFilter = reopened.findChild<QComboBox*>("diagnosticFilter");
+        auto* reopenedText = reopened.findChild<QLineEdit*>("diagnosticTextFilter");
+        auto* reopenedLog = reopened.findChild<QTextEdit*>("diagnosticLog");
+        assert(reopenedScroll && reopenedFilter && reopenedText && reopenedLog);
+        assert(reopenedScroll->isChecked());
+        assert(reopenedFilter->currentData().toString() == QStringLiteral("ALL"));
+        assert(reopenedText->text().isEmpty());
+        reopened.addDebugMessage(QStringLiteral("FRESH-INFO"), QStringLiteral("INFO"));
+        reopened.addDebugMessage(QStringLiteral("FRESH-ERROR"), QStringLiteral("ERROR"));
+        assert(reopenedLog->toPlainText().contains(QStringLiteral("FRESH-INFO")));
+        assert(reopenedLog->toPlainText().contains(QStringLiteral("FRESH-ERROR")));
+        textFilter->clear();
+    }
     filter->setCurrentIndex(filter->findData("CRITICAL"));
     assert(!exportButton->isEnabled() && clear->isEnabled());
     std::thread producer([&tab]() { tab.addDebugMessage("ASYNC", "CRITICAL"); });
