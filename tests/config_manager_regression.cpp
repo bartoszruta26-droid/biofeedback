@@ -110,6 +110,15 @@ int main(int argc, char** argv)
     assert(reloaded.getStatistics().loadsFailed.load() == 3);
     assert(reloaded.getStatistics().validationErrors.load() == 2);
 
+    // A corrected file can still replace the last snapshot after failures.
+    writeFixture(R"({"serial":{"port":"recovery-fixture-port","baud_rate":9600},"data":{"base_path":"fixture"},"storage":{"patient_backend":"files"},"encryption":{"enabled":false}})");
+    assert(reloaded.load(replacement, true));
+    assert(reloaded.getString("serial.port") == "recovery-fixture-port");
+    assert(!reloaded.hasKey("custom.label"));
+    assert(reloaded.getStatistics().loadsSuccessful.load() == 3);
+    assert(reloaded.getStatistics().loadsFailed.load() == 3);
+    assert(reloaded.getStatistics().validationErrors.load() == 2);
+
     std::cout << "config_manager_regression: PASS\n";
     return 0;
 }
