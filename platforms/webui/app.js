@@ -1,4 +1,5 @@
 (() => {
+  let patientEditResolve = null;
   const pages = Array.from(document.querySelectorAll(".page"));
   const navItems = Array.from(document.querySelectorAll("[data-page]"));
   const breadcrumb = document.getElementById("breadcrumb");
@@ -30,6 +31,7 @@
 
   function openPage(name, { focusDestination = false } = {}) {
     if (!isKnownPage(name)) return;
+    if (name !== "patients") finishPatientEditor();
     const focused = document.activeElement;
     const hidesFocusedPage = pages.some((page) =>
       page.id !== "page-" + name && page.classList.contains("active") &&
@@ -294,6 +296,7 @@
   logoutButton.addEventListener("click", async () => {
     if (logoutPending || appShell.hidden) return;
     logoutPending = true;
+    finishPatientEditor();
     // Retire pending form operations before waiting for remote logout.
     manualEntryEpoch += 1;
     // Keep keyboard focus on the control until the form becomes available.
@@ -342,7 +345,66 @@
     });
   }
 
+  const patientEditDialog = document.getElementById("patientEditDialog");
+  const patientEditForm = document.getElementById("patientEditForm");
+  const patientEditFields = ["editPatientFirstName", "editPatientLastName", "editPatientHistory"]
+    .map(id => document.getElementById(id));
+
+  function finishPatientEditor(result = null) {
+    const resolve = patientEditResolve;
+    if (!resolve) return;
+    patientEditResolve = null;
+    patientEditFields.forEach(field => { if (field) field.value = ""; });
+    setMessage("patientEditMessage", "");
+    if (patientEditDialog.open) patientEditDialog.close();
+    resolve(result);
+  }
+
+  function openPatientEditor(patient) {
+    if (patientEditResolve) return Promise.resolve(null);
+    if (!patientEditDialog?.showModal || !patientEditForm ||
+        patientEditFields.some(field => !field)) {
+      setMessage("patientMessage", "Edytor kart nie jest dostępny w tej przeglądarce.");
+      return Promise.resolve(null);
+    }
+    const values = [patient.firstName, patient.lastName, patient.medicalHistory];
+    patientEditFields.forEach((field, index) => {
+      field.value = typeof values[index] === "string" ? values[index] : "";
+    });
+    setMessage("patientEditMessage", "");
+    return new Promise(resolve => {
+      patientEditResolve = resolve;
+      try { patientEditDialog.showModal(); }
+      catch (_) {
+        finishPatientEditor();
+        setMessage("patientMessage", "Nie można otworzyć edytora karty.");
+      }
+    });
+  }
+
+  patientEditForm?.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!patientEditResolve || logoutPending || appShell.hidden) return;
+    const [first, last, history] = patientEditFields;
+    const firstName = first.value.trim(), lastName = last.value.trim();
+    if (!firstName || !lastName) {
+      setMessage("patientEditMessage", "Podaj imię i nazwisko.");
+      (!firstName ? first : last).focus();
+      return;
+    }
+    finishPatientEditor({ firstName, lastName, medicalHistory: history.value });
+  });
+  document.getElementById("cancelPatientEdit")?.addEventListener("click", () => finishPatientEditor());
+  patientEditDialog?.addEventListener("cancel", event => {
+    event.preventDefault();
+    finishPatientEditor();
+  });
+  patientEditDialog?.addEventListener("close", () => {
+    if (!patientEditDialog.open) finishPatientEditor();
+  });
+
   function clearResourceViews() {
+    finishPatientEditor();
     ["refreshPatients", "refreshMeasurements", "refreshTraining"].forEach(id => setRefreshPending(id, false));
     patientRefreshId += 1;
     patientCardActions.clear();
@@ -547,15 +609,17 @@
           markPending(true);
         }
         const withCardAction = (action) => async () => {
-          if (refreshId !== patientRefreshId || patientCardActions.has(actionKey)) return;
+          if (logoutPending || appShell.hidden || refreshId !== patientRefreshId ||
+              patientCardActions.has(actionKey)) return;
           const state = { markCurrent: markPending };
-          const isCurrentSession = () => patientCardActions.get(actionKey) === state;
+          const ownsAction = () => patientCardActions.get(actionKey) === state;
+          const isCurrentSession = () => ownsAction() && !logoutPending && !appShell.hidden;
           patientCardActions.set(actionKey, state);
           markPending(true);
           try {
             await action(isCurrentSession);
           } finally {
-            if (isCurrentSession()) {
+            if (ownsAction()) {
               patientCardActions.delete(actionKey);
               state.markCurrent(false);
             }
@@ -563,15 +627,11 @@
           }
         };
         edit.addEventListener("click", withCardAction(async (isCurrentSession) => {
-          const firstName = window.prompt("Imię", patient.firstName || "");
-          if (firstName === null) return;
-          const lastName = window.prompt("Nazwisko", patient.lastName || "");
-          if (lastName === null) return;
-          const medicalHistory = window.prompt("Wywiad / uwagi", patient.medicalHistory || "");
-          if (medicalHistory === null) return;
+          const changes = await openPatientEditor(patient);
+          if (!changes || !isCurrentSession()) return;
           try {
             await api.updatePatient(patient.id, patient.version, {
-              firstName, lastName, pesel: patient.pesel || "", medicalHistory,
+              ...changes, pesel: patient.pesel || "",
               birthDate: patient.birthDate || "", gender: patient.gender || ""
             });
             if (isCurrentSession()) await refreshPatients("Karta została zaktualizowana.");
