@@ -102,6 +102,15 @@ int main() {
         expect(!tui::forceInNewtons(sample), "nonfinite force rejected");
         rest.reset();
         expect(rest.remainingSeconds() == 0, "reset clears countdown");
+        for (const auto index : {TuiModel::screenCount(), maximum}) {
+            bool outOfRange = false;
+            try {
+                static_cast<void>(TuiModel::screenAt(index));
+            } catch (const std::out_of_range&) {
+                outOfRange = true;
+            }
+            expect(outOfRange, "unlisted menu index must not open a module");
+        }
         std::cout << "OK: tui_model_regression\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
