@@ -1618,6 +1618,12 @@ test("disabled destructive actions use neutral controls and retain keyboard focu
   assert.match(css, /button:focus-visible/);
 });
 
+test("the devices page heading tells visitors where hardware is managed", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const devices = html.split('id="page-devices"')[1].split("</section>")[0];
+  assert.match(devices, /<h1 id="devicesTitle" tabindex="-1">Urządzenia<\/h1><p class="muted">Porty, czujniki i kalibrację obsługuje aplikacja Desktop\.<\/p>/);
+});
+
 test("widening relocates focus from the compact dashboard shortcuts", () => {
   const view = loadMenu();
   view.module.focus();
