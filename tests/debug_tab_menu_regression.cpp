@@ -63,6 +63,8 @@ int main(int argc, char** argv)
     assert(!clear->isEnabled() && !exportButton->isEnabled());
     auto* textFilter = tab.findChild<QLineEdit*>("diagnosticTextFilter");
     assert(textFilter && textFilter->text().isEmpty());
+    assert(filter->accessibleDescription() == QStringLiteral("Zawęża widok do wybranego typu wiadomości. Nie usuwa ukrytych wpisów."));
+    assert(textFilter->accessibleDescription() == QStringLiteral("Działa razem z filtrem typu. Wyczyszczenie pola nie usuwa wpisów."));
     tab.setMaxLines(3);
     tab.addDebugMessage("SYNTHETIC-ALPHA", "INFO");
     tab.addDebugMessage("SYNTHETIC-ALPHA", "ERROR");
