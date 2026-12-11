@@ -626,3 +626,12 @@ print("desktop_presentation_regression: PASS")
 prune_graph = graph[graph.index("void GraphWidget::pruneOldData()"):
                     graph.index("void GraphWidget::invalidateRemovedExtremum(")]
 assert prune_graph.index("m_dataPoints.erase(newEnd, m_dataPoints.end());") < prune_graph.index("if (m_dataPoints.size() <= 1) m_timestampsMonotonic = true;") < prune_graph.index("++m_dataRevision;")
+
+
+# Do not refresh and reorder choices while the operator is using the port popup.
+scan_tick = main.split("connect(m_serialScanTimer, &QTimer::timeout", 1)[1].split("\n    });", 1)[0]
+scan_guard = re.search(r"if\s*\((.*?)\)\s*return\s*;", scan_tick, re.S)
+assert scan_guard and "m_devicePortCombo->view()->isVisible()" in scan_guard.group(1), (
+    "automatic port discovery must leave the open selection popup untouched"
+)
+assert "refreshSerialPorts();" in scan_tick[scan_guard.end():]
