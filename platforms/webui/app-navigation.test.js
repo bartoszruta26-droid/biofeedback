@@ -891,7 +891,7 @@ test("device empty state and diagnostic dots are decorative and keep their text"
     .split("</section>", 1)[0];
   const diagnostics = html.split('<section class="page" id="page-diagnostics"', 2)[1]
     .split("</section>", 1)[0];
-  assert.match(devices, /<span aria-hidden="true">⌘<\/span><h2>Brak podłączonego urządzenia<\/h2>/);
+  assert.match(devices, /<span aria-hidden="true">⌘<\/span><h2>Stan urządzenia nieznany<\/h2>/);
   const dots = [...diagnostics.matchAll(/<span class="status-dot[^"]*"[^>]*>/g)];
   assert.equal(dots.length, 4);
   assert.ok(dots.every(([tag]) => tag.includes('aria-hidden="true"')));
@@ -919,7 +919,7 @@ test("dashboard chart placeholder hides empty axis and glyph but keeps its expla
   assert.match(chart, /<div class="chart-axis" aria-hidden="true">/);
   assert.match(chart, /<div class="chart-placeholder"><span aria-hidden="true">⌁<\/span>/);
   assert.match(chart, /<span class="live-tag">BRAK DANYCH<\/span>/);
-  assert.match(chart, /<strong>Oczekiwanie na próbki<\/strong>/);
+  assert.match(chart, /<strong>Brak strumienia na żywo<\/strong>/);
   assert.match(chart, /<small>Nie wyświetlamy danych symulowanych jako rzeczywistych\.<\/small>/);
 });
 
@@ -941,7 +941,7 @@ test("dashboard measurement panel is a named region without changing its empty s
   assert.ok(region, "chart region needs its own visible name");
   assert.match(region[1], /<h2 id="measurementChartTitle">Przebieg pomiaru<\/h2>/);
   assert.equal((html.match(/id="measurementChartTitle"/g) || []).length, 1);
-  assert.match(region[1], /Oczekiwanie na próbki/);
+  assert.match(region[1], /Brak strumienia na żywo/);
   assert.match(region[1], /Nie wyświetlamy danych symulowanych jako rzeczywistych/);
 });
 
@@ -952,7 +952,7 @@ test("dashboard sample card names absence rather than showing a force unit witho
   const sample = cards.find(([, body]) => body.includes('Ostatnia próbka'));
   assert.ok(sample, "the placeholder must remain a distinct card");
   assert.match(sample[1], /<strong class="metric-value">Brak próbki<\/strong>/);
-  assert.match(sample[1], /<small>Oczekiwanie na dane z urządzenia<\/small>/);
+  assert.match(sample[1], /<small>WebUI nie odbiera próbek na żywo<\/small>/);
   assert.doesNotMatch(sample[1], /class="metric-value">[^<]*\bN</);
 });
 
@@ -1571,4 +1571,19 @@ test("browser Back after narrowing moves focus out of the newly hidden sidebar",
   assert.equal(view.active(), "breadcrumb");
   view.deliverQueuedViewport(true);
   assert.deepEqual(view.focusCalls, ["nav-measurements", "breadcrumb"]);
+});
+
+test("preview distinguishes unknown hardware and session state from disconnection", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const dashboard = html.split('id="page-dashboard"', 2)[1].split('id="page-measurements"', 1)[0];
+  const devices = html.split('id="page-devices"', 2)[1].split('id="page-diagnostics"', 1)[0];
+  const diagnostics = html.split('id="page-diagnostics"', 2)[1].split('id="page-settings"', 1)[0];
+  assert.equal((dashboard.match(/<strong class="metric-value">Nieznany<\/strong>/g) || []).length, 2);
+  assert.match(dashboard, /Stan czujnika nie jest odczytywany przez WebUI/);
+  assert.match(dashboard, /Stan sesji na żywo nie jest dostępny/);
+  assert.match(dashboard, /Bieżący wykres nie jest dostępny w WebUI/);
+  assert.match(devices, /<h2>Stan urządzenia nieznany<\/h2>/);
+  assert.match(diagnostics, /<b>Urządzenie<\/b><span class="status-pending">Nieznany<\/span>/);
+  assert.match(diagnostics, /<b>Strumień pomiarowy<\/b><span class="status-pending">Brak integracji na żywo<\/span>/);
+  assert.doesNotMatch(dashboard, />Rozłączono<|>Bezczynny</);
 });
