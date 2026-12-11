@@ -1716,3 +1716,34 @@ test("editor pending save prevents escape cancel and repeated submission", async
   assert.equal(dialog.open, false);
   assert.equal(view.attr("cancelPatientEdit", "aria-disabled"), undefined);
 });
+
+test("training history search includes displayed results but not hidden payload data", async () => {
+  let calls = 0;
+  const read = items => async () => { calls++; return {items}; };
+  const view = page({getTrainingSessions:read([{id:"session-a", exercise_results:[]}]),
+    getTrainingResults:read([
+      {id:"result-a", exercise_name:"Zgięcie", completed_repetitions:8, maximum_peak_force_n:12.5, internal_note:"hidden-fixture"},
+      {id:"result-b", exercise_name:"Wyprost", completed_repetitions:0, maximum_peak_force_n:0},
+      {id:"result-c", exercise_name:"Próba"}
+    ]), getGameSessions:read([{id:"game-a", score:45}]), getGameResults:read([])});
+  await view.refresh();
+  const search = view.select("trainingHistorySearch");
+  const filter = value => { search.value = value; search.invoke("input"); };
+  filter("zgiecie 12.5 n");
+  assert.match(view.text("trainingResults"), /Zgięcie/);
+  assert.doesNotMatch(view.text("trainingResults"), /Wyprost/);
+  filter("powtorzenia: 0");
+  assert.match(view.text("trainingResults"), /Wyprost/);
+  assert.doesNotMatch(view.text("trainingResults"), /Próba/);
+  filter("brak odczytu");
+  assert.match(view.text("trainingResults"), /Próba/);
+  assert.doesNotMatch(view.text("trainingResults"), /Wyprost/);
+  filter("wynik: 45");
+  assert.match(view.text("gameSessions"), /game-a/);
+  filter("hidden-fixture");
+  assert.match(view.text("trainingResults"), /Nie znaleziono pasujących rekordów/);
+  filter("");
+  assert.match(view.text("trainingResults"), /Zgięcie/);
+  assert.match(view.text("trainingResults"), /Wyprost/);
+  assert.equal(calls, 4);
+});
