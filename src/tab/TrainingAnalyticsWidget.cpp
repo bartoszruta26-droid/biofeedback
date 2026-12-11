@@ -74,6 +74,14 @@ void configureResultColumns(QTableWidget* table)
             qBound(84, metrics.horizontalAdvance(heading->text()) + 32, 240));
     }
 }
+// QChartView transfers ownership of the new chart but releases the old one.
+void replaceAnalyticsChart(QtCharts::QChartView* view, QtCharts::QChart* chart)
+{
+    auto* previous = view->chart();
+    if (previous == chart) return;
+    view->setChart(chart);
+    delete previous;
+}
 } // namespace
 
 TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
@@ -729,7 +737,7 @@ void TrainingAnalyticsWidget::rebuildPeakChart(const QVector<ExerciseStats>& sta
         series->attachAxis(axisX);
         series->attachAxis(axisY);
     }
-    m_peakChart->setChart(chart);
+    replaceAnalyticsChart(m_peakChart, chart);
 }
 
 void TrainingAnalyticsWidget::rebuildForceTraceChart(const QVector<ExerciseStats>& stats) {
@@ -775,7 +783,7 @@ void TrainingAnalyticsWidget::rebuildForceTraceChart(const QVector<ExerciseStats
         series->attachAxis(axisX);
         series->attachAxis(axisY);
     }
-    m_forceTraceChart->setChart(chart);
+    replaceAnalyticsChart(m_forceTraceChart, chart);
 }
 
 } // namespace tab
