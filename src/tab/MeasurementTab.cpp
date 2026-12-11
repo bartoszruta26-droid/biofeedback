@@ -1111,6 +1111,7 @@ void MeasurementTab::setupUI()
     m_btnFileSave->setToolTip(tr("Eksport statystyk lub zapis sesji w kartotece"));
     m_btnFileSave->setPopupMode(QToolButton::InstantPopup);
     auto* saveMenu = new QMenu(m_btnFileSave);
+    saveMenu->setAccessibleName(tr("Zapis i eksport pomiarów"));
     auto* csvExport = saveMenu->addAction(tr("Eksport statystyk do CSV…"));
     csvExport->setObjectName(QStringLiteral("measurementExportCsv"));
     csvExport->setShortcut(QKeySequence::Save);
@@ -1130,6 +1131,7 @@ void MeasurementTab::setupUI()
     m_btnFileLoad->setToolTip(tr("Wczytaj statystyki CSV lub sesję JSON"));
     m_btnFileLoad->setPopupMode(QToolButton::InstantPopup);
     auto* loadMenu = new QMenu(m_btnFileLoad);
+    loadMenu->setAccessibleName(tr("Wczytywanie pomiarów"));
     auto* csvLoad = loadMenu->addAction(tr("Wczytaj statystyki CSV…"));
     connect(csvLoad, &QAction::triggered, this, &MeasurementTab::onLoadData);
     auto* jsonLoad = loadMenu->addAction(tr("Wczytaj sesję JSON…"));
