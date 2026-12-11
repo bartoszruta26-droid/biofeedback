@@ -241,10 +241,16 @@ int main(int argc, char** argv)
     outline.setGameForCurrentExercise(QStringLiteral("galaga"));
     pause->click();
     REQUIRE(pauses.size() == 1 && pauses.last());
+    REQUIRE(pause->text() == QStringLiteral("Wznów"));
+    REQUIRE(pause->toolTip() == QStringLiteral("Wznów wstrzymaną sesję konspektu."));
+    REQUIRE(pause->accessibleDescription() == pause->toolTip());
     outline.onGameFinished(99);
     REQUIRE(completed.isEmpty());
     pause->click();
     REQUIRE(pauses.size() == 2 && !pauses.last());
+    REQUIRE(pause->text() == QStringLiteral("Pauza"));
+    REQUIRE(pause->toolTip() == QStringLiteral("Wstrzymaj sesję konspektu bez jej kończenia."));
+    REQUIRE(pause->accessibleDescription() == pause->toolTip());
     outline.onGameFinished(25);
     REQUIRE(completed.size() == 1 && completed.last() == 0 && scores.last() == 25);
     REQUIRE(starts.last() == QStringLiteral("pong"));

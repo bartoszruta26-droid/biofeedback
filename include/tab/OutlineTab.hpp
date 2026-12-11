@@ -244,6 +244,7 @@ private:
     void populateOutlineCombo();
     void populateGameCombo();
     void updateProgressIndicators();
+    void updatePauseResumePresentation();
     void showExerciseDetails(int index);
     void setCurrentExerciseIndex(int index);
     bool validateCurrentSetup();
