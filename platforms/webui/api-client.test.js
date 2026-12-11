@@ -274,3 +274,29 @@ test("WebSocket does not report a late handler failure after close", async (t) =
     });
   }
 });
+
+test("WebSocket stops delivering messages once the subscription closes", async (t) => {
+  for (const localClose of [true, false]) {
+    await t.test(localClose ? "local close requested" : "remote close received", () => {
+      const callbacks = {};
+      class FixtureSocket {
+        addEventListener(name, callback) { callbacks[name] = callback; }
+        close() {}
+      }
+      const api = createApiClient({ WebSocketImpl: FixtureSocket });
+      const delivered = [], states = [];
+      const subscription = api.subscribeEvents(payload => delivered.push(payload), state => states.push(state));
+
+      callbacks.message({ data: '{"label":"active"}' });
+      if (localClose) subscription.close();
+      else callbacks.close({ code: 1000 });
+
+      callbacks.message({ data: '{"label":"late"}' });
+      callbacks.message({ data: "not JSON" });
+      if (localClose) callbacks.close({ code: 1000 });
+
+      assert.deepEqual(delivered, [{ label: "active" }]);
+      assert.deepEqual(states, [{ state: "disconnected", code: 1000 }]);
+    });
+  }
+});
