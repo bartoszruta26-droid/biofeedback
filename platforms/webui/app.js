@@ -830,7 +830,28 @@
       search.disabled = true;
       if (clearQuery) search.value = "";
     }
+    const order = document.getElementById("trainingHistoryOrder");
+    if (order) {
+      order.disabled = true;
+      if (clearQuery) order.value = "server";
+    }
     setMessage("trainingSearchMessage", "");
+  }
+
+  const trainingTitleCollator = new Intl.Collator("pl", { numeric: true, sensitivity: "base" });
+
+  function orderTrainingRows(id, rows, order) {
+    if (order === "title-asc") {
+      return [...rows].sort((a, b) => trainingTitleCollator.compare(a.title, b.title));
+    }
+    if (order === "result-desc" && id !== "trainingSessions") {
+      return [...rows].sort((a, b) => {
+        if (a.result === null) return b.result === null ? 0 : 1;
+        if (b.result === null) return -1;
+        return b.result - a.result;
+      });
+    }
+    return rows;
   }
 
   function renderTrainingHistory() {
@@ -839,8 +860,10 @@
     const terms = query ? query.split(/\s+/) : [];
     let visible = 0;
     let total = 0;
+    const order = document.getElementById("trainingHistoryOrder")?.value;
     for (const [id, { rows, emptyText }] of trainingHistoryRows) {
-      const shown = terms.length ? rows.filter(row => terms.every(term => row.searchText.includes(term))) : rows;
+      const filtered = terms.length ? rows.filter(row => terms.every(term => row.searchText.includes(term))) : rows;
+      const shown = orderTrainingRows(id, filtered, order);
       total += rows.length;
       visible += shown.length;
       renderSimpleCollection(id, shown, row => row.title, row => row.detail,
@@ -907,8 +930,10 @@
           const rows = items.map(item => {
             const title = titleFor(item);
             const detail = detailFor(item);
+            const value = id === "trainingResults" ? item.maximum_peak_force_n
+              : id === "trainingSessions" ? null : item.score;
             return {
-              title, detail,
+              title, detail, result: Number.isFinite(value) ? value : null,
               searchText: resourceSearchKey([title, detail, item.id, item.session_id, item.training_session_id,
                 item.game_id, item.exercise_name, item.started_at, item.status]
                 .map(historyLabel).filter(value => value !== undefined).join(" "))
@@ -917,6 +942,8 @@
           trainingHistoryRows.set(id, { rows, emptyText });
           const search = document.getElementById("trainingHistorySearch");
           if (search) search.disabled = false;
+          const order = document.getElementById("trainingHistoryOrder");
+          if (order) order.disabled = false;
           renderTrainingHistory();
         } else {
           setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
@@ -1096,6 +1123,7 @@
   document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
   bindRefreshButton("refreshTraining", refreshTraining);
   bindHistorySearch("trainingHistorySearch", renderTrainingHistory);
+  document.getElementById("trainingHistoryOrder")?.addEventListener("change", renderTrainingHistory);
 
   function setApiDiagnosticDetail(detail) {
     const field = document.getElementById("apiDiagnosticDetail");
