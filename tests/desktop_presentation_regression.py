@@ -515,6 +515,9 @@ assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navi
 assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
 assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
+# Scope notes are exposed directly on each setting without changing the label.
+assert 'm_navigationDensityCombo->setAccessibleDescription(tr("Zmienia tylko rozmiar elementów nawigacji, nie ustawienia pomiaru."));' in settings_dialog
+assert 'm_navigationThemeCombo->setAccessibleDescription(tr("Zmienia motyw menu, głównych kart i pulpitu, nie kolory wykresów."));' in settings_dialog
 
 assert 'QEvent::ApplicationPaletteChange' in main
 assert 'navigation::styleSheet(comfortable, dark)' in main
