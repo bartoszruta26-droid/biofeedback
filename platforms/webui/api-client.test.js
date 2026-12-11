@@ -185,6 +185,30 @@ test("shared resource CRUD methods use versioned collection routes", async () =>
   assert.equal(calls[7].url, "/api/v1/game-results");
 });
 
+test("a stale training session write reports conflict without retrying or blocking a fresh read", async () => {
+  const endpoint = "/api/v1/training-sessions/fixture";
+  const conflict = { message: "synthetic version conflict", current_version: 3 };
+  const current = { version: 3, label: "existing synthetic entry" };
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init.method ?? "GET", body: init.body });
+      return init.method === "PUT" ? response(409, conflict) : response(200, current);
+    }
+  });
+
+  await assert.rejects(api.updateResource("training-sessions", "fixture", 2, { label: "draft" }), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 409);
+    assert.deepEqual(error.payload, conflict);
+    return true;
+  });
+  assert.equal(calls.length, 1, "a rejected write must not be retried automatically");
+  assert.deepEqual(await api.getResource("training-sessions", "fixture"), current);
+  assert.deepEqual(calls.map(({ url, method }) => [url, method]), [[endpoint, "PUT"], [endpoint, "GET"]]);
+  assert.deepEqual(JSON.parse(calls[0].body), { expected_version: 2, record: { label: "draft" } });
+});
+
 test("resource client rejects unsupported collection names", async () => {
   const api = createApiClient({ fetchImpl: async () => response(200, {}) });
   assert.throws(() => api.listResources("../users"), (error) =>
