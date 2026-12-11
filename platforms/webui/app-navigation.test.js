@@ -1154,6 +1154,16 @@ test("patient and history refresh controls expose their targets before the resul
   }
 });
 
+test("the device shortcut does not advertise hardware controls in WebUI", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const shortcut = html.match(/<a\b(?=[^>]*\bclass="module-link")(?=[^>]*\bdata-open="devices")[^>]*>[\s\S]*?<\/a>/)?.[0];
+  assert.ok(shortcut, "dashboard needs a device link");
+  assert.ok(shortcut.includes('href="#devices"'));
+  assert.ok(shortcut.includes("<small>Obsługa sprzętu w Desktop</small>"));
+  const section = html.split('id="page-devices"')[1].split("</section>")[0];
+  assert.ok(section.includes("WebUI nie odczytuje stanu sprzętu ani nie steruje portami."));
+});
+
 test("the patient records panel is named by its own visible heading", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const section = html.split('id="page-patients"')[1].split("</section>")[0];
