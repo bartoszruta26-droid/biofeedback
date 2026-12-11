@@ -80,6 +80,8 @@
 
   function restorePage(fromHistory = false) {
     const name = requestedPageName();
+    // Browser Back/Forward must follow the same editor retirement rule as clicks.
+    if (fromHistory && name !== "patients") finishPatientEditor();
     const focused = document.activeElement;
     const hidesFocusedPage = fromHistory && pages.some((page) =>
       page.id !== "page-" + name && page.classList.contains("active") &&
