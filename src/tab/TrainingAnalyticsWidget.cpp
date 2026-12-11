@@ -82,6 +82,8 @@ TrainingAnalyticsWidget::TrainingAnalyticsWidget(QWidget* parent)
     layout->setContentsMargins(4, 4, 4, 4);
     m_summaryLabel = new QLabel(tr("Brak zarejestrowanych powtórzeń."), this);
     m_summaryLabel->setWordWrap(true);
+    m_summaryLabel->setTextFormat(Qt::PlainText);
+    m_summaryLabel->setAccessibleName(tr("Podsumowanie sesji treningowej"));
     layout->addWidget(m_summaryLabel);
     m_saveHistoryButton = new QPushButton(tr("Zapisz sesję w historii"), this);
     m_saveHistoryButton->setEnabled(false);
@@ -625,11 +627,16 @@ void TrainingAnalyticsWidget::rebuildSummary(const QVector<ExerciseStats>& stats
         peakMaximum = std::max(peakMaximum, exercise.maxPeakForce);
     }
     const double average = repetitionCount > 0 ? peakSum / repetitionCount : 0.0;
+    const QString missing = tr("Brak odczytu");
+    const QString averageText = repetitionCount > 0 && std::isfinite(average)
+        ? tr("%1 N").arg(average, 0, 'f', 2) : missing;
+    const QString maximumText = repetitionCount > 0 && std::isfinite(peakMaximum)
+        ? tr("%1 N").arg(peakMaximum, 0, 'f', 2) : missing;
     m_summaryLabel->setText(
         tr("Ćwiczenia z danymi: %1 | Ukończone serie: %2 | Powtórzenia: %3"
-           " | Średni szczyt: %4 N | Maksymalny szczyt: %5 N | Punkty gier: %6")
+           "\nŚredni szczyt: %4 | Maksymalny szczyt: %5 | Punkty gier: %6")
             .arg(exerciseCount).arg(seriesCount).arg(repetitionCount)
-            .arg(average, 0, 'f', 2).arg(peakMaximum, 0, 'f', 2).arg(gamePoints));
+            .arg(averageText).arg(maximumText).arg(gamePoints));
 }
 
 void TrainingAnalyticsWidget::rebuildSeriesTable(const QVector<ExerciseStats>& stats) {
