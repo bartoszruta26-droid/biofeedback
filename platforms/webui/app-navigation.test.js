@@ -1190,6 +1190,18 @@ test("dashboard links preserve native modified click and keep focus", () => {
   }
 });
 
+test("sidebar workspace links share a group named by the visible label", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const sidebar = html.split('id="sidebar"')[1].split("</nav>")[0];
+  assert.equal(sidebar.split('id="workspaceNavigationLabel"').length, 2);
+  assert.match(sidebar, /id="workspaceNavigationLabel">PRZESTRZEŃ ROBOCZA<\/div>/);
+  const group = sidebar.match(/<div class="navigation" role="group" aria-labelledby="workspaceNavigationLabel">([\s\S]*?)<\/div>/);
+  assert.ok(group, "workspace links need the visible group label");
+  const pages = [...group[1].matchAll(/data-page="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(pages, ["dashboard", "measurements", "patients", "training", "devices", "diagnostics"]);
+  assert.match(sidebar.slice(group.index + group[0].length), /data-page="settings"/);
+});
+
 test("cached WebUI reconciles a changed fragment before the next hash notification", () => {
   const ui = loadMenu(undefined, "#dashboard");
   ui.module.focus();
