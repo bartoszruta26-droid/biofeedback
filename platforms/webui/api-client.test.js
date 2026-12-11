@@ -39,6 +39,36 @@ test("device identifiers are URL encoded and commands are POST", async () => {
   assert.equal(call.init.method, "POST");
 });
 
+test("a timed-out status read does not abort a parallel successful read", { timeout: 2000 }, async () => {
+  const requests = [];
+  const api = createApiClient({
+    requestTimeoutMs: 15,
+    fetchImpl: async (url, { signal }) => {
+      assert.equal(url, "/api/v1/status");
+      requests.push(signal);
+      if (requests.length === 1) {
+        return new Promise((resolve, reject) => {
+          signal.addEventListener("abort", () => {
+            reject(Object.assign(new Error("synthetic slow response"), { name: "AbortError" }));
+          }, { once: true });
+        });
+      }
+      return response(200, { ready: true });
+    }
+  });
+
+  const timeoutCheck = assert.rejects(api.getStatus(), error =>
+    error instanceof ApiError && error.code === "REQUEST_TIMEOUT");
+  const quickRead = api.getStatus();
+  const [result] = await Promise.all([quickRead, timeoutCheck]);
+
+  assert.deepEqual(result, { ready: true });
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[0], requests[1]);
+  assert.equal(requests[0].aborted, true);
+  assert.equal(requests[1].aborted, false);
+});
+
 test("HTTP errors preserve status and payload", async () => {
   const api = createApiClient({
     fetchImpl: async () => response(503, { message: "service unavailable" })
