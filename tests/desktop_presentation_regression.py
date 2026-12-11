@@ -611,6 +611,14 @@ assert 'painter.setBrush(m_bgColor);' in graph_value
 assert 'painter.setPen(m_textColor);' in graph_value
 assert 'std::abs(last.value) < 0.01' in graph_value
 
+
+# Dynamic action names and hints must track the visible text at every transition.
+import re
+assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Start", this\);|m_btnStartStop->setText\("Start"\);)\s*m_btnStartStop->setAccessibleName\(tr\("Rozpocznij trening"\)\);\s*m_btnStartStop->setToolTip\(tr\("Rozpocznij trening według bieżącego planu\."\)\);', training)) == training.count('m_btnStartStop->setText("Start");') + training.count('m_btnStartStop = new QPushButton("Start", this);')
+assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Stop", this\);|m_btnStartStop->setText\("Stop"\);)\s*m_btnStartStop->setAccessibleName\(tr\("Zakończ trening"\)\);\s*m_btnStartStop->setToolTip\(tr\("Zakończ bieżący trening i zachowaj zarejestrowane wyniki\."\)\);', training)) == training.count('m_btnStartStop->setText("Stop");') + training.count('m_btnStartStop = new QPushButton("Stop", this);')
+assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Pauza", this\);|m_btnPauseResume->setText\("Pauza"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wstrzymaj trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wstrzymaj trening bez kończenia sesji\."\)\);', training)) == training.count('m_btnPauseResume->setText("Pauza");') + training.count('m_btnPauseResume = new QPushButton("Pauza", this);')
+assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);|m_btnPauseResume->setText\("Wznów"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wznów trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika\."\)\);', training)) == training.count('m_btnPauseResume->setText("Wznów");') + training.count('m_btnPauseResume = new QPushButton("Wznów", this);')
+
 print("desktop_presentation_regression: PASS")
 
 
