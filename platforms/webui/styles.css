@@ -148,3 +148,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:700px){.patient-editor{padding:16px}.editor-actions button{flex:1}}
 /* A pending edit stays readable and selectable, but cannot be modified. */
 .patient-editor input:read-only,.patient-editor textarea:read-only{cursor:wait;background:var(--surface);color:var(--text);border-style:dashed}
+
+/* Desktop already has permanent navigation. Keep the shortcuts for compact screens. */
+.content-grid{grid-template-columns:1fr}
+.activity-panel{display:none}
+@media(max-width:700px){.activity-panel{display:block}}
