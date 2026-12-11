@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false) {
+function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false, withSettings = false) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0, created = 0;
   const focusCalls = [];
@@ -40,7 +40,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       },
       focus: () => { focus = id; focusCalls.push(id); },
       querySelector: selector => selector === "h1" ? element(id + "-title") : null,
-      contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements") ||
+      contains: other => other === node || (id === "sidebar" && (other?.id === "nav-measurements" || (withSettings && other?.id === "nav-settings"))) ||
         (id === "page-dashboard" && other?.id === "module"),
     };
     elements.set(id, node);
@@ -54,6 +54,14 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
   const nav = element("nav-measurements");
   nav.dataset.page = "measurements";
   nav.tagName = "A";
+  const navigation = [nav], pages = [dashboard, measurements];
+  if (withSettings) {
+    const settings = element("nav-settings");
+    settings.dataset.page = "settings";
+    settings.tagName = "A";
+    navigation.push(settings);
+    pages.push(element("page-settings"));
+  }
   const brand = element("brand"), module = element("module");
   brand.tagName = "A";
   brand.dataset.open = "dashboard";
@@ -62,7 +70,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
   const document = {
     get activeElement() { return focus === null ? null : element(focus); },
     documentElement: element("document"),
-    querySelectorAll: selector => selector === "[data-page]" ? [nav] : selector === ".page" ? [dashboard, measurements] : selector === "[data-open]" ? [brand, module] : [],
+    querySelectorAll: selector => selector === "[data-page]" ? navigation : selector === ".page" ? pages : selector === "[data-open]" ? [brand, module] : [],
     getElementById: element,
     createElement: () => element("created-" + (++created)),
     addEventListener: (name, fn) => { keys[name] = fn; }
@@ -410,6 +418,23 @@ test("opening the compact menu from its focused button enters navigation", () =>
   view.key("Escape");
   assert.equal(view.active(), "mobileMenu");
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
+
+test("keyboard opening prioritizes the active sidebar link over the first link", () => {
+  const view = loadMenu(undefined, "#settings", undefined, undefined, false, true);
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "nav-settings");
+
+  assert.equal(view.key("Escape").defaultPrevented, true);
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+
+  view.restore("#measurements");
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
 });
 
 
