@@ -1163,6 +1163,14 @@ test("the patient records panel is named by its own visible heading", () => {
   assert.equal(section.split('id="patientRecordsTitle"').length, 2);
 });
 
+test("the focused destination heading uses a theme-aware visible outline", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.page\s+\.page-heading\s+h1\[tabindex="-1"\]:focus-visible\s*\{([^}]+)\}/);
+  assert.ok(rule, "the heading that receives keyboard focus needs a visible outline");
+  assert.match(rule[1], /\boutline:\s*2px solid var\(--text\)\s*;/);
+  assert.match(rule[1], /\boutline-offset:\s*2px\s*;/);
+});
+
 test("diagnostics retry identifies all outputs after the trigger", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const section = html.split('id="page-diagnostics"')[1].split("</section>")[0];

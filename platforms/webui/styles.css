@@ -114,6 +114,11 @@ button:disabled,button[aria-disabled="true"]{
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline:2px solid var(--accent);outline-offset:2px;
 }
+/* Show where keyboard navigation moved focus after changing views. */
+.page .page-heading h1[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
 .page input[type="search"],.page select,.resource-form input,.resource-form textarea{
   width:100%;min-width:0;min-height:42px;padding:10px 12px;
   border:1px solid var(--line);border-radius:8px;background:var(--surface2);
