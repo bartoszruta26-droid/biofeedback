@@ -132,7 +132,9 @@ int main(int argc, char** argv)
     auto* grid = outline.findChild<QCheckBox*>("outlineGraphGrid");
     auto* values = outline.findChild<QCheckBox*>("outlineGraphValues");
     auto* resetView = outline.findChild<QPushButton*>("outlineGraphResetView");
-    REQUIRE(grid && values && resetView);
+    REQUIRE(range && grid && values && resetView);
+    REQUIRE(range->accessibleDescription() == QStringLiteral("Zmiana okna bufora jest dostępna tylko poza sesją, gdy wykres nie zawiera próbek."));
+    REQUIRE(resetView->accessibleDescription() == QStringLiteral("Przywróć siatkę, etykiety i autoskalowanie. Nie zmienia okna bufora i nie usuwa próbek."));
     REQUIRE(!grid->isChecked() && values->isChecked());
     resetView->click();
     REQUIRE(grid->isChecked() && !values->isChecked());
