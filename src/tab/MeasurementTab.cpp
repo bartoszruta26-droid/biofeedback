@@ -1107,6 +1107,7 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnFileSave, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnFileSave->setText(tr("Zapisz…"));
+    m_btnFileSave->setAccessibleName(tr("Zapisz lub eksportuj pomiary"));
     m_btnFileSave->setMinimumHeight(30);
     m_btnFileSave->setToolTip(tr("Eksport statystyk lub zapis sesji w kartotece"));
     m_btnFileSave->setPopupMode(QToolButton::InstantPopup);
@@ -1127,6 +1128,7 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnFileLoad, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-open"), QStyle::SP_DialogOpenButton);
     m_btnFileLoad->setText(tr("Wczytaj…"));
+    m_btnFileLoad->setAccessibleName(tr("Wczytaj plik pomiarów"));
     m_btnFileLoad->setMinimumHeight(30);
     m_btnFileLoad->setToolTip(tr("Wczytaj statystyki CSV lub sesję JSON"));
     m_btnFileLoad->setPopupMode(QToolButton::InstantPopup);

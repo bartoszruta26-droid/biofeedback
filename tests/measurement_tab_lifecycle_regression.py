@@ -639,3 +639,15 @@ assert 'new QLabel(tr("Aktualny odczyt: —"), this)' in source
 assert 'm_lblCurrentForce->setText(tr("Aktualny odczyt: —"));' in source
 assert '"Aktualna siła: 0.0 N"' not in source
 assert 'case ForceUnit::Kilograms: unitLabel = "kg";' not in source
+
+# Name each measurement file control before it opens its own keyboard menu.
+file_controls = source[source.index("m_btnFileSave = new QToolButton"):
+                       source.index('m_btnReset = new QPushButton("RESET SESJI"')]
+for control, popup, name in (
+    ("m_btnFileSave", "saveMenu", "Zapisz lub eksportuj pomiary"),
+    ("m_btnFileLoad", "loadMenu", "Wczytaj plik pomiarów"),
+):
+    block = file_controls.split(f"{control} = new QToolButton", 1)[1]
+    block = block.split(f"{control}->setMenu({popup});", 1)[0]
+    assert f'{control}->setAccessibleName(tr("{name}"));' in block
+    assert f"{control}->setPopupMode(QToolButton::InstantPopup);" in block
