@@ -862,7 +862,7 @@
     return rows;
   }
 
-  function renderTrainingHistory() {
+  function renderTrainingHistory(onlyId = null) {
     if (!trainingHistoryRows.size) return;
     const query = resourceSearchKey(document.getElementById("trainingHistorySearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
@@ -871,11 +871,13 @@
     const order = document.getElementById("trainingHistoryOrder")?.value;
     for (const [id, { rows, emptyText }] of trainingHistoryRows) {
       const filtered = terms.length ? rows.filter(row => terms.every(term => row.searchText.includes(term))) : rows;
-      const shown = orderTrainingRows(id, filtered, order);
       total += rows.length;
-      visible += shown.length;
-      renderSimpleCollection(id, shown, row => row.title, row => row.detail,
-        rows.length && terms.length ? "Nie znaleziono pasujących rekordów." : emptyText);
+      visible += filtered.length;
+      if (onlyId === null || id === onlyId) {
+        const shown = orderTrainingRows(id, filtered, order);
+        renderSimpleCollection(id, shown, row => row.title, row => row.detail,
+          rows.length && terms.length ? "Nie znaleziono pasujących rekordów." : emptyText);
+      }
     }
     setMessage("trainingSearchMessage", terms.length ? "Widoczne: " + visible + "/" + total + " pobranych rekordów." : "");
   }
@@ -952,7 +954,7 @@
           if (search) search.disabled = false;
           const order = document.getElementById("trainingHistoryOrder");
           if (order) order.disabled = false;
-          renderTrainingHistory();
+          renderTrainingHistory(id);
         } else {
           setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
           unavailable += 1;
@@ -1185,8 +1187,8 @@
   bindHistorySearch("measurementSearch", renderMeasurementHistory);
   document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
   bindRefreshButton("refreshTraining", refreshTraining);
-  bindHistorySearch("trainingHistorySearch", renderTrainingHistory);
-  document.getElementById("trainingHistoryOrder")?.addEventListener("change", renderTrainingHistory);
+  bindHistorySearch("trainingHistorySearch", () => renderTrainingHistory());
+  document.getElementById("trainingHistoryOrder")?.addEventListener("change", () => renderTrainingHistory());
 
   function setApiDiagnosticDetail(detail) {
     const field = document.getElementById("apiDiagnosticDetail");
