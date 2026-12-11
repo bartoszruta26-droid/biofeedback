@@ -1538,14 +1538,19 @@ test("single patient editor loads existing values, saves once and preserves iden
     view.select("editPatientHistory").value = "Updated synthetic note";
     submit(); submit();
     await Promise.resolve();
-    assert.equal(dialog.open, false);
-    assert.equal(view.select("editPatientHistory").value, "");
+    assert.equal(dialog.open, true);
+    assert.equal(view.select("editPatientHistory").value, "Updated synthetic note");
+    assert.equal(view.attr("savePatientEdit", "aria-disabled"), "true");
+    assert.equal(view.select("editPatientHistory").readOnly, true);
     assert.equal(edit.getAttribute("aria-disabled"), "true");
     assert.equal(writes.length, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(writes[0])), ["fixture-a", 7,
       {firstName:"Ewa", lastName:"Nowak", medicalHistory:"Updated synthetic note",
         pesel:"synthetic-id", birthDate:"2000-01-01", gender:"K"}]);
-  } finally { if (dialog.open) dialog.close(); release({}); await pending; }
+  } finally { release({}); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); if (dialog.open) dialog.close(); await pending; }
+  assert.equal(dialog.open, false);
+  assert.equal(view.select("editPatientHistory").value, "");
+  assert.equal(view.attr("savePatientEdit", "aria-disabled"), undefined);
   assert.equal(reads, 2);
   assert.match(view.text("patientMessage"), /Karta została zaktualizowana/);
 });
@@ -1625,4 +1630,89 @@ test("mark-only and whitespace queries are empty in all three resource searches"
     }
   }
   assert.equal(reads, 3);
+});
+
+test("failed editor save retains draft and permits a deliberate retry", async () => {
+  let writes = 0, reads = 0;
+  const view = page({getPatients: async () => { reads++; return {items:[
+    {id:"fixture-retry", version:4, firstName:"Anna", lastName:"Test", medicalHistory:"Original"}
+  ]}; }, updatePatient: async (id, version, changes) => {
+    assert.equal(id, "fixture-retry"); assert.equal(version, 4);
+    assert.equal(changes.medicalHistory, "Edited note");
+    if (++writes === 1) throw new Error("transport-error");
+  }});
+  await view.refreshPatients();
+  const edit = view.select("patientRecords").children[0].children[1].children[0];
+  const dialog = view.select("patientEditDialog");
+  const pending = edit.invoke("click");
+  try {
+    view.select("editPatientHistory").value = "Edited note";
+    const submit = () => view.select("patientEditForm").invoke("submit", {preventDefault() {}});
+    await submit();
+    assert.equal(dialog.open, true);
+    assert.equal(view.select("editPatientHistory").value, "Edited note");
+    assert.equal(view.select("editPatientHistory").readOnly, false);
+    assert.equal(view.attr("savePatientEdit", "aria-disabled"), undefined);
+    assert.match(view.text("patientEditMessage"), /Nie potwierdzono zapisu/);
+    assert.doesNotMatch(view.text("patientEditMessage"), /transport-error/);
+    assert.equal(reads, 1);
+    assert.equal(writes, 1);
+    await submit();
+    assert.equal(dialog.open, false);
+  } finally { if (dialog.open) dialog.close(); await pending; }
+  assert.equal(writes, 2);
+  assert.equal(reads, 2);
+  assert.equal(view.select("editPatientHistory").value, "");
+});
+
+test("editor version conflict preserves draft but blocks stale retries", async () => {
+  let writes = 0;
+  const view = page({getPatients: async () => ({items:[
+    {id:"fixture-conflict", version:1, firstName:"Anna", lastName:"Test"}
+  ]}), updatePatient: async () => { writes++; throw Object.assign(new Error("conflict"), {status:409}); }});
+  await view.refreshPatients();
+  const edit = view.select("patientRecords").children[0].children[1].children[0];
+  const dialog = view.select("patientEditDialog");
+  const pending = edit.invoke("click");
+  try {
+    view.select("editPatientHistory").value = "Draft";
+    const submit = () => view.select("patientEditForm").invoke("submit", {preventDefault() {}});
+    await submit();
+    assert.equal(dialog.open, true);
+    assert.equal(view.select("editPatientHistory").value, "Draft");
+    assert.equal(view.attr("savePatientEdit", "aria-disabled"), "true");
+    assert.equal(view.attr("cancelPatientEdit", "aria-disabled"), undefined);
+    assert.match(view.text("patientEditMessage"), /wersja karty/);
+    await submit();
+    assert.equal(writes, 1);
+    view.select("cancelPatientEdit").invoke("click");
+    assert.equal(dialog.open, false);
+  } finally { if (dialog.open) dialog.close(); await pending; }
+  assert.equal(view.select("editPatientHistory").value, "");
+});
+
+test("editor pending save prevents escape cancel and repeated submission", async () => {
+  let writes = 0, release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const view = page({getPatients: async () => ({items:[
+    {id:"fixture-pending", version:1, firstName:"Anna", lastName:"Test"}
+  ]}), updatePatient: async () => { writes++; await waiting; }});
+  await view.refreshPatients();
+  const edit = view.select("patientRecords").children[0].children[1].children[0];
+  const dialog = view.select("patientEditDialog");
+  const pending = edit.invoke("click");
+  let saving;
+  try {
+    saving = view.select("patientEditForm").invoke("submit", {preventDefault() {}});
+    await Promise.resolve();
+    assert.equal(dialog.open, true);
+    assert.equal(view.attr("cancelPatientEdit", "aria-disabled"), "true");
+    dialog.invoke("cancel", {preventDefault() {}});
+    view.select("cancelPatientEdit").invoke("click");
+    await view.select("patientEditForm").invoke("submit", {preventDefault() {}});
+    assert.equal(dialog.open, true);
+    assert.equal(writes, 1);
+  } finally { release({}); await saving; if (dialog.open) dialog.close(); await pending; }
+  assert.equal(dialog.open, false);
+  assert.equal(view.attr("cancelPatientEdit", "aria-disabled"), undefined);
 });
