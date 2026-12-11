@@ -225,6 +225,15 @@ int main(int argc, char** argv)
     range->setCurrentIndex(range->findData(10));
     REQUIRE(graph->timeRange() == 60 && graph->dataPointCount() == buffered);
     REQUIRE(range->currentData().toInt() == 60);
+    REQUIRE(automatic->toolTip() == QStringLiteral("Zmienia tylko skalę pionową. Wyłącz, aby ręcznie ustawić minimum i maksimum osi Y."));
+    REQUIRE(automatic->accessibleDescription() == automatic->toolTip());
+    const auto scaleRevision = graph->dataRevision();
+    automatic->click();
+    REQUIRE(!graph->isAutoScaling() && minY->isEnabled() && maxY->isEnabled());
+    REQUIRE(graph->dataPointCount() == buffered && graph->dataRevision() == scaleRevision);
+    automatic->click();
+    REQUIRE(graph->isAutoScaling() && !minY->isEnabled() && !maxY->isEnabled());
+    REQUIRE(graph->dataPointCount() == buffered && graph->dataRevision() == scaleRevision);
     grid->click();
     values->click();
     resetView->click();
