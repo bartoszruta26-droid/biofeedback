@@ -237,6 +237,9 @@ int main(int argc, char** argv)
     REQUIRE(!clear->isEnabled() && exportGraph->isEnabled() && !range->isEnabled());
     REQUIRE(!saveSeries->isEnabled() && !compareSeries->isEnabled());
     REQUIRE(starts.size() == 1 && starts.last() == QStringLiteral("archer"));
+    auto* nextControl = outline.findChild<QPushButton*>("outlineNext");
+    REQUIRE(nextControl);
+    REQUIRE(nextControl->accessibleDescription() == QStringLiteral("Następne ćwiczenie"));
     REQUIRE(!outline.loadOutlineFromFile(filename));
     outline.setGameForCurrentExercise(QStringLiteral("galaga"));
     pause->click();
@@ -257,6 +260,9 @@ int main(int argc, char** argv)
     outline.nextExercise();
     REQUIRE(completed.size() == 2 && completed.last() == 1);
     REQUIRE(starts.last() == QStringLiteral("scorched_earth"));
+    REQUIRE(nextControl->text() == QStringLiteral("Zakończ ćwiczenie"));
+    REQUIRE(nextControl->toolTip() == QStringLiteral("Kończy ostatnie ćwiczenie i sesję konspektu."));
+    REQUIRE(nextControl->accessibleDescription() == nextControl->toolTip());
     graph->addDataPoint(4.0);
     graph->addDataPoint(5.0);
     outline.nextExercise();
