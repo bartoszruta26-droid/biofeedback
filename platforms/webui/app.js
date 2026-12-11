@@ -326,7 +326,24 @@
     if (element) element.textContent = message || "";
   }
 
+  function setRefreshPending(id, pending) {
+    const button = document.getElementById(id);
+    if (!button) return;
+    if (pending) button.setAttribute("aria-disabled", "true");
+    else button.removeAttribute("aria-disabled");
+  }
+
+  function bindRefreshButton(id, refresh) {
+    const button = document.getElementById(id);
+    button?.addEventListener("click", () => {
+      if (!api || logoutPending || appShell.hidden ||
+          button.getAttribute("aria-disabled") === "true") return;
+      return refresh();
+    });
+  }
+
   function clearResourceViews() {
+    ["refreshPatients", "refreshMeasurements", "refreshTraining"].forEach(id => setRefreshPending(id, false));
     patientRefreshId += 1;
     patientCardActions.clear();
     discardPatientSearch(true);
@@ -465,6 +482,7 @@
   async function refreshPatients(savedMessage = "") {
     const refreshMessage = (message) => savedMessage ? savedMessage + " " + message : message;
     const refreshId = ++patientRefreshId;
+    setRefreshPending("refreshPatients", true);
     discardPatientSearch();
     const container = document.getElementById("patientRecords");
     container?.setAttribute("aria-busy", "true");
@@ -587,7 +605,10 @@
       setCollectionStatus("patientRecords", "Nie udało się odświeżyć tej listy.");
       setMessage("patientMessage", refreshMessage("Nie można pobrać kart pacjentów."));
     } finally {
-      if (refreshId === patientRefreshId) container?.setAttribute("aria-busy", "false");
+      if (refreshId === patientRefreshId) {
+        container?.setAttribute("aria-busy", "false");
+        setRefreshPending("refreshPatients", false);
+      }
     }
   }
 
@@ -650,6 +671,7 @@
   async function refreshMeasurements() {
     if (!api) return;
     const refreshId = ++measurementRefreshId;
+    setRefreshPending("refreshMeasurements", true);
     discardMeasurementHistory();
     const records = document.getElementById("measurementRecords");
     records?.setAttribute("aria-busy", "true");
@@ -690,7 +712,10 @@
       if (refreshId !== measurementRefreshId) return;
       markMeasurementsUnavailable();
     } finally {
-      if (refreshId === measurementRefreshId) records?.setAttribute("aria-busy", "false");
+      if (refreshId === measurementRefreshId) {
+        records?.setAttribute("aria-busy", "false");
+        setRefreshPending("refreshMeasurements", false);
+      }
     }
   }
 
@@ -738,6 +763,7 @@
   async function refreshTraining() {
     if (!api) return;
     const refreshId = ++trainingRefreshId;
+    setRefreshPending("refreshTraining", true);
     discardTrainingHistory();
     const collections = [
       ["trainingSessions", () => api.getTrainingSessions(),
@@ -775,54 +801,58 @@
       ["gameResults", "Wyniki gier"]
     ].map(([id, label]) => label + ": " + (receivedCounts.get(id) ??
       (unavailableIds.has(id) ? "niedostępne" : "oczekiwanie"))).join("; ");
-    await Promise.all(collections.map(async ([id, load, titleFor, detailFor, emptyText]) => {
-      let items;
-      try {
-        items = (await load())?.items;
-      } catch {
-        items = null;
-      }
-      if (refreshId !== trainingRefreshId) return;
+    try {
+      await Promise.all(collections.map(async ([id, load, titleFor, detailFor, emptyText]) => {
+        let items;
+        try {
+          items = (await load())?.items;
+        } catch {
+          items = null;
+        }
+        if (refreshId !== trainingRefreshId) return;
 
-      if (Array.isArray(items) && items.every((item) =>
-        item && typeof item === "object" && !Array.isArray(item))) {
-        if (items.length) nonempty += 1;
-        receivedCounts.set(id, items.length);
-        const rows = items.map(item => {
-          const title = titleFor(item);
-          const detail = detailFor(item);
-          return {
-            title, detail,
-            searchText: historySearchKey([title, item.id, item.session_id, item.training_session_id,
-              item.game_id, item.exercise_name, item.started_at, item.status]
-              .map(historyLabel).filter(value => value !== undefined).join(" "))
-          };
-        });
-        trainingHistoryRows.set(id, { rows, emptyText });
-        const search = document.getElementById("trainingHistorySearch");
-        if (search) search.disabled = false;
-        renderTrainingHistory();
-      } else {
-        setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
-        unavailable += 1;
-        unavailableIds.add(id);
-      }
-      document.getElementById(id)?.setAttribute("aria-busy", "false");
-      settled += 1;
-      if (settled < collections.length) {
-        setMessage("trainingMessage", "Odświeżanie historii… Sprawdzono listy: " +
-          settled + "/" + collections.length + ". Niepobrane: " + unavailable +
-          ". Pobrane rekordy — " + describeCounts() + ".");
-      }
-    }));
-    if (refreshId !== trainingRefreshId) return;
-    const message = unavailable === 0
-      ? (nonempty === 0 ? "Brak zapisanych treningów i gier." : "Historia została odświeżona.")
-      : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
-      : "Odświeżono część historii. Niepobrane listy są oznaczone.";
-    setMessage("trainingMessage", message + " Pobrane listy: " +
-      (collections.length - unavailable) + "/" + collections.length +
-      ". Niepobrane: " + unavailable + ". Pobrane rekordy — " + describeCounts() + ".");
+        if (Array.isArray(items) && items.every((item) =>
+          item && typeof item === "object" && !Array.isArray(item))) {
+          if (items.length) nonempty += 1;
+          receivedCounts.set(id, items.length);
+          const rows = items.map(item => {
+            const title = titleFor(item);
+            const detail = detailFor(item);
+            return {
+              title, detail,
+              searchText: historySearchKey([title, item.id, item.session_id, item.training_session_id,
+                item.game_id, item.exercise_name, item.started_at, item.status]
+                .map(historyLabel).filter(value => value !== undefined).join(" "))
+            };
+          });
+          trainingHistoryRows.set(id, { rows, emptyText });
+          const search = document.getElementById("trainingHistorySearch");
+          if (search) search.disabled = false;
+          renderTrainingHistory();
+        } else {
+          setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
+          unavailable += 1;
+          unavailableIds.add(id);
+        }
+        document.getElementById(id)?.setAttribute("aria-busy", "false");
+        settled += 1;
+        if (settled < collections.length) {
+          setMessage("trainingMessage", "Odświeżanie historii… Sprawdzono listy: " +
+            settled + "/" + collections.length + ". Niepobrane: " + unavailable +
+            ". Pobrane rekordy — " + describeCounts() + ".");
+        }
+      }));
+      if (refreshId !== trainingRefreshId) return;
+      const message = unavailable === 0
+        ? (nonempty === 0 ? "Brak zapisanych treningów i gier." : "Historia została odświeżona.")
+        : unavailable === collections.length ? "Nie można pobrać historii treningu i gier."
+        : "Odświeżono część historii. Niepobrane listy są oznaczone.";
+      setMessage("trainingMessage", message + " Pobrane listy: " +
+        (collections.length - unavailable) + "/" + collections.length +
+        ". Niepobrane: " + unavailable + ". Pobrane rekordy — " + describeCounts() + ".");
+    } finally {
+      if (refreshId === trainingRefreshId) setRefreshPending("refreshTraining", false);
+    }
   }
 
   function refreshSharedData() {
@@ -959,8 +989,8 @@
     }
   });
 
-  document.getElementById("refreshPatients")?.addEventListener("click", () => refreshPatients());
-  document.getElementById("refreshMeasurements")?.addEventListener("click", refreshMeasurements);
+  bindRefreshButton("refreshPatients", refreshPatients);
+  bindRefreshButton("refreshMeasurements", refreshMeasurements);
   function bindHistorySearch(id, render) {
     const field = document.getElementById(id);
     if (!field) return;
@@ -975,7 +1005,7 @@
   bindHistorySearch("patientSearch", renderPatientSearch);
   bindHistorySearch("measurementSearch", renderMeasurementHistory);
   document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
-  document.getElementById("refreshTraining")?.addEventListener("click", refreshTraining);
+  bindRefreshButton("refreshTraining", refreshTraining);
   bindHistorySearch("trainingHistorySearch", renderTrainingHistory);
 
   function setApiDiagnosticDetail(detail) {

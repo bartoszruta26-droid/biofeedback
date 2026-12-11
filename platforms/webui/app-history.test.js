@@ -50,7 +50,12 @@ function page(api, { withSelectors = false, confirm = () => false } = {}) {
     location: { hash: "" }, addEventListener() {}, confirm,
     BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), {
+  // Test-only seam for automatic refreshes (e.g. after a mutation or login).
+  // Manual clicks must not launch overlapping requests; internal refreshes
+  // still need the generation guards that discard stale completions.
+  const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
+    .replace(/\}\)\(\);\s*$/, "window.internalRefresh = { refreshPatients, refreshMeasurements, refreshTraining }; })();");
+  vm.runInNewContext(source, {
     document, window, Option: function(text, value) { this.text = text; this.value = String(value); }
   });
   const refresh = () => document.getElementById("refreshTraining").invoke("click");
@@ -63,6 +68,7 @@ function page(api, { withSelectors = false, confirm = () => false } = {}) {
   const itemRole = (id, index) => document.getElementById(id).children[index]?.getAttribute('role');
   const refreshPatients = () => document.getElementById("refreshPatients").invoke("click");
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
+    internalRefresh: window.internalRefresh,
     logout: () => document.getElementById("logoutButton").invoke("click"),
     select: id => document.getElementById(id) };
 }
@@ -140,7 +146,7 @@ test("older overlapping refresh cannot replace newer history", async () => {
     getTrainingResults: empty, getGameSessions: empty, getGameResults: empty
   });
   const first = view.refresh();
-  await view.refresh();
+  await view.internalRefresh.refreshTraining();
   releaseOld({ items: [{ id: "outdated-example" }] });
   await first;
   assert.match(view.text("trainingSessions"), /latest-example/);
@@ -182,7 +188,7 @@ test("late measurement response cannot replace the latest measurement list", asy
     listResources: () => (++calls === 1 ? old : withId("latest-measurement")())
   });
   const first = view.refreshMeasurements();
-  await view.refreshMeasurements();
+  await view.internalRefresh.refreshMeasurements();
   releaseOld({ items: [{ id: "outdated-measurement" }, { id: "older-record" }] });
   await first;
   assert.match(view.text("measurementRecords"), /latest-measurement/);
@@ -195,7 +201,7 @@ test("late measurement error cannot replace the latest measurement status", asyn
   const old = new Promise((_, reject) => { rejectOld = reject; });
   const view = page({ listResources: () => (++calls === 1 ? old : empty()) });
   const first = view.refreshMeasurements();
-  await view.refreshMeasurements();
+  await view.internalRefresh.refreshMeasurements();
   rejectOld(new Error("synthetic stale error"));
   await first;
   assert.equal(view.text("measurementRecords"), "Brak zapisanych sesji pomiarowych.");
@@ -576,7 +582,7 @@ test("measurement history busy state follows the current request, not a stale on
   const view = page({ listResources: () => load });
   const older = view.refreshMeasurements();
   load = current;
-  const newer = view.refreshMeasurements();
+  const newer = view.internalRefresh.refreshMeasurements();
   try {
     assert.equal(view.attr("measurementRecords", "aria-busy"), "true");
     finishOld({ items: [] });
@@ -825,7 +831,7 @@ test("late patient-list success cannot undo more recent empty result", async () 
   const old = new Promise((resolve) => { releaseOld = resolve; });
   const view = page({getPatients: () => (++calls === 1 ? old : empty())});
   const first = view.refreshPatients();
-  await view.refreshPatients();
+  await view.internalRefresh.refreshPatients();
   releaseOld({items: [{id: "stale-synthetic-card", firstName: "Stale fixture", version: 1}]});
   await first;
   assert.match(view.text("patientRecords"), /Brak kart pacjentów/);
@@ -838,7 +844,7 @@ test("late patient-list failure cannot hide a recently loaded card", async () =>
   const old = new Promise((_, reject) => { rejectOld = reject; });
   const view = page({getPatients: () => (++calls === 1 ? old : withId("current-synthetic-card")())});
   const first = view.refreshPatients();
-  await view.refreshPatients();
+  await view.internalRefresh.refreshPatients();
   rejectOld(new Error("synthetic stale error"));
   await first;
   assert.match(view.text("patientRecords"), /current-synthetic-card/);
@@ -852,7 +858,7 @@ test("patient-card region stays busy until the current request settles", async (
   const view = page({getPatients: () => (++calls === 1 ? old : calls === 2 ? current : empty())});
   const first = view.refreshPatients();
   assert.equal(view.attr("patientRecords", "aria-busy"), "true");
-  const second = view.refreshPatients();
+  const second = view.internalRefresh.refreshPatients();
   releaseOld({items: []});
   await first;
   assert.equal(view.attr("patientRecords", "aria-busy"), "true");
@@ -1443,4 +1449,61 @@ test("history search matches Polish letters and canonical Unicode forms without 
   assert.doesNotMatch(view.text("trainingResults"), /Łokieć/);
   assert.equal(measurementReads, 1);
   assert.equal(trainingReads, 1);
+});
+
+test("refresh controls suppress repeat clicks independently and unlock on completion", async () => {
+  for (const [id, apiName, invoke] of [
+    ["refreshPatients", "getPatients", "refreshPatients"],
+    ["refreshMeasurements", "listResources", "refreshMeasurements"],
+    ["refreshTraining", "getTrainingSessions", "refresh"]
+  ]) {
+    let calls = 0, release;
+    const pending = new Promise(resolve => { release = resolve; });
+    const view = page({getPatients: empty, listResources: empty,
+      getTrainingSessions: empty, getTrainingResults: empty, getGameSessions: empty, getGameResults: empty,
+      [apiName]: () => ++calls === 1 ? pending : empty()});
+    const first = view[invoke]();
+    try {
+      assert.equal(view.attr(id, "aria-disabled"), "true");
+      await view[invoke]();
+      assert.equal(calls, 1);
+      const other = id === "refreshPatients" ? "refreshMeasurements" : "refreshPatients";
+      assert.equal(view.attr(other, "aria-disabled"), undefined);
+      await view[other]();
+      assert.equal(view.attr(id, "aria-disabled"), "true");
+    } finally { release({items: []}); await first; }
+    assert.equal(view.attr(id, "aria-disabled"), undefined);
+    await view[invoke]();
+    assert.equal(calls, 2);
+  }
+});
+
+test("old internal completion cannot unlock a newer refresh control", async () => {
+  let releaseOld, releaseNew, calls = 0;
+  const old = new Promise(resolve => { releaseOld = resolve; });
+  const next = new Promise(resolve => { releaseNew = resolve; });
+  const view = page({listResources: () => ++calls === 1 ? old : next});
+  const first = view.refreshMeasurements();
+  const second = view.internalRefresh.refreshMeasurements();
+  try {
+    releaseOld({items: []}); await first;
+    assert.equal(view.attr("refreshMeasurements", "aria-disabled"), "true");
+    await view.refreshMeasurements();
+    assert.equal(calls, 2);
+  } finally { releaseOld({items: []}); releaseNew({items: []}); await Promise.all([first, second]); }
+  assert.equal(view.attr("refreshMeasurements", "aria-disabled"), undefined);
+});
+
+test("logout retires pending refresh controls and late results", async () => {
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const view = page({getPatients: () => waiting, logout: async () => {}});
+  const first = view.refreshPatients();
+  try {
+    assert.equal(view.attr("refreshPatients", "aria-disabled"), "true");
+    await view.logout();
+    assert.equal(view.attr("refreshPatients", "aria-disabled"), undefined);
+  } finally { release({items: [{id:"synthetic-retired"}]}); await first; }
+  assert.equal(view.text("patientRecords"), "");
+  assert.equal(view.attr("refreshPatients", "aria-disabled"), undefined);
 });
