@@ -134,6 +134,7 @@ void DebugTab::setupUI()
     m_lblFilter = new QLabel(tr("&Filtr wpisów:"), this);
     m_filterCombo = new QComboBox(this);
     m_filterCombo->setObjectName(QStringLiteral("diagnosticFilter"));
+    m_filterCombo->setAccessibleDescription(tr("Zawęża widok do wybranego typu wiadomości. Nie usuwa ukrytych wpisów."));
     m_lblFilter->setBuddy(m_filterCombo);
     m_filterCombo->addItem("Wszystkie", "ALL");
     m_filterCombo->addItem("INFO", "INFO");
@@ -154,6 +155,7 @@ void DebugTab::setupUI()
     m_filterLayout->addWidget(m_filterCombo);
     auto* textFilter = new QLineEdit(this);
     textFilter->setObjectName(QStringLiteral("diagnosticTextFilter"));
+    textFilter->setAccessibleDescription(tr("Działa razem z filtrem typu. Wyczyszczenie pola nie usuwa wpisów."));
     textFilter->setAccessibleName(tr("Filtr treści wiadomości diagnostycznych"));
     textFilter->setPlaceholderText(tr("Szukaj w treści logów"));
     textFilter->setClearButtonEnabled(true);
