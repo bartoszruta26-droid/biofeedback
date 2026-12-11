@@ -42,6 +42,8 @@ int main(int argc, char** argv)
     auto* count = tab.findChild<QLabel*>("diagnosticMessageCount");
     auto* scroll = tab.findChild<QCheckBox*>("diagnosticAutoScroll");
     assert(filter && log && clear && exportButton && count && scroll);
+    assert(!scroll->accessibleDescription().isEmpty());
+    assert(scroll->accessibleDescription() == scroll->toolTip());
     const QString logStyle = log->styleSheet();
     const auto focusRule = logStyle.indexOf(QStringLiteral("QTextEdit:focus"));
     assert(focusRule >= 0);
