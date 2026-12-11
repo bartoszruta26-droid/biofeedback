@@ -587,6 +587,19 @@ test("skip control precedes the sidebar and page headings accept focus", () => {
   assert.ok(headings.every(([tag]) => tag.includes('tabindex="-1"')));
 });
 
+test("focused skip button stays visible above compact navigation", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const skip = css.match(/\.skip-to-page\s*\{([^{}]+)\}/);
+  const compactSidebar = [...css.matchAll(/\.sidebar\s*\{([^{}]+)\}/g)]
+    .find(([, declarations]) => /position\s*:\s*fixed\b/.test(declarations));
+  assert.ok(skip && compactSidebar, "both controls need explicit stacking rules");
+  assert.match(skip[1], /position\s*:\s*fixed\b/);
+  const zIndex = declarations => Number(declarations.match(/z-index\s*:\s*(\d+)/)?.[1]);
+  assert.ok(zIndex(skip[1]) > zIndex(compactSidebar[1]), "focused skip button should sit above the compact sidebar");
+  assert.doesNotMatch(skip[1], /clip-path\s*:|visibility\s*:\s*hidden|display\s*:\s*none/);
+  assert.match(css, /\.skip-to-page:not\(:focus\)\s*\{[^{}]*clip-path\s*:\s*inset\(50%\)/);
+});
+
 test("removing the persisted theme in another tab restores the default in the control and status", () => {
   for (const key of ["biofeedback-theme", null]) {
     const view = loadMenu("light");
