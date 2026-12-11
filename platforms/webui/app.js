@@ -5,6 +5,7 @@
   const breadcrumb = document.getElementById("breadcrumb");
   const sidebar = document.getElementById("sidebar");
   const mobileMenu = document.getElementById("mobileMenu");
+  const quickModules = document.getElementById("quickModules");
   // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
   const compactLayout = window.matchMedia?.("(max-width: 700px)");
 
@@ -175,7 +176,12 @@
     const menuOpen = sidebar.classList.contains("open");
     if (!compactLayout.matches) {
       if (menuOpen) setMobileMenuOpen(false);
-      if (document.activeElement === mobileMenu) breadcrumb.focus();
+      const focused = document.activeElement;
+      if (focused === mobileMenu) breadcrumb.focus();
+      else if (focused && quickModules?.contains(focused)) {
+        const destination = navItems.find(item => item.dataset.page === focused.dataset.open);
+        (destination || breadcrumb).focus();
+      }
       return;
     }
     if (!menuOpen && sidebar.contains(document.activeElement)) {
@@ -457,6 +463,8 @@
       const button = document.getElementById(id);
       if (button) button.disabled = false;
     });
+    setManualEntryPending("trainingEntryForm", false);
+    setManualEntryPending("gameEntryForm", false);
     populatePatientSelectors([]);
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
      "gameSessions", "gameResults"].forEach((id) => {
@@ -1019,6 +1027,21 @@
     });
   }
 
+  // Field groups remain locked for the whole two-request manual write.
+  function setManualEntryPending(formId, pending) {
+    const groups = {
+      trainingEntryForm: ["trainingPatient", "trainingExercise", "trainingSeries", "trainingRepetitions", "trainingTargetForce"],
+      gameEntryForm: ["gamePatient", "gameIdentifier", "gameExerciseName", "gameScore"]
+    };
+    for (const id of groups[formId] || []) {
+      const field = document.getElementById(id);
+      if (field) field.disabled = pending;
+    }
+    const form = document.getElementById(formId);
+    if (pending) form?.setAttribute("aria-busy", "true");
+    else form?.removeAttribute("aria-busy");
+  }
+
   const trainingEntryForm = document.getElementById("trainingEntryForm");
   trainingEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1027,6 +1050,8 @@
     const entryEpoch = manualEntryEpoch;
     const isCurrentEntry = () => entryEpoch === manualEntryEpoch && !logoutPending && !appShell.hidden;
     button.disabled = true;
+    setManualEntryPending("trainingEntryForm", true);
+    let writeStage = "validation";
     try {
       const patientId = document.getElementById("trainingPatient").value;
       const exercise = document.getElementById("trainingExercise").value.trim();
@@ -1041,6 +1066,7 @@
         throw new Error("Sprawdź pacjenta oraz wartości treningu.");
       }
       const startedAt = new Date().toISOString();
+      writeStage = "session";
       const session = await api.createTrainingSession({
         patient_id: patientId, started_at: startedAt, status: "completed",
         source_client: "webui", source_mode: "manual_entry",
@@ -1048,6 +1074,7 @@
           completed_repetitions: repetitions, target_force_n: targetForce }]
       });
       if (!isCurrentEntry()) return;
+      writeStage = "result";
       await api.createTrainingResult({
         training_session_id: session.id, patient_id: patientId,
         exercise_name: exercise, completed_series: series,
@@ -1055,13 +1082,29 @@
         source_client: "webui", source_mode: "manual_entry"
       });
       if (!isCurrentEntry()) return;
+      writeStage = "complete";
       trainingEntryForm.reset();
       await refreshTraining();
       if (isCurrentEntry()) setMessage("trainingMessage", "Sesja i wynik treningu zostały zapisane na serwerze.");
     } catch (error) {
-      if (isCurrentEntry()) setMessage("trainingMessage", error.message || "Nie udało się zapisać treningu.");
+      if (isCurrentEntry()) {
+        if (writeStage === "session" || writeStage === "result") {
+          const message = writeStage === "result"
+            ? "Sesja została zapisana. Nie potwierdzono zapisu wyniku."
+            : "Nie potwierdzono zapisu sesji.";
+          await refreshTraining();
+          if (isCurrentEntry()) setMessage("trainingMessage", message + " Sprawdź historię przed ponowieniem, aby nie powielić zapisu.");
+        } else if (writeStage === "complete") {
+          setMessage("trainingMessage", "Zapis potwierdzony, nie udało się odświeżyć historii.");
+        } else {
+          setMessage("trainingMessage", error.message || "Sprawdź wprowadzone dane.");
+        }
+      }
     } finally {
-      if (isCurrentEntry()) button.disabled = false;
+      if (isCurrentEntry()) {
+        button.disabled = false;
+        setManualEntryPending("trainingEntryForm", false);
+      }
     }
   });
 
@@ -1073,6 +1116,8 @@
     const entryEpoch = manualEntryEpoch;
     const isCurrentEntry = () => entryEpoch === manualEntryEpoch && !logoutPending && !appShell.hidden;
     button.disabled = true;
+    setManualEntryPending("gameEntryForm", true);
+    let writeStage = "validation";
     try {
       const patientId = document.getElementById("gamePatient").value;
       const gameId = document.getElementById("gameIdentifier").value.trim();
@@ -1082,12 +1127,14 @@
       if (!patientId || !gameId || !Number.isSafeInteger(score) || score < 0) {
         throw new Error("Sprawdź pacjenta, identyfikator gry i wynik.");
       }
+      writeStage = "session";
       const session = await api.createGameSession({
         game_id: gameId, patient_id: patientId, score,
         status: "completed", started_at: new Date().toISOString(),
         source_client: "webui", source_mode: "manual_entry"
       });
       if (!isCurrentEntry()) return;
+      writeStage = "result";
       await api.createGameResult({
         game_id: gameId, patient_id: patientId,
         game_session_id: session.id, score,
@@ -1095,13 +1142,29 @@
         source_client: "webui", source_mode: "manual_entry"
       });
       if (!isCurrentEntry()) return;
+      writeStage = "complete";
       gameEntryForm.reset();
       await refreshTraining();
       if (isCurrentEntry()) setMessage("trainingMessage", "Sesja i wynik gry zostały zapisane na serwerze.");
     } catch (error) {
-      if (isCurrentEntry()) setMessage("trainingMessage", error.message || "Nie udało się zapisać wyniku gry.");
+      if (isCurrentEntry()) {
+        if (writeStage === "session" || writeStage === "result") {
+          const message = writeStage === "result"
+            ? "Sesja została zapisana. Nie potwierdzono zapisu wyniku."
+            : "Nie potwierdzono zapisu sesji.";
+          await refreshTraining();
+          if (isCurrentEntry()) setMessage("trainingMessage", message + " Sprawdź historię przed ponowieniem, aby nie powielić zapisu.");
+        } else if (writeStage === "complete") {
+          setMessage("trainingMessage", "Zapis potwierdzony, nie udało się odświeżyć historii.");
+        } else {
+          setMessage("trainingMessage", error.message || "Sprawdź wprowadzone dane.");
+        }
+      }
     } finally {
-      if (isCurrentEntry()) button.disabled = false;
+      if (isCurrentEntry()) {
+        button.disabled = false;
+        setManualEntryPending("gameEntryForm", false);
+      }
     }
   });
 

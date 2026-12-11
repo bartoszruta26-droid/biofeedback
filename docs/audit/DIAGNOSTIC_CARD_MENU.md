@@ -22,3 +22,13 @@ Użyj profilu testowego bez połączenia ze sprzętem i bez rzeczywistych danych
 3. Wróć `Shift+Tab`. Jasna obwódka powinna się ponownie pojawić. Jeśli dziennika nie da się osiągnąć klawiaturą albo obwódka nie wraca, zapisz system, wersję Qt i obserwację jako błąd.
 
 Test Qt `debug_tab_menu_regression` sprawdza deklaracje obu obwódek w arkuszu stylów. Nie zastępuje próby przejścia klawiszami ani oceny wyglądu w rzeczywistym oknie.
+
+## Ręczna próba: opis przewijania i stan filtrów
+
+W profilu testowym otwórz **Diagnostykę → Ustawienia widoku logów**. Użyj wyłącznie fikcyjnych komunikatów i nie podłączaj czujnika.
+
+1. Zatrzymaj kursor nad **Przewijaj automatycznie**. Podpowiedź ma wyjaśnić, że ustawienie przewija widok do ostatniego widocznego wpisu, nie zmieniając filtrów ani zapisu logów.
+2. Przejdź do pola klawiszem Tab. Z włączonym czytnikiem ekranu sprawdź nazwę, stan zaznaczenia i dostępność opisu, niezależnie od położenia kursora. Naciśnij Spację i sprawdź zmianę stanu bez zmiany liczby wpisów. Zapisz wersję Qt i nazwę czytnika; sposób odczytania opisu zależy od konfiguracji czytnika.
+3. Wyłącz przewijanie, wybierz kategorię inną niż **Wszystkie** i wpisz fikcyjną frazę. Uruchom program ponownie w tym samym profilu. Przewijanie ma pozostać wyłączone, kategoria ma wrócić do **Wszystkie**, a pole frazy ma być puste.
+
+Zgodność właściwości podpowiedzi i opisu w teście Qt nie dowodzi, że konkretny czytnik odczytał opis. Zapisz te wyniki oddzielnie.

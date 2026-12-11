@@ -74,4 +74,28 @@ assert 'm_historyTable->setAccessibleName(' in widget
 assert 'm_seriesTable->setAccessibleName(' in widget
 assert 'm_repetitionTable->setAccessibleName(' in widget
 
+
+# No force readings are displayed when the summary has no repetitions.
+summary_view = widget[widget.index("void TrainingAnalyticsWidget::rebuildSummary("):
+                      widget.index("void TrainingAnalyticsWidget::rebuildSeriesTable(")]
+assert 'const QString missing = tr("Brak odczytu");' in summary_view
+assert "repetitionCount > 0 && std::isfinite(average)" in summary_view
+assert "repetitionCount > 0 && std::isfinite(peakMaximum)" in summary_view
+assert '.arg(averageText).arg(maximumText).arg(gamePoints)' in summary_view
+assert 'm_summaryLabel->setTextFormat(Qt::PlainText);' in widget
+assert 'm_summaryLabel->setAccessibleName(tr("Podsumowanie sesji treningowej"));' in widget
+
+
+# The chart legend describes actual plotted series, not empty exercises.
+peak_view = widget[widget.index("void TrainingAnalyticsWidget::rebuildPeakChart("):
+                   widget.index("void TrainingAnalyticsWidget::rebuildForceTraceChart(")]
+trace_view = widget[widget.index("void TrainingAnalyticsWidget::rebuildForceTraceChart("):]
+assert 'chart->legend()->setVisible(chart->series().size() > 1);' in peak_view
+assert 'axisX->setLabelFormat(QStringLiteral("%d"));' in peak_view
+assert 'axisX->setTickType(QtCharts::QValueAxis::TicksDynamic);' in peak_view
+assert 'axisX->setTickInterval(qMax(1, maximumRepetitions / 6 + (maximumRepetitions % 6 != 0)));' in peak_view
+assert 'tr("Siła szczytowa — brak prawidłowych powtórzeń")' in peak_view
+assert 'tr("Przebieg siły — brak zapisanych prawidłowych próbek")' in trace_view
+assert 'tr("Przebieg siły — %1 przebiegów (legenda ukryta)")' in trace_view
+
 print("Complete training history and patient-context regression passed")

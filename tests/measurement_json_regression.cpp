@@ -78,6 +78,14 @@ int main()
     verifyArchive(legacyArchive("UTF-32LE", "fffe0000"));
     verifyArchive(legacyArchive("UTF-32BE", "0000feff"));
 
+    // A failed read must not leave the previous successful payload visible.
+    // Retry using the original fixture file, without opening any real archive.
+    QFile unopened(archive.fileName());
+    assert(!decoded.isEmpty());
+    assert(!readArchiveJson(unopened, decoded));
+    assert(decoded.isEmpty());
+    verifyArchive(payload);
+
     // Finalized history must not accept duplicate session IDs or data from
     // a different patient, even when archive filenames are misplaced.
     QSet<QString> seen;

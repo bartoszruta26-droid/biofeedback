@@ -1802,3 +1802,66 @@ test("training result ordering composes with search, partial failures and refres
   assert.match(view.text("trainingResults"),/Próba 2.*Próba 1/);
   assert.equal(reads,2);
 });
+
+test("manual training and game fields stay locked while saving and unlock after failure", async () => {
+  for (const fixture of [
+    {form:"trainingEntryForm",start:"createTrainingSession",fields:{trainingPatient:"demo",trainingExercise:"Exercise",trainingSeries:"1",trainingRepetitions:"2",trainingTargetForce:""}},
+    {form:"gameEntryForm",start:"createGameSession",fields:{gamePatient:"demo",gameIdentifier:"game",gameExerciseName:"",gameScore:"0"}}
+  ]) {
+    let rejectWrite;
+    const pending = new Promise((resolve,reject)=>{rejectWrite=reject;});
+    const view=page({[fixture.start]:()=>pending,logout:async()=>{}},{withSelectors:true});
+    for(const [id,value] of Object.entries(fixture.fields)) view.select(id).value=value;
+    const form=view.select(fixture.form); form.reset=()=>{};
+    const saving=form.invoke("submit",{preventDefault(){}});
+    try {
+      assert.equal(view.attr(fixture.form,"aria-busy"),"true");
+      for(const id of Object.keys(fixture.fields)) assert.equal(view.select(id).disabled,true,id);
+    } finally {rejectWrite(new Error("synthetic failure"));await saving;}
+    assert.equal(view.attr(fixture.form,"aria-busy"),undefined);
+    for(const [id,value] of Object.entries(fixture.fields)){
+      assert.equal(view.select(id).disabled,false,id);
+      assert.equal(view.select(id).value,value,id);
+    }
+  }
+});
+
+test("logout releases manual entry fields without restoring pending state", async()=>{
+  let finish;
+  const waiting=new Promise(resolve=>{finish=resolve;});
+  const view=page({createTrainingSession:()=>waiting,logout:async()=>{}},{withSelectors:true});
+  for(const [id,value] of Object.entries({trainingPatient:"demo",trainingExercise:"Exercise",trainingSeries:"1",trainingRepetitions:"2",trainingTargetForce:""})) view.select(id).value=value;
+  const form=view.select("trainingEntryForm");form.reset=()=>{};
+  const pending=form.invoke("submit",{preventDefault(){}});
+  try {
+    assert.equal(view.select("trainingExercise").disabled,true);
+    await view.logout();
+    assert.equal(view.select("trainingExercise").disabled,false);
+    assert.equal(view.attr("trainingEntryForm","aria-busy"),undefined);
+  } finally {finish({id:"synthetic"});await pending;}
+  assert.equal(view.select("trainingExercise").disabled,false);
+});
+
+test("partial manual saves distinguish confirmed sessions from unconfirmed results", async () => {
+  for (const f of [
+    {form:"trainingEntryForm",start:"createTrainingSession",result:"createTrainingResult",fields:{trainingPatient:"demo",trainingExercise:"Exercise",trainingSeries:"1",trainingRepetitions:"2",trainingTargetForce:""}},
+    {form:"gameEntryForm",start:"createGameSession",result:"createGameResult",fields:{gamePatient:"demo",gameIdentifier:"game",gameExerciseName:"",gameScore:"0"}}
+  ]) {
+    for (const stage of ["session","result"]) {
+      let sessions=0, results=0, reads=0, resets=0;
+      const read=async()=>{reads++;return {items:[]};};
+      const view=page({[f.start]:async()=>{sessions++;if(stage==="session")throw new Error("private-fixture");return {id:"fixture-session"};},
+        [f.result]:async()=>{results++;throw new Error("private-fixture");},
+        getTrainingSessions:read,getTrainingResults:read,getGameSessions:read,getGameResults:read},{withSelectors:true});
+      for(const [id,value] of Object.entries(f.fields))view.select(id).value=value;
+      const form=view.select(f.form);form.reset=()=>{resets++;};
+      await form.invoke("submit",{preventDefault(){}});
+      assert.equal(sessions,1);assert.equal(results,stage==="result"?1:0);
+      assert.equal(reads,4);assert.equal(resets,0);
+      assert.match(view.text("trainingMessage"),stage==="result"?/Sesja została zapisana.*Nie potwierdzono zapisu wyniku/:/Nie potwierdzono zapisu sesji/);
+      assert.match(view.text("trainingMessage"),/Sprawdź historię przed ponowieniem/);
+      assert.doesNotMatch(view.text("trainingMessage"),/private-fixture/);
+      for(const [id,value] of Object.entries(f.fields))assert.equal(view.select(id).value,value,id);
+    }
+  }
+});
