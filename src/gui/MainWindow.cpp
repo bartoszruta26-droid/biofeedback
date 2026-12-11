@@ -213,6 +213,8 @@ void MainWindow::setupTabs()
     connect(m_measurementTab, &tab::MeasurementTab::measurementStarted,
             this, [this]() {
                 m_isCollectingData = true;
+                if (m_dashboardForceValue)
+                    m_dashboardForceValue->setText(tr("Brak próbki"));
                 if (m_dashboardMeasurementValue)
                     m_dashboardMeasurementValue->setText(tr("Aktywny"));
                 emit dataCollectionStarted();
@@ -247,6 +249,7 @@ void MainWindow::setupTabs()
         valueLabel->setObjectName("dashboardValue");
         QLabel* detailLabel = new QLabel(detail, card);
         detailLabel->setProperty("dashboardRole", QStringLiteral("detail"));
+        detailLabel->setWordWrap(true);
         cardLayout->addWidget(headingLabel);
         cardLayout->addWidget(valueLabel);
         cardLayout->addWidget(detailLabel);
@@ -255,10 +258,10 @@ void MainWindow::setupTabs()
     };
     cards->addWidget(makeDashboardCard(tr("POŁĄCZENIE"), tr("Rozłączono"),
         tr("Urządzenie pomiarowe"), &m_dashboardConnectionValue), 0, 0);
-    cards->addWidget(makeDashboardCard(tr("OSTATNI ODCZYT"), tr("-- N"),
-        tr("Oczekiwanie na próbkę"), &m_dashboardForceValue), 0, 1);
+    cards->addWidget(makeDashboardCard(tr("OSTATNI ODCZYT"), tr("Brak próbki"),
+        tr("Ostatnia próbka modułu pomiarów"), &m_dashboardForceValue), 0, 1);
     cards->addWidget(makeDashboardCard(tr("POMIAR"), tr("Bezczynny"),
-        tr("Brak aktywnej sesji"), &m_dashboardMeasurementValue), 1, 0);
+        tr("Stan rejestracji sesji"), &m_dashboardMeasurementValue), 1, 0);
     cards->addWidget(makeDashboardCard(tr("TRYB"), tr("Gotowy"),
         tr("Aplikacja desktopowa Qt"), nullptr), 1, 1);
     dashboardLayout->addLayout(cards);
@@ -707,16 +710,25 @@ void MainWindow::toggleSerialConnection()
 
 void MainWindow::updateWeightDisplay(double value, bool isRaw)
 {
+    if (!m_dashboardForceValue) return;
+    if (!std::isfinite(value)) {
+        m_dashboardForceValue->setText(tr("Brak próbki"));
+        return;
+    }
     const QString valueText = isRaw
         ? QString("%1 ADC").arg(value, 0, 'f', 0)
         : QString("%1 N").arg(value, 0, 'f', 2);
-    if (m_dashboardForceValue) m_dashboardForceValue->setText(valueText);
+    m_dashboardForceValue->setText(valueText);
 }
 
 void MainWindow::updateConnectionStatus(bool connected, const QString& deviceName)
 {
     m_isConnected = connected;
-    if (!connected) pauseGameForSignalLoss();
+    if (!connected) {
+        if (m_dashboardForceValue)
+            m_dashboardForceValue->setText(tr("Brak próbki"));
+        pauseGameForSignalLoss();
+    }
     m_currentDevice = connected ? deviceName : QString();
     updateDeviceControls();
     
