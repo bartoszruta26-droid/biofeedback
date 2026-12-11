@@ -70,5 +70,20 @@ int main() {
     assert(!recovered.restore(static_cast<SessionState>(99), SessionState::Active));
     assert(!recovered.restore(SessionState::Paused, SessionState::Active,
                               static_cast<RestTarget>(99)));
+    // A rejected checkpoint must not disturb a previously restored paused rest.
+    SessionStateMachine checkpoint;
+    assert(checkpoint.restore(SessionState::Paused, SessionState::Resting, RestTarget::NextExercise));
+    const auto assertPausedRestUnchanged = [&checkpoint] {
+        assert(checkpoint.state() == SessionState::Paused);
+        assert(checkpoint.resumeState() == SessionState::Resting);
+        assert(checkpoint.restTarget() == RestTarget::NextExercise);
+    };
+    assert(!checkpoint.restore(SessionState::Resting, SessionState::Resting, RestTarget::NextSeries));
+    assertPausedRestUnchanged();
+    assert(!checkpoint.restore(SessionState::Active, SessionState::Active, static_cast<RestTarget>(99)));
+    assertPausedRestUnchanged();
+    assert(checkpoint.resume() && checkpoint.state() == SessionState::Resting);
+    assert(checkpoint.restTarget() == RestTarget::NextExercise);
+
     return 0;
 }
