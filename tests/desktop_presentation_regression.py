@@ -612,6 +612,14 @@ assert 'painter.setPen(m_textColor);' in graph_value
 assert 'std::abs(last.value) < 0.01' in graph_value
 
 
+# The port discovery checkbox exposes the same scope as the visible help text.
+discovery = settings_dialog[settings_dialog.index('QStringLiteral("deviceAutoScan")'):
+                            settings_dialog.index("auto* baudLabel")]
+assert 'm_autoScanPortsCheck->setAccessibleDescription(deviceDiscoveryDescription);' in discovery
+assert 'new QLabel(deviceDiscoveryDescription, devices)' in discovery
+assert 'nie nawiązuje połączenia automatycznie' in discovery
+
+
 # Dynamic action names and hints must track the visible text at every transition.
 import re
 assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Start", this\);|m_btnStartStop->setText\("Start"\);)\s*m_btnStartStop->setAccessibleName\(tr\("Rozpocznij trening"\)\);\s*m_btnStartStop->setToolTip\(tr\("Rozpocznij trening według bieżącego planu\."\)\);', training)) == training.count('m_btnStartStop->setText("Start");') + training.count('m_btnStartStop = new QPushButton("Start", this);')
