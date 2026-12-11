@@ -194,6 +194,36 @@ test("request deadline exposes a typed timeout distinct from an unrelated abort"
 });
 
 
+test("request deadline covers the response body and a fresh read still succeeds", { timeout: 2000 }, async () => {
+  const signals = [];
+  const api = createApiClient({
+    requestTimeoutMs: 10,
+    fetchImpl: async (url, init) => {
+      assert.equal(url, "/api/v1/status");
+      signals.push(init.signal);
+      if (signals.length === 1) {
+        return {
+          status: 200,
+          ok: true,
+          text: () => new Promise((resolve, reject) => {
+            init.signal.addEventListener("abort", () => {
+              reject(Object.assign(new Error("synthetic interrupted body"), { name: "AbortError" }));
+            }, { once: true });
+          })
+        };
+      }
+      return response(200, { ready: true });
+    }
+  });
+  await assert.rejects(api.getStatus(), (error) =>
+    error instanceof ApiError && error.code === "REQUEST_TIMEOUT" && error.status === 0);
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.equal(signals.length, 2);
+  assert.notEqual(signals[0], signals[1]);
+  assert.equal(signals[0].aborted, true);
+  assert.equal(signals[1].aborted, false);
+});
+
 test("WebSocket separates invalid JSON from a local message handler error", () => {
   let receive;
   class FixtureSocket {
