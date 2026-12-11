@@ -440,9 +440,9 @@
   }
 
   // Match accents only in the local search index, never in displayed or stored data.
-  function historySearchKey(value) {
-    return value.trim().toLowerCase().normalize("NFD")
-      .replace(/\p{M}/gu, "").replace(/ł/g, "l");
+  function resourceSearchKey(value) {
+    return value.toLowerCase().normalize("NFD")
+      .replace(/\p{M}/gu, "").replace(/ł/g, "l").trim();
   }
 
   function historyStatus(value) {
@@ -505,11 +505,6 @@
   // Keep the existing card nodes only for the current validated list.
   let patientSearchRows = null;
 
-  function patientSearchKey(value) {
-    return value.trim().toLowerCase().normalize("NFD")
-      .replace(/\p{M}/gu, "").replace(/ł/g, "l");
-  }
-
   function discardPatientSearch(clearQuery = false) {
     patientSearchRows = null;
     const search = document.getElementById("patientSearch");
@@ -524,7 +519,7 @@
     if (patientSearchRows === null) return;
     const container = document.getElementById("patientRecords");
     if (!container) return;
-    const query = patientSearchKey(document.getElementById("patientSearch")?.value || "");
+    const query = resourceSearchKey(document.getElementById("patientSearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
     const shown = terms.length ? patientSearchRows.filter(row =>
       terms.every(term => row.searchText.includes(term))) : patientSearchRows;
@@ -650,7 +645,7 @@
         }));
         actions.append(edit, remove);
         card.append(content, actions);
-        rows.push({ card, searchText: patientSearchKey(name + " " + patient.id) });
+        rows.push({ card, searchText: resourceSearchKey(name + " " + patient.id) });
       });
       patientSearchRows = rows;
       const search = document.getElementById("patientSearch");
@@ -708,7 +703,7 @@
 
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
-    const query = historySearchKey(document.getElementById("measurementSearch")?.value || "");
+    const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
     let rows = terms.length ? measurementHistoryRows.filter(row =>
       terms.every(term => row.searchText.includes(term))) : measurementHistoryRows;
@@ -759,7 +754,7 @@
           title: firstHistoryLabel(item.started_at, item.session_id, item.id),
           startTime: measurementStartTime(item.started_at),
           detail: parts.join(" · "),
-          searchText: historySearchKey([item.started_at, item.session_id, item.id, item.status]
+          searchText: resourceSearchKey([item.started_at, item.session_id, item.id, item.status]
             .map(historyLabel).filter(value => value !== undefined).join(" "))
         };
       });
@@ -806,7 +801,7 @@
 
   function renderTrainingHistory() {
     if (!trainingHistoryRows.size) return;
-    const query = historySearchKey(document.getElementById("trainingHistorySearch")?.value || "");
+    const query = resourceSearchKey(document.getElementById("trainingHistorySearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
     let visible = 0;
     let total = 0;
@@ -880,7 +875,7 @@
             const detail = detailFor(item);
             return {
               title, detail,
-              searchText: historySearchKey([title, item.id, item.session_id, item.training_session_id,
+              searchText: resourceSearchKey([title, item.id, item.session_id, item.training_session_id,
                 item.game_id, item.exercise_name, item.started_at, item.status]
                 .map(historyLabel).filter(value => value !== undefined).join(" "))
             };
