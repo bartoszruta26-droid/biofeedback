@@ -76,6 +76,8 @@ inline QString styleSheet(bool comfortable, bool dark)
         "QWidget#navigationDashboard QLabel[dashboardRole=\"detail\"]{color:@muted@;}"
         "QWidget#navigationDashboard QComboBox{background:@surface@;color:@text@;border:1px solid @border@;border-radius:6px;padding:4px;}"
         "QWidget#navigationDashboard QComboBox QAbstractItemView{background:@surface@;color:@text@;selection-background-color:@hover@;selection-color:@accent@;}"
+        "QLabel[connectionState=\"connected\"],QWidget#navigationDashboard QLabel#dashboardValue[connectionState=\"connected\"]{color:@connectedText@;background:@connectedBg@;border-radius:6px;padding:4px 8px;font-weight:700;}"
+        "QLabel[connectionState=\"disconnected\"],QWidget#navigationDashboard QLabel#dashboardValue[connectionState=\"disconnected\"]{color:@disconnectedText@;background:@disconnectedBg@;border-radius:6px;padding:4px 8px;font-weight:700;}"
         "QPushButton[buttonRole=\"secondary\"]{background:#e9eef5;color:#24364d;border:1px solid #cbd5e1;}"
         "QPushButton[buttonRole=\"secondary\"]:hover{background:#dce7f1;}"
         "QPushButton[buttonRole=\"secondary\"]:pressed{background:#cbd9e7;}"
@@ -100,7 +102,22 @@ inline QString styleSheet(bool comfortable, bool dark)
     navigation.replace(QStringLiteral("@accent@"), dark ? QStringLiteral("#9fe4df") : QStringLiteral("#075e61"));
     navigation.replace(QStringLiteral("@inactive@"), dark ? QStringLiteral("#253347") : QStringLiteral("#e9eef5"));
     navigation.replace(QStringLiteral("@muted@"), dark ? QStringLiteral("#b1bed0") : QStringLiteral("#64748b"));
+    navigation.replace(QStringLiteral("@connectedText@"), dark ? QStringLiteral("#a7f3d0") : QStringLiteral("#14532d"));
+    navigation.replace(QStringLiteral("@connectedBg@"), dark ? QStringLiteral("#143c31") : QStringLiteral("#dcfce7"));
+    navigation.replace(QStringLiteral("@disconnectedText@"), dark ? QStringLiteral("#fde68a") : QStringLiteral("#78350f"));
+    navigation.replace(QStringLiteral("@disconnectedBg@"), dark ? QStringLiteral("#422f18") : QStringLiteral("#fef3c7"));
     return base + navigation;
+}
+
+// Status colors supplement the explicit text; only the affected label is repolished.
+inline void setConnectionState(QWidget& label, bool connected)
+{
+    const QString state = connected ? QStringLiteral("connected") : QStringLiteral("disconnected");
+    if (label.property("connectionState").toString() == state) return;
+    label.setProperty("connectionState", state);
+    label.style()->unpolish(&label);
+    label.style()->polish(&label);
+    label.update();
 }
 
 // Standard Qt icons work without a downloaded icon theme or emoji fonts.
