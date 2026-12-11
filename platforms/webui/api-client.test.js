@@ -138,6 +138,35 @@ test("login stores bearer token in memory and protected calls attach it", async 
   assert.equal(calls[3].init.headers.Authorization, undefined);
 });
 
+test("lost write response leaves the result unconfirmed until a separate read", async () => {
+  const methods = [];
+  const applied = { version: 3, label: "synthetic saved entry" };
+  let current = { version: 2, label: "synthetic prior entry" };
+  const api = createApiClient({
+    fetchImpl: async (_url, init) => {
+      const method = init.method ?? "GET";
+      methods.push(method);
+      if (method === "PUT") {
+        current = applied;
+        return {
+          ok: true, status: 200,
+          text: async () => { throw new Error("synthetic lost write response"); }
+        };
+      }
+      return response(200, current);
+    }
+  });
+
+  await assert.rejects(api.updateResource("training-sessions", "fixture", 2, { label: applied.label }), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0, "the response body did not confirm the save");
+    return true;
+  });
+  assert.deepEqual(methods, ["PUT"], "an uncertain write must not trigger a retry");
+  assert.deepEqual(await api.getResource("training-sessions", "fixture"), applied);
+  assert.deepEqual(methods, ["PUT", "GET"]);
+});
+
 test("login rejects malformed bearer tokens", async () => {
   const api = createApiClient({ fetchImpl: async () => response(200, { access_token: "g".repeat(64) }) });
   await assert.rejects(api.login("operator", "example-password"), (error) =>
