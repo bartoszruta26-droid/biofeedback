@@ -585,6 +585,25 @@ assert trends_view.index("if (seriesCount == 0)") < trends_view.index("new QTabl
 assert 'tr("Zapisane sesje nie zawierają serii pomiarowych.")' in trends_view
 
 
+
+# The historical graph uses series rows, supports singleton and zero-valued
+# histories, and never divides by zero or connects across missing samples.
+trend_plot = source[source.index("void TrendsPlotWidget::setData("):
+                    source.index("ForcePlotWidget::ForcePlotWidget(")]
+assert 'm_minForce = 0.0;' in trend_plot
+assert 'if (!std::isfinite(force)) continue;' in trend_plot
+assert 'if (m_maxForce == m_minForce) m_maxForce = 1.0;' in trend_plot
+assert 'const double scale = qMax(std::abs(m_minForce), std::abs(m_maxForce));' in trend_plot
+assert 'count == 1 ? 0.5' in trend_plot
+assert 'i < values.size() && std::isfinite(values.at(i))' in trend_plot
+assert 'if (valid(i - 1) && valid(i))' in trend_plot
+assert 'painter.drawEllipse(point(i), 3.5, 3.5);' in trend_plot
+assert 'painter.drawRect(QRectF(p.x() - 3.0, p.y() - 3.0, 6.0, 6.0));' in trend_plot
+assert 'tr("Kolejne serie (według tabeli)")' in trend_plot
+assert 'tr("Średni szczyt [N]")' in trend_plot
+assert 'tr("Maksymalny szczyt [N]")' in trend_plot
+assert 'tr("Brak wartości do wyświetlenia")' in trend_plot
+
 # Trend table and plot must use the same series traversal and maxima.
 # Count rows once without repeating the clinical-statistic presentation scan.
 assert trends_view.count("for (const auto& series : session.series)") == 1
