@@ -19,6 +19,22 @@ if "QSaveFile" not in save or "!file.commit()" not in save:
 if "QFileDevice::ReadOwner | QFileDevice::WriteOwner" not in save:
     raise SystemExit("Training history must use owner-only file permissions")
 widget = Path("src/tab/TrainingAnalyticsWidget.cpp").read_text(encoding="utf-8")
+
+# Training result tables allow resizing, keep the full cell text accessible,
+# and do not rescan all history rows on every repaint.
+assert '#include <QFontMetrics>' in widget
+assert 'void configureResultColumns(QTableWidget* table)' in widget
+assert 'header->setSectionResizeMode(QHeaderView::Interactive);' in widget
+assert 'header->setResizeContentsPrecision(100);' in widget
+assert 'header->setStretchLastSection(false);' in widget
+assert 'table->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);' in widget
+assert 'table->setTextElideMode(Qt::ElideRight);' in widget
+assert 'qBound(84, metrics.horizontalAdvance(heading->text()) + 32, 240)' in widget
+assert 'configureResultColumns(table);' in widget
+assert 'configureResultColumns(m_historyTable);' in widget
+assert 'item->setToolTip(values[column]);' in widget
+assert 'QHeaderView::ResizeToContents' not in widget
+
 if "bool TrainingAnalyticsWidget::beginSession()" not in widget:
     raise SystemExit("Training session must snapshot its history destination at start")
 if "m_activeSessionHistoryFilePath" not in save:
