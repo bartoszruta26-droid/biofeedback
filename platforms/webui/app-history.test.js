@@ -18,6 +18,9 @@ function element() {
     addEventListener(name, fn) { handlers[name] = fn; },
     invoke(name, ...args) { return handlers[name](...args); },
     focus() {},
+    open: false, value: "",
+    showModal() { this.open = true; },
+    close() { this.open = false; handlers.close?.(); },
     replaceChildren(...nodes) { this.children = nodes; },
     append(...nodes) { this.children.push(...nodes); }
   };
@@ -1506,4 +1509,91 @@ test("logout retires pending refresh controls and late results", async () => {
   } finally { release({items: [{id:"synthetic-retired"}]}); await first; }
   assert.equal(view.text("patientRecords"), "");
   assert.equal(view.attr("refreshPatients", "aria-disabled"), undefined);
+});
+
+test("single patient editor loads existing values, saves once and preserves identity", async () => {
+  const patient = {id:"fixture-a", version:7, firstName:"Anna", lastName:"Test",
+    pesel:"synthetic-id", medicalHistory:"Synthetic note", birthDate:"2000-01-01", gender:"K"};
+  const writes = [];
+  let reads = 0, release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const view = page({getPatients: async () => { reads++; return {items:[patient]}; },
+    updatePatient: (...args) => { writes.push(args); return waiting; }});
+  await view.refreshPatients();
+  const edit = view.select("patientRecords").children[0].children[1].children[0];
+  const dialog = view.select("patientEditDialog");
+  const pending = edit.invoke("click");
+  try {
+    assert.equal(dialog.open, true);
+    assert.equal(view.select("editPatientFirstName").value, "Anna");
+    assert.equal(view.select("editPatientLastName").value, "Test");
+    assert.equal(view.select("editPatientHistory").value, "Synthetic note");
+    view.select("editPatientFirstName").value = "  Ewa  ";
+    view.select("editPatientLastName").value = "  ";
+    const submit = () => view.select("patientEditForm").invoke("submit", {preventDefault() {}});
+    submit();
+    assert.equal(dialog.open, true);
+    assert.equal(writes.length, 0);
+    view.select("editPatientLastName").value = "Nowak";
+    view.select("editPatientHistory").value = "Updated synthetic note";
+    submit(); submit();
+    await Promise.resolve();
+    assert.equal(dialog.open, false);
+    assert.equal(view.select("editPatientHistory").value, "");
+    assert.equal(edit.getAttribute("aria-disabled"), "true");
+    assert.equal(writes.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(writes[0])), ["fixture-a", 7,
+      {firstName:"Ewa", lastName:"Nowak", medicalHistory:"Updated synthetic note",
+        pesel:"synthetic-id", birthDate:"2000-01-01", gender:"K"}]);
+  } finally { if (dialog.open) dialog.close(); release({}); await pending; }
+  assert.equal(reads, 2);
+  assert.match(view.text("patientMessage"), /Karta została zaktualizowana/);
+});
+
+test("cancel escape and logout clear the editor without saving", async () => {
+  for (const action of ["cancel", "escape", "logout", "close"]) {
+    let writes = 0;
+    const view = page({getPatients: async () => ({items:[{id:"fixture-b", version:2,
+      firstName:"Test", lastName:"Person", medicalHistory:"Private synthetic note"}]}),
+      updatePatient: async () => { writes++; }, logout: async () => {}});
+    await view.refreshPatients();
+    const edit = view.select("patientRecords").children[0].children[1].children[0];
+    const dialog = view.select("patientEditDialog");
+    const pending = edit.invoke("click");
+    try {
+      assert.equal(dialog.open, true);
+      view.select("editPatientHistory").value = "Unsaved synthetic note";
+      if (action === "cancel") view.select("cancelPatientEdit").invoke("click");
+      else if (action === "escape") dialog.invoke("cancel", {preventDefault() {}});
+      else if (action === "close") dialog.close();
+      else await view.logout();
+      assert.equal(dialog.open, false);
+      for (const id of ["editPatientFirstName","editPatientLastName","editPatientHistory"])
+        assert.equal(view.select(id).value, "");
+    } finally { if (dialog.open) dialog.close(); await pending; }
+    assert.equal(writes, 0);
+    assert.equal(edit.getAttribute("aria-disabled"), undefined);
+  }
+});
+
+test("late patient editor save after logout cannot refresh or restore clinical data", async () => {
+  let reads = 0, writes = 0, release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const view = page({getPatients: async () => { reads++; return {items:[{id:"fixture-c",
+      version:3, firstName:"Test", lastName:"Patient"}]}; },
+    updatePatient: () => { writes++; return waiting; }, logout: async () => {}});
+  await view.refreshPatients();
+  const edit = view.select("patientRecords").children[0].children[1].children[0];
+  const dialog = view.select("patientEditDialog");
+  const pending = edit.invoke("click");
+  try {
+    assert.equal(dialog.open, true);
+    view.select("patientEditForm").invoke("submit", {preventDefault() {}});
+    await Promise.resolve();
+    assert.equal(writes, 1);
+    await view.logout();
+  } finally { if (dialog.open) dialog.close(); release({}); await pending; }
+  assert.equal(reads, 1);
+  assert.equal(view.text("patientRecords"), "");
+  assert.equal(view.text("patientMessage"), "");
 });
