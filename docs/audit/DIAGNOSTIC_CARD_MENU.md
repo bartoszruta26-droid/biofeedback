@@ -3,6 +3,16 @@ Baseline a2bc9388180f163b19e0e5d5875c3f2235387f19. The old filter dropped all no
 
 Changes: bounded retained history (default 1000, max 10000 entries, 4096 characters per message); filter rebuilds the visible subset without changing acquisition/logging policy; exact visible/retained counts; export explicitly means visible filtered subset, atomic file write; clear empties the retained history without self-generated messages; controls reflect whether the relevant data exist. Plain-text rendering treats log markup literally. Autoscroll and filter grouped under view settings. Runtime Qt offscreen regression covers filtering old and new messages, eviction, button state, literal markup, visible-only export, cross-thread delivery and clear. No new game changes or sensor configuration changes. Not a complete audit of diagnostic logging privacy, signal freshness, or callback lifetime.
 
+## Licznik, eksport i czyszczenie w karcie Diagnostyka
+
+W liczniku **Widoczne: 0 / 3** pierwsza liczba oznacza wpisy zgodne z aktywnymi filtrami, a druga liczbę wpisów w bieżącej historii karty. Pusty widok nie oznacza, że historia jest pusta.
+
+- Aby znów zobaczyć zachowane wpisy, wyczyść tylko pole wyszukiwania i ustaw kategorię **Wszystkie**.
+- **Eksportuj widok…** jest dostępne, gdy widać co najmniej jeden wpis. Plik zawiera widoczne wiadomości oraz liczbę widocznych i zachowanych wpisów. Anulowanie wyboru ścieżki nie zapisuje pliku.
+- **Wyczyść logi** jest dostępne, gdy historia nie jest pusta. Usuwa całą bieżącą historię karty, również wpisy ukryte przez filtr. Nie używaj tego przycisku do zerowania wyszukiwania.
+
+Próba bez sprzętu: na trzech fikcyjnych wpisach uzyskaj najpierw **0 / 3**, potem **2 / 3**. Sprawdź, czy eksport jest wyłączony w pierwszym stanie i czy w drugim zapisuje tylko dwa widoczne wpisy. Gdy zaznaczysz ponownie filtr dający **0 / 3**, sprawdź osobno na danych testowych, że **Wyczyść logi** zeruje także liczbę zachowanych wpisów. Oczekiwania wynikają z kodu i [testu karty Diagnostyka](../../tests/debug_tab_menu_regression.cpp); ta instrukcja nie jest wynikiem ręcznej próby Qt.
+
 ## Remember autoscroll, not the current filter
 
 The card restores the operator's previous autoscroll choice; a new profile defaults to on. Only this view preference is written to the card's per-user settings. The filter starts at All on every launch so a previous session cannot silently hide diagnostic categories. The retained buffer, exports, acquisition and log generation are unchanged. The Qt regression uses a temporary settings directory to verify that the checkbox reads and saves the preference without producing a log event.
