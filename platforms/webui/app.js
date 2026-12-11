@@ -1,5 +1,5 @@
 (() => {
-  let patientEditResolve = null;
+  let patientEditSession = null;
   const pages = Array.from(document.querySelectorAll(".page"));
   const navItems = Array.from(document.querySelectorAll("[data-page]"));
   const breadcrumb = document.getElementById("breadcrumb");
@@ -350,30 +350,43 @@
   const patientEditFields = ["editPatientFirstName", "editPatientLastName", "editPatientHistory"]
     .map(id => document.getElementById(id));
 
-  function finishPatientEditor(result = null) {
-    const resolve = patientEditResolve;
-    if (!resolve) return;
-    patientEditResolve = null;
-    patientEditFields.forEach(field => { if (field) field.value = ""; });
-    setMessage("patientEditMessage", "");
-    if (patientEditDialog.open) patientEditDialog.close();
-    resolve(result);
+  const patientEditSave = document.getElementById("savePatientEdit");
+  const patientEditCancel = document.getElementById("cancelPatientEdit");
+
+  function setPatientEditPending(pending, conflict = false) {
+    patientEditFields.forEach(field => { if (field) field.readOnly = pending; });
+    setRefreshPending("savePatientEdit", pending || conflict);
+    setRefreshPending("cancelPatientEdit", pending);
   }
 
-  function openPatientEditor(patient) {
-    if (patientEditResolve) return Promise.resolve(null);
-    if (!patientEditDialog?.showModal || !patientEditForm ||
-        patientEditFields.some(field => !field)) {
+  function finishPatientEditor(saved = false) {
+    const session = patientEditSession;
+    if (!session) return;
+    patientEditSession = null;
+    patientEditFields.forEach(field => { if (field) field.value = ""; });
+    setPatientEditPending(false);
+    setMessage("patientEditMessage", "");
+    if (patientEditDialog.open) patientEditDialog.close();
+    // Navigation/logout can retire the dialog during a request. Keep the
+    // per-card action locked until that request settles, without keeping the draft.
+    if (!session.pending) session.resolve(saved);
+  }
+
+  function openPatientEditor(patient, save) {
+    if (patientEditSession) return Promise.resolve(false);
+    if (!patientEditDialog?.showModal || !patientEditForm || !patientEditSave ||
+        !patientEditCancel || patientEditFields.some(field => !field)) {
       setMessage("patientMessage", "Edytor kart nie jest dostępny w tej przeglądarce.");
-      return Promise.resolve(null);
+      return Promise.resolve(false);
     }
     const values = [patient.firstName, patient.lastName, patient.medicalHistory];
     patientEditFields.forEach((field, index) => {
       field.value = typeof values[index] === "string" ? values[index] : "";
     });
+    setPatientEditPending(false);
     setMessage("patientEditMessage", "");
     return new Promise(resolve => {
-      patientEditResolve = resolve;
+      patientEditSession = { resolve, save, pending: false, conflict: false };
       try { patientEditDialog.showModal(); }
       catch (_) {
         finishPatientEditor();
@@ -382,9 +395,10 @@
     });
   }
 
-  patientEditForm?.addEventListener("submit", event => {
+  patientEditForm?.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!patientEditResolve || logoutPending || appShell.hidden) return;
+    const session = patientEditSession;
+    if (!session || session.pending || session.conflict || logoutPending || appShell.hidden) return;
     const [first, last, history] = patientEditFields;
     const firstName = first.value.trim(), lastName = last.value.trim();
     if (!firstName || !lastName) {
@@ -392,12 +406,34 @@
       (!firstName ? first : last).focus();
       return;
     }
-    finishPatientEditor({ firstName, lastName, medicalHistory: history.value });
+    session.pending = true;
+    setPatientEditPending(true);
+    setMessage("patientEditMessage", "Trwa zapisywanie zmian…");
+    let saved = false;
+    try {
+      saved = await session.save({ firstName, lastName, medicalHistory: history.value });
+      session.pending = false;
+      if (patientEditSession === session) finishPatientEditor(saved);
+      else session.resolve(saved);
+    } catch (error) {
+      session.pending = false;
+      if (patientEditSession !== session) {
+        session.resolve(false);
+        return;
+      }
+      session.conflict = error?.status === 409 || error?.status === 412;
+      setPatientEditPending(false, session.conflict);
+      setMessage("patientEditMessage", session.conflict
+        ? "Zmieniła się wersja karty. Zachowaj potrzebne zmiany, anuluj, odśwież kartę i porównaj dane."
+        : "Nie potwierdzono zapisu. Sprawdź połączenie i spróbuj ponownie; wpisane dane pozostają w formularzu.");
+    }
   });
-  document.getElementById("cancelPatientEdit")?.addEventListener("click", () => finishPatientEditor());
+  patientEditCancel?.addEventListener("click", () => {
+    if (!patientEditSession?.pending) finishPatientEditor();
+  });
   patientEditDialog?.addEventListener("cancel", event => {
     event.preventDefault();
-    finishPatientEditor();
+    if (!patientEditSession?.pending) finishPatientEditor();
   });
   patientEditDialog?.addEventListener("close", () => {
     if (!patientEditDialog.open) finishPatientEditor();
@@ -622,17 +658,15 @@
           }
         };
         edit.addEventListener("click", withCardAction(async (isCurrentSession) => {
-          const changes = await openPatientEditor(patient);
-          if (!changes || !isCurrentSession()) return;
-          try {
+          const saved = await openPatientEditor(patient, async changes => {
+            if (!isCurrentSession()) return false;
             await api.updatePatient(patient.id, patient.version, {
               ...changes, pesel: patient.pesel || "",
               birthDate: patient.birthDate || "", gender: patient.gender || ""
             });
-            if (isCurrentSession()) await refreshPatients("Karta została zaktualizowana.");
-          } catch (error) {
-            if (isCurrentSession()) setMessage("patientMessage", error.message || "Nie udało się zaktualizować karty.");
-          }
+            return true;
+          });
+          if (saved && isCurrentSession()) await refreshPatients("Karta została zaktualizowana.");
         }));
         remove.addEventListener("click", withCardAction(async (isCurrentSession) => {
           if (!window.confirm("Usunąć kartę pacjenta: " + cardLabel + "?")) return;
