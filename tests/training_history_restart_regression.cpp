@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QTableWidget>
+#include <QPointer>
 #include <QtCharts/QChartView>
 #include <QtCharts/QChart>
 #include <QtCharts/QXYSeries>
@@ -512,6 +513,23 @@ int main(int argc, char** argv)
             found = true;
         }
         assert(found);
+    }
+    // QChartView releases the previous chart when setChart is called.
+    // Repeated training updates must destroy both old charts immediately.
+    {
+        TrainingAnalyticsWidget analytics;
+        analytics.setHistoryFilePath(temporary.filePath(QStringLiteral("chart-lifetime.json")));
+        const auto views = analytics.findChildren<QtCharts::QChartView*>();
+        assert(views.size() == 2);
+        for (int i = 0; i < 10; ++i) {
+            QVector<QPointer<QtCharts::QChart>> oldCharts;
+            for (auto* view : views) oldCharts.append(QPointer<QtCharts::QChart>(view->chart()));
+            analytics.setStats({makeStats(i % 3 + 1)});
+            for (int index = 0; index < views.size(); ++index) {
+                assert(oldCharts.at(index).isNull());
+                assert(views.at(index)->chart() != nullptr);
+            }
+        }
     }
     return 0;
 }

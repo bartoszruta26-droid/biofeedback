@@ -5,6 +5,7 @@
   const breadcrumb = document.getElementById("breadcrumb");
   const sidebar = document.getElementById("sidebar");
   const mobileMenu = document.getElementById("mobileMenu");
+  const quickModules = document.getElementById("quickModules");
   // Match the narrow layout in styles.css; a desktop sidebar is not an open overlay.
   const compactLayout = window.matchMedia?.("(max-width: 700px)");
 
@@ -175,7 +176,12 @@
     const menuOpen = sidebar.classList.contains("open");
     if (!compactLayout.matches) {
       if (menuOpen) setMobileMenuOpen(false);
-      if (document.activeElement === mobileMenu) breadcrumb.focus();
+      const focused = document.activeElement;
+      if (focused === mobileMenu) breadcrumb.focus();
+      else if (focused && quickModules?.contains(focused)) {
+        const destination = navItems.find(item => item.dataset.page === focused.dataset.open);
+        (destination || breadcrumb).focus();
+      }
       return;
     }
     if (!menuOpen && sidebar.contains(document.activeElement)) {

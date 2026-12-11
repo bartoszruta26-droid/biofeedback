@@ -98,6 +98,10 @@ void DebugTab::setupUI()
     
     m_chkAutoScroll = new QCheckBox(tr("Przewijaj automatycznie"), this);
     m_chkAutoScroll->setObjectName(QStringLiteral("diagnosticAutoScroll"));
+    const auto autoScrollDescription = tr("Przewija widok do końca listy widocznych wpisów. "
+                                          "Nie zmienia filtrowania ani zapisywania logów.");
+    m_chkAutoScroll->setToolTip(autoScrollDescription);
+    m_chkAutoScroll->setAccessibleDescription(autoScrollDescription);
     {
         QSettings settings(QSettings::IniFormat, QSettings::UserScope,
                            QStringLiteral("Biofeedback"), QStringLiteral("DebugTab"));
