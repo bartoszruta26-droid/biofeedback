@@ -935,6 +935,16 @@ test("dashboard shortcuts form a distinct navigation landmark with a visible nam
 });
 
 
+test("dashboard chart offers a named shortcut to archived measurements", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const region = html.match(/<section class="panel chart-panel" aria-labelledby="measurementChartTitle">([\s\S]*?)<\/section>/);
+  assert.ok(region, "Measurement destination needs to be beside the unavailable chart");
+  assert.match(region[1], /<a class="chart-history-link" href="#measurements" data-open="measurements">Zapisane sesje pomiarowe<\/a>/);
+  assert.match(css, /\.chart-history-link\s*\{[^}]*text-decoration:\s*underline/);
+  assert.match(css, /\.chart-history-link:focus-visible\s*\{[^}]*outline:\s*2px solid currentColor/);
+});
+
 test("dashboard measurement panel is a named region without changing its empty state", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const region = html.match(/<section class="panel chart-panel" aria-labelledby="measurementChartTitle">([\s\S]*?)<\/section>/);
