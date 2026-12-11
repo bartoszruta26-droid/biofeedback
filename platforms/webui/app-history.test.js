@@ -8,10 +8,15 @@ const vm = require("node:vm");
 
 function element() {
   const handlers = {};
-  const attributes = new Map();
+  const attributes = new Map(), classes = new Set();
   return {
     children: [], textContent: "", dataset: {},
-    classList: { toggle() {}, remove() {}, add() {} },
+    classList: {
+      toggle(name, force = !classes.has(name)) { if (force) classes.add(name); else classes.delete(name); },
+      contains(name) { return classes.has(name); },
+      remove(name) { classes.delete(name); },
+      add(name) { classes.add(name); }
+    },
     setAttribute(name, value) { attributes.set(name, value); },
     getAttribute(name) { return attributes.get(name); },
     removeAttribute(name) { attributes.delete(name); },
@@ -26,8 +31,10 @@ function element() {
   };
 }
 
-function page(api, { withSelectors = false, confirm = () => false } = {}) {
-  const elements = new Map();
+function page(api, { withSelectors = false, confirm = () => false, withRoutes = false } = {}) {
+  const elements = new Map(), windowEvents = {};
+  const routes = withRoutes ? ["patients", "dashboard", "training"].map(name =>
+    Object.assign(element(), {id:"page-" + name})) : [];
   const document = {
     documentElement: element(),
     getElementById(id) {
@@ -45,12 +52,13 @@ function page(api, { withSelectors = false, confirm = () => false } = {}) {
       if (!elements.has(id)) elements.set(id, element());
       return elements.get(id);
     },
-    querySelectorAll() { return []; },
+    querySelectorAll(selector) { return selector === ".page" ? routes : []; },
     addEventListener() {},
     createElement() { return element(); }
   };
   const window = {
-    location: { hash: "" }, addEventListener() {}, confirm,
+    location: { hash: withRoutes ? "#patients" : "" },
+    addEventListener(name, fn) { windowEvents[name] = fn; }, confirm,
     BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
   };
   // Test-only seam for automatic refreshes (e.g. after a mutation or login).
@@ -73,6 +81,7 @@ function page(api, { withSelectors = false, confirm = () => false } = {}) {
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
     internalRefresh: window.internalRefresh,
     logout: () => document.getElementById("logoutButton").invoke("click"),
+    navigate: hash => { window.location.hash = hash; windowEvents.hashchange(); },
     select: id => document.getElementById(id) };
 }
 
@@ -1864,4 +1873,29 @@ test("partial manual saves distinguish confirmed sessions from unconfirmed resul
       for(const [id,value] of Object.entries(f.fields))assert.equal(view.select(id).value,value,id);
     }
   }
+});
+
+test("browser history navigation retires the patient editor and clears drafts", async () => {
+  let writes = 0;
+  const view = page({getPatients: async () => ({items:[{id:"fixture-route",version:1,
+    firstName:"Test",lastName:"Patient",medicalHistory:"Synthetic note"}]}),
+    updatePatient:async()=>{writes++;}}, {withRoutes:true});
+  await view.refreshPatients();
+  const edit = view.select("patientRecords").children[0].children[1].children[0];
+  const dialog = view.select("patientEditDialog");
+  const pending = edit.invoke("click");
+  try {
+    assert.equal(dialog.open,true);
+    view.select("editPatientHistory").value="Unsaved synthetic note";
+    view.navigate("#patients");
+    assert.equal(dialog.open,true);
+    view.navigate("#training");
+    assert.equal(dialog.open,false);
+    for(const id of ["editPatientFirstName","editPatientLastName","editPatientHistory"])
+      assert.equal(view.select(id).value,"");
+    view.navigate("#patients");
+    assert.equal(dialog.open,false);
+  } finally {if(dialog.open)dialog.close();await pending;}
+  assert.equal(writes,0);
+  assert.equal(edit.getAttribute("aria-disabled"),undefined);
 });
