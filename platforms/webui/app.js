@@ -909,7 +909,7 @@
             const detail = detailFor(item);
             return {
               title, detail,
-              searchText: resourceSearchKey([title, item.id, item.session_id, item.training_session_id,
+              searchText: resourceSearchKey([title, detail, item.id, item.session_id, item.training_session_id,
                 item.game_id, item.exercise_name, item.started_at, item.status]
                 .map(historyLabel).filter(value => value !== undefined).join(" "))
             };
