@@ -1236,6 +1236,7 @@ void OutlineTab::setupExerciseView()
     QVBoxLayout* videoLayout = new QVBoxLayout(m_videoWidget);
     m_playVideoButton = new QPushButton(tr("Otwórz film…"), this);
     m_playVideoButton->setObjectName(QStringLiteral("outlineVideo"));
+    m_playVideoButton->setAccessibleDescription(tr("Otwiera dostępny film dla wybranego ćwiczenia w systemowym odtwarzaczu."));
     gui::navigation::configureButton(*m_playVideoButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     m_playVideoButton->setMinimumHeight(40);
