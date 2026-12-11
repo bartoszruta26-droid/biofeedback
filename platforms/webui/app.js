@@ -1235,10 +1235,11 @@
         document.getElementById("apiSummaryDetail").textContent = "Serwer odpowiada, ale nie zgłasza gotowości.";
         return;
       }
-      settleApiStatus(label, true, "API zgłosiło gotowość.");
+      const detail = "API zgłosiło gotowość.";
+      settleApiStatus("Gotowe", true, detail);
       if (loginMessageFromStartupCheck) setLoginMessage("");
       document.getElementById("apiSummary").textContent = "API dostępne";
-      document.getElementById("apiSummaryDetail").textContent = label;
+      document.getElementById("apiSummaryDetail").textContent = detail;
     } catch (error) {
       const status = error?.status;
       const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
