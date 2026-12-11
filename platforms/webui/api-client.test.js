@@ -219,6 +219,29 @@ test("WebSocket separates invalid JSON from a local message handler error", () =
 });
 
 
+test("closed event subscriptions ignore stale connection and transport status", async (t) => {
+  for (const localClose of [true, false]) {
+    await t.test(localClose ? "local close requested" : "remote close received", () => {
+      const callbacks = {};
+      class FixtureSocket {
+        addEventListener(name, callback) { callbacks[name] = callback; }
+        close() {}
+      }
+      const api = createApiClient({ WebSocketImpl: FixtureSocket });
+      const states = [];
+      const subscription = api.subscribeEvents(() => {}, ({ state }) => states.push(state));
+      callbacks.open();
+      callbacks.error();
+      if (localClose) subscription.close();
+      else callbacks.close({ code: 1000 });
+      callbacks.open();
+      callbacks.error();
+      if (localClose) callbacks.close({ code: 1000 });
+      assert.deepEqual(states, ["connected", "error", "disconnected"]);
+    });
+  }
+});
+
 test("WebSocket reports a rejected async message handler without dropping the next event", async () => {
   let receive;
   class FixtureSocket {

@@ -113,7 +113,9 @@
       socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
       const socket = new config.WebSocketImpl(socketUrl.toString());
       let closed = false;
-      socket.addEventListener("open", () => onState && onState({ state: "connected" }));
+      socket.addEventListener("open", () => {
+        if (!closed) onState?.({ state: "connected" });
+      });
       socket.addEventListener("message", (event) => {
         let payload;
         try { payload = JSON.parse(event.data); }
@@ -133,7 +135,9 @@
           reportHandlerError(error);
         }
       });
-      socket.addEventListener("error", () => onState && onState({ state: "error" }));
+      socket.addEventListener("error", () => {
+        if (!closed) onState?.({ state: "error" });
+      });
       socket.addEventListener("close", (event) => {
         closed = true;
         onState?.({ state: "disconnected", code: event.code });
