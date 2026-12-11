@@ -71,6 +71,7 @@ private:
     QVector<double> m_dates;
     QVector<double> m_avgForces;
     QVector<double> m_maxForces;
+    double m_minForce{0.0};
     double m_maxForce;
 };
 
