@@ -1747,3 +1747,58 @@ test("training history search includes displayed results but not hidden payload 
   assert.match(view.text("trainingResults"), /Wyprost/);
   assert.equal(calls, 4);
 });
+
+test("training history ordering is numeric with unknown values last, stable ties and reversible server order", async () => {
+  let calls = 0;
+  const read = items => async () => { calls++; return {items}; };
+  const view = page({getTrainingSessions:read([{id:"session-z"},{id:"session-a"}]),
+    getTrainingResults:read([
+      {id:"unknown",exercise_name:"Brak pomiaru"},
+      {id:"small",exercise_name:"Mały wynik",maximum_peak_force_n:2},
+      {id:"zero",exercise_name:"Zero",maximum_peak_force_n:0},
+      {id:"large",exercise_name:"Duży wynik",maximum_peak_force_n:12},
+      {id:"tie",exercise_name:"Drugi duży",maximum_peak_force_n:12}
+    ]),getGameSessions:read([{game_id:"zero-game",score:0},{game_id:"large-game",score:100},{game_id:"unknown-game"}]),
+    getGameResults:read([{game_id:"unknown-result"},{game_id:"negative-result",score:-1},{game_id:"zero-result",score:0}]),
+    logout:async()=>{}});
+  await view.refresh();
+  const sort = view.select("trainingHistoryOrder");
+  assert.equal(sort.disabled,false);
+  const order = value => {sort.value=value;sort.invoke("change");};
+  const titles = id => view.select(id).children.map(card=>card.children[0].children[0].textContent);
+  order("result-desc");
+  assert.deepEqual(titles("trainingResults"),["Duży wynik","Drugi duży","Mały wynik","Zero","Brak pomiaru"]);
+  assert.deepEqual(titles("gameSessions"),["large-game","zero-game","unknown-game"]);
+  assert.deepEqual(titles("gameResults"),["zero-result","negative-result","unknown-result"]);
+  assert.deepEqual(titles("trainingSessions"),["session-z","session-a"]);
+  order("title-asc");
+  assert.deepEqual(titles("trainingSessions"),["session-a","session-z"]);
+  order("server");
+  assert.deepEqual(titles("trainingResults"),["Brak pomiaru","Mały wynik","Zero","Duży wynik","Drugi duży"]);
+  assert.equal(calls,4);
+  await view.logout();
+  assert.equal(sort.value,"server");
+  assert.equal(sort.disabled,true);
+  order("result-desc");
+  assert.equal(view.text("trainingResults"),"");
+});
+
+test("training result ordering composes with search, partial failures and refresh", async () => {
+  let reads=0;
+  const results = [{exercise_name:"Próba 1",maximum_peak_force_n:2},
+    {exercise_name:"Próba 2",maximum_peak_force_n:10},{exercise_name:"Inne",maximum_peak_force_n:99}];
+  const view = page({getTrainingSessions:empty,getTrainingResults:async()=>{reads++;return {items:results};},
+    getGameSessions:failure,getGameResults:empty});
+  await view.refresh();
+  const sort=view.select("trainingHistoryOrder");
+  const search=view.select("trainingHistorySearch");
+  sort.value="result-desc";sort.invoke("change");
+  search.value="proba";search.invoke("input");
+  assert.match(view.text("trainingResults"),/Próba 2.*Próba 1/);
+  assert.doesNotMatch(view.text("trainingResults"),/Inne/);
+  assert.match(view.text("gameSessions"),/Nie udało się odświeżyć/);
+  await view.refresh();
+  assert.equal(sort.value,"result-desc");
+  assert.match(view.text("trainingResults"),/Próba 2.*Próba 1/);
+  assert.equal(reads,2);
+});
