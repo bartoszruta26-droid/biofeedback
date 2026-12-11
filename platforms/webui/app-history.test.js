@@ -282,6 +282,31 @@ test("measurement search filters returned summaries without extra requests and c
   assert.equal(search.disabled, true);
 });
 
+test("filtered measurement refresh distinguishes an empty archive from no matches", async () => {
+  let records = [{ id: "fixture-alpha" }];
+  let calls = 0;
+  const view = page({ listResources: async () => { calls++; return { items: records }; } });
+  await view.refreshMeasurements();
+  const search = view.select("measurementSearch");
+  search.value = "beta";
+  search.invoke("input");
+  assert.match(view.text("measurementRecords"), /Nie znaleziono pasujących sesji/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 0\/1/);
+  assert.equal(calls, 1);
+
+  records = [];
+  await view.refreshMeasurements();
+  assert.equal(view.text("measurementMessage"), "Brak zapisanych sesji pomiarowych.");
+  assert.equal(view.text("measurementRecords"), "Brak zapisanych sesji pomiarowych.");
+  assert.equal(search.value, "beta");
+
+  records = [{ id: "fixture-beta" }];
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /fixture-beta/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 1\/1/);
+  assert.equal(calls, 3);
+});
+
 test("measurement history can be sorted locally and unknown dates stay last", async () => {
   let calls = 0;
   let load = async () => ({ items: [
