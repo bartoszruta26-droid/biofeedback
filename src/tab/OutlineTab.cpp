@@ -1305,6 +1305,7 @@ void OutlineTab::setupControlPanel()
         QStringLiteral("go-previous"), QStyle::SP_ArrowBack);
     m_prevButton->setMinimumHeight(36);
     m_prevButton->setToolTip(tr("Poprzednie ćwiczenie"));
+    m_prevButton->setAccessibleDescription(tr("Przechodzi do poprzedniego ćwiczenia w tym samym konspekcie."));
     m_prevButton->setEnabled(false);
     
     m_nextButton = new QPushButton(tr("Dalej"), this);

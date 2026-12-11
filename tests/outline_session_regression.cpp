@@ -177,6 +177,19 @@ int main(int argc, char** argv)
     REQUIRE(!start->isEnabled() && !video->isEnabled());
     REQUIRE(outline.loadOutlineFromFile(filename));
     REQUIRE(start->isEnabled() && !video->isEnabled());
+    auto* previousControl = outline.findChild<QPushButton*>("outlinePrevious");
+    REQUIRE(previousControl && !previousControl->isEnabled());
+    REQUIRE(previousControl->accessibleDescription() ==
+            QStringLiteral("Przechodzi do poprzedniego ćwiczenia w tym samym konspekcie."));
+    int navigatedIndex = -1;
+    const auto previousNavigation = QObject::connect(&outline, &tab::OutlineTab::exerciseChanged,
+        &outline, [&](int index, const tab::ExerciseData&) { navigatedIndex = index; });
+    outline.nextExercise();
+    REQUIRE(navigatedIndex == 1 && previousControl->isEnabled());
+    previousControl->click();
+    REQUIRE(navigatedIndex == 0 && !previousControl->isEnabled());
+    REQUIRE(!outline.isSessionActive());
+    QObject::disconnect(previousNavigation);
     QStringList starts;
     QVector<bool> pauses;
     QVector<int> completed;
