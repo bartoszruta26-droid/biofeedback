@@ -10,6 +10,12 @@ main = read("src/gui/MainWindow.cpp")
 application = read("src/core/Application.cpp")
 measurement = read("src/tab/MeasurementTab.cpp")
 training = read("src/tab/TrainingTab.cpp")
+# Give the configuration popup its own accessible name, not the window's name.
+plan_popup = training.split("auto* planMenu = new QMenu(planFiles);", 1)[1].split("planFiles->setMenu(planMenu);", 1)[0]
+assert 'planMenu->setAccessibleName(tr("Pliki planu treningowego"));' in plan_popup
+assert plan_popup.count("planMenu->addAction(") == 2
+for callback in ("onLoadPlan", "onExportPlan"):
+    assert plan_popup.count(f"&TrainingTab::{callback}") == 1
 patient = read("src/tab/PatientTab.cpp")
 assert 'Ocena funkcjonalna ICF' in patient
 assert 'openIcfAssessmentDialog()' in patient

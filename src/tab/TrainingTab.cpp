@@ -698,6 +698,7 @@ void TrainingTab::setupUI()
     planFiles->setPopupMode(QToolButton::InstantPopup);
     planFiles->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* planMenu = new QMenu(planFiles);
+    planMenu->setAccessibleName(tr("Pliki planu treningowego"));
     auto* importPlan = planMenu->addAction(tr("Wczytaj plan CSV…"));
     importPlan->setObjectName(QStringLiteral("trainingImportPlan"));
     connect(importPlan, &QAction::triggered, this, &TrainingTab::onLoadPlan);
