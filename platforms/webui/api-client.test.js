@@ -12,6 +12,31 @@ function response(status, payload) {
   };
 }
 
+test("an unavailable WebSocket reports once without disabling HTTP status reads", async () => {
+  const states = [];
+  const messages = [];
+  const calls = [];
+  const api = createApiClient({
+    WebSocketImpl: null,
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return response(200, { ready: true });
+    }
+  });
+
+  const subscription = api.subscribeMeasurements((message) => messages.push(message),
+    (state) => states.push(state));
+  subscription.close();
+  subscription.close();
+
+  assert.deepEqual(states.map(({ state }) => state), ["unavailable"]);
+  assert.ok(states[0].error instanceof ApiError);
+  assert.equal(states[0].error.message, "WebSocket is unavailable");
+  assert.deepEqual(messages, []);
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(calls, ["/api/v1/status"]);
+});
+
 test("status and device endpoints use the v1 API contract", async () => {
   const calls = [];
   const api = createApiClient({
