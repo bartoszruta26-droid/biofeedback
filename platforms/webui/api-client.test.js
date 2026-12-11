@@ -78,6 +78,45 @@ test("network failures are normalized without inventing a successful state", asy
   await assert.rejects(api.getStatus(), (error) => error instanceof ApiError && error.status === 0 && error.message === "API is unavailable");
 });
 
+test("response parsing failures cancel the request deadline without a late abort", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const pending = new Map();
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout(callback) {
+      const handle = Symbol("deadline");
+      pending.set(handle, callback);
+      return handle;
+    },
+    clearTimeout(handle) { pending.delete(handle); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { createApiClient, ApiError } = sandbox.module.exports;
+
+  for (const failure of ["malformed", "unreadable"]) {
+    let signal;
+    const api = createApiClient({
+      fetchImpl: async (url, init) => {
+        signal = init.signal;
+        assert.equal(pending.size, 1);
+        return {
+          ok: true, status: 200,
+          text: async () => {
+            if (failure === "unreadable") throw new Error("synthetic body read error");
+            return "broken JSON";
+          }
+        };
+      }
+    });
+    const expected = failure === "unreadable" ? "API is unavailable" : "API returned invalid JSON";
+    await assert.rejects(api.getStatus(), error => error instanceof ApiError &&
+      error.message === expected && error.code === undefined);
+    assert.equal(pending.size, 0, "response failure must cancel its deadline");
+    assert.equal(signal.aborted, false);
+  }
+});
+
 test("measurement WebSocket uses secure transport on HTTPS origins", () => {
   let socketUrl;
   class FakeWebSocket {
