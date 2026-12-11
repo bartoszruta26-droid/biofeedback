@@ -460,6 +460,25 @@ assert menu.count('addAction(tr("') == 4
 assert "m_actionStart" not in main and "m_actionStop" not in main
 assert "m_actionClear" not in main and "m_actionExport" not in main
 assert "QKeySequence::Delete" not in menu
+# The top-level commands retain a single callback and the platform shortcut.
+# Quit must pass through closeEvent instead of bypassing the active-session prompt.
+connections = main[main.index("void MainWindow::createConnections()"):]
+for action, shortcut, callback in (
+    ("m_actionConfig", "Preferences", "showSettingsDialog"),
+    ("m_actionExit", "Quit", "close"),
+    ("m_actionAbout", "HelpContents", "showAbout"),
+):
+    assert f"{action}->setShortcut(QKeySequence::{shortcut});" in menu
+    route = f"connect({action}, &QAction::triggered, this, &MainWindow::{callback});"
+    assert connections.count(route) == 1
+    assert connections.count(f"connect({action}, &QAction::triggered,") == 1
+
+close_handler = main[main.index("void MainWindow::closeEvent("):main.index("void MainWindow::onSamplingRateChanged(")]
+assert "m_trainingTab->isTrainingPaused()" in close_handler
+assert "QMessageBox::Yes | QMessageBox::No, QMessageBox::No" in close_handler
+cancel_path = close_handler[close_handler.index("if (reply != QMessageBox::Yes)"):]
+assert cancel_path.index("event->ignore();") < cancel_path.index("return;") < cancel_path.index("saveSettings();")
+
 assert "showFullScreen();" in menu and "showNormal();" in menu
 # F11 uses the actual window state even if the menu was never opened.
 window_change = main[main.index("void MainWindow::changeEvent("):main.index("void MainWindow::showSettingsDialog()")]
