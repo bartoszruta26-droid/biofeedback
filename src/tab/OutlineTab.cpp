@@ -1313,6 +1313,7 @@ void OutlineTab::setupControlPanel()
         QStringLiteral("go-next"), QStyle::SP_ArrowForward);
     m_nextButton->setMinimumHeight(36);
     m_nextButton->setToolTip(tr("Następne ćwiczenie"));
+    m_nextButton->setAccessibleDescription(m_nextButton->toolTip());
     m_nextButton->setEnabled(false);
     
     m_controlLayout->addWidget(m_startButton);
@@ -1722,12 +1723,19 @@ void OutlineTab::updateExerciseDisplay()
 
 void OutlineTab::updateProgressIndicators()
 {
+    const auto updateNextAction = [this](bool finishesLastExercise) {
+        m_nextButton->setText(finishesLastExercise ? tr("Zakończ ćwiczenie") : tr("Dalej"));
+        const auto hint = finishesLastExercise
+            ? tr("Kończy ostatnie ćwiczenie i sesję konspektu.") : tr("Następne ćwiczenie");
+        m_nextButton->setToolTip(hint);
+        m_nextButton->setAccessibleDescription(hint);
+    };
     if (m_currentOutline.exercises.isEmpty()) {
         m_sessionProgress->setValue(0);
         m_currentExerciseLabel->setText(tr("Ćwiczenie: - / -"));
         m_prevButton->setEnabled(false);
         m_nextButton->setEnabled(false);
-        m_nextButton->setText(tr("Dalej"));
+        updateNextAction(false);
         return;
     }
     
@@ -1744,8 +1752,7 @@ void OutlineTab::updateProgressIndicators()
     const int nextLimit = m_isSessionActive ? total : total - 1;
     m_prevButton->setEnabled(canNavigate && m_currentExerciseIndex > 0);
     m_nextButton->setEnabled(canNavigate && m_currentExerciseIndex >= 0 && m_currentExerciseIndex < nextLimit);
-    m_nextButton->setText(m_isSessionActive && m_currentExerciseIndex == total - 1
-        ? tr("Zakończ ćwiczenie") : tr("Dalej"));
+    updateNextAction(m_isSessionActive && m_currentExerciseIndex == total - 1);
 }
 
 void OutlineTab::onStartSessionClicked()
