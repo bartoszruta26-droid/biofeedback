@@ -45,4 +45,26 @@ int main()
         for (int r = 1; r <= 8; ++r)
             complete += patient + QStringLiteral(",%1,%2,1,2,3,4,5,6,7,8,9,10,11,12,13\n").arg(s).arg(r);
     assert(parse(complete, patient, parsed) && parsed.size() == 24);
+
+    // Stage a smaller replacement. A duplicated final row must not commit
+    // the valid prefix or remove any of the 24 previously loaded rows.
+    const auto retained = parsed;
+    const QString replacementFirst = patient +
+        QStringLiteral(",3,8,21,2,3,4,5,6,7,8,9,10,11,12,13\n");
+    const QString replacementSecond = patient +
+        QStringLiteral(",1,2,31,2,3,4,5,6,7,8,9,10,11,12,13\n");
+    const QString replacement = prefix + replacementFirst + replacementSecond;
+    assert(!parse(replacement + replacementSecond, patient, parsed));
+    assert(parsed.size() == retained.size());
+    for (int i = 0; i < retained.size(); ++i) {
+        assert(parsed[i].series == retained[i].series);
+        assert(parsed[i].repetition == retained[i].repetition);
+        assert(parsed[i].metrics == retained[i].metrics);
+    }
+    assert(parse(replacement, patient, parsed));
+    assert(parsed.size() == 2);
+    assert(parsed[0].series == 3 && parsed[0].repetition == 8 &&
+           parsed[0].metrics[0] == 21 && parsed[0].metrics[12] == 13);
+    assert(parsed[1].series == 1 && parsed[1].repetition == 2 &&
+           parsed[1].metrics[0] == 31 && parsed[1].metrics[12] == 13);
 }
