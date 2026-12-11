@@ -30,6 +30,7 @@
 #include <QPen>
 #include <QBrush>
 #include <QFont>
+#include <QFontMetrics>
 #include <algorithm>
 #include <cmath>
 #include <QMap>
@@ -111,12 +112,21 @@ void TrendsPlotWidget::setData(const QVector<double>& dates, const QVector<doubl
     m_avgForces = avgForces;
     m_maxForces = maxForces;
     
-    // Znajdź maksymalną siłę
-    m_maxForce = 0;
-    for (double force : m_maxForces) {
-        if (force > m_maxForce) m_maxForce = force;
+    // Include finite values from both series; zero is a meaningful baseline.
+    m_minForce = 0.0;
+    m_maxForce = 0.0;
+    for (const auto* values : {&m_avgForces, &m_maxForces}) {
+        for (int i = 0; i < m_dates.size() && i < values->size(); ++i) {
+            const double force = values->at(i);
+            if (!std::isfinite(force)) continue;
+            m_minForce = qMin(m_minForce, force);
+            m_maxForce = qMax(m_maxForce, force);
+        }
     }
-    m_maxForce *= 1.2;  // 20% marginesu
+    if (m_maxForce == m_minForce) m_maxForce = 1.0;
+    // Leave headroom without overflowing extreme finite input.
+    if (std::abs(m_minForce) <= std::numeric_limits<double>::max() / 1.2) m_minForce *= 1.2;
+    if (m_maxForce <= std::numeric_limits<double>::max() / 1.2) m_maxForce *= 1.2;
     
     update();
 }
@@ -126,6 +136,7 @@ void TrendsPlotWidget::clearData()
     m_dates.clear();
     m_avgForces.clear();
     m_maxForces.clear();
+    m_minForce = 0.0;
     m_maxForce = 5.0;
     update();
 }
@@ -133,95 +144,94 @@ void TrendsPlotWidget::clearData()
 void TrendsPlotWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
-    
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    
-    int width = this->width();
-    int height = this->height();
-    int margin = 50;
-    
-    int plotWidth = width - 2 * margin;
-    int plotHeight = height - 2 * margin;
-    
-    if (plotWidth <= 0 || plotHeight <= 0 || m_dates.isEmpty()) {
+    painter.fillRect(rect(), Qt::white);
+    painter.setFont(QFont("Arial", 7));
+
+    const int margin = 50;
+    const QRectF area(margin, margin, width() - 2 * margin, height() - 2 * margin);
+    if (area.width() <= 0.0 || area.height() <= 0.0) return;
+    painter.fillRect(area, QColor(245, 248, 255));
+    const QColor averageColor(0, 85, 170), maximumColor(165, 40, 35);
+    painter.setPen(Qt::black);
+    painter.drawText(QRectF(0, area.bottom() + 8.0, width(), 24.0),
+                     Qt::AlignCenter, tr("Kolejne serie (według tabeli)"));
+
+    const int count = static_cast<int>(m_dates.size());
+    const auto hasValue = [count](const QVector<double>& values) {
+        for (int i = 0; i < count && i < values.size(); ++i)
+            if (std::isfinite(values.at(i))) return true;
+        return false;
+    };
+    if (!hasValue(m_avgForces) && !hasValue(m_maxForces)) {
+        painter.drawText(area, Qt::AlignCenter, tr("Brak wartości do wyświetlenia"));
         return;
     }
-    
-    // Tło
-    painter.fillRect(margin, margin, plotWidth, plotHeight, QColor(245, 248, 255));
-    
-    // Linie siatki
-    painter.setPen(QPen(QColor(200, 200, 200), 1, Qt::DashLine));
-    for (int i = 1; i <= 4; ++i) {
-        int y = margin + (plotHeight * i / 5);
-        painter.drawLine(margin, y, margin + plotWidth, y);
-    }
-    
-    // Oś X
-    painter.setPen(QPen(Qt::black, 2));
-    painter.drawLine(margin, margin + plotHeight, margin + plotWidth, margin + plotHeight);
-    
-    // Oś Y
-    painter.drawLine(margin, margin, margin, margin + plotHeight);
-    
-    // Etykiety osi Y
-    painter.setFont(QFont("Arial", 7));
-    painter.setPen(Qt::black);
+
+    // Normalize before subtraction so even opposite large finite values
+    // cannot overflow the displayed span.
+    const double scale = qMax(std::abs(m_minForce), std::abs(m_maxForce));
+    const double lo = m_minForce / scale, hi = m_maxForce / scale;
+    const double span = hi - lo;
+    if (!std::isfinite(span) || span <= 0.0) return;
     for (int i = 0; i <= 5; ++i) {
-        int y = margin + plotHeight - (plotHeight * i / 5);
-        double force = m_maxForce * i / 5;
-        QString label = QString::number(force, 'f', 0);
-        painter.drawText(5, y + 3, label);
+        const double fraction = i / 5.0;
+        const double y = area.bottom() - fraction * area.height();
+        const double value = (i == 5 ? hi : lo + fraction * span) * scale;
+        painter.setPen(QPen(QColor(200, 200, 200), 1, Qt::DashLine));
+        painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+        painter.setPen(Qt::black);
+        const QString label = QString::number(value, 'g', 4);
+        painter.drawText(QRectF(2.0, y - 9.0, margin - 6.0, 18.0),
+                         Qt::AlignRight | Qt::AlignVCenter,
+                         painter.fontMetrics().elidedText(label, Qt::ElideLeft, margin - 6));
     }
-    
-    // Rysowanie punktów i linii dla średniej siły
-    if (m_avgForces.size() >= 2) {
-        painter.setPen(QPen(QColor(0, 100, 200), 3, Qt::SolidLine));
-        
-        for (int i = 1; i < m_avgForces.size(); ++i) {
-            double x1 = margin + ((i - 1) / (double)(m_avgForces.size() - 1)) * plotWidth;
-            double y1 = margin + plotHeight - (m_avgForces[i-1] / m_maxForce) * plotHeight;
-            double x2 = margin + (i / (double)(m_avgForces.size() - 1)) * plotWidth;
-            double y2 = margin + plotHeight - (m_avgForces[i] / m_maxForce) * plotHeight;
-            
-            painter.drawLine(static_cast<int>(x1), static_cast<int>(y1), 
-                            static_cast<int>(x2), static_cast<int>(y2));
+    painter.setPen(QPen(Qt::black, 1));
+    painter.drawLine(area.topLeft(), area.bottomLeft());
+    painter.drawLine(area.bottomLeft(), area.bottomRight());
+
+    const auto drawSeries = [&](const QVector<double>& values, const QColor& color, bool average) {
+        const auto valid = [&](int i) { return i >= 0 && i < count &&
+            i < values.size() && std::isfinite(values.at(i)); };
+        const auto point = [&](int i) {
+            const double x = count == 1 ? 0.5 : i / static_cast<double>(count - 1);
+            const double y = (values.at(i) / scale - lo) / span;
+            return QPointF(area.left() + x * area.width(),
+                           area.bottom() - qBound(0.0, y, 1.0) * area.height());
+        };
+        painter.setPen(QPen(color, 2, average ? Qt::SolidLine : Qt::DotLine));
+        for (int i = 1; i < count; ++i) {
+            if (valid(i - 1) && valid(i)) painter.drawLine(point(i - 1), point(i));
         }
-        
-        // Punkty
-        painter.setBrush(QBrush(QColor(0, 100, 200)));
-        for (int i = 0; i < m_avgForces.size(); ++i) {
-            double x = margin + (i / (double)(m_avgForces.size() - 1)) * plotWidth;
-            double y = margin + plotHeight - (m_avgForces[i] / m_maxForce) * plotHeight;
-            painter.drawEllipse(static_cast<int>(x) - 5, static_cast<int>(y) - 5, 10, 10);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        for (int i = 0; i < count; ++i) {
+            if (!valid(i)) continue;
+            if (average) painter.drawEllipse(point(i), 3.5, 3.5);
+            else {
+                const QPointF p = point(i);
+                painter.drawRect(QRectF(p.x() - 3.0, p.y() - 3.0, 6.0, 6.0));
+            }
         }
-    }
-    
-    // Rysowanie punktów dla maksymalnej siły
-    if (m_maxForces.size() >= 2) {
-        painter.setPen(QPen(QColor(200, 50, 50), 2, Qt::DotLine));
-        painter.setBrush(QBrush(QColor(200, 50, 50)));
-        
-        for (int i = 0; i < m_maxForces.size(); ++i) {
-            double x = margin + (i / (double)(m_maxForces.size() - 1)) * plotWidth;
-            double y = margin + plotHeight - (m_maxForces[i] / m_maxForce) * plotHeight;
-            painter.drawEllipse(static_cast<int>(x) - 4, static_cast<int>(y) - 4, 8, 8);
-        }
-    }
-    
-    // Legenda
+    };
+    drawSeries(m_maxForces, maximumColor, false);
+    drawSeries(m_avgForces, averageColor, true);
+
+    // Keep the legend outside the data area, with shape as well as color.
     painter.setFont(QFont("Arial", 7, QFont::Bold));
-    painter.setPen(QColor(0, 100, 200));
-    painter.drawText(margin + 10, margin + 15, "Średnia Siła");
-    painter.setPen(QColor(200, 50, 50));
-    painter.drawText(margin + 120, margin + 15, "Maks. Siła");
-    
-    // Etykiety
-    painter.setPen(Qt::black);
-    painter.setFont(QFont("Arial", 7));
-    painter.drawText(margin + plotWidth / 2 - 60, height - 10, "Kolejne Sesje");
-    painter.drawText(5, margin - 5, "Siła [N]");
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(averageColor);
+    painter.drawEllipse(QPointF(area.left() + 4.0, 12.0), 3.5, 3.5);
+    painter.setPen(averageColor);
+    painter.drawText(QRectF(area.left() + 14.0, 2.0, area.width() - 14.0, 20.0),
+                     Qt::AlignLeft | Qt::AlignVCenter, tr("Średni szczyt [N]"));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(maximumColor);
+    painter.drawRect(QRectF(area.left() + 1.0, 29.0, 6.0, 6.0));
+    painter.setPen(maximumColor);
+    painter.drawText(QRectF(area.left() + 14.0, 22.0, area.width() - 14.0, 20.0),
+                     Qt::AlignLeft | Qt::AlignVCenter, tr("Maksymalny szczyt [N]"));
 }
 
 // ============================================================================
