@@ -2,6 +2,7 @@
 #include "tui/RestCountdown.hpp"
 #include "tui/LiveForcePresentation.hpp"
 #include "tui/SingleLineText.hpp"
+#include <array>
 #include <limits>
 #include <cstdlib>
 #include <iostream>
@@ -40,6 +41,19 @@ int main() {
         expect(TuiModel::screenAt(0) == Screen::Dashboard, "dashboard should be first");
         expect(TuiModel::next(Screen::Settings) == Screen::Dashboard, "next should wrap");
         expect(TuiModel::previous(Screen::Dashboard) == Screen::Settings, "previous should wrap");
+        // Every listed module must be reached once in either direction.
+        constexpr std::array expected{
+            Screen::Dashboard, Screen::Measurements, Screen::Patients,
+            Screen::Training, Screen::Devices, Screen::Diagnostics, Screen::Settings
+        };
+        for (std::size_t index = 0; index < expected.size(); ++index) {
+            const auto screen = expected[index];
+            expect(TuiModel::screenAt(index) == screen, "menu index and screen must agree");
+            expect(TuiModel::next(screen) == expected[(index + 1) % expected.size()],
+                   "next must visit each module in menu order");
+            expect(TuiModel::previous(screen) == expected[(index + expected.size() - 1) % expected.size()],
+                   "previous must visit each module in reverse menu order");
+        }
         expect(std::string(TuiModel::info(Screen::Devices).title) == "Urządzenia",
                "device screen title should be localized");
         expect(TuiModel::visibleWindowStart(0, 4, 0) == 0, "empty list");
