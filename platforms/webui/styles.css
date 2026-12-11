@@ -86,6 +86,17 @@
   outline-offset: 2px;
 }
 
+.chart-history-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.chart-history-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .activity-panel .module-link:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
