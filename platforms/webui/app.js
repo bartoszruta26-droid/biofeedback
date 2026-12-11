@@ -457,6 +457,8 @@
       const button = document.getElementById(id);
       if (button) button.disabled = false;
     });
+    setManualEntryPending("trainingEntryForm", false);
+    setManualEntryPending("gameEntryForm", false);
     populatePatientSelectors([]);
     ["patientRecords", "measurementRecords", "trainingSessions", "trainingResults",
      "gameSessions", "gameResults"].forEach((id) => {
@@ -1019,6 +1021,21 @@
     });
   }
 
+  // Field groups remain locked for the whole two-request manual write.
+  function setManualEntryPending(formId, pending) {
+    const groups = {
+      trainingEntryForm: ["trainingPatient", "trainingExercise", "trainingSeries", "trainingRepetitions", "trainingTargetForce"],
+      gameEntryForm: ["gamePatient", "gameIdentifier", "gameExerciseName", "gameScore"]
+    };
+    for (const id of groups[formId] || []) {
+      const field = document.getElementById(id);
+      if (field) field.disabled = pending;
+    }
+    const form = document.getElementById(formId);
+    if (pending) form?.setAttribute("aria-busy", "true");
+    else form?.removeAttribute("aria-busy");
+  }
+
   const trainingEntryForm = document.getElementById("trainingEntryForm");
   trainingEntryForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1027,6 +1044,7 @@
     const entryEpoch = manualEntryEpoch;
     const isCurrentEntry = () => entryEpoch === manualEntryEpoch && !logoutPending && !appShell.hidden;
     button.disabled = true;
+    setManualEntryPending("trainingEntryForm", true);
     try {
       const patientId = document.getElementById("trainingPatient").value;
       const exercise = document.getElementById("trainingExercise").value.trim();
@@ -1061,7 +1079,10 @@
     } catch (error) {
       if (isCurrentEntry()) setMessage("trainingMessage", error.message || "Nie udało się zapisać treningu.");
     } finally {
-      if (isCurrentEntry()) button.disabled = false;
+      if (isCurrentEntry()) {
+        button.disabled = false;
+        setManualEntryPending("trainingEntryForm", false);
+      }
     }
   });
 
@@ -1073,6 +1094,7 @@
     const entryEpoch = manualEntryEpoch;
     const isCurrentEntry = () => entryEpoch === manualEntryEpoch && !logoutPending && !appShell.hidden;
     button.disabled = true;
+    setManualEntryPending("gameEntryForm", true);
     try {
       const patientId = document.getElementById("gamePatient").value;
       const gameId = document.getElementById("gameIdentifier").value.trim();
@@ -1101,7 +1123,10 @@
     } catch (error) {
       if (isCurrentEntry()) setMessage("trainingMessage", error.message || "Nie udało się zapisać wyniku gry.");
     } finally {
-      if (isCurrentEntry()) button.disabled = false;
+      if (isCurrentEntry()) {
+        button.disabled = false;
+        setManualEntryPending("gameEntryForm", false);
+      }
     }
   });
 
