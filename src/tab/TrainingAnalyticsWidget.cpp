@@ -703,7 +703,6 @@ void TrainingAnalyticsWidget::rebuildRepetitionTable(const QVector<ExerciseStats
 void TrainingAnalyticsWidget::rebuildPeakChart(const QVector<ExerciseStats>& stats) {
     auto* chart = new QtCharts::QChart();
     chart->setTitle(tr("Siła szczytowa w kolejnych powtórzeniach"));
-    chart->legend()->setVisible(stats.size() > 1);
     int maximumRepetitions = 0;
     double maximumForce = 0.0;
     for (const auto& exercise : stats) {
@@ -723,9 +722,16 @@ void TrainingAnalyticsWidget::rebuildPeakChart(const QVector<ExerciseStats>& sta
         if (series->count() > 0) chart->addSeries(series);
         else delete series;
     }
+    chart->legend()->setVisible(chart->series().size() > 1);
+    if (chart->series().isEmpty())
+        chart->setTitle(tr("Siła szczytowa — brak prawidłowych powtórzeń"));
     auto* axisX = new QtCharts::QValueAxis(chart);
     axisX->setTitleText(tr("Numer powtórzenia"));
     axisX->setRange(0, std::max(1, maximumRepetitions));
+    axisX->setLabelFormat(QStringLiteral("%d"));
+    axisX->setTickType(QtCharts::QValueAxis::TicksDynamic);
+    axisX->setTickAnchor(0);
+    axisX->setTickInterval(qMax(1, maximumRepetitions / 6 + (maximumRepetitions % 6 != 0)));
     auto* axisY = new QtCharts::QValueAxis(chart);
     axisY->setTitleText(tr("Siła [N]"));
     axisY->setRange(0.0, maximumForce > 0.0
@@ -769,6 +775,10 @@ void TrainingAnalyticsWidget::rebuildForceTraceChart(const QVector<ExerciseStats
     }
 
     chart->legend()->setVisible(traceCount > 0 && traceCount <= 8);
+    if (traceCount == 0)
+        chart->setTitle(tr("Przebieg siły — brak zapisanych prawidłowych próbek"));
+    else if (traceCount > 8)
+        chart->setTitle(tr("Przebieg siły — %1 przebiegów (legenda ukryta)").arg(traceCount));
     auto* axisX = new QtCharts::QValueAxis(chart);
     axisX->setTitleText(tr("Czas od początku powtórzenia [s]"));
     axisX->setRange(0.0, maximumDuration > 0.0 ? maximumDuration : 1.0);
