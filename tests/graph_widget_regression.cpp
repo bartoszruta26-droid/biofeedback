@@ -467,5 +467,28 @@ int main(int argc, char** argv)
         if (extrema.yMinimum() != -600.0 || extrema.yMaximum() != 600.0)
             return 45; // existing eight-sample autoscale cadence
     }
+
+    // Exercise a new sample at the right edge and both vertical extremes,
+    // with an unusually long title and the smallest supported graph size.
+    {
+        gui::GraphWidget labels;
+        labels.resize(400, 300);
+        labels.setTimeRange(60);
+        labels.setTitle(QString(180, QChar('X')));
+        labels.setYLabel(QStringLiteral("Force"));
+        labels.setUnit(QStringLiteral("N"));
+        labels.setYRange(-100.0, 100.0, false);
+        for (double value : {-100.0, 100.0, 0.00001}) {
+            labels.clear();
+            labels.addDataPoint(value, QDateTime::currentDateTime());
+            const auto revision = labels.dataRevision();
+            QImage frame(labels.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            labels.render(&frame);
+            if (frame.isNull() || frame.pixelColor(0, 0).alpha() == 0
+                || labels.dataRevision() != revision || labels.dataPointCount() != 1
+                || labels.getData().constLast().value != value) return 69;
+        }
+    }
     return 0;
 }

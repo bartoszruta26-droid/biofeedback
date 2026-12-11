@@ -573,6 +573,25 @@ for state in ("connected", "disconnected"):
     for fg, bg in zip(colors(state + "Text"), colors(state + "Bg")):
         assert contrast(fg, bg) >= 4.5, (state, fg, bg)
 
+
+# The plotted clock and displayed time labels must agree, and the newest
+# reading must stay inside the plot even at the rightmost sample.
+graph_labels = graph[graph.index("void GraphWidget::drawLabels("):
+                     graph.index("void GraphWidget::drawCurrentValue(")]
+graph_value = graph[graph.index("void GraphWidget::drawCurrentValue("):
+                    graph.index("QPointF GraphWidget::dataToScreen(")]
+assert 'const QDateTime now = m_renderNow;' in graph_labels
+assert 'horizontalAdvance(QStringLiteral("00:00:00"))' in graph_labels
+assert 'qBound(0.0, x - labelWidth / 2.0, width() - labelWidth)' in graph_labels
+assert 'labelLeft < previousRight + 4.0' in graph_labels
+assert 'elidedText(m_title, Qt::ElideRight' in graph_labels
+assert 'm_yLabel + QStringLiteral(" [") + m_unit + QStringLiteral("]")' in graph_labels
+assert 'qBound(area.left(), left, area.right() - labelWidth)' in graph_value
+assert 'qBound(area.top(), top, area.bottom() - labelHeight)' in graph_value
+assert 'painter.setBrush(m_bgColor);' in graph_value
+assert 'painter.setPen(m_textColor);' in graph_value
+assert 'std::abs(last.value) < 0.01' in graph_value
+
 print("desktop_presentation_regression: PASS")
 
 

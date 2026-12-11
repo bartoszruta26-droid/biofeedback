@@ -1,5 +1,6 @@
 #include "gui/GraphWidget.hpp"
 #include <QPainterPath>
+#include <QFontMetrics>
 #include <QLineF>
 #include <iterator>
 #include <utility>
@@ -779,18 +780,22 @@ void GraphWidget::drawLabels(QPainter& painter)
             titleFont.setBold(true);
             titleFont.setPointSize(8);
             painter.setFont(titleFont);
-            painter.drawText(area.left(), area.top() - 10, m_title);
+            const QString title = painter.fontMetrics().elidedText(m_title, Qt::ElideRight,
+                qMax(0, static_cast<int>(area.width())));
+            painter.drawText(QRectF(area.left(), 2.0, area.width(), 18.0),
+                Qt::AlignLeft | Qt::AlignVCenter, title);
             painter.setFont(QFont("Arial", 7));
         }
         
         // Etykieta osi Y
         if (!m_yLabel.isEmpty()) {
 
-            painter.save();
-            painter.translate(10, area.center().y());
-            painter.rotate(-90);
-            painter.drawText(0, 0, m_yLabel);
-            painter.restore();
+            const QString axisLabel = m_unit.isEmpty() ? m_yLabel
+                : m_yLabel + QStringLiteral(" [") + m_unit + QStringLiteral("]");
+            painter.drawText(QRectF(area.left(), 20.0, area.width(), 16.0),
+                Qt::AlignLeft | Qt::AlignVCenter,
+                painter.fontMetrics().elidedText(axisLabel, Qt::ElideRight,
+                    qMax(0, static_cast<int>(area.width()))));
         }
         
         // Wartości na osi Y
@@ -815,13 +820,22 @@ void GraphWidget::drawLabels(QPainter& painter)
         // Wartości na osi X (czas)
 
         int timeSteps = 6;
-        QDateTime now = QDateTime::currentDateTime();
+        const QDateTime now = m_renderNow;
+        const double labelWidth = painter.fontMetrics().horizontalAdvance(QStringLiteral("00:00:00")) + 8.0;
+        if (width() < labelWidth || area.width() <= 0.0) return;
+        const double lastLeft = qBound(0.0, area.right() - labelWidth / 2.0, width() - labelWidth);
+        double previousRight = -4.0;
         for (int i = 0; i <= timeSteps; ++i) {
             const qint64 seconds = -static_cast<qint64>(m_timeRangeSeconds) * (timeSteps - i) / timeSteps;
-            QTime time = now.addSecs(seconds).time();
-            QString label = time.toString("hh:mm:ss");
-            int x = static_cast<int>(area.left() + (area.width() * i / timeSteps));
-            painter.drawText(x - 30, static_cast<int>(area.bottom()) + 20, 60, 20, Qt::AlignCenter, label);
+            const QString label = now.addSecs(seconds).time().toString("hh:mm:ss");
+            const double x = area.left() + area.width() * i / timeSteps;
+            const double labelLeft = qBound(0.0, x - labelWidth / 2.0, width() - labelWidth);
+            if (labelLeft < previousRight + 4.0 ||
+                (i < timeSteps && i > 0 && labelLeft + labelWidth + 4.0 > lastLeft))
+                continue;
+            painter.drawText(QRectF(labelLeft, area.bottom() + 8.0, labelWidth, 20.0),
+                Qt::AlignCenter, label);
+            previousRight = labelLeft + labelWidth;
         }
 
     } catch (const std::exception& e) {
@@ -854,16 +868,28 @@ void GraphWidget::drawCurrentValue(QPainter& painter)
         }
 
         // Etykieta z wartością
-        QString valueText = QString("%1 %2").arg(last.value, 0, 'f', 2).arg(m_unit);
+        const bool scientific = (last.value != 0.0 && std::abs(last.value) < 0.01)
+            || std::abs(last.value) >= 1e9;
+        const QString number = scientific ? QString::number(last.value, 'g', 6)
+                                          : QString::number(last.value, 'f', 2);
+        const QString valueText = m_unit.isEmpty() ? number : number + QStringLiteral(" ") + m_unit;
+        const QRectF area = plotArea();
+        const double labelWidth = painter.fontMetrics().horizontalAdvance(valueText) + 12.0;
+        const double labelHeight = painter.fontMetrics().height() + 8.0;
+        if (labelWidth > area.width() || labelHeight > area.height()) return;
 
-        painter.setPen(Qt::white);
-        painter.setBrush(m_lineColor);
-        
-        QRect textRect = painter.fontMetrics().boundingRect(valueText);
-        textRect.adjust(-5, -3, 5, 3);
-        textRect.moveTopLeft(QPoint(static_cast<int>(pos.x()) + 10, static_cast<int>(pos.y()) - 15));
-        
-        painter.drawRoundedRect(textRect, 3, 3);
+        // Prefer the right of the sample, but flip near the right edge.
+        // Keep the entire value and unit visible without covering the point.
+        double left = pos.x() + 8.0;
+        if (left + labelWidth > area.right()) left = pos.x() - labelWidth - 8.0;
+        double top = pos.y() - labelHeight - 8.0;
+        if (top < area.top()) top = pos.y() + 8.0;
+        const QRectF textRect(qBound(area.left(), left, area.right() - labelWidth),
+                              qBound(area.top(), top, area.bottom() - labelHeight),
+                              labelWidth, labelHeight);
+        painter.setPen(m_textColor);
+        painter.setBrush(m_bgColor);
+        painter.drawRoundedRect(textRect, 4, 4);
         painter.drawText(textRect, Qt::AlignCenter, valueText);
 
     } catch (const std::exception& e) {
