@@ -41,7 +41,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       focus: () => { focus = id; focusCalls.push(id); },
       querySelector: selector => selector === "h1" ? element(id + "-title") : null,
       contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements") ||
-        (id === "page-dashboard" && other?.id === "module"),
+        ((id === "page-dashboard" || id === "quickModules") && other?.id === "module"),
     };
     elements.set(id, node);
     return node;
@@ -926,7 +926,7 @@ test("dashboard chart placeholder hides empty axis and glyph but keeps its expla
 
 test("dashboard shortcuts form a distinct navigation landmark with a visible name", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-  const nav = html.match(/<nav class="panel activity-panel" aria-labelledby="quickModulesTitle">([\s\S]*?)<\/nav>/);
+  const nav = html.match(/<nav class="panel activity-panel" aria-labelledby="quickModulesTitle" id="quickModules">([\s\S]*?)<\/nav>/);
   assert.ok(nav, "quick module navigation needs a distinct label");
   assert.match(nav[1], /<h2 id="quickModulesTitle">Moduły systemu<\/h2>/);
   assert.equal((html.match(/id="quickModulesTitle"/g) || []).length, 1);
@@ -1604,4 +1604,22 @@ test("disabled destructive actions use neutral controls and retain keyboard focu
   assert.ok(locked);
   assert.match(locked[1], /cursor:wait/);
   assert.match(css, /button:focus-visible/);
+});
+
+test("widening relocates focus from the compact dashboard shortcuts", () => {
+  const view = loadMenu();
+  view.module.focus();
+  view.viewport(false);
+  assert.equal(view.active(), "nav-measurements");
+  view.viewport(true);
+  assert.equal(view.active(), "mobileMenu");
+});
+
+test("dashboard shortcuts appear only where the permanent sidebar is unavailable", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(html, /<nav[^>]*id="quickModules"[^>]*>/);
+  assert.match(css, /\.content-grid\s*\{grid-template-columns:1fr\}/);
+  assert.match(css, /\.activity-panel\s*\{display:none\}/);
+  assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.activity-panel\s*\{display:block\}\s*\}/);
 });
