@@ -329,6 +329,25 @@ assert "visualLayout->addWidget(m_progressBox, 2);" in training
 assert "visualLayout->addWidget(m_gameBox, 0);" in training
 assert "visualLayout->addWidget(m_statsBox, 3);" in training
 assert "QVBoxLayout* configLayout = new QVBoxLayout(m_configBox);" in training
+
+# Training parameter fields remain readable in the compact sidebar, support
+# keyboard mnemonic navigation and expose their meaning to assistive tools.
+assert 'auto addTrainingField = ' in training
+assert 'label->setWordWrap(true);' in training
+assert 'label->setBuddy(field);' in training
+assert 'field->setAccessibleName(name);' in training
+assert 'field->setToolTip(description);' in training
+assert 'addTrainingField(tr("Ć&wiczenie:"), m_exerciseSelector, tr("Ćwiczenie"),' in training
+assert 'addTrainingField(tr("Siła &celu [N]:"), m_targetForceSpin, tr("Siła celu w niutonach"),' in training
+assert 'addTrainingField(tr("&Serie:"), m_seriesSpin, tr("Liczba serii"),' in training
+assert 'addTrainingField(tr("&Powtórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),' in training
+assert 'addTrainingField(tr("&Odpoczynek [s]:"), m_restTimeSpin, tr("Odpoczynek w sekundach"),' in training
+assert 'addTrainingField(tr("&Gra:"), m_gameTypeCombo, tr("Gra treningowa"),' in training
+assert 'm_targetForceSpin->setRange(0, MaximumTargetForceN);' in training
+assert 'm_seriesSpin->setRange(1, MaximumSeriesCount);' in training
+assert 'm_repsSpin->setRange(1, MaximumRepetitionsPerSeries);' in training
+assert 'm_restTimeSpin->setRange(0, MaximumRestSeconds);' in training
+
 assert "if (!rawToNewtons(raw, forceNewtons))" in measurement
 assert "rawToNewtons(raw, forceNewtons) || forceNewtons < 0.0" not in measurement
 # BF-052/058: show model estimates and the actual averaging definitions,

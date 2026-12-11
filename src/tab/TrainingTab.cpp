@@ -541,55 +541,65 @@ void TrainingTab::setupUI()
     m_configBox->setFont(QFont("Arial", 8, QFont::Bold));
     QVBoxLayout* configLayout = new QVBoxLayout(m_configBox);
     configLayout->setSpacing(4);
+    auto addTrainingField = [this, configLayout](const QString& caption, QWidget* field,
+                                                 const QString& name, const QString& description) {
+        auto* label = new QLabel(caption, this);
+        label->setWordWrap(true);
+        label->setBuddy(field);
+        field->setAccessibleName(name);
+        field->setToolTip(description);
+        configLayout->addWidget(label);
+        configLayout->addWidget(field);
+    };
     
     m_exerciseSelector = new QComboBox(this);
     m_exerciseSelector->setMinimumWidth(0);
     m_exerciseSelector->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_exerciseSelector->setMinimumHeight(35);
     m_exerciseSelector->setFont(QFont("Arial", 7));
-    configLayout->addWidget(new QLabel("Ćwiczenie:", this));
-    configLayout->addWidget(m_exerciseSelector);
+    addTrainingField(tr("Ć&wiczenie:"), m_exerciseSelector, tr("Ćwiczenie"),
+                     tr("Wybierz ćwiczenie z dostępnego planu."));
     
-    configLayout->addWidget(new QLabel("Siła celu [N]:", this));
     m_targetForceSpin = new QDoubleSpinBox(this);
     m_targetForceSpin->setRange(0, MaximumTargetForceN);
     m_targetForceSpin->setValue(50.0);
     m_targetForceSpin->setDecimals(1);
     m_targetForceSpin->setMinimumHeight(35);
     m_targetForceSpin->setFont(QFont("Arial", 7));
-    configLayout->addWidget(m_targetForceSpin);
+    addTrainingField(tr("Siła &celu [N]:"), m_targetForceSpin, tr("Siła celu w niutonach"),
+                     tr("Docelowy moduł siły w niutonach (N)."));
     
-    configLayout->addWidget(new QLabel("Serie:", this));
     m_seriesSpin = new QSpinBox(this);
     m_seriesSpin->setRange(1, MaximumSeriesCount);
     m_seriesSpin->setValue(3);
     m_seriesSpin->setMinimumHeight(35);
     m_seriesSpin->setFont(QFont("Arial", 7));
-    configLayout->addWidget(m_seriesSpin);
+    addTrainingField(tr("&Serie:"), m_seriesSpin, tr("Liczba serii"),
+                     tr("Liczba serii ćwiczenia."));
     
-    configLayout->addWidget(new QLabel("Powtórzenia:", this));
     m_repsSpin = new QSpinBox(this);
     m_repsSpin->setRange(1, MaximumRepetitionsPerSeries);
     m_repsSpin->setValue(8);
     m_repsSpin->setMinimumHeight(35);
     m_repsSpin->setFont(QFont("Arial", 7));
-    configLayout->addWidget(m_repsSpin);
+    addTrainingField(tr("&Powtórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),
+                     tr("Liczba powtórzeń w każdej serii."));
     
-    configLayout->addWidget(new QLabel("Odpoczynek [s]:", this));
     m_restTimeSpin = new QSpinBox(this);
     m_restTimeSpin->setRange(0, MaximumRestSeconds);
     m_restTimeSpin->setValue(60);
     m_restTimeSpin->setMinimumHeight(35);
     m_restTimeSpin->setFont(QFont("Arial", 7));
-    configLayout->addWidget(m_restTimeSpin);
+    addTrainingField(tr("&Odpoczynek [s]:"), m_restTimeSpin, tr("Odpoczynek w sekundach"),
+                     tr("Czas odpoczynku między seriami, w sekundach."));
     
-    configLayout->addWidget(new QLabel("Gra:", this));
     m_gameTypeCombo = new QComboBox(this);
     for (const auto& game : games::gameCatalog())
         m_gameTypeCombo->addItem(game.label, game.id);
     m_gameTypeCombo->setMinimumHeight(35);
     m_gameTypeCombo->setFont(QFont("Arial", 7));
-    configLayout->addWidget(m_gameTypeCombo);
+    addTrainingField(tr("&Gra:"), m_gameTypeCombo, tr("Gra treningowa"),
+                     tr("Wybierz istniejącą grę używaną podczas treningu."));
 
     m_sinusWaveformCombo = new QComboBox(this);
     m_sinusWaveformCombo->addItem(QStringLiteral("Sinusoidalny"), 0);
