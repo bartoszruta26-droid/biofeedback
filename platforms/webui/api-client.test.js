@@ -151,6 +151,31 @@ test("login rejects a successful response without an access token", async () => 
 });
 
 
+test("a body read failure is not readiness and a fresh status request still succeeds", async () => {
+  let requests = 0;
+  const api = createApiClient({
+    fetchImpl: async () => {
+      requests++;
+      if (requests !== 1) return response(200, { ready: true });
+      return {
+        ok: true,
+        status: 200,
+        text: async () => { throw new Error("synthetic response body read failure"); }
+      };
+    }
+  });
+
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0);
+    assert.equal(error.code, undefined);
+    assert.equal(error.payload.cause, "synthetic response body read failure");
+    return true;
+  });
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.equal(requests, 2);
+});
+
 test("shared resource CRUD methods use versioned collection routes", async () => {
   const calls = [];
   const api = createApiClient({
