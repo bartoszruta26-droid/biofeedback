@@ -831,6 +831,16 @@ test("every page destination is inside the single named sidebar navigation", () 
   assert.match(html, /aria-controls="sidebar"/);
 });
 
+test("diagnostics status panel has its own visible heading", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const area = html.split('<section class="page" id="page-diagnostics"', 2)[1].split("</section>", 1)[0];
+  const panel = area.match(/<article\b[^>]*\baria-labelledby="diagnosticsStatusTitle"[^>]*>([\s\S]*?)<\/article>/);
+  assert.ok(panel, "Diagnostics status panel must have an accessible name");
+  assert.match(panel[1], /^\s*<h2 id="diagnosticsStatusTitle">Stan usług i integracji<\/h2>/);
+  assert.ok(panel[1].includes('id="retryApiStatus"'), "The retry control stays inside the panel");
+  assert.equal((html.match(/\bid="diagnosticsStatusTitle"/g) || []).length, 1);
+});
+
 test("the API diagnostic row exposes its label and changing status together", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const diagnostics = html.split('<section class="page" id="page-diagnostics"', 2)[1]
