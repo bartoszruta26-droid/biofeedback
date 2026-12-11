@@ -74,4 +74,15 @@ assert 'm_historyTable->setAccessibleName(' in widget
 assert 'm_seriesTable->setAccessibleName(' in widget
 assert 'm_repetitionTable->setAccessibleName(' in widget
 
+
+# No force readings are displayed when the summary has no repetitions.
+summary_view = widget[widget.index("void TrainingAnalyticsWidget::rebuildSummary("):
+                      widget.index("void TrainingAnalyticsWidget::rebuildSeriesTable(")]
+assert 'const QString missing = tr("Brak odczytu");' in summary_view
+assert "repetitionCount > 0 && std::isfinite(average)" in summary_view
+assert "repetitionCount > 0 && std::isfinite(peakMaximum)" in summary_view
+assert '.arg(averageText).arg(maximumText).arg(gamePoints)' in summary_view
+assert 'm_summaryLabel->setTextFormat(Qt::PlainText);' in widget
+assert 'm_summaryLabel->setAccessibleName(tr("Podsumowanie sesji treningowej"));' in widget
+
 print("Complete training history and patient-context regression passed")
