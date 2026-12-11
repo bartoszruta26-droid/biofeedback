@@ -1573,6 +1573,20 @@ test("browser Back after narrowing moves focus out of the newly hidden sidebar",
   assert.deepEqual(view.focusCalls, ["nav-measurements", "breadcrumb"]);
 });
 
+test("training history filters are grouped under their own visible heading", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const start = html.indexOf('id="page-training"');
+  const end = html.indexOf('id="page-devices"', start);
+  assert.ok(start >= 0 && end > start);
+  const training = html.slice(start, end);
+  const group = training.match(/<div class="panel" role="group" aria-labelledby="trainingHistoryFiltersTitle">([\s\S]*?)<\/div>/);
+  assert.ok(group);
+  assert.match(group[1], /<h2 id="trainingHistoryFiltersTitle">Filtry historii treningów i gier<\/h2>/);
+  for (const id of ["trainingHistorySearch", "trainingHistoryOrder", "trainingSearchMessage"]) {
+    assert.ok(group[1].includes('id="' + id + '"'));
+  }
+});
+
 test("preview distinguishes unknown hardware and session state from disconnection", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const dashboard = html.split('id="page-dashboard"', 2)[1].split('id="page-measurements"', 1)[0];
