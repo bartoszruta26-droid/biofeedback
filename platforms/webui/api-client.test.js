@@ -64,6 +64,23 @@ test("HTTP errors distinguish false-like JSON values from an absent payload", as
   }
 });
 
+test("a successful 204 response needs no JSON body and does not affect the next read", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method ?? "GET"]);
+      return calls.length === 1 ? response(204) : response(200, { ready: true });
+    }
+  });
+
+  assert.equal(await api.deleteResource("training-sessions", "fixture-session", 1), null);
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(calls, [
+    ["/api/v1/training-sessions/fixture-session", "DELETE"],
+    ["/api/v1/status", "GET"]
+  ]);
+});
+
 test("invalid JSON is reported as an API error", async () => {
   const api = createApiClient({
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => "not-json" })
