@@ -291,3 +291,43 @@ test("WebSocket does not report a late handler failure after close", async (t) =
     });
   }
 });
+
+test("the read deadline stays set until a successful response body is consumed", async () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const source = fs.readFileSync(require.resolve("./api-client.js"), "utf8");
+  const pending = new Map();
+  const cleared = [];
+  let finish, seenSignal;
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout(callback) {
+      pending.set(1, callback);
+      return 1;
+    },
+    clearTimeout(id) {
+      cleared.push(id);
+      pending.delete(id);
+    }
+  };
+  vm.runInNewContext(source, sandbox);
+  const api = sandbox.module.exports.createApiClient({
+    fetchImpl: async (url, init) => {
+      seenSignal = init.signal;
+      return {
+        ok: true, status: 200,
+        text: () => new Promise(resolve => { finish = resolve; })
+      };
+    }
+  });
+  const result = api.getStatus();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.size, 1, "deadline must cover the unread body");
+  assert.equal(seenSignal.aborted, false);
+  finish('{"status":"ready"}');
+  assert.equal((await result).status, "ready");
+  assert.deepEqual(cleared, [1], "completed read must clear its own deadline once");
+  assert.equal(pending.size, 0);
+  assert.equal(seenSignal.aborted, false);
+});
