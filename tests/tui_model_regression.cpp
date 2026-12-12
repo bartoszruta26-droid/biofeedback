@@ -64,6 +64,16 @@ int main() {
         expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
         expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
         expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
+        for (std::size_t count = 2; count <= 32; ++count) {
+            for (std::size_t selected = 0; selected < count; ++selected) {
+                for (std::size_t capacity = 1; capacity < count; ++capacity) {
+                    const auto small = TuiModel::visibleWindowStart(count, capacity, selected);
+                    const auto large = TuiModel::visibleWindowStart(count, capacity + 1, selected);
+                    expect(large <= small && large + capacity + 1 >= small + capacity,
+                           "one additional visible row must not hide an already visible row");
+                }
+            }
+        }
         using namespace std::chrono_literals;
         tui::RestCountdown rest;
         const auto origin = tui::RestCountdown::TimePoint{};
