@@ -1175,7 +1175,7 @@
     if (!field) return;
     field.addEventListener("input", render);
     field.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || event.isComposing || field.disabled || !field.value) return;
+      if (event.defaultPrevented || event.key !== "Escape" || event.isComposing || field.disabled || !field.value) return;
       event.preventDefault();
       field.value = "";
       render();
