@@ -53,7 +53,8 @@
         }
         if (!response.ok) {
           if (response.status === 401 && path !== "/api/v1/auth/login") config.accessToken = null;
-          const message = payload && payload.message ? payload.message : "API request failed";
+          const detail = payload?.message;
+          const message = typeof detail === "string" && detail.trim() ? detail : "API request failed";
           throw new ApiError(message, response.status, payload);
         }
         return payload;

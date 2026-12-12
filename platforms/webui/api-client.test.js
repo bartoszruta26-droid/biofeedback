@@ -88,6 +88,20 @@ test("invalid JSON is reported as an API error", async () => {
   await assert.rejects(api.getStatus(), (error) => error instanceof ApiError && error.message === "API returned invalid JSON");
 });
 
+test("malformed HTTP error messages use a generic label without losing their payload", async () => {
+  for (const message of [{ reason: "synthetic" }, 17, " \t "]) {
+    const payload = { message, category: "fixture" };
+    const api = createApiClient({ fetchImpl: async () => response(422, payload) });
+    await assert.rejects(api.getStatus(), (error) => {
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.status, 422);
+      assert.equal(error.message, "API request failed");
+      assert.deepEqual(error.payload, payload);
+      return true;
+    });
+  }
+});
+
 test("network failures are normalized without inventing a successful state", async () => {
   const api = createApiClient({
     fetchImpl: async () => { throw new Error("connection refused"); }
