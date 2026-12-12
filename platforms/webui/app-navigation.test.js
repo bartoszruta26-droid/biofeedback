@@ -257,6 +257,12 @@ test("modern media query listeners are preferred without double subscription", (
   assert.deepEqual(view.viewportSubscriptions, { modern: 1, legacy: 0 });
 });
 
+test("scrolling an open compact sidebar is contained to the menu", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.sidebar\.open\s*\{\s*overscroll-behavior-y:\s*contain\s*\}/,
+    "The open compact menu must not continue a completed scroll on the page behind it");
+});
+
 test("mobile navigation JavaScript observes the same breakpoint as CSS", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   assert.match(css, /@media\(max-width:700px\)\{[^\n]*\.sidebar\.open\{left:0(?:;[^}]*)?\}/);

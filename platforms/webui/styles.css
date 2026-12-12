@@ -164,3 +164,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .logout-button{min-height:44px}
   .resource-form textarea:disabled{color:var(--muted);cursor:not-allowed}
 }
+
+/* Keep gestures at the end of the compact menu from scrolling the page behind it. */
+@media(max-width:700px){
+  .sidebar.open{overscroll-behavior-y:contain}
+}
