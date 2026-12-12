@@ -46,3 +46,13 @@ Acceptance: every visible command has a real route, disabled state reflects actu
 ## MENU-011 follow-up — single measurement unit setting
 
 One selector RAW (ADC), N, kgf replaces RAW/SI toggle plus the separate selector. Unit and trend controls are grouped under card settings. Unit changes are allowed only before data exist and outside acquisition, including manual capture and imported statistics. The previous conversion loop rewrote cached recorded sample values and calibration metadata when choosing a display unit; the new control does not rewrite recorded data. Imported sample view synchronizes the selector with the displayed unit. N/kgf require the existing validated calibration profile. Reset is explicit and guarded by MENU-003. Runtime hardware and file round-trip acceptance remains pending; static regression is extended. A separate display-only N/kgf selector for archived calibrated records may be considered later without changing archive values.
+
+## Próba ręczna menu Desktop: klawiatura i anulowanie ustawień
+
+Użyj testowej instancji Desktop bez czujnika, aktywnej sesji i rzeczywistych kartotek. Zapisz użyty system, wersję Qt i rozmiar okna. Nie zmieniaj parametrów urządzeń ani pomiarów.
+
+1. Otwórz menu aplikacji klawiaturą i przejdź strzałkami do ustawień. Sprawdź, czy zaznaczenie jest widoczne, a Enter otwiera jedno okno ustawień. Skrót preferencji zależy od platformy: odczytaj go z menu, zamiast zakładać stałą kombinację.
+2. W oknie ustawień przejdź Tabem do gęstości i motywu nawigacji. Wybierz inne wartości i zamknij okno przez Anuluj. Ponownie otwórz ustawienia: zapisane wartości powinny pozostać bez zmian.
+3. Wybierz inny motyw i gęstość, zatwierdź, otwórz menu ponownie i sprawdź widoczność zaznaczenia. Sprawdź obie kombinacje jasny/ciemny i przywróć ustawienia wejściowe. Użyj F11 dwukrotnie: drugi raz powinien przywrócić pierwotny tryb okna.
+
+Ten scenariusz nie zastępuje testu logowania, obsługi urządzenia ani sesji pomiarowej. Odhacz go dopiero po rzeczywistym wykonaniu w oknie Qt.
