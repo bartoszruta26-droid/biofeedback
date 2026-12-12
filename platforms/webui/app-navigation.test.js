@@ -1647,3 +1647,9 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("diagnostic status text can reflow without compressing its indicator", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /\.diagnostics\s+\.status-dot\s*\{[^}]*\bflex:\s*0 0 7px\b/);
+  assert.match(css, /\.diagnostics\s+\.status-unavailable\s*\{[^}]*\bmin-width:\s*0;[^}]*\boverflow-wrap:\s*anywhere\b/);
+});

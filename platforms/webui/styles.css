@@ -164,3 +164,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .logout-button{min-height:44px}
   .resource-form textarea:disabled{color:var(--muted);cursor:not-allowed}
 }
+
+/* Allow lengthy status text to wrap before shrinking the decorative dot. */
+.diagnostics .status-dot{flex:0 0 7px}
+.diagnostics b,
+.diagnostics .status-ok,
+.diagnostics .status-pending,
+.diagnostics .status-unavailable{min-width:0;overflow-wrap:anywhere}
