@@ -291,3 +291,21 @@ test("WebSocket does not report a late handler failure after close", async (t) =
     });
   }
 });
+
+test("a failure to start WebSocket transport leaves HTTP reads working", async () => {
+  const states = [];
+  class FailingFixtureSocket {
+    constructor() { throw new Error("synthetic transport start failure"); }
+  }
+  const api = createApiClient({
+    WebSocketImpl: FailingFixtureSocket,
+    fetchImpl: async () => response(200, { ready: true })
+  });
+  const subscription = api.subscribeEvents(() => assert.fail("no messages expected"), state => states.push(state));
+  subscription.close();
+  assert.equal(states.length, 1);
+  assert.equal(states[0].state, "unavailable");
+  assert.ok(states[0].error instanceof ApiError);
+  assert.equal(states[0].error.message, "WebSocket could not be started");
+  assert.deepEqual(await api.getStatus(), { ready: true });
+});
