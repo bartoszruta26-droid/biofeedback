@@ -1647,3 +1647,12 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("readiness accepts exact status tokens even with whitespace and mixed case", async () => {
+  for (const [status, ready] of [[" ReAdY ", true], [" oK ", true], ["not ready", false], ["ready later", false]]) {
+    const view = loadMenu(undefined, "#diagnostics", async () => ({ status }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.apiStatus.classList.contains("status-ok"), ready, status);
+    assert.equal(view.apiStatus.classList.contains("status-pending"), false, status);
+  }
+});
