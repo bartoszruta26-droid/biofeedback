@@ -515,6 +515,9 @@ assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navi
 assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
 assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
+assert 'label->setWordWrap(true);' in settings_dialog and 'themeLabel->setWordWrap(true);' in settings_dialog, (
+    "appearance preference labels must support wrapping at larger text sizes"
+)
 
 assert 'QEvent::ApplicationPaletteChange' in main
 assert 'navigation::styleSheet(comfortable, dark)' in main
