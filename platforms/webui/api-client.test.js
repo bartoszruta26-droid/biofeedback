@@ -291,3 +291,23 @@ test("WebSocket does not report a late handler failure after close", async (t) =
     });
   }
 });
+
+test("closing a live WebSocket subscription twice closes its transport only once", () => {
+  const callbacks = {};
+  const states = [];
+  let closeCalls = 0;
+  class FixtureSocket {
+    addEventListener(name, callback) { callbacks[name] = callback; }
+    close() { closeCalls++; }
+  }
+  const api = createApiClient({ WebSocketImpl: FixtureSocket });
+  const subscription = api.subscribeEvents(() => {}, state => states.push(state));
+
+  subscription.close();
+  subscription.close();
+  assert.equal(closeCalls, 1);
+  callbacks.close({ code: 1000 });
+  subscription.close();
+  assert.equal(closeCalls, 1);
+  assert.deepEqual(states, [{ state: "disconnected", code: 1000 }]);
+});
