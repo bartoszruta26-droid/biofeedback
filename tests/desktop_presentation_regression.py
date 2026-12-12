@@ -516,7 +516,14 @@ assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
 assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
 
-assert 'QEvent::ApplicationPaletteChange' in main
+palette_handler = main[main.index("void MainWindow::changeEvent("):
+                       main.index("void MainWindow::showSettingsDialog(")]
+assert re.search(
+    r'if\s*\(event->type\(\)\s*==\s*QEvent::ApplicationPaletteChange\s*&&\s*'
+    r'm_navigationTheme\s*==\s*QStringLiteral\("system"\)\)\s*'
+    r'applyNavigationStyle\(m_comfortableNavigation\);',
+    palette_handler,
+), "palette changes must honor the system theme and retain the applied navigation density"
 assert 'navigation::styleSheet(comfortable, dark)' in main
 assert 'QIcon::fromTheme(themeName, standard)' in navigation_style
 assert 'QWidget#navigationDashboard' in navigation_style
