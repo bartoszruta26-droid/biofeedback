@@ -16,6 +16,11 @@ int main() {
     try {
         using tui::Screen; using tui::TuiModel;
         expect(TuiModel::screenCount() == 7, "TUI should expose seven modules");
+        const std::string selectionHint = TuiModel::navigationHint();
+        expect(selectionHint.find("GORA/DOL: wybor") != std::string::npos,
+               "global navigation must tell users how to move the highlighted row");
+        expect(selectionHint.find("LEWO/PRAWO") == std::string::npos,
+               "horizontal controls belong to modules, not the global menu");
         // Footer starts at column 2 of the minimum 72-column terminal.
         const std::string navigation = TuiModel::navigationHint();
         expect(navigation.size() <= 70 && navigation.find("HOME/END") != std::string::npos &&
