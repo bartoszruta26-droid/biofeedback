@@ -11,3 +11,25 @@ Remaining: repository writes/deletes are asynchronous in ownership (UI signals w
 Gdy kursor jest w polu wyszukiwania, **Enter** lub **F3** przechodzi do kolejnego dopasowania, a **Shift+F3** do poprzedniego. Wyszukiwanie zmienia zaznaczenie, nie ukrywa pozostałych wierszy. **Esc** czyści zapytanie i komunikat o wyniku, ale zostawia zaznaczoną kartotekę. Skrót czyszczenia działa tylko w polu wyszukiwania.
 
 Próba bez rzeczywistych danych: w profilu testowym z dwiema fikcyjnymi kartotekami pasującymi do tego samego hasła przejdź w obie strony i naciśnij **Esc** w polu. Sprawdź, czy zapytanie i komunikat zniknęły, a zaznaczenie oraz liczba widocznych wierszy pozostały bez zmian.
+
+## Próba klawiaturowa menu w pustej kartotece
+
+Użyj pustego, odizolowanego profilu Desktop. Nie wczytuj żadnego pliku,
+nie wybieraj pacjenta i nie podłączaj sprzętu.
+
+1. Na karcie **Pacjenci** przejdź klawiszem **Tab** do przycisku
+   **Kartoteki CSV…** i otwórz menu. Bez zaznaczenia kartoteki
+   **Oceny ICF…** są niedostępne. Zanotuj, czy Tab pomija tę kontrolkę
+   i czy fokus na dostępnym przycisku jest widoczny.
+2. W menu **Importuj kartoteki CSV…** jest dostępne, ale
+   **Eksportuj kartoteki CSV…** pozostaje nieaktywne przy pustej liście.
+   Użyj strzałek i zanotuj, czy czytnik pomija niedostępną pozycję lub ją
+   tak ogłasza. Nie traktuj braku możliwości eksportu jako błędu importu.
+3. Otwórz okno importu z menu, po czym zamknij je przez **Anuluj**, nie
+   wybierając pliku. Lista ma pozostać pusta, a eksport niedostępny.
+   Zapisz, gdzie wraca fokus i czy menu CSV pozostaje osiągalne klawiaturą.
+
+Kod [PatientTab](../../src/tab/PatientTab.cpp) i
+[test przycisków karty](../../tests/patient_card_menu_regression.cpp)
+potwierdzają reguły dostępności akcji. Sprawdzenie fokusu i ogłoszeń
+w działającym Qt pozostaje otwarte.
