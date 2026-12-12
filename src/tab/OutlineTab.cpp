@@ -1254,6 +1254,8 @@ void OutlineTab::setupExerciseView()
     
     m_gameLabel = new QLabel(tr("Gra:"), this);
     m_gameCombo = new QComboBox(this);
+    m_gameLabel->setBuddy(m_gameCombo);
+    m_gameCombo->setAccessibleName(tr("Gra ćwiczenia"));
     m_gameCombo->setMinimumWidth(200);
     populateGameCombo();
     

@@ -150,6 +150,8 @@ assert "m_rightLayout = new QVBoxLayout(settingsPanel);" in outline
 assert "m_rightLayout->addWidget(m_outlineGroup);" in outline
 assert "m_rightLayout->addWidget(m_outlineInfoGroup);" in outline
 assert "m_rightLayout->addWidget(m_gameSelectionGroup);" in outline
+assert "m_gameLabel->setBuddy(m_gameCombo);" in outline, "the game picker lacks a label association"
+assert 'm_gameCombo->setAccessibleName(tr("Gra ćwiczenia"));' in outline
 assert "m_mainLayout->insertWidget(0, m_controlGroup);" in outline
 assert 'settingsTabs->addTab(graphSettings, tr("Wykres"));' in outline
 assert 'QPair<QWidget*, QString>(m_controlGroup' not in outline
