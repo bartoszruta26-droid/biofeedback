@@ -81,6 +81,30 @@ test("a successful 204 response needs no JSON body and does not affect the next 
   ]);
 });
 
+test("validation details stay intact without retrying a rejected draft", async () => {
+  const calls = [];
+  const validation = {
+    message: "Nie zapisano szkicu ćwiczenia",
+    details: [{ field: "label", reason: "synthetic validation result" }],
+  };
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method]);
+      return calls.length === 1 ? response(422, validation) : response(201, { saved: true });
+    },
+  });
+  await assert.rejects(api.createResource("training-sessions", { label: "" }), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 422);
+    assert.equal(error.message, validation.message);
+    assert.deepEqual(error.payload, validation);
+    return true;
+  });
+  assert.deepEqual(calls, [["/api/v1/training-sessions", "POST"]]);
+  assert.deepEqual(await api.createResource("training-sessions", { label: "synthetic" }), { saved: true });
+  assert.equal(calls.length, 2);
+});
+
 test("invalid JSON is reported as an API error", async () => {
   const api = createApiClient({
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => "not-json" })
