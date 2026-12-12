@@ -35,6 +35,16 @@ int main() {
         expect(patientHint.find("A: bez przypisania") != std::string::npos, "patient clearing hint");
         const std::string deviceHint = TuiModel::moduleHint(Screen::Devices);
         expect(deviceHint.find("D: rozlacz/ponow") != std::string::npos, "device retry hint");
+        // UP/DOWN uses a clamped index: valid rows must not move at the boundaries.
+        const auto last = static_cast<int>(TuiModel::screenCount()) - 1;
+        for (int row = 0; row <= last; ++row) {
+            expect(TuiModel::clampSelection(row) == static_cast<std::size_t>(row),
+                   "an in-range highlighted row must be preserved");
+        }
+        expect(TuiModel::clampSelection(std::numeric_limits<int>::min()) == 0,
+               "the lowest representable row clamps to the first module");
+        expect(TuiModel::clampSelection(std::numeric_limits<int>::max()) == static_cast<std::size_t>(last),
+               "the highest representable row clamps to the last module");
         expect(TuiModel::clampSelection(-10) == 0, "selection must clamp at first module");
         expect(TuiModel::clampSelection(100) == 6, "selection must clamp at last module");
         expect(TuiModel::screenAt(0) == Screen::Dashboard, "dashboard should be first");
