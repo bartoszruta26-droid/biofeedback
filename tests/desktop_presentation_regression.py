@@ -49,6 +49,10 @@ assert 'extent != -99' in patient
 
 
 outline = read("src/tab/OutlineTab.cpp")
+assert 'm_outlineCombo->setAccessibleName(tr("Konspekt"));' in outline, (
+    "missing accessible name for the outline selector"
+)
+assert "m_outlineLabel->setBuddy(m_outlineCombo);" in outline
 debug = read("src/tab/DebugTab.cpp")
 graph = read("src/gui/GraphWidget.cpp")
 games = [read(path) for path in (
