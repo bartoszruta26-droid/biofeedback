@@ -619,6 +619,12 @@ assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Stop", this\);|m_b
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Pauza", this\);|m_btnPauseResume->setText\("Pauza"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wstrzymaj trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wstrzymaj trening bez kończenia sesji\."\)\);', training)) == training.count('m_btnPauseResume->setText("Pauza");') + training.count('m_btnPauseResume = new QPushButton("Pauza", this);')
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);|m_btnPauseResume->setText\("Wznów"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wznów trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika\."\)\);', training)) == training.count('m_btnPauseResume->setText("Wznów");') + training.count('m_btnPauseResume = new QPushButton("Wznów", this);')
 
+theme_ids = re.findall(r'm_navigationThemeCombo->addItem\(tr\("[^"]+"\), QStringLiteral\("([^"]+)"\)\);', settings_dialog)
+assert set(theme_ids) == {"light", "dark", "system"} and len(theme_ids) == 3
+assert 'navigation::normalizedTheme(m_navigationThemeCombo->currentData().toString())' in settings_dialog, (
+    "theme persistence must use stable option data, not translated labels"
+)
+
 print("desktop_presentation_regression: PASS")
 
 
