@@ -1647,3 +1647,11 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("compact header can grow beyond its usual height when labels wrap", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.match(/@media\s*\(max-width:\s*700px\)\s*\{(?:[^{}]|\{[^{}]*\})*?\.topbar\s*\{([^}]+)\}/);
+  assert.ok(compact, "find the compact header rule");
+  assert.match(compact[1], /(?:^|;)\s*height:\s*auto\s*;/);
+  assert.match(compact[1], /(?:^|;)\s*min-height:\s*64px\s*;/);
+});
