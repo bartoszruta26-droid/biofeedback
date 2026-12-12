@@ -725,6 +725,17 @@ test("desktop navigation retains focus already on the visible navigation button"
 });
 
 
+test("inactive module content stays hidden instead of only visually transparent", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = selector => [...css.matchAll(/(?:^|(?<=[{}]))\s*([^{}]+)\{([^{}]*)\}/g)]
+    .filter(match => match[1].trim() === selector).map(match => match[2]);
+  const display = selector => rules(selector).flatMap(body =>
+    [...body.matchAll(/(?:^|;)\s*display\s*:\s*([^;]+?)\s*(?=;|$)/g)].map(match => match[1]));
+  assert.deepEqual(display(".page"), ["none"]);
+  assert.deepEqual(display(".page.active"), ["block"]);
+});
+
 test("every page section is labelled by its own unique focusable title", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const pages = Array.from(html.matchAll(/<section\b[^>]*\bid="page-([^"]+)"[^>]*>[\s\S]*?<\/section>/g));
