@@ -45,7 +45,17 @@
       if (controller) requestInit.signal = controller.signal;
       try {
         const response = await config.fetchImpl(url(path), requestInit);
-        const text = await response.text();
+        let text;
+        try {
+          text = await response.text();
+        } catch (error) {
+          // Headers already establish a server failure even if the body cannot be read.
+          // Keep timeout/abort handling in the surrounding catch.
+          if (!response.ok && response.status >= 500 && response.status < 600 && error?.name !== "AbortError") {
+            throw new ApiError("API request failed", response.status);
+          }
+          throw error;
+        }
         let payload = null;
         if (text) {
           try { payload = JSON.parse(text); }

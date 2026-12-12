@@ -26,6 +26,27 @@ test("status and device endpoints use the v1 API contract", async () => {
   assert.equal(calls[1].url, "/api/v1/devices");
 });
 
+test("a server error retains its HTTP status when reading the body fails", async () => {
+  let requests = 0;
+  const api = createApiClient({
+    fetchImpl: async () => {
+      requests += 1;
+      if (requests > 1) return response(200, { ready: true });
+      return { ok: false, status: 503, text: async () => { throw new TypeError("synthetic body read failure"); } };
+    }
+  });
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 503);
+    assert.equal(error.message, "API request failed");
+    assert.equal(error.payload, null);
+    return true;
+  });
+  assert.equal(requests, 1);
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.equal(requests, 2);
+});
+
 test("device identifiers are URL encoded and commands are POST", async () => {
   let call;
   const api = createApiClient({
