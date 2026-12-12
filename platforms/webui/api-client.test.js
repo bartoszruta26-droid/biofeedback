@@ -185,6 +185,24 @@ test("shared resource CRUD methods use versioned collection routes", async () =>
   assert.equal(calls[7].url, "/api/v1/game-results");
 });
 
+test("an unserializable draft never reaches the transport", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method, JSON.parse(init.body)]);
+      return response(201, { saved: true });
+    },
+  });
+  const draft = { label: "synthetic draft" };
+  draft.loop = draft;
+  assert.throws(() => api.createResource("training-sessions", draft), TypeError);
+  assert.deepEqual(calls, [], "serialization failure must not send an empty write");
+
+  const valid = { label: "independent synthetic draft" };
+  assert.deepEqual(await api.createResource("training-sessions", valid), { saved: true });
+  assert.deepEqual(calls, [["/api/v1/training-sessions", "POST", valid]]);
+});
+
 test("resource client rejects unsupported collection names", async () => {
   const api = createApiClient({ fetchImpl: async () => response(200, {}) });
   assert.throws(() => api.listResources("../users"), (error) =>
