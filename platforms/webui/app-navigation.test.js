@@ -101,8 +101,8 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
-    key: (key, defaultPrevented = false) => {
-      const event = { key, defaultPrevented, preventDefault() { this.defaultPrevented = true; } };
+    key: (key, defaultPrevented = false, isComposing = false) => {
+      const event = { key, defaultPrevented, isComposing, preventDefault() { this.defaultPrevented = true; } };
       keys.keydown(event);
       return event;
     },
@@ -500,6 +500,16 @@ test("compact menu does not consume Escape already handled by a child control", 
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
   assert.equal(view.active(), "mobileMenu");
   assert.equal(view.key("Escape").defaultPrevented, false);
+});
+
+test("compact menu leaves Escape available to an active input composition", () => {
+  const view = loadMenu();
+  view.menu.click();
+  const composing = view.key("Escape", false, true);
+  assert.equal(composing.defaultPrevented, false);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.key("Escape").defaultPrevented, true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
 });
 
 test("closing the menu with its toggle restores focus if pointer activation leaves focus inside", () => {
