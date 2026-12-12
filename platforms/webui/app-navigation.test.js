@@ -1647,3 +1647,13 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("compact topbar controls keep their touch area without flex shrink", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = [...css.matchAll(/@media\s*\(\s*max-width:\s*700px\s*\)\s*\{\s*\.icon-button\s*,\s*\.mobile-menu\s*\{([^}]+)\}/g)];
+  assert.equal(compact.length, 1, "mobile menu and theme toggle share one compact size rule");
+  const declarations = Object.fromEntries(compact[0][1].trim().split(";").filter(Boolean).map(line => line.split(":").map(value => value.trim())));
+  assert.equal(declarations.width, "44px");
+  assert.equal(declarations.height, "44px");
+  assert.equal(declarations["flex-shrink"], "0");
+});
