@@ -619,6 +619,8 @@ assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Stop", this\);|m_b
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Pauza", this\);|m_btnPauseResume->setText\("Pauza"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wstrzymaj trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wstrzymaj trening bez kończenia sesji\."\)\);', training)) == training.count('m_btnPauseResume->setText("Pauza");') + training.count('m_btnPauseResume = new QPushButton("Pauza", this);')
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);|m_btnPauseResume->setText\("Wznów"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wznów trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika\."\)\);', training)) == training.count('m_btnPauseResume->setText("Wznów");') + training.count('m_btnPauseResume = new QPushButton("Wznów", this);')
 
+assert "baudLabel->setWordWrap(true);" in main, "fixed protocol information should wrap in program settings"
+
 print("desktop_presentation_regression: PASS")
 
 
