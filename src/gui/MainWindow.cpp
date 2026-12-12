@@ -570,6 +570,7 @@ void MainWindow::setupMenuBar()
     m_actionFullscreen->setCheckable(true);
     m_actionFullscreen->setChecked(isFullScreen());
     m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));
+    m_actionFullscreen->setStatusTip(tr("Pełny ekran zmienia widok okna bez przełączania karty."));
     connect(m_actionFullscreen, &QAction::toggled, this, [this](bool enabled) {
         if (enabled) showFullScreen();
         else showNormal();

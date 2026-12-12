@@ -467,6 +467,7 @@ assert "QEvent::WindowStateChange" in window_change, "Fullscreen action does not
 assert "m_actionFullscreen->setChecked(isFullScreen());" in window_change
 assert "QSignalBlocker blocker(m_actionFullscreen);" in window_change
 assert "m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));" in menu
+assert 'm_actionFullscreen->setStatusTip(tr("Pełny ekran zmienia widok okna bez przełączania karty."));' in menu, "missing fullscreen scope hint"
 
 assert 'settings.setValue("navigation/comfortable", comfortable);' in main
 assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());' in main
