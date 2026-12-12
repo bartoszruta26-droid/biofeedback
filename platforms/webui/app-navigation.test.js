@@ -1130,6 +1130,14 @@ test("API diagnostics show a visible explanation through errors and recovery", a
 });
 
 
+test("empty-state title and guidance can wrap inside the panel", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.empty-state h2\s*,\s*\.empty-state p\s*\{([^}]+)\}/);
+  assert.ok(rule, "the empty-state text needs to stay inside the panel");
+  assert.match(rule[1], /max-inline-size:\s*min\(100%,480px\)/);
+  assert.match(rule[1], /overflow-wrap:\s*anywhere\b/);
+});
+
 test("patient and history refresh controls expose their targets before the results", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const fixtures = [
