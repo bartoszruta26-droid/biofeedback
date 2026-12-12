@@ -1647,3 +1647,20 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("a canceled menu toggle preserves compact navigation state and focus", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  const initialFocus = [...view.focusCalls];
+  view.menu.click({ defaultPrevented: true });
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.deepEqual(view.focusCalls, initialFocus);
+
+  view.menu.click();
+  const openFocus = [...view.focusCalls];
+  view.menu.click({ defaultPrevented: true });
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.sidebar.classList.contains("open"), true);
+  assert.deepEqual(view.focusCalls, openFocus);
+});
