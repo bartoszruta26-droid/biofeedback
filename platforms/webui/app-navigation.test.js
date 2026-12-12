@@ -1647,3 +1647,27 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("a repeat API check does not retain prior readiness when the service is starting", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let finish;
+  let calls = 0;
+  const ui = loadMenu(undefined, "#diagnostics", () => {
+    calls += 1;
+    return calls === 1
+      ? Promise.resolve({ status: "ready" })
+      : new Promise(resolve => { finish = resolve; });
+  });
+  await turn();
+  assert.equal(ui.apiStatus.classList.contains("status-ok"), true);
+  ui.reopenApi.click();
+  assert.equal(ui.apiStatus.classList.contains("status-pending"), true);
+  assert.equal(ui.apiStatus.classList.contains("status-ok"), false, "pending retry must clear old readiness");
+  finish({ status: "starting" });
+  await turn();
+  assert.equal(ui.apiStatus.classList.contains("status-pending"), false);
+  assert.equal(ui.apiStatus.classList.contains("status-ok"), false);
+  assert.equal(ui.apiSummaryDetail.textContent, "Serwer odpowiada, ale nie zgłasza gotowości.");
+  assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
+  assert.equal(calls, 2);
+});
