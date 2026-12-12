@@ -521,6 +521,7 @@ assert 'navigation::styleSheet(comfortable, dark)' in main
 assert 'QIcon::fromTheme(themeName, standard)' in navigation_style
 assert 'QWidget#navigationDashboard' in navigation_style
 assert 'QTabBar#mainNavigationBar' in navigation_style
+assert 'm_tabWidget->tabBar()->setAccessibleName(tr("Główna nawigacja"));' in main, "the main tab bar needs a distinct accessible name"
 assert 'QPushButton[buttonRole=' in navigation_style
 # Shared semantic action styles: preserve command ownership and explicit states.
 assert 'enum class ButtonRole { Primary, Secondary, Stop, Destructive }' in navigation_style
