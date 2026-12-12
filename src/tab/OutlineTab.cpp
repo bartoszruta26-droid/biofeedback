@@ -1148,6 +1148,8 @@ void OutlineTab::setupOutlineSelector()
     m_outlineLabel = new QLabel(tr("Konspekt:"), this);
     m_outlineLabel->setFont(QFont("Arial", 7, QFont::Bold));
     m_outlineCombo = new QComboBox(this);
+    m_outlineLabel->setBuddy(m_outlineCombo);
+    m_outlineCombo->setAccessibleName(tr("Konspekt"));
     m_outlineCombo->setMinimumWidth(300);
     m_outlineCombo->setMinimumHeight(35);
     m_outlineCombo->setFont(QFont("Arial", 7));
