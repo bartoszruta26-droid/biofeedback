@@ -60,6 +60,11 @@ int main() {
         const auto maximum = std::numeric_limits<std::size_t>::max();
         expect(TuiModel::visibleWindowStart(maximum, 1, maximum) == maximum - 1,
                "maximum selection remains bounded");
+        // No allocations: stress the arithmetic near the size_t boundary.
+        expect(TuiModel::visibleWindowStart(maximum, maximum - 1, maximum - 2) == 0,
+               "a wide viewport already contains the penultimate row");
+        expect(TuiModel::visibleWindowStart(maximum, maximum - 1, maximum - 1) == 1,
+               "a wide viewport shifts by one to retain the last row");
         expect(TuiModel::visibleWindowStart(12, 0, 7) == 0, "zero capacity");
         expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
         expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
