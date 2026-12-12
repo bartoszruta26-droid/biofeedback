@@ -95,6 +95,30 @@ test("network failures are normalized without inventing a successful state", asy
   await assert.rejects(api.getStatus(), (error) => error instanceof ApiError && error.status === 0 && error.message === "API is unavailable");
 });
 
+test("a throttled read reports HTTP 429 and is not retried by the API client", async () => {
+  const urls = [];
+  const payload = { message: "Synthetic request limit", retry_after_seconds: 15 };
+  const api = createApiClient({
+    fetchImpl: async (url) => {
+      urls.push(url);
+      return urls.length === 1 ? response(429, payload) : response(200, { ready: true });
+    }
+  });
+
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 429);
+    assert.equal(error.message, payload.message);
+    assert.deepEqual(error.payload, payload);
+    return true;
+  });
+  assert.deepEqual(urls, ["/api/v1/status"]);
+
+  // Simulate a deliberate later read; no real wait or network is needed.
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(urls, ["/api/v1/status", "/api/v1/status"]);
+});
+
 test("measurement WebSocket uses secure transport on HTTPS origins", () => {
   let socketUrl;
   class FakeWebSocket {
