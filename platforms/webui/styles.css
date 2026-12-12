@@ -164,3 +164,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .logout-button{min-height:44px}
   .resource-form textarea:disabled{color:var(--muted);cursor:not-allowed}
 }
+
+/* Leave room for keyboard focus outlines when sidebar links scroll into view. */
+.sidebar{scroll-padding-block:.5rem}
