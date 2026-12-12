@@ -490,6 +490,12 @@ assert 'connect(jsonLoad, &QAction::triggered, this, &MeasurementTab::onLoadMeas
 assert 'csvExport->setShortcutContext(Qt::WidgetWithChildrenShortcut);' in measurement
 assert 'm_btnFileLoad->setEnabled(false);' in measurement
 assert 'm_btnFileLoad->setEnabled(true);' in measurement
+unit_choices = measurement[measurement.index("void MeasurementTab::updateUnitSelection()"):
+                           measurement.index("void MeasurementTab::setCurrentUnit(")]
+unit_description = "m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());"
+assert measurement.count(unit_description) == 2 and unit_description in unit_choices, (
+    "the initial unit hint and its lock-state updates must be accessible"
+)
 reset_request = measurement[measurement.index("void MeasurementTab::requestResetSession()"):measurement.index("void MeasurementTab::resetSession()")]
 assert reset_request.index("if (m_isMeasuring)") < reset_request.index("gui::confirmDestructiveAction") < reset_request.index("resetSession();")
 assert 'm_resetConfirmationActive' in reset_request

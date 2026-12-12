@@ -1155,6 +1155,7 @@ void MeasurementTab::setupUI()
     m_unitSelector->setCurrentIndex(0);  // Domyślnie RAW; bez kalibracji
     m_unitSelector->setMinimumHeight(30);
     m_unitSelector->setToolTip(tr("Wybierz jednostkę przed rozpoczęciem nowej sesji. N i kgf wymagają kalibracji."));
+    m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());
     m_unitSelector->setFont(QFont("Arial", 7));
     connect(m_unitSelector, QOverload<int>::of(&QComboBox::currentIndexChanged), 
             this, [this](int index) {
@@ -3759,6 +3760,7 @@ void MeasurementTab::updateUnitSelection()
     m_unitSelector->setToolTip(available
         ? tr("Wybierz jednostkę przed rozpoczęciem nowej sesji. N i kgf wymagają kalibracji.")
         : tr("Jednostka jest zablokowana do resetu bieżącej sesji. Zapisz wyniki przed resetem."));
+    m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());
 }
 
 void MeasurementTab::setCurrentUnit(ForceUnit unit)
