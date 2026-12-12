@@ -619,6 +619,17 @@ assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Stop", this\);|m_b
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Pauza", this\);|m_btnPauseResume->setText\("Pauza"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wstrzymaj trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wstrzymaj trening bez kończenia sesji\."\)\);', training)) == training.count('m_btnPauseResume->setText("Pauza");') + training.count('m_btnPauseResume = new QPushButton("Pauza", this);')
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);|m_btnPauseResume->setText\("Wznów"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wznów trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika\."\)\);', training)) == training.count('m_btnPauseResume->setText("Wznów");') + training.count('m_btnPauseResume = new QPushButton("Wznów", this);')
 
+# A keyboard shortcut and a click both activate the same QAction; neither
+# should dispatch the command twice through duplicated signal connections.
+for action, signal in (
+    ("m_actionConfig", "triggered"),
+    ("m_actionExit", "triggered"),
+    ("m_actionAbout", "triggered"),
+    ("m_actionFullscreen", "toggled"),
+):
+    connections = re.findall(rf"\bconnect\(\s*{action}\s*,\s*&QAction::(\w+)", main)
+    assert connections == [signal], f"{action}: expected one {signal} connection, got {connections}"
+
 print("desktop_presentation_regression: PASS")
 
 
