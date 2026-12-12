@@ -1647,3 +1647,22 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+test("WebUI accessibility references identify exactly one element", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const counts = new Map();
+  const attributes = /\s(id|aria-controls|aria-describedby|aria-labelledby)\s*=\s*(["'])(.*?)\2/g;
+  const references = [];
+  for (const [tag] of html.matchAll(/<[a-z][\w-]*\b[^<>]*>/gi)) {
+    for (const [, attribute, , value] of tag.matchAll(attributes)) {
+      if (attribute === "id") counts.set(value, (counts.get(value) ?? 0) + 1);
+      else references.push([attribute, value]);
+    }
+  }
+  assert.ok(references.length > 0, "the page contains accessibility relationships");
+  for (const [attribute, value] of references) {
+    for (const id of value.trim().split(/\s+/)) {
+      assert.equal(counts.get(id), 1, attribute + " must resolve to one #" + id);
+    }
+  }
+});
