@@ -10,6 +10,16 @@ Baseline: `a2bc9388180f163b19e0e5d5875c3f2235387f19`. Scope: Qt desktop only; no
 * Keep current 89:11 measurement/training workspace contract. Do not change calibration, force limits, sampling, or clinical interpretation merely for appearance.
 * Preserve fail-closed session state, explicit confirmations for destructive UI operations, accessible labels, keyboard focus, contrast and disabled states.
 
+## Próba skrótu zapisu: tylko karta Pomiary
+
+Użyj profilu testowego bez czujnika, aktywnej sesji ani rzeczywistych kartotek. Odczytaj kombinację zapisu z menu **Pomiary → Zapisz… → Eksport statystyk do CSV…** (na typowym układzie `Ctrl+S`).
+
+1. Zamknij menu, ustaw fokus na zwykłej kontrolce karty **Pomiary**, a następnie użyj odczytanego skrótu. Oczekiwany wynik to jedno okno **Eksport statystyk pomiaru** z filtrem CSV, nie zapis sesji JSON.
+2. Anuluj wybór pliku. Sprawdź, że w pustym katalogu testowym nadal nie ma pliku. Zapisz, gdzie wrócił fokus; nie zakładaj wyniku przed próbą.
+3. Przejdź klawiaturą do innej karty, np. **Konspekty**, i ustaw fokus w jej wnętrzu. Ten sam skrót nie może otworzyć okna eksportu pomiarów. Wróć do **Pomiarów** i ponów próbę, aby wykluczyć, że skrót został trwale wyłączony.
+
+[Kod karty](../../src/tab/MeasurementTab.cpp) przypisuje skrót do akcji CSV, tylko gdy fokus jest w karcie lub jej kontrolce. To oczekiwane zachowanie na podstawie kodu, nie wynik ręcznej próby Qt.
+
 ## Findings and disposition
 
 | ID | Source baseline | Observation | Initial disposition |
