@@ -542,6 +542,15 @@ test("sidebar and mobile toggle retain an explicit keyboard focus indicator", ()
 });
 
 
+test("navigation focus uses a system outline color in forced-colors mode", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/@media\s*\(forced-colors:\s*active\)\s*\{\s*([^{}]+)\{[^}]*outline-color:\s*Highlight\s*;/);
+  assert.ok(rule, "forced-colors navigation needs a system focus outline");
+  for (const selector of [".sidebar .brand", ".sidebar .nav-item", ".mobile-menu", "#breadcrumb"]) {
+    assert.ok(rule[1].includes(selector + ":focus-visible"), selector);
+  }
+});
+
 test("page breadcrumb has a visible keyboard focus after navigation", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
