@@ -12,6 +12,38 @@ function response(status, payload) {
   };
 }
 
+test("a synchronous transport failure cancels its deadline and allows a fresh read", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const pending = new Map(), signals = [];
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout(callback) {
+      const handle = Symbol("deadline");
+      pending.set(handle, callback);
+      return handle;
+    },
+    clearTimeout(handle) { pending.delete(handle); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { ApiError, createApiClient } = sandbox.module.exports;
+  const api = createApiClient({
+    fetchImpl(_url, init) {
+      signals.push(init.signal);
+      if (signals.length === 1) throw Error("synthetic transport startup failure");
+      return Promise.resolve(response(200, { ready: true }));
+    },
+  });
+  await assert.rejects(api.getStatus(), error => error instanceof ApiError &&
+    error.status === 0 && error.code === undefined && error.message === "API is unavailable");
+  assert.equal(pending.size, 0, "failed transport must not leave a deadline");
+  assert.equal(signals[0].aborted, false);
+  assert.equal((await api.getStatus()).ready, true);
+  assert.equal(pending.size, 0);
+  assert.equal(signals.length, 2);
+  assert.notEqual(signals[0], signals[1]);
+});
+
 test("status and device endpoints use the v1 API contract", async () => {
   const calls = [];
   const api = createApiClient({
