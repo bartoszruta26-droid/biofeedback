@@ -236,6 +236,27 @@ test("WebSocket separates invalid JSON from a local message handler error", () =
 });
 
 
+test("independent reads do not add default headers to caller-owned options", async () => {
+  const headers = Object.freeze({ "X-Read-Label": "fixture" });
+  const options = Object.freeze({ headers });
+  const observed = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      observed.push({ url, headers: init.headers });
+      return response(200, { ready: true });
+    }
+  });
+
+  assert.deepEqual(await api.request("/api/v1/status", options), { ready: true });
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(observed, [
+    { url: "/api/v1/status", headers: { Accept: "application/json", "X-Read-Label": "fixture" } },
+    { url: "/api/v1/status", headers: { Accept: "application/json" } }
+  ]);
+  assert.notEqual(observed[0].headers, headers);
+  assert.deepEqual(options, { headers: { "X-Read-Label": "fixture" } });
+});
+
 test("WebSocket reports a rejected async message handler without dropping the next event", async () => {
   let receive;
   class FixtureSocket {
