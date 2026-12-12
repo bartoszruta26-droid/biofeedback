@@ -9,6 +9,11 @@ def read(path):
 main = read("src/gui/MainWindow.cpp")
 application = read("src/core/Application.cpp")
 measurement = read("src/tab/MeasurementTab.cpp")
+# Selecting a displayed result series must expose the control's purpose.
+assert 'm_biomechSeriesSelector->setAccessibleName(tr("Wyniki serii"));' in measurement, (
+    "Results-series selector has no explicit accessible name"
+)
+assert 'seriesLabel->setBuddy(m_biomechSeriesSelector);' in measurement
 training = read("src/tab/TrainingTab.cpp")
 patient = read("src/tab/PatientTab.cpp")
 assert 'Ocena funkcjonalna ICF' in patient
