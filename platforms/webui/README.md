@@ -45,3 +45,13 @@ node --test platforms/webui/api-client.test.js
 ```
 
 Testy te weryfikują zachowanie klienta z kontrolowanymi odpowiedziami HTTP; nie zastępują testów integracyjnych z uruchomionym backendem.
+
+## Próba klawiatury: przejście do treści i zwijane menu
+
+Użyj lokalnego środowiska testowego bez prawdziwych rekordów. Otwórz moduł **Diagnostyka**. Nie zmieniaj ustawień dostępu ani danych w aplikacji.
+
+1. W wąskim oknie znajdź klawiszem Tab przycisk **Przejdź do treści** i aktywuj go klawiszem Enter. Fokus ma przejść na nagłówek bieżącego modułu bez zmiany adresu ani modułu.
+2. Otwórz zwijane menu i przenieś fokus na jedną z pozycji. Naciśnij Esc: menu ma się zamknąć, a fokus wrócić na widoczny przycisk menu. Ponownie otwórz menu i zmień szerokość okna na układ z widocznym paskiem bocznym. Fokus nie powinien zostać na ukrytym przycisku.
+3. Przejdź między dwoma modułami i użyj przycisków Wstecz i Dalej przeglądarki. Sprawdź zgodność modułu z adresem, widoczność fokusu oraz to, czy następny Tab trafia do widocznej kontrolki. Zapisz przeglądarkę, szerokość okna i wynik każdego punktu.
+
+Regresje w `app-navigation.test.js` można uruchomić poleceniem `node --test platforms/webui/app-navigation.test.js`. Symulują nawigację i fokus, ale nie zastępują powyższej próby w przeglądarce.
