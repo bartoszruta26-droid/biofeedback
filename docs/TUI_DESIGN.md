@@ -75,3 +75,13 @@ Jeśli ncurses nie jest dostępne, CMake pomija wyłącznie program TUI.
 ## 8. Weryfikacja
 
 W repozytorium znajdują się testy `tui_model_regression`, `measurement_engine_regression`, `repetition_detector_regression`, `training_session_clock_regression` oraz testy integracji akwizycji i protokołu. Testy automatyczne nie potwierdzają poprawności kalibracji fizycznego czujnika ani trwałości niezapisanych buforów TUI.
+
+### Próba ręczna: nawigacja w małym terminalu
+
+Użyj lokalnej instancji testowej z pustą, fikcyjną listą. Nie podłączaj czujnika, nie uruchamiaj treningu i nie używaj prawdziwej kartoteki.
+
+1. Ustaw terminal na **72 × 25**. Sprawdź, czy pod panelami widać osobno wiersz nawigacji z klawiszami Home, End, Enter i Q/Esc oraz wiersz skrótów bieżącego modułu.
+2. Naciśnij End, ale jeszcze nie Enter. Zaznaczenie przechodzi na ostatni moduł, a otwarta karta i jej skróty się nie zmieniają. Naciśnij Enter: otwiera się ostatni moduł. Powtórz próbę z Home i pierwszym modułem.
+3. Zmniejsz okno do **71 × 25**, a w osobnej próbie do **72 × 24**. W obu przypadkach zamiast paneli widać komunikat o wymaganym rozmiarze i podpowiedź Q/Esc. Naciśnij End i Enter; po powrocie do 72 × 25 otwarta karta i zaznaczenie powinny pozostać bez zmian.
+
+Test `tui_model_regression` sprawdza długość i treść skrótów. Nie zastępuje tej próby: nie sprawdza rysowania w ncurses ani wysyłania klawiszy przez terminal.
