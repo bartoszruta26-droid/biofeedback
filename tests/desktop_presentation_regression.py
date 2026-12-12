@@ -516,6 +516,22 @@ assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
 assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
 
+# Draft preferences must not write or apply values until Zastosuj is accepted.
+accepted_begin = settings_dialog.index("connect(buttons, &QDialogButtonBox::accepted")
+rejected_begin = settings_dialog.index("connect(buttons, &QDialogButtonBox::rejected")
+accepted_settings = settings_dialog[accepted_begin:rejected_begin]
+outside_acceptance = settings_dialog[:accepted_begin] + settings_dialog[rejected_begin:]
+for key in ("navigation/comfortable", "navigation/theme", "devices/autoScanPorts"):
+    assignment = f'settings.setValue("{key}",'
+    assert accepted_settings.count(assignment) == 1, f"{key} must be saved once on acceptance"
+    assert assignment not in outside_acceptance, f"{key} must not be saved by opening or cancelling"
+for call in ("applyNavigationStyle(", "applyDeviceDiscoveryPreference("):
+    assert accepted_settings.count(call) == 1
+    assert call not in outside_acceptance, f"{call} must not apply draft preferences"
+assert "m_settingsWidget->accept();" in accepted_settings
+assert "&QDialog::reject" in outside_acceptance
+
+
 assert 'QEvent::ApplicationPaletteChange' in main
 assert 'navigation::styleSheet(comfortable, dark)' in main
 assert 'QIcon::fromTheme(themeName, standard)' in navigation_style
