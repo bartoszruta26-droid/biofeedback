@@ -514,7 +514,7 @@ void MainWindow::showSettingsDialog()
         });
         connect(buttons, &QDialogButtonBox::rejected, m_settingsWidget, &QDialog::reject);
     }
-    m_navigationDensityCombo->setCurrentIndex(m_comfortableNavigation ? 1 : 0);
+    m_navigationDensityCombo->setCurrentIndex(m_navigationDensityCombo->findData(m_comfortableNavigation));
     m_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));
     m_autoScanPortsCheck->setChecked(m_autoScanPorts);
     m_settingsWidget->adjustSize();
