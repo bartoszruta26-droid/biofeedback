@@ -754,6 +754,8 @@ void OutlineTab::setupUI()
     graphSettingsLayout->addRow(gridCheck);
     graphSettingsLayout->addRow(valuesCheck);
     graphSettingsLayout->addRow(resetView);
+    yMinSpin->setAccessibleName(tr("Minimum osi Y w niutonach"));
+    yMaxSpin->setAccessibleName(tr("Maksimum osi Y w niutonach"));
     settingsTabs->addTab(graphSettings, tr("Wykres"));
 
     auto* exportGraphButton = new QPushButton(tr("Eksport przebiegu CSV…"), graphGroup);
