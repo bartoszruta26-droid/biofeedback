@@ -1190,6 +1190,21 @@ test("dashboard links preserve native modified click and keep focus", () => {
   }
 });
 
+test("native navigation links and scripted routes resolve to the same panel", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const panels = [...html.matchAll(/<section\b[^>]*\bid="page-([^"]+)"/g)].map(match => match[1]);
+  assert.ok(panels.length > 1);
+  assert.equal(new Set(panels).size, panels.length);
+  const regular = [];
+  for (const [tag] of html.matchAll(/<a\b[^>]*\bdata-(?:page|open)="[^"]+"[^>]*>/g)) {
+    const [, kind, route] = tag.match(/\bdata-(page|open)="([^"]+)"/);
+    assert.equal(tag.match(/\bhref="([^"]+)"/)?.[1], "#" + route);
+    assert.ok(panels.includes(route), "Link must name an existing panel: " + route);
+    if (kind === "page") regular.push(route);
+  }
+  assert.deepEqual(regular.sort(), panels.sort(), "One sidebar link per panel");
+});
+
 test("sidebar workspace links share a group named by the visible label", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const sidebar = html.split('id="sidebar"')[1].split("</nav>")[0];
