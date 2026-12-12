@@ -64,6 +64,20 @@ test("HTTP errors distinguish false-like JSON values from an absent payload", as
   }
 });
 
+test("a successful JSON read preserves scalar values distinct from an empty response", async () => {
+  const payloads = [false, 0, "", undefined];
+  let calls = 0;
+  const api = createApiClient({
+    fetchImpl: async () => response(calls === 3 ? 204 : 200, payloads[calls++])
+  });
+
+  assert.equal(await api.getStatus(), false);
+  assert.equal(await api.getStatus(), 0);
+  assert.equal(await api.getStatus(), "");
+  assert.equal(await api.getStatus(), null);
+  assert.equal(calls, 4);
+});
+
 test("a successful 204 response needs no JSON body and does not affect the next read", async () => {
   const calls = [];
   const api = createApiClient({
