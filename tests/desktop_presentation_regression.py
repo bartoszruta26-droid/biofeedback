@@ -152,6 +152,8 @@ assert "m_rightLayout->addWidget(m_outlineInfoGroup);" in outline
 assert "m_rightLayout->addWidget(m_gameSelectionGroup);" in outline
 assert "m_mainLayout->insertWidget(0, m_controlGroup);" in outline
 assert 'settingsTabs->addTab(graphSettings, tr("Wykres"));' in outline
+assert 'gridCheck->setAccessibleDescription(tr("Włącza lub wyłącza linie pomocnicze wykresu. Nie zmienia próbek."));' in outline, "the grid setting must describe its presentation scope"
+assert 'valuesCheck->setAccessibleDescription(tr("Włącza lub wyłącza etykiety liczbowe na wykresie. Nie zmienia próbek."));' in outline, "the value-label setting must describe its presentation scope"
 assert 'QPair<QWidget*, QString>(m_controlGroup' not in outline
 assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in outline
 assert "m_leftLayout->addWidget(m_exerciseGroup);" in outline
