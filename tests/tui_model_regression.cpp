@@ -64,6 +64,17 @@ int main() {
         expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
         expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
         expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
+        for (const auto& module : TuiModel::screens()) {
+            const auto& shown = TuiModel::info(module.id);
+            expect(shown.id == module.id, "active panel metadata must match its module");
+            expect(shown.title && *shown.title && shown.subtitle && *shown.subtitle,
+                   "every menu destination needs a visible title and summary");
+            for (const auto& other : TuiModel::screens()) {
+                if (other.id == module.id) continue;
+                expect(other.title && std::string(shown.title) != other.title,
+                       "different modules must not share a menu label");
+            }
+        }
         using namespace std::chrono_literals;
         tui::RestCountdown rest;
         const auto origin = tui::RestCountdown::TimePoint{};
