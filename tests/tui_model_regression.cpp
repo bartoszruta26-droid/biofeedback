@@ -35,6 +35,12 @@ int main() {
         expect(patientHint.find("A: bez przypisania") != std::string::npos, "patient clearing hint");
         const std::string deviceHint = TuiModel::moduleHint(Screen::Devices);
         expect(deviceHint.find("D: rozlacz/ponow") != std::string::npos, "device retry hint");
+        expect(deviceHint.find("R: skanuj") != std::string::npos,
+               "device R hint must describe scanning");
+        expect(patientHint.find("R: odswiez") != std::string::npos,
+               "patient R hint must describe refreshing the list");
+        expect(navigation.find(" R:") == std::string::npos,
+               "the global menu must not present R as a shared action");
         expect(TuiModel::clampSelection(-10) == 0, "selection must clamp at first module");
         expect(TuiModel::clampSelection(100) == 6, "selection must clamp at last module");
         expect(TuiModel::screenAt(0) == Screen::Dashboard, "dashboard should be first");
