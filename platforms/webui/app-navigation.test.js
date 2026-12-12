@@ -562,6 +562,21 @@ test("browser title follows the selected page and Back/Forward", () => {
   assert.equal(view.title(), "Pulpit | Biofeedback");
 });
 
+test("an already cancelled skip click leaves navigation and focus unchanged", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
+  view.skip.click({ defaultPrevented: true });
+  assert.equal(view.active(), "nav-measurements");
+  assert.equal(view.window.location.hash, "#measurements");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+
+  view.skip.click();
+  assert.equal(view.active(), "page-measurements-title");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
 test("skip control focuses the current heading without switching pages", () => {
   const view = loadMenu(undefined, "#measurements");
   view.menu.click();
