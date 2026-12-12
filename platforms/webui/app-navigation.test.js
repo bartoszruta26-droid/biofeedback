@@ -449,6 +449,24 @@ test("one theme control and the settings status reflect the restored light prefe
   assert.equal(view.themeStatus.textContent, "Jasny");
 });
 
+test("an unavailable theme write does not undo the visible choice or move focus", () => {
+  const view = loadMenu("dark");
+  let rejectedWrites = 0;
+  view.window.localStorage.setItem = () => {
+    rejectedWrites++;
+    throw new Error("storage write unavailable");
+  };
+
+  view.theme.focus();
+  assert.doesNotThrow(() => view.theme.click());
+  assert.equal(rejectedWrites, 1);
+  assert.equal(view.themeState(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
+  assert.equal(view.savedTheme(), "dark", "the rejected write must not be reported as saved");
+  assert.equal(view.active(), view.theme.id);
+});
+
 test("a theme change in another tab updates the control and status without saving it again", () => {
   const view = loadMenu("dark");
   view.receivePreference("biofeedback-theme", "light");
