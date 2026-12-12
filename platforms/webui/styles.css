@@ -164,3 +164,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .logout-button{min-height:44px}
   .resource-form textarea:disabled{color:var(--muted);cursor:not-allowed}
 }
+
+/* Let dashboard shortcut labels reflow without compressing their icons. */
+.activity-panel .module-link > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity-panel .module-link > .module-icon {
+  flex-shrink: 0;
+}
