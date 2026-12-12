@@ -1295,8 +1295,11 @@ void MeasurementTab::setupUI()
     m_patientMassInput->setSpecialValueText(tr("Brak danych"));
     m_patientMassInput->setValue(0.0);
     calibrationLayout->addWidget(m_patientMassInput);
-    calibrationLayout->addWidget(new QLabel(tr("Wyniki serii:"), this));
+    auto* seriesLabel = new QLabel(tr("Wyniki serii:"), this);
     m_biomechSeriesSelector = new QComboBox(this);
+    seriesLabel->setBuddy(m_biomechSeriesSelector);
+    m_biomechSeriesSelector->setAccessibleName(tr("Wyniki serii"));
+    calibrationLayout->addWidget(seriesLabel);
     m_biomechSeriesSelector->setMinimumWidth(110);
     calibrationLayout->addWidget(m_biomechSeriesSelector);
     biomechLayout->addLayout(calibrationLayout);
