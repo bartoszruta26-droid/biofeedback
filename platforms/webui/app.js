@@ -153,7 +153,8 @@
     // Read current storage even if the notification carries an invalid old value.
     restoreThemePreference();
   });
-  mobileMenu.addEventListener("click", () => {
+  mobileMenu.addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
     if (compactLayout?.matches === false) {
       setMobileMenuOpen(false);
       if (document.activeElement === mobileMenu) breadcrumb.focus();
