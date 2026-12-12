@@ -456,6 +456,7 @@ assert 'm_gameCombo->setCurrentIndex(gameIndex);' in outline
 # GUI menu audit: application-level actions, actual session ownership, and
 # format-specific card actions. These are source guards, not click tests.
 menu = main[main.index("void MainWindow::setupMenuBar()"):main.index("void MainWindow::setupStatusBar()")]
+assert 'm_actionConfig->setStatusTip(tr("Otwiera ustawienia programu. Zmiany zatwierdza przycisk Zastosuj."));' in menu, "program preferences should explain how changes are applied"
 assert menu.count('addAction(tr("') == 4
 assert "m_actionStart" not in main and "m_actionStop" not in main
 assert "m_actionClear" not in main and "m_actionExport" not in main
