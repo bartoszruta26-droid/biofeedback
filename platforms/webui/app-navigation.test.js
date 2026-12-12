@@ -1636,6 +1636,12 @@ test("dashboard shortcuts appear only where the permanent sidebar is unavailable
   assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.activity-panel\s*\{display:block\}\s*\}/);
 });
 
+test("compact navigation does not exceed the viewport at high zoom", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.sidebar\s*\{\s*max-inline-size:\s*100%\s*\}/,
+    "The fixed-width overlay must be capped by the available viewport");
+});
+
 test("compact resource forms have readable full-width touch controls", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   assert.match(css, /\.resource-form select\s*\{margin:0\}/);

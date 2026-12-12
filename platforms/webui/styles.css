@@ -130,6 +130,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .metric-value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .theme-status{color:var(--text);font-size:14px}
 @media(max-width:700px){
+  .sidebar{max-inline-size:100%}
   .icon-button,.mobile-menu{width:44px;height:44px;flex-shrink:0}
   .top-actions{gap:8px;min-width:0}
   .current-user{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
