@@ -468,6 +468,10 @@ assert "m_actionFullscreen->setChecked(isFullScreen());" in window_change
 assert "QSignalBlocker blocker(m_actionFullscreen);" in window_change
 assert "m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));" in menu
 
+port_refresh = main[main.index("void MainWindow::refreshSerialPorts()"):]
+assert "m_devicePortCombo->setAccessibleDescription(m_devicePortCombo->toolTip());" in port_refresh, (
+    "the refreshed port list needs an accessible availability hint"
+)
 assert 'settings.setValue("navigation/comfortable", comfortable);' in main
 assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());' in main
 assert 'settings.setValue("sampling/rate"' not in main

@@ -668,6 +668,7 @@ void MainWindow::refreshSerialPorts()
     m_devicePortCombo->setToolTip(ports.isEmpty()
         ? tr("Nie znaleziono portów. Sprawdź USB, zasilanie i uprawnienia systemowe.")
         : tr("Wybierz port odpowiadający urządzeniu pomiarowemu."));
+    m_devicePortCombo->setAccessibleDescription(m_devicePortCombo->toolTip());
     updateDeviceControls();
 }
 
