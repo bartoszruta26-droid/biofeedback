@@ -291,3 +291,25 @@ test("WebSocket does not report a late handler failure after close", async (t) =
     });
   }
 });
+
+test("a status read still works when AbortController is not available", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const sandbox = {
+    module: { exports: {} },
+    setTimeout() { assert.fail("no deadline without AbortController"); },
+    clearTimeout() { assert.fail("no deadline handle to clear"); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { createApiClient } = sandbox.module.exports;
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      assert.equal(init.signal, undefined);
+      calls.push(url);
+      return response(200, { ready: true });
+    },
+  });
+
+  assert.equal((await api.getStatus()).ready, true);
+  assert.deepEqual(calls, ["/api/v1/status"]);
+});
