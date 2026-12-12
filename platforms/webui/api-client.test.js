@@ -26,6 +26,25 @@ test("status and device endpoints use the v1 API contract", async () => {
   assert.equal(calls[1].url, "/api/v1/devices");
 });
 
+test("a missing fetch transport fails before allocating a read deadline", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  let deadlines = 0;
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout() { deadlines++; return 1; },
+    clearTimeout() {}
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { createApiClient, ApiError } = sandbox.module.exports;
+  const api = createApiClient({ fetchImpl: null });
+
+  await assert.rejects(api.getStatus(), error =>
+    error instanceof ApiError && error.status === 0 && error.code === undefined &&
+    error.message === "Fetch API is unavailable");
+  assert.equal(deadlines, 0);
+});
+
 test("device identifiers are URL encoded and commands are POST", async () => {
   let call;
   const api = createApiClient({
