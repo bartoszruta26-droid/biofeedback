@@ -500,6 +500,7 @@ void MainWindow::showSettingsDialog()
                                              Qt::Horizontal, m_settingsWidget);
         buttons->button(QDialogButtonBox::Ok)->setText(tr("Zastosuj"));
         buttons->button(QDialogButtonBox::Cancel)->setText(tr("Anuluj"));
+        buttons->button(QDialogButtonBox::Cancel)->setAccessibleDescription(tr("Zamknij ustawienia. Niezastosowane zmiany nie zostaną zapisane."));
         layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::accepted, m_settingsWidget, [this]() {
             const bool comfortable = m_navigationDensityCombo->currentData().toBool();

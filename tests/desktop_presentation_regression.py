@@ -515,6 +515,7 @@ assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navi
 assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
 assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
+assert 'buttons->button(QDialogButtonBox::Cancel)->setAccessibleDescription(tr("Zamknij ustawienia. Niezastosowane zmiany nie zostaną zapisane."));' in settings_dialog, "Cancel must describe what happens to unapplied preferences"
 
 assert 'QEvent::ApplicationPaletteChange' in main
 assert 'navigation::styleSheet(comfortable, dark)' in main
