@@ -291,3 +291,19 @@ test("WebSocket does not report a late handler failure after close", async (t) =
     });
   }
 });
+
+test("versioned updates preserve explicitly supplied false-like record fields", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return response(200, {});
+    }
+  });
+  const record = { fixtureCount: 0, fixtureEnabled: false, fixtureLabel: "" };
+  await api.updateResource("training-results", "fixture-record", 2, record);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/v1/training-results/fixture-record");
+  assert.equal(calls[0].init.method, "PUT");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { expected_version: 2, record });
+});
