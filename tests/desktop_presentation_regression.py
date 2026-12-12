@@ -468,6 +468,11 @@ assert "m_actionFullscreen->setChecked(isFullScreen());" in window_change
 assert "QSignalBlocker blocker(m_actionFullscreen);" in window_change
 assert "m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));" in menu
 
+# Of the four global actions, only fullscreen represents an on/off state.
+import re
+checkable = re.findall(r"\b(m_action\w+)->setCheckable\(\s*true\s*\)", menu)
+assert checkable == ["m_actionFullscreen"], "only fullscreen may be a toggle in the desktop menu"
+
 assert 'settings.setValue("navigation/comfortable", comfortable);' in main
 assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());' in main
 assert 'settings.setValue("sampling/rate"' not in main
