@@ -473,6 +473,10 @@ assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toB
 assert 'settings.setValue("sampling/rate"' not in main
 assert 'settings.setValue("graph/duration"' not in main
 assert 'settings.setValue("measurement/unit"' not in main
+connection_ui = main[main.index('m_connectDeviceButton->setText(connected'):main.index('void MainWindow::refreshSerialPorts()')]
+assert connection_ui.index("m_connectDeviceButton->setToolTip(") < connection_ui.find(
+    "m_connectDeviceButton->setAccessibleDescription(m_connectDeviceButton->toolTip());"
+), "connection button must refresh its accessible guidance with its visible tooltip"
 assert 'm_measurementTab->onSaveData();' in main
 assert 'm_measurementTab->requestResetSession();' in main
 assert 'm_debugTab->clearTerminal();' in main
