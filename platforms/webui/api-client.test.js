@@ -191,6 +191,45 @@ test("resource client rejects unsupported collection names", async () => {
     error instanceof ApiError && error.status === 400);
 });
 
+test("a caller cancellation reaches the transport without becoming a deadline error", async () => {
+  const caller = new AbortController();
+  const options = { signal: caller.signal };
+  let transportSignal;
+  const api = createApiClient({
+    requestTimeoutMs: 200,
+    fetchImpl: async (url, init) => {
+      transportSignal = init.signal;
+      return new Promise((resolve, reject) => {
+        transportSignal.addEventListener("abort", () => {
+          reject(Object.assign(new Error("synthetic cancellation"), { name: "AbortError" }));
+        }, { once: true });
+      });
+    }
+  });
+
+  const pending = api.request("/api/v1/status", options);
+  const check = assert.rejects(pending, (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0);
+    return error.code !== "REQUEST_TIMEOUT";
+  });
+  caller.abort();
+  await check;
+  assert.equal(transportSignal.aborted, true);
+  assert.equal(options.signal, caller.signal);
+
+  const next = new AbortController();
+  const recovered = createApiClient({
+    fetchImpl: async (url, init) => {
+      transportSignal = init.signal;
+      return response(200, { ready: true });
+    }
+  });
+  assert.deepEqual(await recovered.request("/api/v1/status", { signal: next.signal }), { ready: true });
+  next.abort();
+  assert.equal(transportSignal.aborted, false, "completion removes the caller's abort listener");
+});
+
 test("request deadline exposes a typed timeout distinct from an unrelated abort", async () => {
   const err = Object.assign(new Error("synthetic transport detail"), { name: "AbortError" });
   const unrelated = createApiClient({ fetchImpl: async () => { throw err; } });

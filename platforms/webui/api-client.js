@@ -36,7 +36,18 @@
     async function request(path, init) {
       if (!config.fetchImpl) throw new ApiError("Fetch API is unavailable", 0);
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timeout = controller ? setTimeout(() => controller.abort(), config.requestTimeoutMs) : null;
+      const callerSignal = init?.signal;
+      const forwardAbort = () => controller?.abort();
+      let deadlineReached = false;
+      if (controller && callerSignal) {
+        if (callerSignal.aborted) forwardAbort();
+        else callerSignal.addEventListener("abort", forwardAbort, { once: true });
+      }
+      const timeout = controller ? setTimeout(() => {
+        if (controller.signal.aborted) return;
+        deadlineReached = true;
+        controller.abort();
+      }, config.requestTimeoutMs) : null;
       const requestInit = Object.assign({}, init || {});
       requestInit.headers = Object.assign({ Accept: "application/json" }, requestInit.headers || {});
       if (config.accessToken && path !== "/api/v1/auth/login") {
@@ -59,11 +70,12 @@
         return payload;
       } catch (error) {
         if (error instanceof ApiError) throw error;
-        const timedOut = controller?.signal.aborted === true && error?.name === "AbortError";
+        const timedOut = deadlineReached && error?.name === "AbortError";
         const message = timedOut ? "API request timed out" : "API is unavailable";
         throw new ApiError(message, 0, { cause: error && error.message }, timedOut ? "REQUEST_TIMEOUT" : undefined);
       } finally {
         if (timeout !== null) clearTimeout(timeout);
+        if (controller && callerSignal) callerSignal.removeEventListener("abort", forwardAbort);
       }
     }
 
