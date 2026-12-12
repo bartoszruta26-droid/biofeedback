@@ -21,9 +21,17 @@ int main() {
         expect(navigation.size() <= 70 && navigation.find("HOME/END") != std::string::npos &&
                navigation.find("ENTER") != std::string::npos &&
                navigation.find("Q/Esc") != std::string::npos, "global navigation fits");
+        // The width check is based on bytes; these hints must remain single-line ASCII.
+        const auto printableHint = [](const std::string& hint) {
+            for (const unsigned char ch : hint)
+                if (ch < 32 || ch > 126) return false;
+            return true;
+        };
+        expect(printableHint(navigation), "global hint contains a non-printing or non-ASCII byte");
         for (const auto& screen : TuiModel::screens()) {
             const std::string hint = TuiModel::moduleHint(screen.id);
             expect(hint.size() <= 70, "module shortcut hint fits minimum width");
+            expect(printableHint(hint), "module hint contains a non-printing or non-ASCII byte");
             const bool hasActions = screen.id == Screen::Devices || screen.id == Screen::Patients ||
                                     screen.id == Screen::Training;
             expect(hint.empty() != hasActions, "only modules with special actions have a second hint");
