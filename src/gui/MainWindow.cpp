@@ -552,6 +552,7 @@ void MainWindow::createGameArea()
 void MainWindow::setupMenuBar()
 {
     QMenuBar* bar = menuBar();
+    bar->setAccessibleName(tr("Menu programu Biofeedback"));
     QMenu* appMenu = bar->addMenu(tr("&Aplikacja"));
     m_actionConfig = appMenu->addAction(tr("&Ustawienia programu…"));
     m_actionConfig->setObjectName(QStringLiteral("applicationPreferences"));
