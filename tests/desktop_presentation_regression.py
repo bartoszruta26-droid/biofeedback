@@ -622,6 +622,12 @@ assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);
 print("desktop_presentation_regression: PASS")
 
 
+# Serial settings expose the discovery preference, not the fixed wire protocol.
+assert re.search(r'auto\*\s+baudLabel\s*=\s*new QLabel\([^;]*\bDefaultBaudRate\b', settings_dialog), (
+    "the fixed protocol speed must be displayed with a read-only label"
+)
+assert 'deviceLayout->addWidget(baudLabel);' in settings_dialog
+
 # Expiry to a singleton or empty buffer restores the chronological fast path.
 prune_graph = graph[graph.index("void GraphWidget::pruneOldData()"):
                     graph.index("void GraphWidget::invalidateRemovedExtremum(")]
