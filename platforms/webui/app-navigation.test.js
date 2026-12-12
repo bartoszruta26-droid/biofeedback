@@ -392,6 +392,24 @@ test("modified brand link clicks leave native browser navigation and focus alone
   }
 });
 
+test("cancelled route clicks preserve the current page and keyboard focus", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  view.nav.click({ defaultPrevented: true });
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "nav-measurements");
+
+  view.key("Escape");
+  view.module.focus();
+  view.module.click({ defaultPrevented: true });
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.active(), "module");
+});
+
 test("plain primary and keyboard-compatible brand clicks still open the dashboard", () => {
   const view = loadMenu();
   view.nav.click();
