@@ -113,6 +113,8 @@ for viewport_width in (1024, 1280, 1366, 1600, 1920, 2560):
 
 assert "optionsLayout->addLayout(m_controlLayout);" in measurement
 assert "QApplication::setFont(QFont(\"Arial\", 8));" in main
+assert "m_scanPortsButton->setAccessibleDescription(m_scanPortsButton->toolTip());" in main
+assert 'm_scanPortsButton->setToolTip(tr("Sprawdź listę portów bez nawiązywania połączenia"));' in main
 navigation_style = read("include/gui/NavigationStyle.hpp")
 assert "QWidget{font-size:8pt;}" in navigation_style
 assert "m_exerciseSelector->setMinimumWidth(0);" in training

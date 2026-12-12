@@ -286,6 +286,7 @@ void MainWindow::setupTabs()
     m_connectDeviceButton = new QPushButton(tr("Połącz"), dashboard);
     m_connectDeviceButton->setObjectName(QStringLiteral("deviceConnect"));
     m_scanPortsButton->setToolTip(tr("Sprawdź listę portów bez nawiązywania połączenia"));
+    m_scanPortsButton->setAccessibleDescription(m_scanPortsButton->toolTip());
     m_scanPortsButton->setProperty("buttonRole", QStringLiteral("secondary"));
     m_scanPortsButton->setIcon(navigation::icon(*this, QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
     m_connectDeviceButton->setIcon(navigation::icon(*this, QStringLiteral("network-connect"), QStyle::SP_DriveHDIcon));
