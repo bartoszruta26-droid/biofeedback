@@ -81,6 +81,12 @@
 .skip-to-page:focus,.page h1[tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:3px}
 
 /* Match the focus outline to the text color in either palette. */
+@media (forced-colors: active) {
+  .sidebar .brand:focus-visible,
+  .sidebar .nav-item:focus-visible,
+  .mobile-menu:focus-visible,
+  #breadcrumb:focus-visible { outline-color: Highlight; }
+}
 #themeToggle:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
