@@ -7,6 +7,19 @@ def read(path):
     return (ROOT / path).read_text(encoding="utf-8")
 
 main = read("src/gui/MainWindow.cpp")
+
+# Keep the three Polish menu headings reachable through distinct mnemonics.
+# This is a source check, not a claim that a given window manager forwards Alt.
+menu_bar_setup = main.split("void MainWindow::setupMenuBar()", 1)[1].split(
+    "void MainWindow::setupStatusBar()", 1
+)[0]
+menu_bar_headings = [
+    line.split('bar->addMenu(tr("', 1)[1].split('"));', 1)[0]
+    for line in menu_bar_setup.splitlines()
+    if 'bar->addMenu(tr("' in line
+]
+assert menu_bar_headings == ["&Aplikacja", "&Widok", "&Pomoc"], menu_bar_headings
+
 application = read("src/core/Application.cpp")
 measurement = read("src/tab/MeasurementTab.cpp")
 training = read("src/tab/TrainingTab.cpp")
