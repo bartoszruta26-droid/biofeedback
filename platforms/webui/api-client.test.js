@@ -51,6 +51,21 @@ test("HTTP errors preserve status and payload", async () => {
   });
 });
 
+test("an HTML gateway failure retains its HTTP status without exposing the body", async () => {
+  const api = createApiClient({
+    fetchImpl: async () => ({
+      ok: false, status: 502, text: async () => "<html>Synthetic gateway failure</html>"
+    })
+  });
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 502);
+    assert.equal(error.payload, null);
+    assert.equal(error.message, "API request failed");
+    return true;
+  });
+});
+
 test("HTTP errors distinguish false-like JSON values from an absent payload", async () => {
   for (const payload of [false, 0, "", null, undefined]) {
     const api = createApiClient({ fetchImpl: async () => response(503, payload) });

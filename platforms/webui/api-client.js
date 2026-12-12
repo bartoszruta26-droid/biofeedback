@@ -49,7 +49,14 @@
         let payload = null;
         if (text) {
           try { payload = JSON.parse(text); }
-          catch (_) { throw new ApiError("API returned invalid JSON", response.status); }
+          catch (_) {
+            // A gateway can return HTML instead of the application's JSON error envelope.
+            // Preserve the HTTP failure without surfacing the upstream response body.
+            if (!response.ok && response.status >= 500 && response.status < 600) {
+              throw new ApiError("API request failed", response.status);
+            }
+            throw new ApiError("API returned invalid JSON", response.status);
+          }
         }
         if (!response.ok) {
           if (response.status === 401 && path !== "/api/v1/auth/login") config.accessToken = null;
