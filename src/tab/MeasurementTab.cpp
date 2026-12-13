@@ -1146,7 +1146,9 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnReset, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_btnReset->setMinimumHeight(30);
-    m_btnReset->setToolTip(tr("Wyczyść bieżącą sesję pomiarową"));
+    const auto resetScope = tr("Wyczyść bieżącą sesję pomiarową. Zapisane pliki sesji pozostają na dysku.");
+    m_btnReset->setToolTip(resetScope);
+    m_btnReset->setAccessibleDescription(resetScope);
     m_btnReset->setFont(QFont("Arial", 7));
     connect(m_btnReset, &QPushButton::clicked, this, &MeasurementTab::requestResetSession);
     
