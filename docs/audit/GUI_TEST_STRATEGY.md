@@ -24,14 +24,18 @@
 - eksport/odtworzenie danych;
 - responsywność Web i różne rozmiary ekranu Android.
 
-## Integracja ciągła (CI)
+## Integracja ciągła (CI): co faktycznie uruchamia się na GitHubie
 
-- C++: format/kompilacja, CTest, sanitizery dla wybranych celów.
-- TUI: test modelu, smoke test trybów CLI, test terminala pseudoterminalem.
-- Web: node --check, testy klienta, testy komponentów i E2E.
-- Android: Gradle assembleDebug, unit tests, instrumented tests na emulatorze.
-- API: testy kontraktowe i negatywne testy autoryzacji.
-- Pull request: wymagane zielone workflow dotkniętych platform.
+| Obszar | Sprawdzenie zdefiniowane w repozytorium | Oddzielna próba nadal potrzebna |
+|---|---|---|
+| Desktop C++/Qt | [Budowa Linux i CTest](../../.github/workflows/desktop-gui-build.yml) oraz [wybrane regresje z sanitizerami](../../.github/workflows/sanitizer-regression.yml). | Ręczny odbiór klawiatury, renderowania i czytnika w Qt. |
+| TUI | Model w CTest oraz [uruchomienie `--version`, `--status` i `--list-ports`](../../.github/workflows/security-regression.yml). | Klawisze, zmiana rozmiaru i fokus w interaktywnym terminalu. Test portu przez pseudoterminal nie jest próbą interfejsu TUI. |
+| WebUI | [Sprawdzenie składni i testy Node klienta, historii i nawigacji](../../.github/workflows/webui-api-client.yml). | Renderowanie i fokus w prawdziwej przeglądarce oraz pełny przebieg z testową usługą. |
+| Android | [Kompilacja `:app:assembleDebug`](../../.github/workflows/android-ui.yml). | Testy jednostkowe i uruchomienie na emulatorze nie wynikają z samej kompilacji. |
+| API | Regresje kontraktu i błędów autoryzacji w CTest. | Próba pełnego przebiegu na izolowanej usłudze testowej. |
+
+Tabela opisuje konfigurację, nie stan żadnego konkretnego przebiegu.
+Przed scaleniem sprawdź wyniki wymaganych kontroli dla dokładnego SHA PR-u.
 
 ## Szybka kontrola bez urządzeń i kartotek
 
