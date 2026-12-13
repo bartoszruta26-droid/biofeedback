@@ -802,6 +802,33 @@ test("an unreadable patient collection is not an empty or partially loaded list"
   }
 });
 
+test("a late history panel does not replace already displayed rows", async () => {
+  let finishResults;
+  const lateResults = new Promise(resolve => { finishResults = resolve; });
+  const view = page({
+    getTrainingSessions: withId("first-visible"),
+    getTrainingResults: () => lateResults,
+    getGameSessions: empty,
+    getGameResults: empty
+  });
+  const refresh = view.refresh();
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    const rendered = view.select("trainingSessions").children[0];
+    assert.match(view.text("trainingSessions"), /first-visible/);
+    assert.equal(view.attr("trainingResults", "aria-busy"), "true");
+
+    finishResults({ items: [{ id: "later-result" }] });
+    await refresh;
+    assert.match(view.text("trainingResults"), /later-result/);
+    assert.strictEqual(view.select("trainingSessions").children[0], rendered,
+      "a late response for another panel must not replace existing row nodes");
+  } finally {
+    finishResults({ items: [] });
+    await refresh;
+  }
+});
+
 test("an explicitly empty patient collection still shows a successful zero count", async () => {
   const view = page({ getPatients: empty });
   await view.refreshPatients();
