@@ -113,7 +113,8 @@
   window.addEventListener("hashchange", reconcileHistoryPage);
   restorePage();
 
-  document.getElementById("skipToPage").addEventListener("click", () => {
+  document.getElementById("skipToPage").addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
     const currentPage = pages.find((page) => page.classList.contains("active"));
     const heading = currentPage?.querySelector("h1");
     if (!heading) return;
