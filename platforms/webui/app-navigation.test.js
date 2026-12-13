@@ -929,6 +929,14 @@ test("device empty state and diagnostic dots are decorative and keep their text"
   }
 });
 
+test("focused skip link can wrap without running outside the viewport", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.skip-to-page:focus\s*\{([^}]+)\}/);
+  assert.ok(rule, "the focused skip link needs a wrapping rule");
+  assert.match(rule[1], /max-inline-size:\s*calc\(100% - 1\.5rem\)/);
+  assert.match(rule[1], /overflow-wrap:\s*anywhere\b/);
+});
+
 test("dashboard availability announces label and result without needing diagnostics", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const dashboard = html.split('id="page-dashboard"', 2)[1].split('id="page-measurements"', 1)[0];
