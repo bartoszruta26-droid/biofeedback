@@ -207,6 +207,9 @@ int main() {
         sample.quality = biofeedback::measurement::Quality::Valid;
         sample.unit = "kg";
         sample.value = 2.0;
+        // A transport can be connected before it has a timestamped reading.
+        sample.ingestMonotonicNs = 0;
+        expect(!tui::isCurrentSample(sample, true, 1ULL), "missing timestamp cannot make a sample current");
         sample.ingestMonotonicNs = 1000000000ULL;
         expect(tui::forceInNewtons(sample).value() == 19.6133, "kg force conversion");
         expect(tui::isCurrentSample(sample, true, 2000000000ULL), "timeout boundary");
