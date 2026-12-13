@@ -1647,3 +1647,18 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
 });
+
+
+test("a dashboard shortcut with an unknown destination leaves route and focus unchanged", () => {
+  const view = loadMenu();
+  view.module.focus();
+  const originalFocusCalls = [...view.focusCalls];
+  const originalHash = view.window.location.hash;
+  view.module.dataset.open = "missing-view";
+  assert.equal(view.module.click().defaultPrevented, false);
+  assert.equal(view.window.location.hash, originalHash);
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.active(), "module");
+  assert.deepEqual(view.focusCalls, originalFocusCalls);
+});
