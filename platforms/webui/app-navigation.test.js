@@ -924,6 +924,17 @@ test("dashboard chart placeholder hides empty axis and glyph but keeps its expla
 });
 
 
+test("dashboard empty chart can grow when its explanation wraps", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const frame = css.match(/\.chart-panel \.empty-chart\s*\{([^}]+)\}/);
+  const placeholder = css.match(/\.chart-panel \.chart-placeholder\s*\{([^}]+)\}/);
+  assert.ok(frame && placeholder, "dashboard needs a reflowing empty-chart layout");
+  assert.match(frame[1], /(?:^|;)\s*height:\s*auto\s*;/);
+  assert.match(frame[1], /(?:^|;)\s*min-height:\s*265px\s*;/);
+  assert.match(placeholder[1], /(?:^|;)\s*max-width:\s*100%\s*;/);
+  assert.match(placeholder[1], /(?:^|;)\s*overflow-wrap:\s*anywhere\s*;/);
+});
+
 test("dashboard shortcuts form a distinct navigation landmark with a visible name", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const nav = html.match(/<nav class="panel activity-panel" aria-labelledby="quickModulesTitle" id="quickModules">([\s\S]*?)<\/nav>/);
