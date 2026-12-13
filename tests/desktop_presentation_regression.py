@@ -366,6 +366,16 @@ assert 'm_restTimeSpin->setRange(0, MaximumRestSeconds);' in training
 
 assert "if (!rawToNewtons(raw, forceNewtons))" in measurement
 assert "rawToNewtons(raw, forceNewtons) || forceNewtons < 0.0" not in measurement
+# Diagnostic port status must keep the same translatable wording across reconnects.
+diagnostic_port_text = read("src/tab/DebugTab.cpp")
+for field, missing, connected in (
+    ("m_lblPortName", "Port: ---", "Port: %1"),
+    ("m_lblBaudRate", "Szybkość portu: ---", "Szybkość portu: %1 baud"),
+):
+    assert f'{field} = new QLabel(tr("{missing}"), this);' in diagnostic_port_text, field
+    assert f'{field}->setText(tr("{missing}"));' in diagnostic_port_text, field
+    assert f'{field}->setText(tr("{connected}").arg(' in diagnostic_port_text, field
+
 # BF-052/058: show model estimates and the actual averaging definitions,
 # and preserve the same metadata in saved measurement records.
 assert 'BiomechanicalParams::isElasticModelDerived(i)' in measurement
