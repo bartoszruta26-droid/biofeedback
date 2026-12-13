@@ -642,6 +642,20 @@ assert 'm_mainWindow->stopDataCollection();' not in application
 assert 'MainWindow::dataCollectionStarted,' not in application
 assert 'MainWindow::dataCollectionStopped,' not in application
 assert 'emit dataCollectionStarted();' in main and 'emit dataCollectionStopped();' in main
+# The global Quit command must leave an active or paused session open unless confirmed.
+close_window = main[main.index("void MainWindow::closeEvent("):
+                    main.index("void MainWindow::onSamplingRateChanged(")]
+for state in ("isMeasurementActive()", "isTrainingActive()", "isTrainingPaused()", "isSessionActive()"):
+    assert state in close_window.split("QMessageBox::question(", 1)[0], f"Quit must ask before closing: {state}"
+assert "QMessageBox::Yes | QMessageBox::No, QMessageBox::No" in close_window, "Quit must default to No"
+decline = "if (reply != QMessageBox::Yes) { event->ignore(); return; }"
+close_normalized = " ".join(close_window.split())
+assert decline in close_normalized, "Unconfirmed Quit must keep the window open"
+assert close_normalized.index(decline) < close_normalized.index("saveSettings();") < close_normalized.index(
+    "event->accept();"
+), "An unconfirmed Quit must return before accepting the close"
+
+
 assert 'm_refreshButton' not in patient
 assert 'm_configureGameButton' not in outline
 assert 'connect(csvExport, &QAction::triggered, this, &MeasurementTab::onSaveData);' in measurement
