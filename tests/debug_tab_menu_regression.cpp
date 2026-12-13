@@ -56,6 +56,8 @@ int main(int argc, char** argv)
             filterMnemonicFound = true;
     }
     assert(filterMnemonicFound);
+    assert(clear->accessibleDescription() == QStringLiteral("Usuń wszystkie wiadomości z bieżącej historii diagnostycznej, także ukryte przez filtr"));
+    assert(exportButton->accessibleDescription() == QStringLiteral("Zapisz tylko wiadomości widoczne po zastosowaniu filtra"));
     assert(!scroll->isChecked());
     assert(filter->currentData().toString() == QStringLiteral("ALL"));
     clear->click();
