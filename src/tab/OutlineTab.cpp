@@ -716,6 +716,9 @@ void OutlineTab::setupUI()
     auto* autoScaleCheck = new QCheckBox(tr("Autoskalowanie Y"), graphSettings);
     autoScaleCheck->setObjectName(QStringLiteral("outlineGraphAutoScale"));
     autoScaleCheck->setChecked(true);
+    const auto autoScaleHint = tr("Zmienia tylko skalę pionową. Wyłącz, aby ręcznie ustawić minimum i maksimum osi Y.");
+    autoScaleCheck->setToolTip(autoScaleHint);
+    autoScaleCheck->setAccessibleDescription(autoScaleHint);
     auto* yMinSpin = new QDoubleSpinBox(graphSettings);
     auto* yMaxSpin = new QDoubleSpinBox(graphSettings);
     yMinSpin->setObjectName(QStringLiteral("outlineGraphYMin"));
