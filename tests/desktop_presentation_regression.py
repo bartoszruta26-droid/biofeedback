@@ -84,6 +84,17 @@ assert "m_trainingMeasurementEngine->ingest(input);" in measurement
 assert "m_trainingTab->setMeasurementEngine(m_measurementTab->trainingMeasurementEngine());" in main
 assert "selectedGame->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);" in main
 # Measurement and training use an 89:11 horizontal workspace: visual content
+# Cancelling the outline chooser must not call the JSON importer.
+outline_chooser_start = outline.index("connect(m_loadOutlineButton, &QPushButton::clicked")
+outline_chooser = " ".join(outline[outline_chooser_start:
+    outline.index("connect(m_startButton", outline_chooser_start)].split())
+assert "QFileDialog::getOpenFileName(" in outline_chooser
+assert 'tr("Pliki JSON (*.json)")' in outline_chooser
+assert outline_chooser.count("loadOutlineFromFile(") == 1
+assert "if (!filename.isEmpty()) { loadOutlineFromFile(filename); }" in outline_chooser, (
+    "closing the outline chooser without a file must leave the current selection unchanged"
+)
+
 # remains on the left while configuration is isolated in a compact sidebar.
 for source in (measurement, training):
     assert "QSplitter(Qt::Horizontal" in source
