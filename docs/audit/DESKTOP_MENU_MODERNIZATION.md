@@ -32,7 +32,7 @@ Baseline: `a2bc9388180f163b19e0e5d5875c3f2235387f19`. Scope: Qt desktop only; no
 | Surface | Source-inspected controls | Follow-up |
 |---|---|---|
 | Dashboard | Patient/measurement/game navigation, scan ports, connect/disconnect | Test tab availability during active session, port disappearance and keyboard |
-| Patients | Add/edit/delete, clear form, ICF/new/history, CSV import/export, legacy refresh | Runtime tests for selection/empty state, cancellation, transactional refresh, permissions |
+| Patients | Add/edit/delete, clear form, ICF/new/history and CSV import/export. The legacy refresh placeholder was removed (MENU-007). | The [offscreen regression](../../tests/patient_card_menu_regression.cpp) covers selection, empty-state controls and edit cancellation. Durable writes, transactional refresh and permissions still require separate verification. |
 | Measurements | Start/stop, single sample, reset, four file formats, RAW/SI, unit selector, trends | One unit selector without data mutation during capture; card settings; staged CSV import; actual dialog and file tests |
 | Outlines | Load outline, video, game selection, session Start/Stop/Pause/Previous/Next, clinical episode/assessment/goal/observation/report, graph actions | Separate treatment workflow actions from plan/configuration; audit actual session enablement and unsupported media |
 | Games/training | Add/remove exercise, start/stop/pause, save results, load/export plan, open game | Move file actions to plan menu; distinguish training settings from history and preview |
