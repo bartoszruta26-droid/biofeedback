@@ -31,6 +31,24 @@ int main() {
         const std::string trainingHint = TuiModel::moduleHint(Screen::Training);
         for (const char* token : {"S start/stop", "P pauza", "R ponow", "E cw.", "+/-", "[]", ",.", ";'"})
             expect(trainingHint.find(token) != std::string::npos, "training shortcut is visible");
+        // Two independent rests must not share the paused remainder or reset state.
+        {
+            using namespace std::chrono_literals;
+            const auto time = tui::RestCountdown::TimePoint{};
+            tui::RestCountdown paused;
+            tui::RestCountdown running;
+            paused.start(3, time);
+            paused.pause(time + 1500ms);
+            running.start(5, time + 2s);
+            running.update(time + 3s);
+            expect(paused.remainingSeconds() == 2 && running.remainingSeconds() == 4,
+                   "separate countdowns retain their own elapsed time");
+            running.reset();
+            paused.resume(time + 10s);
+            paused.update(time + 10500ms);
+            expect(paused.remainingSeconds() == 1 && running.remainingSeconds() == 0,
+                   "reset one countdown without clearing the paused countdown");
+        }
         const std::string patientHint = TuiModel::moduleHint(Screen::Patients);
         expect(patientHint.find("A: bez przypisania") != std::string::npos, "patient clearing hint");
         const std::string deviceHint = TuiModel::moduleHint(Screen::Devices);
