@@ -78,6 +78,17 @@ int main() {
         expect(deviceHint.find("D: rozlacz/ponow") != std::string::npos, "device retry hint");
         expect(TuiModel::clampSelection(-10) == 0, "selection must clamp at first module");
         expect(TuiModel::clampSelection(100) == 6, "selection must clamp at last module");
+        {
+            using namespace std::chrono_literals;
+            tui::RestCountdown atDeadline;
+            const auto time = tui::RestCountdown::TimePoint{};
+            atDeadline.start(2, time);
+            atDeadline.pause(time + 2s);
+            expect(atDeadline.remainingSeconds() == 0, "pause at expiration must settle elapsed time");
+            atDeadline.resume(time + 4s);
+            atDeadline.update(time + 4250ms);
+            expect(atDeadline.remainingSeconds() == 0, "resume cannot restore time after pause at expiration");
+        }
         expect(TuiModel::screenAt(0) == Screen::Dashboard, "dashboard should be first");
         expect(TuiModel::next(Screen::Settings) == Screen::Dashboard, "next should wrap");
         expect(TuiModel::previous(Screen::Dashboard) == Screen::Settings, "previous should wrap");
