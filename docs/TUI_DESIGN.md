@@ -43,6 +43,24 @@ Minimalny rozmiar terminala: 72 kolumny × 25 wierszy. Po zmniejszeniu okna do r
 - W module Trening: R — ponowienie oczekującego zapisu.
 - Q lub Esc — próba zakończenia z zapisem; niepotwierdzone dane blokują zwykłe wyjście. Dwukrotne X pozwala świadomie odrzucić te dane i kończy proces kodem błędu.
 
+### Zaznaczenie a otwarty moduł
+
+W menu `>` oznacza pozycję zaznaczoną klawiaturą, a `*` moduł otwarty po
+prawej. Oba znaki mogą wskazywać jeden wiersz. Strzałki i Home/End przesuwają
+tylko `>`; dopiero Enter przenosi `*` i zmienia panel. Drugi wiersz podpowiedzi
+opisuje moduł oznaczony `*`, nie pozycję pod `>`. Dlatego przed użyciem
+skrótu właściwego dla modułu najpierw go otwórz.
+
+Próba bez sprzętu i danych: w testowym terminalu od co najmniej 72 × 25
+przejdź na **Pulpit** przez Home i Enter. Naciśnij End: `>` ma wskazać
+**Ustawienia**, a panel i `*` mają pozostać na Pulpicie. Naciśnij Enter i
+sprawdź, czy oba znaki są przy Ustawieniach. Naciśnij strzałkę w dół: na
+ostatniej pozycji zaznaczenie nie powinno zawinąć się na pierwszą. W tej
+próbie nie używaj klawiszy łączenia, zapisu ani odrzucania danych.
+
+Scenariusz sprawdzono w [kodzie TUI](../src/tui/main.cpp); próby w
+uruchomionym terminalu nie wykonano.
+
 Domyślny plan treningowy to 3 serie po 8 powtórzeń, cel 50 N i odpoczynek 60 sekund. Zakresy regulacji wynikają z implementacji w `src/tui/main.cpp`.
 
 ## 5. Ograniczenia
