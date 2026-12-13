@@ -115,6 +115,10 @@ void DebugTab::setupUI()
     gui::navigation::setConnectionState(*m_lblConnectionStatus, false);
     
     m_lblMessageCount = new QLabel(tr("Widoczne: 0 / 0"), this);
+    const auto messageCountDescription = tr("Pierwsza liczba to wpisy widoczne po filtrowaniu, "
+                                            "druga to wszystkie wpisy w bieżącej historii.");
+    m_lblMessageCount->setToolTip(messageCountDescription);
+    m_lblMessageCount->setAccessibleDescription(messageCountDescription);
     m_lblMessageCount->setObjectName(QStringLiteral("diagnosticMessageCount"));
     
     m_controlLayout->addWidget(m_btnClear);
