@@ -1087,7 +1087,9 @@ void MeasurementTab::setupUI()
     
     m_btnStartStop = new QPushButton("START", this);
     m_btnStartStop->setMinimumHeight(34);
-    m_btnStartStop->setToolTip(tr("Rozpocznij lub zatrzymaj rejestrację pomiaru"));
+    const auto recordingDescription = tr("Rozpocznij lub zatrzymaj rejestrację pomiaru");
+    m_btnStartStop->setToolTip(recordingDescription);
+    m_btnStartStop->setAccessibleDescription(recordingDescription);
     m_btnStartStop->setFont(QFont("Arial", 7, QFont::Bold));
     gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Primary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
