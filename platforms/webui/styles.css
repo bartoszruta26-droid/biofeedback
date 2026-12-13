@@ -165,6 +165,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .resource-card h3{font-size:14px;overflow-wrap:anywhere}
 .resource-card p{font-size:12px}
 .resource-actions{flex-wrap:wrap}
+/* Long theme names and hints must reflow inside the Settings panel. */
+#page-settings .settings-row > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
 .page>.panel+.panel{margin-top:16px}
 .metric-value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .theme-status{color:var(--text);font-size:14px}
