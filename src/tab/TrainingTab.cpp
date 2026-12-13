@@ -548,6 +548,7 @@ void TrainingTab::setupUI()
         label->setBuddy(field);
         field->setAccessibleName(name);
         field->setToolTip(description);
+        field->setAccessibleDescription(description);
         configLayout->addWidget(label);
         configLayout->addWidget(field);
     };
