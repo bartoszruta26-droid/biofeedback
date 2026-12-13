@@ -264,6 +264,7 @@ void PatientTab::setupPatientForm()
     gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_clearButton->setToolTip(tr("Wyczyść formularz"));
+    m_clearButton->setAccessibleDescription(m_clearButton->toolTip());
     m_clearButton->setMinimumHeight(35);
     m_clearButton->setFont(QFont("Arial", 7));
 
@@ -829,6 +830,7 @@ void PatientTab::resetPatientForm()
     gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_clearButton->setToolTip(tr("Wyczyść pola formularza bez usuwania kartoteki"));
+    m_clearButton->setAccessibleDescription(m_clearButton->toolTip());
     m_patientTable->setEnabled(true);
     updateActionAvailability();
 }
@@ -1112,6 +1114,7 @@ void PatientTab::editSelectedPatient()
     gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-undo"), QStyle::SP_DialogCancelButton);
     m_clearButton->setToolTip(tr("Porzuć niezapisane zmiany formularza"));
+    m_clearButton->setAccessibleDescription(m_clearButton->toolTip());
     m_patientTable->setEnabled(false);
     updateActionAvailability();
     m_firstNameEdit->setFocus();
