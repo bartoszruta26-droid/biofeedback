@@ -72,6 +72,19 @@ assert "m_measurementTab->hasCalibrationProfile()" in main
 assert "m_measurementTab->trainingMeasurementEngine()" in main
 assert "m_gameWindow->showFullScreen();" in training
 assert "QDialog(this, Qt::Window)" in training
+
+# The results command is separate from the plan-file menu and never acts
+# after a cancelled dialog or a context change while choosing a path.
+assert 'm_btnSave->setObjectName(QStringLiteral("trainingExportResults"));' in training
+assert "connect(m_btnSave, &QPushButton::clicked, this, &TrainingTab::onSaveResults);" in training
+training_results = training.split("void TrainingTab::onSaveResults()", 1)[1]
+training_results = training_results.split("\n}\n", 1)[0]
+assert "exportResultsToCSV(filename)" in training_results, "results command must export results, not the plan"
+assert "exportTrainingPlan(" not in training_results
+assert training_results.index("QFileDialog::getSaveFileName") < training_results.index(
+    "if (m_stateMachine.running() || patient != m_currentPatientPesel) return;"
+) < training_results.index("if (!filename.isEmpty())") < training_results.index("exportResultsToCSV(filename)")
+
 assert "m_btnOpenGame" in training
 assert "showGameWindow();" in training
 assert 'input.unit = "N";' in measurement
