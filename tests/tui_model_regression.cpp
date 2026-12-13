@@ -109,6 +109,17 @@ int main() {
                 }
             }
         }
+        {
+            biofeedback::measurement::MeasurementSample nearLimit;
+            constexpr auto lastTick = std::numeric_limits<std::uint64_t>::max();
+            constexpr auto timeout = static_cast<std::uint64_t>(sensor::protocol::DefaultTimeoutMs) * 1000000ULL;
+            nearLimit.ingestMonotonicNs = lastTick - 1;
+            expect(tui::isCurrentSample(nearLimit, true, lastTick), "fresh reading near clock limit");
+            nearLimit.ingestMonotonicNs = lastTick - timeout - 1;
+            expect(!tui::isCurrentSample(nearLimit, true, lastTick), "expired reading near clock limit");
+            nearLimit.ingestMonotonicNs = lastTick;
+            expect(!tui::isCurrentSample(nearLimit, true, lastTick - 1), "future reading near clock limit");
+        }
         const auto maximum = std::numeric_limits<std::size_t>::max();
         expect(TuiModel::visibleWindowStart(maximum, 1, maximum) == maximum - 1,
                "maximum selection remains bounded");
