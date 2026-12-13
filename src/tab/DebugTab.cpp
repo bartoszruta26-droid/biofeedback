@@ -142,7 +142,7 @@ void DebugTab::setupUI()
     m_filterCombo->setObjectName(QStringLiteral("diagnosticFilter"));
     m_filterCombo->setAccessibleDescription(tr("Zawęża widok do wybranego typu wiadomości. Nie usuwa ukrytych wpisów."));
     m_lblFilter->setBuddy(m_filterCombo);
-    m_filterCombo->addItem("Wszystkie", "ALL");
+    m_filterCombo->addItem(tr("Wszystkie"), "ALL");
     m_filterCombo->addItem("INFO", "INFO");
     m_filterCombo->addItem("ERROR", "ERROR");
     m_filterCombo->addItem("WARNING", "WARNING");
