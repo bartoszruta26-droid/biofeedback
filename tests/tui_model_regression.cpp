@@ -62,6 +62,18 @@ int main() {
                "maximum selection remains bounded");
         expect(TuiModel::visibleWindowStart(12, 0, 7) == 0, "zero capacity");
         expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
+        {
+            std::string asciiControls;
+            for (int byte = 0; byte < 0x20; ++byte) {
+                asciiControls.push_back(static_cast<char>(byte));
+            }
+            asciiControls.push_back(static_cast<char>(0x7f));
+            expect(tui::singleLineText(asciiControls) == std::string(33, ' '),
+                   "every ASCII control in a label becomes one space");
+            const std::string printable = " ~ś";
+            expect(tui::singleLineText(printable) == printable,
+                   "space, tilde and printable UTF-8 stay intact");
+        }
         expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
         expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
         using namespace std::chrono_literals;
