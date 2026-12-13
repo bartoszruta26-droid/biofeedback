@@ -726,6 +726,7 @@ void TrainingTab::setupUI()
     m_btnPauseResume = new QPushButton("Pauza", this);
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_btnPauseResume->setMinimumHeight(40);
@@ -1013,6 +1014,7 @@ void TrainingTab::startTraining()
     m_btnPauseResume->setText("Pauza");
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_configBox->setEnabled(false);
@@ -1067,6 +1069,7 @@ void TrainingTab::stopTraining(bool completed)
     m_btnPauseResume->setText("Pauza");
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_configBox->setEnabled(true);
@@ -1104,6 +1107,7 @@ void TrainingTab::pauseTraining()
     m_btnPauseResume->setText("Wznów");
     m_btnPauseResume->setAccessibleName(tr("Wznów trening"));
     m_btnPauseResume->setToolTip(tr("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     
@@ -1157,6 +1161,7 @@ void TrainingTab::resumeTraining()
     m_btnPauseResume->setText("Pauza");
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     
@@ -2619,6 +2624,7 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     m_btnPauseResume->setText("Wznów");
     m_btnPauseResume->setAccessibleName(tr("Wznów trening"));
     m_btnPauseResume->setToolTip(tr("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     configureGameForExercise();
