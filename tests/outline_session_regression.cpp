@@ -162,6 +162,32 @@ int main(int argc, char** argv)
     REQUIRE(!graph->isAutoScaling() && minY->isEnabled() && maxY->isEnabled());
     minY->setValue(minY->maximum());
     REQUIRE(minY->value() < maxY->value());
+
+    // Save visual preferences while the rolling window and Y mode are
+    // non-default; reopening a card must restore only grid and value labels.
+    grid->click();
+    values->click();
+    {
+        QSettings stored(QSettings::IniFormat, QSettings::UserScope,
+                         QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));
+        stored.setFallbacksEnabled(false);
+        stored.sync();
+        const QStringList expectedKeys{QStringLiteral("graph/grid"), QStringLiteral("graph/values")};
+        auto actualKeys = stored.allKeys();
+        actualKeys.sort();
+        REQUIRE(stored.status() == QSettings::NoError && actualKeys == expectedKeys);
+
+        tab::OutlineTab reopened;
+        const auto* reopenedGrid = reopened.findChild<QCheckBox*>("outlineGraphGrid");
+        const auto* reopenedValues = reopened.findChild<QCheckBox*>("outlineGraphValues");
+        const auto* reopenedGraph = reopened.findChild<gui::GraphWidget*>();
+        REQUIRE(reopenedGrid && reopenedValues && reopenedGraph);
+        REQUIRE(!reopenedGrid->isChecked() && reopenedValues->isChecked());
+        REQUIRE(reopenedGraph->timeRange() == 30 && reopenedGraph->isAutoScaling());
+    }
+    REQUIRE(graph->timeRange() == 60 && !graph->isAutoScaling());
+    grid->click();
+    values->click();
     automatic->click();
     REQUIRE(graph->isAutoScaling() && !minY->isEnabled() && !maxY->isEnabled());
     REQUIRE(outline.loadOutlineFromFile(filename));
