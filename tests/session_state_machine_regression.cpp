@@ -96,6 +96,14 @@ int main() {
     assertPausedRestUnchanged();
     assert(!checkpoint.restore(SessionState::Active, SessionState::Active, static_cast<RestTarget>(99)));
     assertPausedRestUnchanged();
+
+    // Stale controls must not consume or replace a restored, paused rest.
+    assert(!checkpoint.endRest());
+    assertPausedRestUnchanged();
+    assert(!checkpoint.beginRest(RestTarget::NextSeries));
+    assertPausedRestUnchanged();
+    assert(!checkpoint.start());
+    assertPausedRestUnchanged();
     assert(checkpoint.resume() && checkpoint.state() == SessionState::Resting);
     assert(checkpoint.restTarget() == RestTarget::NextExercise);
 
