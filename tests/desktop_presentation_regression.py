@@ -569,6 +569,17 @@ csv_import = measurement[measurement.index("bool MeasurementTab::importFromCSV("
 assert csv_import.index("if (m_isMeasuring)") < csv_import.index("if (hasSessionContent())") < csv_import.index("measurementcsv::parse(") < csv_import.index("resetSession();")
 assert 'm_patientId =' not in csv_import
 assert 'm_completedSeriesStats = std::move(staged);' in csv_import
+
+# The file dialog yields control. Check the original context again before exporting.
+measurement_save = measurement.split("void MeasurementTab::onSaveData()", 1)[1]
+measurement_save = measurement_save.split("\n}\n", 1)[0]
+capture_context = measurement_save.index("const QString patient = m_patientId;")
+choose_file = measurement_save.index("QFileDialog::getSaveFileName")
+required_guard = "if (filename.isEmpty() || m_isMeasuring || patient != m_patientId) return;"
+assert required_guard in measurement_save, "measurement CSV export must recheck the context"
+recheck_context = measurement_save.index(required_guard)
+assert capture_context < choose_file < recheck_context < measurement_save.index("exportToCSV(filename);")
+
 csv_export = measurement[measurement.index("bool MeasurementTab::exportToCSV("):measurement.index("bool MeasurementTab::importFromCSV(")]
 assert csv_export.index("QSaveFile file(filename);") < csv_export.index("out.flush();") < csv_export.index("file.commit()") < csv_export.index('QMessageBox::information')
 assert 'file.setDirectWriteFallback(false);' in csv_export
