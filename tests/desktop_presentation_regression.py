@@ -681,6 +681,7 @@ json_import = measurement[measurement.index("bool MeasurementTab::importFromJSON
 assert json_import.index("session.patientId != m_patientId") < json_import.index("m_patientSessions.append(session);")
 assert 'settings.setValue("navigation/theme", m_navigationTheme);' in main
 assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
+assert 'm_navigationDensityCombo->setCurrentIndex(m_navigationDensityCombo->findData(m_comfortableNavigation));' in main, "restore density by saved value, not by position"
 assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main
 settings_dialog = main[main.index("void MainWindow::showSettingsDialog()"):main.index("void MainWindow::createGameArea()")]
 assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navigation density"
