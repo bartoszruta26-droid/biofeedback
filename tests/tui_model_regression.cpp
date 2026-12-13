@@ -65,6 +65,20 @@ int main() {
         expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
         expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
         using namespace std::chrono_literals;
+        // A new positive duration replaces a paused timer rather than resuming it.
+        {
+            tui::RestCountdown replacement;
+            const auto time = tui::RestCountdown::TimePoint{};
+            replacement.start(6, time);
+            replacement.pause(time + 1250ms);
+            expect(replacement.remainingSeconds() == 5, "old remainder is paused");
+            replacement.start(2, time + 10s);
+            expect(replacement.remainingSeconds() == 2, "fresh start replaces paused remainder");
+            replacement.update(time + 11999ms);
+            expect(replacement.remainingSeconds() == 1, "fresh start is running before exact expiry");
+            replacement.update(time + 12s);
+            expect(replacement.remainingSeconds() == 0, "fresh interval expires independently of prior pause");
+        }
         tui::RestCountdown rest;
         const auto origin = tui::RestCountdown::TimePoint{};
         rest.start(3, origin);
