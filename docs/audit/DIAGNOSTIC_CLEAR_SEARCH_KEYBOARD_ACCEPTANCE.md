@@ -9,7 +9,12 @@ Użyj pustego profilu testowego z trzema fikcyjnymi komunikatami: INFO
    Powinny pojawić się oba wpisy INFO (**2 / 3**), bez zmiany kategorii.
    Jeżeli styl Qt pokazuje ikonkę czyszczenia w polu, w oddzielnej próbie
    użyj jej po ponownym wpisaniu frazy i porównaj wynik.
-3. Wybierz **Wszystkie**. Powinny wrócić trzy wpisy (**3 / 3**).
+3. Pozostaw kategorię **INFO**. Wpisz `ALFA` i dodaj po dwie spacje
+   z obu stron: nadal ma zostać tylko wpis INFO „próba alfa” (**1 / 3**).
+   Zastąp cały tekst samymi spacjami. Pole nie jest puste,
+   ale wyszukiwanie ma traktować je jak pustą frazę: znów **2 / 3**.
+   Zanotuj licznik w obu przypadkach, nie tylko to, czy zmienił się widok.
+4. Wybierz **Wszystkie**. Powinny wrócić trzy wpisy (**3 / 3**).
    **Nie naciskaj Wyczyść logi**: to osobna akcja usuwająca historię, a nie
    alternatywa dla wyczyszczenia pola.
 
