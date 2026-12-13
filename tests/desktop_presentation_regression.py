@@ -724,6 +724,24 @@ for card in (patient, measurement, training, outline, debug):
     assert 'ButtonRole::Destructive' in card
 assert 'ButtonRole::Stop' in measurement and 'ButtonRole::Stop' in training and 'ButtonRole::Stop' in outline
 
+# Outline graph presentation is a per-user preference, not shared defaults.
+outline_pref_read = outline[outline.index("QSettings viewPreferences("):
+                            outline.index("m_forceGraph->setShowGrid(gridCheck->isChecked());")]
+outline_pref_write = outline[outline.index("auto savePresentation ="):
+                             outline.index("connect(gridCheck, &QCheckBox::toggled, m_forceGraph")]
+outline_scope = (
+    '(QSettings::IniFormat, QSettings::UserScope, '
+    'QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));'
+)
+for statement in (outline_pref_read, outline_pref_write):
+    assert outline_scope in " ".join(statement.split()), (
+        "outline graph must read and write the same user-scoped preferences"
+    )
+no_fallback = outline_pref_read.find("viewPreferences.setFallbacksEnabled(false);")
+first_read = outline_pref_read.find("viewPreferences.value(")
+assert 0 <= no_fallback < first_read, "outline graph must disable fallbacks before reading preferences"
+
+
 # A missing or invalid reading is not a calibrated zero, and a previous
 # session/device reading must not be presented as the new session's sample.
 reading = main[main.index("void MainWindow::updateWeightDisplay("):
