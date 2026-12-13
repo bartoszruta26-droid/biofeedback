@@ -569,6 +569,16 @@ test("closing the menu with its toggle does not steal focus from outside", () =>
   assert.equal(view.active(), "breadcrumb");
 });
 
+test("sidebar labels can wrap without reducing the reserved glyph width", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const item = css.match(/\.sidebar \.nav-item\s*\{([^}]+)\}/);
+  const icon = css.match(/\.sidebar \.nav-item > span\[aria-hidden="true"\]\s*\{([^}]+)\}/);
+  assert.ok(item, "sidebar label needs a wrapping rule");
+  assert.match(item[1], /overflow-wrap:\s*anywhere\s*;/);
+  assert.ok(icon);
+  assert.match(icon[1], /flex-shrink:\s*0\s*;/);
+});
+
 test("sidebar navigation names exclude decorative glyphs", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const sidebar = html.match(/<nav[^>]*id="sidebar"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
