@@ -31,6 +31,18 @@ assert 'icf_assessment_history' in application
 assert 'assessmentHistory.size() > 100' in application
 assert 'previousAlreadyArchived' in application
 assert 'assessmentHistory.append(previousAssessment)' in application
+# A file-menu click opens the format picker, never a default import or export.
+for control, popup in (("m_btnFileLoad", "loadMenu"), ("m_btnFileSave", "saveMenu")):
+    body = measurement.split(f"{control} = new QToolButton", 1)[1]
+    menu_source, _ = body.split(f"{control}->setMenu({popup});", 1)
+    assert f"{control}->setPopupMode(QToolButton::InstantPopup);" in menu_source, (
+        f"{control} must open the format menu directly"
+    )
+    assert f"{control}->setDefaultAction(" not in measurement
+    assert menu_source.count(f"{popup}->addAction(") == 2, (
+        f"{popup} should keep the distinct CSV and JSON choices"
+    )
+
 
 assert 'icf_assessment_history' in application
 
