@@ -202,6 +202,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* A pending edit stays readable and selectable, but cannot be modified. */
 .patient-editor input:read-only,.patient-editor textarea:read-only{cursor:wait;background:var(--surface);color:var(--text);border-style:dashed}
 
+/* Keep the dashboard's empty-chart message readable at larger text sizes. */
+.chart-panel .empty-chart {
+  height: auto;
+  min-height: 265px;
+  padding: .75rem;
+}
+.chart-panel .chart-placeholder {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* Desktop already has permanent navigation. Keep the shortcuts for compact screens. */
 .content-grid{grid-template-columns:1fr}
 .activity-panel{display:none}
