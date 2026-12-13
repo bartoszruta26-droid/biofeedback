@@ -637,6 +637,14 @@ assert 'm_gameCombo->setCurrentIndex(gameIndex);' in outline
 menu = main[main.index("void MainWindow::setupMenuBar()"):main.index("void MainWindow::setupStatusBar()")]
 assert 'm_actionConfig->setStatusTip(tr("Otwiera ustawienia programu. Zmiany zatwierdza przycisk Zastosuj."));' in menu, "program preferences should explain how changes are applied"
 assert menu.count('addAction(tr("') == 4
+# Commands belong to the advertised group even when their shortcuts still work.
+for action, owner in (
+    ("m_actionConfig", "appMenu"),
+    ("m_actionExit", "appMenu"),
+    ("m_actionFullscreen", "viewMenu"),
+    ("m_actionAbout", "helpMenu"),
+):
+    assert f"{action} = {owner}->addAction(" in menu, f"{action} is in the wrong menu"
 assert "m_actionStart" not in main and "m_actionStop" not in main
 assert "m_actionClear" not in main and "m_actionExport" not in main
 assert 'bar->setAccessibleName(tr("Menu programu Biofeedback"));' in menu, "the native menu bar needs an accessible name distinct from the tab bar"
