@@ -69,6 +69,16 @@ assert "m_gameWindow->showFullScreen();" in main
 assert "QShortcut(QKeySequence(Qt::Key_Escape), m_gameWindow)" in main
 assert "gameMeasurementEngine->subscribe" in main
 assert "m_measurementTab->hasCalibrationProfile()" in main
+
+# The card's “profile details” command reads the last known state; opening
+# it must not reload the profile or change the current measurement mode.
+calibration_preview = measurement.split("void MeasurementTab::showCalibrationDetails()", 1)[1]
+calibration_preview = calibration_preview.split("\n}\n", 1)[0]
+assert "&MeasurementTab::showCalibrationDetails" in measurement
+assert "QMessageBox::Information" in calibration_preview and "Qt::PlainText" in calibration_preview
+for side_effect in ("loadCalibrationProfile(", "readCalibrationProfile(", "QFile", "resetSession(", "setCurrentIndex("):
+    assert side_effect not in calibration_preview, f"calibration details must not execute {side_effect}"
+
 assert "m_measurementTab->trainingMeasurementEngine()" in main
 assert "m_gameWindow->showFullScreen();" in training
 assert "QDialog(this, Qt::Window)" in training
