@@ -715,6 +715,14 @@ assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
 assert 'm_navigationDensityCombo->setCurrentIndex(m_navigationDensityCombo->findData(m_comfortableNavigation));' in main, "restore density by saved value, not by position"
 assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main
 settings_dialog = main[main.index("void MainWindow::showSettingsDialog()"):main.index("void MainWindow::createGameArea()")]
+# Reopening the settings command must keep edits in the already visible dialog.
+visible_settings = settings_dialog.split("if (m_settingsWidget && m_settingsWidget->isVisible()) {", 1)
+assert len(visible_settings) == 2, "visible settings need a separate reopen path"
+reuse = visible_settings[1].split("}", 1)[0]
+assert "m_settingsWidget->raise();" in reuse and "m_settingsWidget->activateWindow();" in reuse
+assert "return;" in reuse, "reopening the visible settings must not reload draft values"
+assert settings_dialog.index("return;") < settings_dialog.index("m_navigationDensityCombo->setCurrentIndex(")
+
 assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navigation density"
 assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
