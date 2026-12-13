@@ -15,6 +15,12 @@ opcji widoku, nie pomiaru ani oceny klinicznej.
    czy znika tylko panel i czy po ponownym otwarciu wraca komunikat
    odpowiadający aktualnemu wyborowi. Nie zatwierdzaj resetu ani usunięcia.
 
+4. W wariancie bez kartoteki włącz trendy, przejdź na **Pulpit** i wróć
+   do **Pomiarów** w tym samym oknie. Zaznaczenie ma pozostać. Zamknij i
+   otwórz program w tym samym profilu. Pole ma być niezaznaczone, a panel
+   ukryty. Zapisz te dwa wyniki osobno: widoczność panelu to ustawienie
+   bieżącego widoku, a nie informacja o tym, czy sesje zapisano.
+
 Zapisz oddzielnie widoczność panelu i jego tekst. Jeśli instancja nie ma
 fikcyjnej kartoteki bez sesji, oznacz drugi wariant jako niewykonany.
 

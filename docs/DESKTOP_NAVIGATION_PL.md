@@ -50,3 +50,15 @@ Wstrzymanie treningu nie kończy sesji i nie odblokowuje **Pomiarów**. Aby otwo
 7. W testowej instancji z fikcyjnymi wpisami przełącz filtr i kliknij **Wyczyść logi**. Wróć do **Wszystkie**: wcześniejsze wpisy nie powinny wrócić. Dodaj nowy wpis testowy; powinien pojawić się na liście bez restartu.
 
 To scenariusze do wykonania na testowej instancji, nie deklaracja przejścia testu na pulpicie. Zobacz też [audyt menu Desktop](audit/DESKTOP_MENU_MODERNIZATION.md) i [opis karty diagnostyki](audit/DIAGNOSTIC_CARD_MENU.md).
+
+### Który skrót sprawdzić, gdy ustawienia nie reagują?
+
+**U** wybiera ustawienia z rozwiniętego menu **Aplikacja** w polskim
+interfejsie. **Alt+R** i **Alt+M** służą do zmiany fokusu w otwartych ustawieniach;
+ich obsługa zależy również od konfiguracji pulpitu. Gdy **U**
+nie działa, porównaj je z wyborem tej samej pozycji strzałkami i Enterem.
+Jeżeli ustawienia już się otworzyły, sprawdź osobno przeniesienie fokusu
+w oknie oraz zachowanie **Esc** na rozwiniętej liście motywów.
+
+Próby: [litery w menu Aplikacja](audit/DESKTOP_APPLICATION_MENU_MNEMONICS_ACCEPTANCE.md)
+i [Esc na liście i w oknie ustawień](audit/DESKTOP_SETTINGS_ESCAPE_LEVELS_ACCEPTANCE.md).

@@ -272,7 +272,7 @@ void MainWindow::setupTabs()
     hint->setWordWrap(true);
     dashboardLayout->addWidget(hint);
 
-    QLabel* deviceHeading = new QLabel(tr("Połączenie z urządzeniem"), dashboard);
+    QLabel* deviceHeading = new QLabel(tr("Połączenie z urzą&dzeniem"), dashboard);
     deviceHeading->setProperty("dashboardRole", QStringLiteral("heading"));
     dashboardLayout->addWidget(deviceHeading);
     QHBoxLayout* deviceControls = new QHBoxLayout();
@@ -286,6 +286,7 @@ void MainWindow::setupTabs()
     m_connectDeviceButton = new QPushButton(tr("Połącz"), dashboard);
     m_connectDeviceButton->setObjectName(QStringLiteral("deviceConnect"));
     m_scanPortsButton->setToolTip(tr("Sprawdź listę portów bez nawiązywania połączenia"));
+    m_scanPortsButton->setAccessibleDescription(m_scanPortsButton->toolTip());
     m_scanPortsButton->setProperty("buttonRole", QStringLiteral("secondary"));
     m_scanPortsButton->setIcon(navigation::icon(*this, QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
     m_connectDeviceButton->setIcon(navigation::icon(*this, QStringLiteral("network-connect"), QStyle::SP_DriveHDIcon));
@@ -487,19 +488,26 @@ void MainWindow::showSettingsDialog()
         auto* deviceLayout = new QVBoxLayout(devices);
         m_autoScanPortsCheck = new QCheckBox(tr("Automatycznie odświeżaj porty USB"), devices);
         m_autoScanPortsCheck->setObjectName(QStringLiteral("deviceAutoScan"));
+        const auto deviceDiscoveryDescription = tr("Odświeżanie co 2 sekundy, tylko bez połączenia i poza otwartą listą portów. "
+            "Ręczne odświeżanie pozostaje dostępne na pulpicie. Ta opcja nie nawiązuje połączenia automatycznie.");
+        m_autoScanPortsCheck->setAccessibleDescription(deviceDiscoveryDescription);
         deviceLayout->addWidget(m_autoScanPortsCheck);
-        auto* deviceHint = new QLabel(tr("Odświeżanie co 2 sekundy, tylko bez połączenia i poza otwartą listą portów. "
-            "Ręczne odświeżanie pozostaje dostępne na pulpicie. Ta opcja nie nawiązuje połączenia automatycznie."), devices);
+        auto* deviceHint = new QLabel(deviceDiscoveryDescription, devices);
         deviceHint->setWordWrap(true);
         deviceLayout->addWidget(deviceHint);
         auto* baudLabel = new QLabel(tr("Szybkość protokołu urządzenia: %1 baud (stała)").arg(sensor::protocol::DefaultBaudRate), devices);
         deviceLayout->addWidget(baudLabel);
+        baudLabel->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        baudLabel->setFocusPolicy(Qt::StrongFocus);
         layout->addWidget(devices);
 
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                                              Qt::Horizontal, m_settingsWidget);
         buttons->button(QDialogButtonBox::Ok)->setText(tr("Zastosuj"));
+        buttons->button(QDialogButtonBox::Ok)->setAccessibleDescription(
+            tr("Zapisuje ustawienia programu i zamyka to okno. Nie zmienia ustawień poszczególnych kart."));
         buttons->button(QDialogButtonBox::Cancel)->setText(tr("Anuluj"));
+        buttons->button(QDialogButtonBox::Cancel)->setAccessibleDescription(tr("Zamknij ustawienia. Niezastosowane zmiany nie zostaną zapisane."));
         layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::accepted, m_settingsWidget, [this]() {
             const bool comfortable = m_navigationDensityCombo->currentData().toBool();
@@ -514,7 +522,7 @@ void MainWindow::showSettingsDialog()
         });
         connect(buttons, &QDialogButtonBox::rejected, m_settingsWidget, &QDialog::reject);
     }
-    m_navigationDensityCombo->setCurrentIndex(m_comfortableNavigation ? 1 : 0);
+    m_navigationDensityCombo->setCurrentIndex(m_navigationDensityCombo->findData(m_comfortableNavigation));
     m_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));
     m_autoScanPortsCheck->setChecked(m_autoScanPorts);
     m_settingsWidget->adjustSize();
@@ -552,11 +560,13 @@ void MainWindow::createGameArea()
 void MainWindow::setupMenuBar()
 {
     QMenuBar* bar = menuBar();
+    bar->setAccessibleName(tr("Menu programu Biofeedback"));
     QMenu* appMenu = bar->addMenu(tr("&Aplikacja"));
     m_actionConfig = appMenu->addAction(tr("&Ustawienia programu…"));
     m_actionConfig->setObjectName(QStringLiteral("applicationPreferences"));
     m_actionConfig->setIcon(navigation::icon(*this, QStringLiteral("preferences-system"), QStyle::SP_FileDialogDetailedView));
     m_actionConfig->setShortcut(QKeySequence::Preferences);
+    m_actionConfig->setStatusTip(tr("Otwiera ustawienia programu. Zmiany zatwierdza przycisk Zastosuj."));
     appMenu->addSeparator();
     m_actionExit = appMenu->addAction(tr("&Zakończ"));
     m_actionExit->setObjectName(QStringLiteral("applicationQuit"));
@@ -570,6 +580,7 @@ void MainWindow::setupMenuBar()
     m_actionFullscreen->setCheckable(true);
     m_actionFullscreen->setChecked(isFullScreen());
     m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));
+    m_actionFullscreen->setStatusTip(tr("Pełny ekran zmienia widok okna bez przełączania karty."));
     connect(m_actionFullscreen, &QAction::toggled, this, [this](bool enabled) {
         if (enabled) showFullScreen();
         else showNormal();
@@ -580,6 +591,7 @@ void MainWindow::setupMenuBar()
     m_actionAbout->setObjectName(QStringLiteral("applicationAbout"));
     m_actionAbout->setIcon(navigation::icon(*this, QStringLiteral("help-about"), QStyle::SP_MessageBoxInformation));
     m_actionAbout->setShortcut(QKeySequence::HelpContents);
+    m_actionAbout->setStatusTip(tr("Pokaż wersję i informacje o programie"));
 }
 
 void MainWindow::setupStatusBar()
@@ -668,6 +680,7 @@ void MainWindow::refreshSerialPorts()
     m_devicePortCombo->setToolTip(ports.isEmpty()
         ? tr("Nie znaleziono portów. Sprawdź USB, zasilanie i uprawnienia systemowe.")
         : tr("Wybierz port odpowiadający urządzeniu pomiarowemu."));
+    m_devicePortCombo->setAccessibleDescription(m_devicePortCombo->toolTip());
     updateDeviceControls();
 }
 

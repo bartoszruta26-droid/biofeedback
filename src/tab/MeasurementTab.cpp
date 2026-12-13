@@ -1087,7 +1087,9 @@ void MeasurementTab::setupUI()
     
     m_btnStartStop = new QPushButton("START", this);
     m_btnStartStop->setMinimumHeight(34);
-    m_btnStartStop->setToolTip(tr("Rozpocznij lub zatrzymaj rejestrację pomiaru"));
+    const auto recordingDescription = tr("Rozpocznij lub zatrzymaj rejestrację pomiaru");
+    m_btnStartStop->setToolTip(recordingDescription);
+    m_btnStartStop->setAccessibleDescription(recordingDescription);
     m_btnStartStop->setFont(QFont("Arial", 7, QFont::Bold));
     gui::navigation::configureButton(*m_btnStartStop, gui::navigation::ButtonRole::Primary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
@@ -1097,7 +1099,9 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnReadManual, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("view-refresh"), QStyle::SP_BrowserReload);
     m_btnReadManual->setMinimumHeight(30);
-    m_btnReadManual->setToolTip(tr("Wczytaj jedną próbkę z czujnika"));
+    const auto singleReadDescription = tr("Wczytaj jedną nową próbkę z czujnika poza aktywną rejestracją.");
+    m_btnReadManual->setToolTip(singleReadDescription);
+    m_btnReadManual->setAccessibleDescription(singleReadDescription);
     m_btnReadManual->setFont(QFont("Arial", 7));
     connect(m_btnReadManual, &QPushButton::clicked, this, &MeasurementTab::onReadSingleSample);
     
@@ -1107,6 +1111,7 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnFileSave, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnFileSave->setText(tr("Zapisz…"));
+    m_btnFileSave->setAccessibleName(tr("Zapisz lub eksportuj pomiary"));
     m_btnFileSave->setMinimumHeight(30);
     m_btnFileSave->setToolTip(tr("Eksport statystyk lub zapis sesji w kartotece"));
     m_btnFileSave->setPopupMode(QToolButton::InstantPopup);
@@ -1127,6 +1132,7 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnFileLoad, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-open"), QStyle::SP_DialogOpenButton);
     m_btnFileLoad->setText(tr("Wczytaj…"));
+    m_btnFileLoad->setAccessibleName(tr("Wczytaj plik pomiarów"));
     m_btnFileLoad->setMinimumHeight(30);
     m_btnFileLoad->setToolTip(tr("Wczytaj statystyki CSV lub sesję JSON"));
     m_btnFileLoad->setPopupMode(QToolButton::InstantPopup);
@@ -1142,7 +1148,9 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnReset, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_btnReset->setMinimumHeight(30);
-    m_btnReset->setToolTip(tr("Wyczyść bieżącą sesję pomiarową"));
+    const auto resetScope = tr("Wyczyść bieżącą sesję pomiarową. Zapisane pliki sesji pozostają na dysku.");
+    m_btnReset->setToolTip(resetScope);
+    m_btnReset->setAccessibleDescription(resetScope);
     m_btnReset->setFont(QFont("Arial", 7));
     connect(m_btnReset, &QPushButton::clicked, this, &MeasurementTab::requestResetSession);
     
@@ -1155,6 +1163,7 @@ void MeasurementTab::setupUI()
     m_unitSelector->setCurrentIndex(0);  // Domyślnie RAW; bez kalibracji
     m_unitSelector->setMinimumHeight(30);
     m_unitSelector->setToolTip(tr("Wybierz jednostkę przed rozpoczęciem nowej sesji. N i kgf wymagają kalibracji."));
+    m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());
     m_unitSelector->setFont(QFont("Arial", 7));
     connect(m_unitSelector, QOverload<int>::of(&QComboBox::currentIndexChanged), 
             this, [this](int index) {
@@ -1166,7 +1175,8 @@ void MeasurementTab::setupUI()
     m_chkShowTrends = new QCheckBox(tr("Pokaż trendy"), this);
     m_chkShowTrends->setFont(QFont("Arial", 7, QFont::Bold));
     m_chkShowTrends->setMinimumHeight(30);
-    m_chkShowTrends->setToolTip(tr("Pokaż lub ukryj wykresy trendów długoterminowych"));
+    m_chkShowTrends->setToolTip(tr("Pokaż lub ukryj trendy zapisanych sesji. Ukrycie widoku nie usuwa sesji."));
+    m_chkShowTrends->setAccessibleDescription(m_chkShowTrends->toolTip());
     connect(m_chkShowTrends, &QCheckBox::toggled, this, &MeasurementTab::onShowTrends);
     
     m_controlLayout->addWidget(m_btnStartStop);
@@ -1193,6 +1203,7 @@ void MeasurementTab::setupUI()
     auto* calibrationDetails = new QPushButton(tr("Szczegóły profilu…"), viewSettings);
     calibrationDetails->setObjectName(QStringLiteral("measurementCalibrationDetails"));
     calibrationDetails->setToolTip(tr("Pokaż wynik ostatniego wczytania profilu bez jego przeładowywania"));
+    calibrationDetails->setAccessibleDescription(calibrationDetails->toolTip());
     connect(calibrationDetails, &QPushButton::clicked, this, &MeasurementTab::showCalibrationDetails);
     viewLayout->addWidget(calibrationDetails);
     updateCalibrationStatus();
@@ -1295,8 +1306,11 @@ void MeasurementTab::setupUI()
     m_patientMassInput->setSpecialValueText(tr("Brak danych"));
     m_patientMassInput->setValue(0.0);
     calibrationLayout->addWidget(m_patientMassInput);
-    calibrationLayout->addWidget(new QLabel(tr("Wyniki serii:"), this));
+    auto* seriesLabel = new QLabel(tr("Wyniki serii:"), this);
     m_biomechSeriesSelector = new QComboBox(this);
+    seriesLabel->setBuddy(m_biomechSeriesSelector);
+    m_biomechSeriesSelector->setAccessibleName(tr("Wyniki serii"));
+    calibrationLayout->addWidget(seriesLabel);
     m_biomechSeriesSelector->setMinimumWidth(110);
     calibrationLayout->addWidget(m_biomechSeriesSelector);
     biomechLayout->addLayout(calibrationLayout);
@@ -3759,6 +3773,7 @@ void MeasurementTab::updateUnitSelection()
     m_unitSelector->setToolTip(available
         ? tr("Wybierz jednostkę przed rozpoczęciem nowej sesji. N i kgf wymagają kalibracji.")
         : tr("Jednostka jest zablokowana do resetu bieżącej sesji. Zapisz wyniki przed resetem."));
+    m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());
 }
 
 void MeasurementTab::setCurrentUnit(ForceUnit unit)
