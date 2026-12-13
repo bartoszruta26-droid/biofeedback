@@ -84,4 +84,6 @@ Użyj lokalnej instancji testowej z pustą, fikcyjną listą. Nie podłączaj cz
 2. Naciśnij End, ale jeszcze nie Enter. Zaznaczenie przechodzi na ostatni moduł, a otwarta karta i jej skróty się nie zmieniają. Naciśnij Enter: otwiera się ostatni moduł. Powtórz próbę z Home i pierwszym modułem.
 3. Zmniejsz okno do **71 × 25**, a w osobnej próbie do **72 × 24**. W obu przypadkach zamiast paneli widać komunikat o wymaganym rozmiarze i podpowiedź Q/Esc. Naciśnij End i Enter; po powrocie do 72 × 25 otwarta karta i zaznaczenie powinny pozostać bez zmian.
 
+4. Sprawdź osobno **uruchomienie** w już za małym terminalu: w lokalnej instancji testowej zakończ pustą sesję, ustaw **71 × 25** i ponownie uruchom interfejs. Po dojściu do ekranu terminalowego program powinien wrócić do powłoki z komunikatem `Terminal must be at least 72x25 characters.` i niezerowym kodem zakończenia. To nie jest ten sam stan co zmniejszenie działającego okna w kroku 3. Zwiększ okno i uruchom program ponownie; samo zwiększenie nie przywróci procesu, który zakończył działanie.
+
 Test `tui_model_regression` sprawdza długość i treść skrótów. Nie zastępuje tej próby: nie sprawdza rysowania w ncurses ani wysyłania klawiszy przez terminal.
