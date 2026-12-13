@@ -272,7 +272,7 @@ void MainWindow::setupTabs()
     hint->setWordWrap(true);
     dashboardLayout->addWidget(hint);
 
-    QLabel* deviceHeading = new QLabel(tr("Połączenie z urządzeniem"), dashboard);
+    QLabel* deviceHeading = new QLabel(tr("Połączenie z urzą&dzeniem"), dashboard);
     deviceHeading->setProperty("dashboardRole", QStringLiteral("heading"));
     dashboardLayout->addWidget(deviceHeading);
     QHBoxLayout* deviceControls = new QHBoxLayout();
