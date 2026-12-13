@@ -821,6 +821,7 @@ test("shared appearance tokens have readable foregrounds in both themes", () => 
   const dark = tokens(rules[0]);
   for (const palette of [dark, { ...dark, ...tokens(rules[1]) }]) {
     for (const [fg, bg] of [["text", "surface"], ["muted", "surface2"],
+      ["accent", "surface2"],
       ["accent-text", "accent"], ["danger", "surface"], ["green", "surface"],
       ["cyan", "surface"], ["violet", "surface"], ["amber", "surface"]]) {
       const pair = [luminance(palette[fg]), luminance(palette[bg])].sort((a,b) => b-a);
