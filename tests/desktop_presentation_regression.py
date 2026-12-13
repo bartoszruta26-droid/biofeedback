@@ -644,6 +644,7 @@ assert "QEvent::WindowStateChange" in window_change, "Fullscreen action does not
 assert "m_actionFullscreen->setChecked(isFullScreen());" in window_change
 assert "QSignalBlocker blocker(m_actionFullscreen);" in window_change
 assert "m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));" in menu
+assert 'm_actionFullscreen->setStatusTip(tr("Pełny ekran zmienia widok okna bez przełączania karty."));' in menu, "missing fullscreen scope hint"
 
 port_refresh = main[main.index("void MainWindow::refreshSerialPorts()"):]
 assert "m_devicePortCombo->setAccessibleDescription(m_devicePortCombo->toolTip());" in port_refresh, (
