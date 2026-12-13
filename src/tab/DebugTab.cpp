@@ -193,7 +193,7 @@ void DebugTab::setupUI()
         "    border: 2px solid #93c5fd; "
         "}"
     );
-    m_debugTerminal->setPlaceholderText(tr("Terminal debugowania - dane z Arduino Nano z HX711 i zdarzenia systemowe"));
+    m_debugTerminal->setPlaceholderText(tr("Brak wpisów diagnostycznych."));
     
     m_mainLayout->addWidget(m_debugTerminal, 1); // Stretch factor 1
     
@@ -306,6 +306,12 @@ void DebugTab::updateLogControls()
     m_lblMessageCount->setText(tr("Widoczne: %1 / %2").arg(m_visibleCount).arg(m_logEntries.size()));
     m_btnClear->setEnabled(!m_logEntries.isEmpty());
     m_btnExport->setEnabled(m_visibleCount > 0);
+    if (m_visibleCount == 0) {
+        const QString hint = m_logEntries.isEmpty()
+            ? tr("Brak wpisów diagnostycznych.") : tr("Żaden wpis nie pasuje do filtrów.");
+        if (m_debugTerminal->placeholderText() != hint)
+            m_debugTerminal->setPlaceholderText(hint);
+    }
     if (m_autoScroll)
         m_debugTerminal->verticalScrollBar()->setValue(m_debugTerminal->verticalScrollBar()->maximum());
 }
