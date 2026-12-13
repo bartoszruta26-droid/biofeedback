@@ -650,6 +650,7 @@ void MainWindow::updateDeviceControls()
     m_connectDeviceButton->setText(connected ? tr("Rozłącz") : tr("Połącz"));
     m_connectDeviceButton->setToolTip(connected ? tr("Rozłącz urządzenie pomiarowe") :
         (m_connectDeviceButton->isEnabled() ? tr("Połącz z wybranym portem") : tr("Wybierz dostępny port")));
+    m_connectDeviceButton->setAccessibleDescription(m_connectDeviceButton->toolTip());
 }
 
 void MainWindow::refreshSerialPorts()
