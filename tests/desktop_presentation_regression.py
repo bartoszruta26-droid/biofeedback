@@ -116,6 +116,13 @@ assert "if (hasInvalid) forwardSensorToGame(0.0, invalidArrivalNs, false)" in ma
 assert "std::abs(sample.value)" in main
 assert "m_gameWindow->showFullScreen();" in main
 assert "QShortcut(QKeySequence(Qt::Key_Escape), m_gameWindow)" in main
+# Preserve the platform's native shortcuts for global menu actions.
+for action, standard_key in (
+    ("m_actionConfig", "Preferences"),
+    ("m_actionExit", "Quit"),
+    ("m_actionAbout", "HelpContents"),
+):
+    assert f"{action}->setShortcut(QKeySequence::{standard_key});" in main, f"{action} must use {standard_key}"
 assert "gameMeasurementEngine->subscribe" in main
 assert "m_measurementTab->hasCalibrationProfile()" in main
 
