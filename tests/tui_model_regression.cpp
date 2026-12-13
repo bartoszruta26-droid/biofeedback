@@ -83,6 +83,15 @@ int main() {
         rest.resume(origin + 20s);
         rest.update(origin + 21s);
         expect(rest.remainingSeconds() == 0, "resume cannot restart expired countdown");
+        // A stale timer update must not shift the countdown's last valid tick.
+        rest.start(3, origin + 40s);
+        rest.update(origin + 41s);
+        rest.update(origin + 41s);
+        rest.update(origin + 40500ms);
+        expect(rest.remainingSeconds() == 2, "stale or duplicate ticks keep the displayed time");
+        rest.update(origin + 42s);
+        expect(rest.remainingSeconds() == 1, "next tick resumes from the most recent valid timestamp");
+
         biofeedback::measurement::MeasurementSample sample;
         sample.quality = biofeedback::measurement::Quality::Valid;
         sample.unit = "kg";
