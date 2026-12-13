@@ -84,7 +84,8 @@ void DebugTab::setupUI()
     m_btnClear->setObjectName(QStringLiteral("diagnosticClear"));
     gui::navigation::configureButton(*m_btnClear, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
-    m_btnClear->setToolTip(tr("Usuń wszystkie wiadomości z bieżącej historii diagnostycznej"));
+    m_btnClear->setToolTip(tr("Usuń wszystkie wiadomości z bieżącej historii diagnostycznej, także ukryte przez filtr"));
+    m_btnClear->setAccessibleDescription(m_btnClear->toolTip());
     m_btnClear->setMaximumWidth(120);
     connect(m_btnClear, &QPushButton::clicked, this, &DebugTab::onClearButtonClicked);
     
@@ -93,6 +94,7 @@ void DebugTab::setupUI()
     gui::navigation::configureButton(*m_btnExport, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnExport->setToolTip(tr("Zapisz tylko wiadomości widoczne po zastosowaniu filtra"));
+    m_btnExport->setAccessibleDescription(m_btnExport->toolTip());
     m_btnExport->setMaximumWidth(150);
     connect(m_btnExport, &QPushButton::clicked, this, &DebugTab::onExportButtonClicked);
     
@@ -115,6 +117,10 @@ void DebugTab::setupUI()
     gui::navigation::setConnectionState(*m_lblConnectionStatus, false);
     
     m_lblMessageCount = new QLabel(tr("Widoczne: 0 / 0"), this);
+    const auto messageCountDescription = tr("Pierwsza liczba to wpisy widoczne po filtrowaniu, "
+                                            "druga to wszystkie wpisy w bieżącej historii.");
+    m_lblMessageCount->setToolTip(messageCountDescription);
+    m_lblMessageCount->setAccessibleDescription(messageCountDescription);
     m_lblMessageCount->setObjectName(QStringLiteral("diagnosticMessageCount"));
     
     m_controlLayout->addWidget(m_btnClear);
@@ -179,6 +185,7 @@ void DebugTab::setupUI()
     // ============================================
     m_debugTerminal = new QTextEdit(this);
     m_debugTerminal->setObjectName(QStringLiteral("diagnosticLog"));
+    m_debugTerminal->setAccessibleName(tr("Dziennik diagnostyczny"));
     m_debugTerminal->setUndoRedoEnabled(false);
     m_debugTerminal->setReadOnly(true);
     m_debugTerminal->setFont(QFont("Courier New", 7));
@@ -193,7 +200,7 @@ void DebugTab::setupUI()
         "    border: 2px solid #93c5fd; "
         "}"
     );
-    m_debugTerminal->setPlaceholderText(tr("Terminal debugowania - dane z Arduino Nano z HX711 i zdarzenia systemowe"));
+    m_debugTerminal->setPlaceholderText(tr("Brak wpisów diagnostycznych."));
     
     m_mainLayout->addWidget(m_debugTerminal, 1); // Stretch factor 1
     
@@ -204,7 +211,7 @@ void DebugTab::setupUI()
     m_arduinoStatusLayout = new QVBoxLayout();
     
     m_lblPortName = new QLabel(tr("Port: ---"), this);
-    m_lblBaudRate = new QLabel(tr("Baud rate: ---"), this);
+    m_lblBaudRate = new QLabel(tr("Szybkość portu: ---"), this);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
     m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
@@ -306,6 +313,12 @@ void DebugTab::updateLogControls()
     m_lblMessageCount->setText(tr("Widoczne: %1 / %2").arg(m_visibleCount).arg(m_logEntries.size()));
     m_btnClear->setEnabled(!m_logEntries.isEmpty());
     m_btnExport->setEnabled(m_visibleCount > 0);
+    if (m_visibleCount == 0) {
+        const QString hint = m_logEntries.isEmpty()
+            ? tr("Brak wpisów diagnostycznych.") : tr("Żaden wpis nie pasuje do filtrów.");
+        if (m_debugTerminal->placeholderText() != hint)
+            m_debugTerminal->setPlaceholderText(hint);
+    }
     if (m_autoScroll)
         m_debugTerminal->verticalScrollBar()->setValue(m_debugTerminal->verticalScrollBar()->maximum());
 }
@@ -458,8 +471,8 @@ void DebugTab::resetSensorSnapshot()
     m_lastDataTime = QDateTime{};
     m_currentPort.clear();
     m_baudRate = 0;
-    m_lblPortName->setText("Port: ---");
-    m_lblBaudRate->setText("Baud rate: ---");
+    m_lblPortName->setText(tr("Port: ---"));
+    m_lblBaudRate->setText(tr("Szybkość portu: ---"));
     m_lblLastDataTime->setText("Ostatnie dane: ---");
     m_lblRawValue->setText("Wartość surowa: ---");
     m_lblCalibratedValue->setText("Wartość skalibrowana: ---");
@@ -589,8 +602,8 @@ void DebugTab::onConnectionStatusChanged(bool connected, const QString& message)
         m_currentPort = m_serialPort ? QString::fromStdString(m_serialPort->getPortName()) : tr("Nieznany");
         m_baudRate = m_serialPort ? m_serialPort->getBaudRate() : 0;
         
-        m_lblPortName->setText(QString("Port: %1").arg(m_currentPort));
-        m_lblBaudRate->setText(QString("Baud rate: %1").arg(m_baudRate));
+        m_lblPortName->setText(tr("Port: %1").arg(m_currentPort));
+        m_lblBaudRate->setText(tr("Szybkość portu: %1 baud").arg(m_baudRate));
         
         addDebugMessage(QString("Połączono z Arduino: %1 @ %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
         addDebugMessage(message, "INFO");
