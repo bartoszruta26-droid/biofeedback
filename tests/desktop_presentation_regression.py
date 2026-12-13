@@ -23,6 +23,23 @@ assert '"-8 — bariera, stopień nieokreślony"' in patient
 assert '"+8 — ułatwiacz, stopień nieokreślony"' in patient
 assert 'const QList<int> values = {-99, 0, -1, -2, -3, -4, 1, 2, 3, 4, -8, 8, 9}' in patient
 
+# Stable action names let GUI checks find commands without relying on translations.
+menu_action_ids = main.split("void MainWindow::setupMenuBar()", 1)[1].split(
+    "void MainWindow::setupStatusBar()", 1
+)[0]
+for action, name in (
+    ("m_actionConfig", "applicationPreferences"),
+    ("m_actionExit", "applicationQuit"),
+    ("m_actionFullscreen", "applicationFullscreen"),
+    ("m_actionAbout", "applicationAbout"),
+):
+    assert f'{action}->setObjectName(QStringLiteral("{name}"));' in menu_action_ids, (
+        f"{action} must retain its stable test identifier"
+    )
+
+
+
+
 assert 'currentData().toInt()' in patient
 assert 'patientIcfAssessmentChanged' in patient
 assert 'patientIcfAssessmentChanged' in application
