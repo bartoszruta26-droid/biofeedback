@@ -301,6 +301,20 @@ assert "m_resourceRepository->create(QStringLiteral(\"rehabilitation-assessments
 assert "if (!m_resourceRepository->get(QStringLiteral(\"patients\"), m_currentPatientUuid," in outline
 assert "Ocena nie została zapisana" in outline
 
+# Assistive technology needs different names when the two file menus are open.
+file_menu_names = []
+for menu_symbol, button in (("saveMenu", "m_btnFileSave"), ("loadMenu", "m_btnFileLoad")):
+    menu_start = f"auto* {menu_symbol} = new QMenu({button});"
+    menu_end = f"{button}->setMenu({menu_symbol});"
+    named_menu_source = measurement.split(menu_start, 1)[1].split(menu_end, 1)[0]
+    assert menu_end in measurement, button
+    label_start = f'{menu_symbol}->setAccessibleName(tr("'
+    assert label_start in named_menu_source, f"{menu_symbol} needs an accessible name"
+    label = named_menu_source.split(label_start, 1)[1].split('"));', 1)[0].strip()
+    assert label, f"{menu_symbol} must not use a blank accessible name"
+    file_menu_names.append(label.casefold())
+assert len(set(file_menu_names)) == 2, "save and load menus need different accessible names"
+
 # Preserve the protocol through the transactional loader, including the final commit.
 outline_parser = outline[outline.index("bool OutlineTab::parseOutlineFile("):outline.index("bool OutlineTab::loadOutlineFromFile(")]
 assert 'parsedOutline.clinicalProtocolHtml = root.value(QStringLiteral("clinicalProtocolHtml")).toString();' in outline_parser
