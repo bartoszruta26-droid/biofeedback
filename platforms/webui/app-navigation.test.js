@@ -398,6 +398,17 @@ test("restoring the same page or navigating from persistent sidebar preserves fo
   assert.equal(view.active(), "nav-measurements");
 });
 
+test("the sidebar dashboard link can wrap its title without compressing the emblem", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const mark = css.match(/\.sidebar \.brand > \.brand-mark\s*\{([^}]+)\}/);
+  const title = css.match(/\.sidebar \.brand > span:not\(\.brand-mark\)\s*\{([^}]+)\}/);
+  assert.ok(mark, "dashboard link emblem needs a stable width");
+  assert.match(mark[1], /flex-shrink:\s*0\s*;/);
+  assert.ok(title);
+  assert.match(title[1], /min-width:\s*0\s*;/);
+  assert.match(title[1], /overflow-wrap:\s*anywhere\s*;/);
+});
+
 test("modified brand link clicks leave native browser navigation and focus alone", () => {
   for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true },
       { altKey: true }, { button: 1 }]) {

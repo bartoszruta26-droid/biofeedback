@@ -44,6 +44,10 @@
 .logout-button { min-height: 34px; padding: 6px 10px; }
 
 
+/* Let the dashboard link title reflow independently of its emblem. */
+.sidebar .brand > .brand-mark { flex-shrink: 0; }
+.sidebar .brand > span:not(.brand-mark) { min-width: 0; overflow-wrap: anywhere; }
+
 .resource-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
 .resource-form label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:650}
 .resource-form input,.resource-form textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
