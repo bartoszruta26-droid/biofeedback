@@ -110,5 +110,17 @@ int main()
     assert(secondRestart.sessionMilliseconds() == uninterrupted.sessionMilliseconds());
     assert(secondRestart.activeMilliseconds() == uninterrupted.activeMilliseconds());
     assert(secondRestart.sessionSeconds() == 1 && secondRestart.activeSeconds() == 1);
+    // A negative observation after reset must not backdate the new session.
+    for (bool initiallyActive : {false, true}) {
+        TrainingSessionClock restarted;
+        restarted.restore(1234, 567);
+        restarted.reset();
+        restarted.update(-75, initiallyActive);
+        assert(restarted.sessionMilliseconds() == 0 && restarted.activeMilliseconds() == 0);
+        restarted.update(100, false);
+        assert(restarted.sessionMilliseconds() == 100 && restarted.activeMilliseconds() == 0);
+        restarted.update(225, true);
+        assert(restarted.sessionMilliseconds() == 225 && restarted.activeMilliseconds() == 125);
+    }
     return 0;
 }
