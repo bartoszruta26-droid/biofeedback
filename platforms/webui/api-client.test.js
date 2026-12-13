@@ -132,6 +132,31 @@ test("measurement WebSocket uses secure transport on HTTPS origins", () => {
   subscription.close();
 });
 
+test("overlapping status reads retain the status and body of their own response", { timeout: 1000 }, async () => {
+  let releaseFirst;
+  const firstResponse = new Promise((resolve) => { releaseFirst = resolve; });
+  let calls = 0;
+  const api = createApiClient({
+    fetchImpl: async (url) => {
+      assert.equal(url, "/api/v1/status");
+      calls += 1;
+      return calls === 1 ? firstResponse : response(200, { ready: true });
+    }
+  });
+
+  const previous = api.getStatus();
+  const rejected = assert.rejects(previous, (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 503);
+    assert.deepEqual(error.payload, { message: "synthetic service unavailable" });
+    return true;
+  });
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  releaseFirst(response(503, { message: "synthetic service unavailable" }));
+  await rejected;
+  assert.equal(calls, 2);
+});
+
 test("login stores bearer token in memory and protected calls attach it", async () => {
   const calls = [];
   const api = createApiClient({
