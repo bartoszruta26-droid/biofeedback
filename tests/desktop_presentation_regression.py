@@ -1,15 +1,40 @@
 #!/usr/bin/env python3
 """Static guards for desktop layout, tensile sensor polarity and game windows."""
 from pathlib import Path
+import re
 ROOT = Path(__file__).resolve().parents[1]
 
 def read(path):
     return (ROOT / path).read_text(encoding="utf-8")
 
 main = read("src/gui/MainWindow.cpp")
+
+# Keep the three Polish menu headings reachable through distinct mnemonics.
+# This is a source check, not a claim that a given window manager forwards Alt.
+menu_bar_setup = main.split("void MainWindow::setupMenuBar()", 1)[1].split(
+    "void MainWindow::setupStatusBar()", 1
+)[0]
+menu_bar_headings = [
+    line.split('bar->addMenu(tr("', 1)[1].split('"));', 1)[0]
+    for line in menu_bar_setup.splitlines()
+    if 'bar->addMenu(tr("' in line
+]
+assert menu_bar_headings == ["&Aplikacja", "&Widok", "&Pomoc"], menu_bar_headings
+
 application = read("src/core/Application.cpp")
 measurement = read("src/tab/MeasurementTab.cpp")
+# Selecting a displayed result series must expose the control's purpose.
+assert 'm_biomechSeriesSelector->setAccessibleName(tr("Wyniki serii"));' in measurement, (
+    "Results-series selector has no explicit accessible name"
+)
+assert 'seriesLabel->setBuddy(m_biomechSeriesSelector);' in measurement
 training = read("src/tab/TrainingTab.cpp")
+# Give the configuration popup its own accessible name, not the window's name.
+plan_popup = training.split("auto* planMenu = new QMenu(planFiles);", 1)[1].split("planFiles->setMenu(planMenu);", 1)[0]
+assert 'planMenu->setAccessibleName(tr("Pliki planu treningowego"));' in plan_popup
+assert plan_popup.count("planMenu->addAction(") == 2
+for callback in ("onLoadPlan", "onExportPlan"):
+    assert plan_popup.count(f"&TrainingTab::{callback}") == 1
 patient = read("src/tab/PatientTab.cpp")
 assert 'Ocena funkcjonalna ICF' in patient
 assert 'openIcfAssessmentDialog()' in patient
@@ -23,6 +48,23 @@ assert '"-8 — bariera, stopień nieokreślony"' in patient
 assert '"+8 — ułatwiacz, stopień nieokreślony"' in patient
 assert 'const QList<int> values = {-99, 0, -1, -2, -3, -4, 1, 2, 3, 4, -8, 8, 9}' in patient
 
+# Stable action names let GUI checks find commands without relying on translations.
+menu_action_ids = main.split("void MainWindow::setupMenuBar()", 1)[1].split(
+    "void MainWindow::setupStatusBar()", 1
+)[0]
+for action, name in (
+    ("m_actionConfig", "applicationPreferences"),
+    ("m_actionExit", "applicationQuit"),
+    ("m_actionFullscreen", "applicationFullscreen"),
+    ("m_actionAbout", "applicationAbout"),
+):
+    assert f'{action}->setObjectName(QStringLiteral("{name}"));' in menu_action_ids, (
+        f"{action} must retain its stable test identifier"
+    )
+
+
+
+
 assert 'currentData().toInt()' in patient
 assert 'patientIcfAssessmentChanged' in patient
 assert 'patientIcfAssessmentChanged' in application
@@ -31,10 +73,38 @@ assert 'icf_assessment_history' in application
 assert 'assessmentHistory.size() > 100' in application
 assert 'previousAlreadyArchived' in application
 assert 'assessmentHistory.append(previousAssessment)' in application
+# A file-menu click opens the format picker, never a default import or export.
+for control, popup in (("m_btnFileLoad", "loadMenu"), ("m_btnFileSave", "saveMenu")):
+    body = measurement.split(f"{control} = new QToolButton", 1)[1]
+    menu_source, _ = body.split(f"{control}->setMenu({popup});", 1)
+    assert f"{control}->setPopupMode(QToolButton::InstantPopup);" in menu_source, (
+        f"{control} must open the format menu directly"
+    )
+    assert f"{control}->setDefaultAction(" not in measurement
+    assert menu_source.count(f"{popup}->addAction(") == 2, (
+        f"{popup} should keep the distinct CSV and JSON choices"
+    )
+
 
 assert 'icf_assessment_history' in application
 
 assert 'setPatientIcfAssessment(' in application
+# Recheck training-plan export scope after the save dialog returns.
+training_plan_export_scope = training.split("void TrainingTab::onExportPlan()", 1)[1]
+training_plan_export_scope = " ".join(
+    training_plan_export_scope.split("void TrainingTab::onStartStopClicked()", 1)[0].split()
+)
+plan_context_guard = "if (m_stateMachine.running() || patient != m_currentPatientPesel) return;"
+assert plan_context_guard in training_plan_export_scope, "export plan guard after the dialog is missing"
+assert (
+    training_plan_export_scope.index("const QString patient = m_currentPatientPesel;")
+    < training_plan_export_scope.index("QFileDialog::getSaveFileName")
+    < training_plan_export_scope.index(plan_context_guard)
+    < training_plan_export_scope.index("if (!filename.isEmpty())")
+    < training_plan_export_scope.index("exportTrainingPlan(filename)")
+)
+assert training_plan_export_scope.count("exportTrainingPlan(filename)") == 1
+
 assert 'Historia ICF' in patient
 assert 'openIcfAssessmentHistoryDialog()' in patient
 assert 'm_icfAssessmentHistories' in patient
@@ -49,6 +119,10 @@ assert 'extent != -99' in patient
 
 
 outline = read("src/tab/OutlineTab.cpp")
+assert 'm_outlineCombo->setAccessibleName(tr("Konspekt"));' in outline, (
+    "missing accessible name for the outline selector"
+)
+assert "m_outlineLabel->setBuddy(m_outlineCombo);" in outline
 debug = read("src/tab/DebugTab.cpp")
 graph = read("src/gui/GraphWidget.cpp")
 games = [read(path) for path in (
@@ -67,11 +141,41 @@ assert "if (hasInvalid) forwardSensorToGame(0.0, invalidArrivalNs, false)" in ma
 assert "std::abs(sample.value)" in main
 assert "m_gameWindow->showFullScreen();" in main
 assert "QShortcut(QKeySequence(Qt::Key_Escape), m_gameWindow)" in main
+# Preserve the platform's native shortcuts for global menu actions.
+for action, standard_key in (
+    ("m_actionConfig", "Preferences"),
+    ("m_actionExit", "Quit"),
+    ("m_actionAbout", "HelpContents"),
+):
+    assert f"{action}->setShortcut(QKeySequence::{standard_key});" in main, f"{action} must use {standard_key}"
 assert "gameMeasurementEngine->subscribe" in main
 assert "m_measurementTab->hasCalibrationProfile()" in main
+
+# The card's “profile details” command reads the last known state; opening
+# it must not reload the profile or change the current measurement mode.
+calibration_preview = measurement.split("void MeasurementTab::showCalibrationDetails()", 1)[1]
+calibration_preview = calibration_preview.split("\n}\n", 1)[0]
+assert "&MeasurementTab::showCalibrationDetails" in measurement
+assert "QMessageBox::Information" in calibration_preview and "Qt::PlainText" in calibration_preview
+for side_effect in ("loadCalibrationProfile(", "readCalibrationProfile(", "QFile", "resetSession(", "setCurrentIndex("):
+    assert side_effect not in calibration_preview, f"calibration details must not execute {side_effect}"
+
 assert "m_measurementTab->trainingMeasurementEngine()" in main
 assert "m_gameWindow->showFullScreen();" in training
 assert "QDialog(this, Qt::Window)" in training
+
+# The results command is separate from the plan-file menu and never acts
+# after a cancelled dialog or a context change while choosing a path.
+assert 'm_btnSave->setObjectName(QStringLiteral("trainingExportResults"));' in training
+assert "connect(m_btnSave, &QPushButton::clicked, this, &TrainingTab::onSaveResults);" in training
+training_results = training.split("void TrainingTab::onSaveResults()", 1)[1]
+training_results = training_results.split("\n}\n", 1)[0]
+assert "exportResultsToCSV(filename)" in training_results, "results command must export results, not the plan"
+assert "exportTrainingPlan(" not in training_results
+assert training_results.index("QFileDialog::getSaveFileName") < training_results.index(
+    "if (m_stateMachine.running() || patient != m_currentPatientPesel) return;"
+) < training_results.index("if (!filename.isEmpty())") < training_results.index("exportResultsToCSV(filename)")
+
 assert "m_btnOpenGame" in training
 assert "showGameWindow();" in training
 assert 'input.unit = "N";' in measurement
@@ -83,7 +187,29 @@ assert "m_currentGame->handleSensorInput(gameInput);" in training
 assert "m_trainingMeasurementEngine->ingest(input);" in measurement
 assert "m_trainingTab->setMeasurementEngine(m_measurementTab->trainingMeasurementEngine());" in main
 assert "selectedGame->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);" in main
+# The Training Plan toolbutton chooses an operation; it has no default I/O action.
+plan_controls = training[training.index("auto* planFiles = new QToolButton("):
+                         training.index("configLayout->addWidget(planFiles);")]
+assert "planFiles->setPopupMode(QToolButton::InstantPopup);" in plan_controls
+assert "planFiles->setMenu(planMenu);" in plan_controls
+assert "planFiles->setDefaultAction(" not in plan_controls
+assert plan_controls.count("planMenu->addAction(") == 2
+assert "connect(importPlan, &QAction::triggered, this, &TrainingTab::onLoadPlan);" in plan_controls
+assert "connect(exportPlan, &QAction::triggered, this, &TrainingTab::onExportPlan);" in plan_controls
+assert "connect(planFiles, &QToolButton::clicked" not in plan_controls
+
 # Measurement and training use an 89:11 horizontal workspace: visual content
+# Cancelling the outline chooser must not call the JSON importer.
+outline_chooser_start = outline.index("connect(m_loadOutlineButton, &QPushButton::clicked")
+outline_chooser = " ".join(outline[outline_chooser_start:
+    outline.index("connect(m_startButton", outline_chooser_start)].split())
+assert "QFileDialog::getOpenFileName(" in outline_chooser
+assert 'tr("Pliki JSON (*.json)")' in outline_chooser
+assert outline_chooser.count("loadOutlineFromFile(") == 1
+assert "if (!filename.isEmpty()) { loadOutlineFromFile(filename); }" in outline_chooser, (
+    "closing the outline chooser without a file must leave the current selection unchanged"
+)
+
 # remains on the left while configuration is isolated in a compact sidebar.
 for source in (measurement, training):
     assert "QSplitter(Qt::Horizontal" in source
@@ -113,6 +239,8 @@ for viewport_width in (1024, 1280, 1366, 1600, 1920, 2560):
 
 assert "optionsLayout->addLayout(m_controlLayout);" in measurement
 assert "QApplication::setFont(QFont(\"Arial\", 8));" in main
+assert "m_scanPortsButton->setAccessibleDescription(m_scanPortsButton->toolTip());" in main
+assert 'm_scanPortsButton->setToolTip(tr("Sprawdź listę portów bez nawiązywania połączenia"));' in main
 navigation_style = read("include/gui/NavigationStyle.hpp")
 assert "QWidget{font-size:8pt;}" in navigation_style
 assert "m_exerciseSelector->setMinimumWidth(0);" in training
@@ -126,6 +254,16 @@ assert 'QFont("Sans Serif", 12' not in outline
 assert 'QFont("Sans Serif", 14' not in outline
 assert 'QFont("Courier New", 9' not in debug
 assert "titleFont.setPointSize(12);" not in graph
+# Keep Diagnostic view preferences separate from the log commands.
+assert "m_filterBox->setLayout(m_filterLayout);" in debug
+for control in ("m_filterCombo", "textFilter", "m_chkAutoScroll"):
+    assert f"m_filterLayout->addWidget({control}" in debug, f"{control} belongs in Diagnostic view settings"
+    assert f"m_controlLayout->addWidget({control}" not in debug, f"{control} is not a log command"
+for action in ("m_btnClear", "m_btnExport"):
+    assert f"m_controlLayout->addWidget({action});" in debug, f"{action} belongs in the Diagnostic toolbar"
+    assert f"m_filterLayout->addWidget({action}" not in debug, f"{action} is not a view preference"
+
+
 # Full-screen game HUD typography is compacted as well; only the title/score
 # hierarchy remains moderately larger than ordinary controls.
 for source in games:
@@ -150,8 +288,12 @@ assert "m_rightLayout = new QVBoxLayout(settingsPanel);" in outline
 assert "m_rightLayout->addWidget(m_outlineGroup);" in outline
 assert "m_rightLayout->addWidget(m_outlineInfoGroup);" in outline
 assert "m_rightLayout->addWidget(m_gameSelectionGroup);" in outline
+assert "m_gameLabel->setBuddy(m_gameCombo);" in outline, "the game picker lacks a label association"
+assert 'm_gameCombo->setAccessibleName(tr("Gra ćwiczenia"));' in outline
 assert "m_mainLayout->insertWidget(0, m_controlGroup);" in outline
 assert 'settingsTabs->addTab(graphSettings, tr("Wykres"));' in outline
+assert 'gridCheck->setAccessibleDescription(tr("Włącza lub wyłącza linie pomocnicze wykresu. Nie zmienia próbek."));' in outline, "the grid setting must describe its presentation scope"
+assert 'valuesCheck->setAccessibleDescription(tr("Włącza lub wyłącza etykiety liczbowe na wykresie. Nie zmienia próbek."));' in outline, "the value-label setting must describe its presentation scope"
 assert 'QPair<QWidget*, QString>(m_controlGroup' not in outline
 assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in outline
 assert "m_leftLayout->addWidget(m_exerciseGroup);" in outline
@@ -182,6 +324,23 @@ assert "button->setEnabled(available);" not in session_navigation
 assert "refreshSessionNavigation();" in session_navigation
 assert 'tr("🎮 Trening (Gry)")' not in main
 assert 'tr("🎮 Trening (Outline)")' not in main
+# The two Patient tab menu buttons open a choice rather than a default action.
+import re as menu_re
+for control, popup, actions in (
+    ("m_icfMenuButton", "icfMenu", ("openIcfAssessmentDialog", "openIcfAssessmentHistoryDialog")),
+    ("m_fileMenuButton", "files", ("importPatients", "exportPatients")),
+):
+    menu_setup = patient.split(f"{control} = new QToolButton", 1)[1]
+    menu_binding = f"{control}->setMenu({popup});"
+    assert menu_binding in menu_setup, control
+    menu_setup = menu_setup.split(menu_binding, 1)[0]
+    assert f"{control}->setPopupMode(QToolButton::InstantPopup);" in menu_setup, control
+    assert f"{control}->setDefaultAction(" not in patient, control
+    assert not menu_re.search(rf"connect\(\s*{control}\s*,\s*&Q(?:ToolButton|AbstractButton)::clicked", patient), control
+    assert menu_setup.count(f"{popup}->addAction(") == 2, control
+    for target in actions:
+        assert menu_re.search(rf"&QAction::triggered,\s*this,\s*&PatientTab::{target}\b", menu_setup), target
+
 # The rehabilitation workspace receives the repository UUID, not the PESEL
 # or the legacy per-patient filesystem path.
 assert "setCurrentPatientContext(const QString& patientUuid" in read("include/tab/OutlineTab.hpp")
@@ -301,6 +460,20 @@ assert "m_resourceRepository->create(QStringLiteral(\"rehabilitation-assessments
 assert "if (!m_resourceRepository->get(QStringLiteral(\"patients\"), m_currentPatientUuid," in outline
 assert "Ocena nie została zapisana" in outline
 
+# Assistive technology needs different names when the two file menus are open.
+file_menu_names = []
+for menu_symbol, button in (("saveMenu", "m_btnFileSave"), ("loadMenu", "m_btnFileLoad")):
+    menu_start = f"auto* {menu_symbol} = new QMenu({button});"
+    menu_end = f"{button}->setMenu({menu_symbol});"
+    named_menu_source = measurement.split(menu_start, 1)[1].split(menu_end, 1)[0]
+    assert menu_end in measurement, button
+    label_start = f'{menu_symbol}->setAccessibleName(tr("'
+    assert label_start in named_menu_source, f"{menu_symbol} needs an accessible name"
+    label = named_menu_source.split(label_start, 1)[1].split('"));', 1)[0].strip()
+    assert label, f"{menu_symbol} must not use a blank accessible name"
+    file_menu_names.append(label.casefold())
+assert len(set(file_menu_names)) == 2, "save and load menus need different accessible names"
+
 # Preserve the protocol through the transactional loader, including the final commit.
 outline_parser = outline[outline.index("bool OutlineTab::parseOutlineFile("):outline.index("bool OutlineTab::loadOutlineFromFile(")]
 assert 'parsedOutline.clinicalProtocolHtml = root.value(QStringLiteral("clinicalProtocolHtml")).toString();' in outline_parser
@@ -330,6 +503,22 @@ assert "visualLayout->addWidget(m_gameBox, 0);" in training
 assert "visualLayout->addWidget(m_statsBox, 3);" in training
 assert "QVBoxLayout* configLayout = new QVBoxLayout(m_configBox);" in training
 
+# Re-check the context after the native chooser returns and do not import on Cancel.
+plan_import = training.split("void TrainingTab::onLoadPlan()", 1)[1].split(
+    "void TrainingTab::onExportPlan()", 1
+)[0]
+assert "if (m_stateMachine.running() || patient != m_currentPatientPesel) return;" in plan_import, "plan import must re-check context"
+assert "if (!filename.isEmpty())" in plan_import, "plan import must honor Cancel"
+assert (plan_import.index("if (m_stateMachine.running())")
+        < plan_import.index("const QString patient = m_currentPatientPesel;")
+        < plan_import.index("QFileDialog::getOpenFileName")
+        < plan_import.index("if (m_stateMachine.running() || patient != m_currentPatientPesel) return;")
+        < plan_import.index("if (!filename.isEmpty())")
+        < plan_import.index("if (importTrainingPlan(filename))")), (
+    "plan import must keep context and honor Cancel"
+)
+assert plan_import.count("importTrainingPlan(") == 1
+
 # Training parameter fields remain readable in the compact sidebar, support
 # keyboard mnemonic navigation and expose their meaning to assistive tools.
 assert 'auto addTrainingField = ' in training
@@ -350,6 +539,16 @@ assert 'm_restTimeSpin->setRange(0, MaximumRestSeconds);' in training
 
 assert "if (!rawToNewtons(raw, forceNewtons))" in measurement
 assert "rawToNewtons(raw, forceNewtons) || forceNewtons < 0.0" not in measurement
+# Diagnostic port status must keep the same translatable wording across reconnects.
+diagnostic_port_text = read("src/tab/DebugTab.cpp")
+for field, missing, connected in (
+    ("m_lblPortName", "Port: ---", "Port: %1"),
+    ("m_lblBaudRate", "Szybkość portu: ---", "Szybkość portu: %1 baud"),
+):
+    assert f'{field} = new QLabel(tr("{missing}"), this);' in diagnostic_port_text, field
+    assert f'{field}->setText(tr("{missing}"));' in diagnostic_port_text, field
+    assert f'{field}->setText(tr("{connected}").arg(' in diagnostic_port_text, field
+
 # BF-052/058: show model estimates and the actual averaging definitions,
 # and preserve the same metadata in saved measurement records.
 assert 'BiomechanicalParams::isElasticModelDerived(i)' in measurement
@@ -456,10 +655,21 @@ assert 'm_gameCombo->setCurrentIndex(gameIndex);' in outline
 # GUI menu audit: application-level actions, actual session ownership, and
 # format-specific card actions. These are source guards, not click tests.
 menu = main[main.index("void MainWindow::setupMenuBar()"):main.index("void MainWindow::setupStatusBar()")]
+assert 'm_actionConfig->setStatusTip(tr("Otwiera ustawienia programu. Zmiany zatwierdza przycisk Zastosuj."));' in menu, "program preferences should explain how changes are applied"
 assert menu.count('addAction(tr("') == 4
+# Commands belong to the advertised group even when their shortcuts still work.
+for action, owner in (
+    ("m_actionConfig", "appMenu"),
+    ("m_actionExit", "appMenu"),
+    ("m_actionFullscreen", "viewMenu"),
+    ("m_actionAbout", "helpMenu"),
+):
+    assert f"{action} = {owner}->addAction(" in menu, f"{action} is in the wrong menu"
 assert "m_actionStart" not in main and "m_actionStop" not in main
 assert "m_actionClear" not in main and "m_actionExport" not in main
+assert 'bar->setAccessibleName(tr("Menu programu Biofeedback"));' in menu, "the native menu bar needs an accessible name distinct from the tab bar"
 assert "QKeySequence::Delete" not in menu
+assert 'm_actionAbout->setStatusTip(tr("Pokaż wersję i informacje o programie"));' in menu, "About action should describe the version dialog in the status bar"
 assert "showFullScreen();" in menu and "showNormal();" in menu
 # F11 uses the actual window state even if the menu was never opened.
 window_change = main[main.index("void MainWindow::changeEvent("):main.index("void MainWindow::showSettingsDialog()")]
@@ -467,12 +677,23 @@ assert "QEvent::WindowStateChange" in window_change, "Fullscreen action does not
 assert "m_actionFullscreen->setChecked(isFullScreen());" in window_change
 assert "QSignalBlocker blocker(m_actionFullscreen);" in window_change
 assert "m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));" in menu
+assert 'm_actionFullscreen->setStatusTip(tr("Pełny ekran zmienia widok okna bez przełączania karty."));' in menu, "missing fullscreen scope hint"
 
+port_refresh = main[main.index("void MainWindow::refreshSerialPorts()"):]
+assert "m_devicePortCombo->setAccessibleDescription(m_devicePortCombo->toolTip());" in port_refresh, (
+    "the refreshed port list needs an accessible availability hint"
+)
 assert 'settings.setValue("navigation/comfortable", comfortable);' in main
 assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toBool());' in main
 assert 'settings.setValue("sampling/rate"' not in main
 assert 'settings.setValue("graph/duration"' not in main
 assert 'settings.setValue("measurement/unit"' not in main
+# About belongs to the main window and must not navigate away from the current card.
+about = main[main.index("void MainWindow::showAbout()"):main.index("void MainWindow::closeEvent(")]
+assert 'QMessageBox::about(this, tr("O aplikacji")' in about, "About must have the main window as parent"
+assert "BIOFEEDBACK_BUILD_VERSION" in about, "the information command must show the built version"
+assert "setCurrentIndex(" not in about and "setCurrentWidget(" not in about
+
 assert 'm_measurementTab->onSaveData();' in main
 assert 'm_measurementTab->requestResetSession();' in main
 assert 'm_debugTab->clearTerminal();' in main
@@ -481,6 +702,20 @@ assert 'm_mainWindow->stopDataCollection();' not in application
 assert 'MainWindow::dataCollectionStarted,' not in application
 assert 'MainWindow::dataCollectionStopped,' not in application
 assert 'emit dataCollectionStarted();' in main and 'emit dataCollectionStopped();' in main
+# The global Quit command must leave an active or paused session open unless confirmed.
+close_window = main[main.index("void MainWindow::closeEvent("):
+                    main.index("void MainWindow::onSamplingRateChanged(")]
+for state in ("isMeasurementActive()", "isTrainingActive()", "isTrainingPaused()", "isSessionActive()"):
+    assert state in close_window.split("QMessageBox::question(", 1)[0], f"Quit must ask before closing: {state}"
+assert "QMessageBox::Yes | QMessageBox::No, QMessageBox::No" in close_window, "Quit must default to No"
+decline = "if (reply != QMessageBox::Yes) { event->ignore(); return; }"
+close_normalized = " ".join(close_window.split())
+assert decline in close_normalized, "Unconfirmed Quit must keep the window open"
+assert close_normalized.index(decline) < close_normalized.index("saveSettings();") < close_normalized.index(
+    "event->accept();"
+), "An unconfirmed Quit must return before accepting the close"
+
+
 assert 'm_refreshButton' not in patient
 assert 'm_configureGameButton' not in outline
 assert 'connect(csvExport, &QAction::triggered, this, &MeasurementTab::onSaveData);' in measurement
@@ -490,6 +725,12 @@ assert 'connect(jsonLoad, &QAction::triggered, this, &MeasurementTab::onLoadMeas
 assert 'csvExport->setShortcutContext(Qt::WidgetWithChildrenShortcut);' in measurement
 assert 'm_btnFileLoad->setEnabled(false);' in measurement
 assert 'm_btnFileLoad->setEnabled(true);' in measurement
+unit_choices = measurement[measurement.index("void MeasurementTab::updateUnitSelection()"):
+                           measurement.index("void MeasurementTab::setCurrentUnit(")]
+unit_description = "m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());"
+assert measurement.count(unit_description) == 2 and unit_description in unit_choices, (
+    "the initial unit hint and its lock-state updates must be accessible"
+)
 reset_request = measurement[measurement.index("void MeasurementTab::requestResetSession()"):measurement.index("void MeasurementTab::resetSession()")]
 assert reset_request.index("if (m_isMeasuring)") < reset_request.index("gui::confirmDestructiveAction") < reset_request.index("resetSession();")
 assert 'm_resetConfirmationActive' in reset_request
@@ -502,6 +743,17 @@ csv_import = measurement[measurement.index("bool MeasurementTab::importFromCSV("
 assert csv_import.index("if (m_isMeasuring)") < csv_import.index("if (hasSessionContent())") < csv_import.index("measurementcsv::parse(") < csv_import.index("resetSession();")
 assert 'm_patientId =' not in csv_import
 assert 'm_completedSeriesStats = std::move(staged);' in csv_import
+
+# The file dialog yields control. Check the original context again before exporting.
+measurement_save = measurement.split("void MeasurementTab::onSaveData()", 1)[1]
+measurement_save = measurement_save.split("\n}\n", 1)[0]
+capture_context = measurement_save.index("const QString patient = m_patientId;")
+choose_file = measurement_save.index("QFileDialog::getSaveFileName")
+required_guard = "if (filename.isEmpty() || m_isMeasuring || patient != m_patientId) return;"
+assert required_guard in measurement_save, "measurement CSV export must recheck the context"
+recheck_context = measurement_save.index(required_guard)
+assert capture_context < choose_file < recheck_context < measurement_save.index("exportToCSV(filename);")
+
 csv_export = measurement[measurement.index("bool MeasurementTab::exportToCSV("):measurement.index("bool MeasurementTab::importFromCSV(")]
 assert csv_export.index("QSaveFile file(filename);") < csv_export.index("out.flush();") < csv_export.index("file.commit()") < csv_export.index('QMessageBox::information')
 assert 'file.setDirectWriteFallback(false);' in csv_export
@@ -509,12 +761,38 @@ json_import = measurement[measurement.index("bool MeasurementTab::importFromJSON
 assert json_import.index("session.patientId != m_patientId") < json_import.index("m_patientSessions.append(session);")
 assert 'settings.setValue("navigation/theme", m_navigationTheme);' in main
 assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
+assert 'm_navigationDensityCombo->setCurrentIndex(m_navigationDensityCombo->findData(m_comfortableNavigation));' in main, "restore density by saved value, not by position"
 assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main
 settings_dialog = main[main.index("void MainWindow::showSettingsDialog()"):main.index("void MainWindow::createGameArea()")]
+# Reopening the settings command must keep edits in the already visible dialog.
+visible_settings = settings_dialog.split("if (m_settingsWidget && m_settingsWidget->isVisible()) {", 1)
+assert len(visible_settings) == 2, "visible settings need a separate reopen path"
+reuse = visible_settings[1].split("}", 1)[0]
+assert "m_settingsWidget->raise();" in reuse and "m_settingsWidget->activateWindow();" in reuse
+assert "return;" in reuse, "reopening the visible settings must not reload draft values"
+assert settings_dialog.index("return;") < settings_dialog.index("m_navigationDensityCombo->setCurrentIndex(")
+
 assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navigation density"
 assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
 assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
+assert 'buttons->button(QDialogButtonBox::Cancel)->setAccessibleDescription(tr("Zamknij ustawienia. Niezastosowane zmiany nie zostaną zapisane."));' in settings_dialog, "Cancel must describe what happens to unapplied preferences"
+
+# Draft preferences must not write or apply values until Zastosuj is accepted.
+accepted_begin = settings_dialog.index("connect(buttons, &QDialogButtonBox::accepted")
+rejected_begin = settings_dialog.index("connect(buttons, &QDialogButtonBox::rejected")
+accepted_settings = settings_dialog[accepted_begin:rejected_begin]
+outside_acceptance = settings_dialog[:accepted_begin] + settings_dialog[rejected_begin:]
+for key in ("navigation/comfortable", "navigation/theme", "devices/autoScanPorts"):
+    assignment = f'settings.setValue("{key}",'
+    assert accepted_settings.count(assignment) == 1, f"{key} must be saved once on acceptance"
+    assert assignment not in outside_acceptance, f"{key} must not be saved by opening or cancelling"
+for call in ("applyNavigationStyle(", "applyDeviceDiscoveryPreference("):
+    assert accepted_settings.count(call) == 1
+    assert call not in outside_acceptance, f"{call} must not apply draft preferences"
+assert "m_settingsWidget->accept();" in accepted_settings
+assert "&QDialog::reject" in outside_acceptance
+
 
 palette_handler = main[main.index("void MainWindow::changeEvent("):
                        main.index("void MainWindow::showSettingsDialog(")]
@@ -528,6 +806,7 @@ assert 'navigation::styleSheet(comfortable, dark)' in main
 assert 'QIcon::fromTheme(themeName, standard)' in navigation_style
 assert 'QWidget#navigationDashboard' in navigation_style
 assert 'QTabBar#mainNavigationBar' in navigation_style
+assert 'm_tabWidget->tabBar()->setAccessibleName(tr("Główna nawigacja"));' in main, "the main tab bar needs a distinct accessible name"
 assert 'QPushButton[buttonRole=' in navigation_style
 # Shared semantic action styles: preserve command ownership and explicit states.
 assert 'enum class ButtonRole { Primary, Secondary, Stop, Destructive }' in navigation_style
@@ -542,6 +821,24 @@ for card in (patient, measurement, training, outline, debug):
     assert 'ButtonRole::Secondary' in card
     assert 'ButtonRole::Destructive' in card
 assert 'ButtonRole::Stop' in measurement and 'ButtonRole::Stop' in training and 'ButtonRole::Stop' in outline
+
+# Outline graph presentation is a per-user preference, not shared defaults.
+outline_pref_read = outline[outline.index("QSettings viewPreferences("):
+                            outline.index("m_forceGraph->setShowGrid(gridCheck->isChecked());")]
+outline_pref_write = outline[outline.index("auto savePresentation ="):
+                             outline.index("connect(gridCheck, &QCheckBox::toggled, m_forceGraph")]
+outline_scope = (
+    '(QSettings::IniFormat, QSettings::UserScope, '
+    'QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));'
+)
+for statement in (outline_pref_read, outline_pref_write):
+    assert outline_scope in " ".join(statement.split()), (
+        "outline graph must read and write the same user-scoped preferences"
+    )
+no_fallback = outline_pref_read.find("viewPreferences.setFallbacksEnabled(false);")
+first_read = outline_pref_read.find("viewPreferences.value(")
+assert 0 <= no_fallback < first_read, "outline graph must disable fallbacks before reading preferences"
+
 
 # A missing or invalid reading is not a calibrated zero, and a previous
 # session/device reading must not be presented as the new session's sample.
@@ -564,6 +861,20 @@ assert 'tr("Stan rejestracji sesji")' in main
 assert 'detailLabel->setWordWrap(true);' in main
 
 
+# The Diagnostics view restores its own auto-scroll preference before wiring persistence.
+scroll_restore = 'm_autoScroll = settings.value(QStringLiteral("view/autoScroll"), true).toBool();'
+scroll_check = "m_chkAutoScroll->setChecked(m_autoScroll);"
+scroll_connect = "connect(m_chkAutoScroll, &QCheckBox::toggled, this, &DebugTab::onAutoScrollToggled);"
+restore_at, check_at, connect_at = map(debug.find, (scroll_restore, scroll_check, scroll_connect))
+assert 0 <= restore_at < check_at < connect_at, "restore diagnostic scrolling before connecting its save handler"
+scroll_handler = debug[debug.index("void DebugTab::onAutoScrollToggled("):
+                       debug.index("void DebugTab::onFilterTypeChanged(")]
+scroll_key = 'settings.setValue(QStringLiteral("view/autoScroll"), checked);'
+assert scroll_handler.count("settings.setValue(") == 1 and scroll_key in scroll_handler, (
+    "the Diagnostics auto-scroll toggle must save only its own preference"
+)
+
+
 # All hardware connection indicators share text and theme-aware styling.
 assert 'inline void setConnectionState(QWidget& label, bool connected)' in navigation_style
 assert 'label.property("connectionState").toString() == state' in navigation_style
@@ -583,6 +894,17 @@ assert 'navigation::setConnectionState(*m_dashboardConnectionValue, connected);'
 assert 'navigation::setConnectionState(*m_lblConnectionStatus, false);' in debug
 assert 'navigation::setConnectionState(*m_lblConnectionStatus, connected);' in debug
 assert '🟢 Połączony' not in debug and '🔴 Rozłączony' not in debug
+# Closing the Diagnostic export dialog without a path is not a write request.
+diagnostic_export = debug[debug.index("void DebugTab::onExportButtonClicked("):
+                          debug.index("void DebugTab::onAutoScrollToggled(")]
+diagnostic_export = " ".join(diagnostic_export.split())
+assert "QFileDialog::getSaveFileName(this," in diagnostic_export.replace("( ", "("), "Diagnostic export needs its owning tab"
+assert diagnostic_export.count("exportLogsToFile(") == 1
+assert "if (!filename.isEmpty()) { exportLogsToFile(filename); }" in diagnostic_export, (
+    "cancelling Diagnostic export must not call the file writer"
+)
+
+
 # Check the actual color pairs selected by the stylesheet.
 import re
 def luminance(color):
@@ -598,6 +920,18 @@ def colors(token):
 for state in ("connected", "disconnected"):
     for fg, bg in zip(colors(state + "Text"), colors(state + "Bg")):
         assert contrast(fg, bg) >= 4.5, (state, fg, bg)
+
+
+# Changing the display mode from the Desktop menu must not switch tabs.
+fullscreen_handler = re.search(
+    r"connect\(m_actionFullscreen,\s*&QAction::toggled,\s*this,\s*\[this\]\(bool enabled\)\s*\{([^}]+)\}\);",
+    menu,
+)
+assert fullscreen_handler is not None, "fullscreen needs its checked-state handler"
+assert re.fullmatch(
+    r"\s*if\s*\(enabled\)\s*showFullScreen\(\);\s*else\s*showNormal\(\);\s*",
+    fullscreen_handler.group(1),
+), "fullscreen must enter or leave full screen without changing the open tab"
 
 
 # The plotted clock and displayed time labels must agree, and the newest
@@ -619,6 +953,14 @@ assert 'painter.setPen(m_textColor);' in graph_value
 assert 'std::abs(last.value) < 0.01' in graph_value
 
 
+# The port discovery checkbox exposes the same scope as the visible help text.
+discovery = settings_dialog[settings_dialog.index('QStringLiteral("deviceAutoScan")'):
+                            settings_dialog.index("auto* baudLabel")]
+assert 'm_autoScanPortsCheck->setAccessibleDescription(deviceDiscoveryDescription);' in discovery
+assert 'new QLabel(deviceDiscoveryDescription, devices)' in discovery
+assert 'nie nawiązuje połączenia automatycznie' in discovery
+
+
 # Dynamic action names and hints must track the visible text at every transition.
 import re
 assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Start", this\);|m_btnStartStop->setText\("Start"\);)\s*m_btnStartStop->setAccessibleName\(tr\("Rozpocznij trening"\)\);\s*m_btnStartStop->setToolTip\(tr\("Rozpocznij trening według bieżącego planu\."\)\);', training)) == training.count('m_btnStartStop->setText("Start");') + training.count('m_btnStartStop = new QPushButton("Start", this);')
@@ -626,10 +968,31 @@ assert len(re.findall(r'(?:m_btnStartStop = new QPushButton\("Stop", this\);|m_b
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Pauza", this\);|m_btnPauseResume->setText\("Pauza"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wstrzymaj trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wstrzymaj trening bez kończenia sesji\."\)\);', training)) == training.count('m_btnPauseResume->setText("Pauza");') + training.count('m_btnPauseResume = new QPushButton("Pauza", this);')
 assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);|m_btnPauseResume->setText\("Wznów"\);)\s*m_btnPauseResume->setAccessibleName\(tr\("Wznów trening"\)\);\s*m_btnPauseResume->setToolTip\(tr\("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika\."\)\);', training)) == training.count('m_btnPauseResume->setText("Wznów");') + training.count('m_btnPauseResume = new QPushButton("Wznów", this);')
 
+assert 'QLabel* deviceHeading = new QLabel(tr("Połączenie z urzą&dzeniem"), dashboard);' in main, "the dashboard port picker needs a keyboard mnemonic"
+assert 'deviceHeading->setBuddy(m_devicePortCombo);' in main
+
 print("desktop_presentation_regression: PASS")
+
+
+# Program settings can remain open while the user works in a card.
+assert 'm_settingsWidget = new QDialog(this);' in settings_dialog, "settings retain a parent window"
+assert 'm_settingsWidget->setModal(false);' in settings_dialog, "settings must stay non-modal"
+assert 'm_settingsWidget->show();' in settings_dialog, "settings open without blocking the main window"
+assert not re.search(r'm_settingsWidget->(?:exec|setWindowModality)\s*\(', settings_dialog), (
+    "settings must not enter a modal event loop or override their modality"
+)
 
 
 # Expiry to a singleton or empty buffer restores the chronological fast path.
 prune_graph = graph[graph.index("void GraphWidget::pruneOldData()"):
                     graph.index("void GraphWidget::invalidateRemovedExtremum(")]
 assert prune_graph.index("m_dataPoints.erase(newEnd, m_dataPoints.end());") < prune_graph.index("if (m_dataPoints.size() <= 1) m_timestampsMonotonic = true;") < prune_graph.index("++m_dataRevision;")
+
+
+# Do not refresh and reorder choices while the operator is using the port popup.
+scan_tick = main.split("connect(m_serialScanTimer, &QTimer::timeout", 1)[1].split("\n    });", 1)[0]
+scan_guard = re.search(r"if\s*\((.*?)\)\s*return\s*;", scan_tick, re.S)
+assert scan_guard and "m_devicePortCombo->view()->isVisible()" in scan_guard.group(1), (
+    "automatic port discovery must leave the open selection popup untouched"
+)
+assert "refreshSerialPorts();" in scan_tick[scan_guard.end():]
