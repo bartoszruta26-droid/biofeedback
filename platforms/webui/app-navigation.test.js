@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false) {
+function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false, withMatchMedia = true) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0, created = 0;
   const focusCalls = [];
@@ -92,6 +92,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       return list;
     },
   };
+  if (!withMatchMedia) delete window.matchMedia;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window, Option: function(text, value) { this.text = text; this.value = value; } });
   return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), themeStatus: element('themeStatus'),
     apiLastCheckTime: element("apiLastCheckTime"),
@@ -189,6 +190,24 @@ test("collapsed navigation identifies the controlled sidebar", () => {
   assert.match(button, /aria-controls="sidebar"/);
   assert.match(button, /aria-expanded="false"/);
   assert.match(html, /id="breadcrumb"[^>]*tabindex="-1"/);
+});
+
+test("keyboard navigation still works where matchMedia is not provided", () => {
+  const view = loadMenu(undefined, "#measurements", undefined, undefined, false, false);
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.deepEqual(view.viewportSubscriptions, { modern: 0, legacy: 0 });
+
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "nav-measurements");
+  view.showPage(true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+
+  assert.equal(view.key("Escape").defaultPrevented, true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.window.location.hash, "#measurements");
 });
 
 test("Back to the initial URL restores the dashboard and active navigation", () => {
