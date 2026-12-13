@@ -166,6 +166,18 @@ int main() {
         rest.start(3, origin);
         rest.update(origin + 750ms);
         expect(rest.remainingSeconds() == 3, "partial second rounds up");
+        {
+            tui::RestCountdown restarted;
+            restarted.start(5, origin + 60s);
+            restarted.update(origin + 61250ms);
+            restarted.start(3, origin + 61500ms);
+            restarted.update(origin + 62250ms);
+            expect(restarted.remainingSeconds() == 3, "restart uses the new monotonic origin");
+            restarted.update(origin + 64499ms);
+            expect(restarted.remainingSeconds() == 1, "restart has not expired before its new deadline");
+            restarted.update(origin + 64500ms);
+            expect(restarted.remainingSeconds() == 0, "restart expires at its new deadline");
+        }
         rest.pause(origin + 1250ms);
         expect(rest.remainingSeconds() == 2, "pause retains partial second");
         rest.update(origin + 10s);
