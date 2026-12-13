@@ -10,6 +10,16 @@ Baseline: `a2bc9388180f163b19e0e5d5875c3f2235387f19`. Scope: Qt desktop only; no
 * Keep current 89:11 measurement/training workspace contract. Do not change calibration, force limits, sampling, or clinical interpretation merely for appearance.
 * Preserve fail-closed session state, explicit confirmations for destructive UI operations, accessible labels, keyboard focus, contrast and disabled states.
 
+## Próba skrótu zapisu: tylko karta Pomiary
+
+Użyj profilu testowego bez czujnika, aktywnej sesji ani rzeczywistych kartotek. Odczytaj kombinację zapisu z menu **Pomiary → Zapisz… → Eksport statystyk do CSV…** (na typowym układzie `Ctrl+S`).
+
+1. Zamknij menu, ustaw fokus na zwykłej kontrolce karty **Pomiary**, a następnie użyj odczytanego skrótu. Oczekiwany wynik to jedno okno **Eksport statystyk pomiaru** z filtrem CSV, nie zapis sesji JSON.
+2. Anuluj wybór pliku. Sprawdź, że w pustym katalogu testowym nadal nie ma pliku. Zapisz, gdzie wrócił fokus; nie zakładaj wyniku przed próbą.
+3. Przejdź klawiaturą do innej karty, np. **Konspekty**, i ustaw fokus w jej wnętrzu. Ten sam skrót nie może otworzyć okna eksportu pomiarów. Wróć do **Pomiarów** i ponów próbę, aby wykluczyć, że skrót został trwale wyłączony.
+
+[Kod karty](../../src/tab/MeasurementTab.cpp) przypisuje skrót do akcji CSV, tylko gdy fokus jest w karcie lub jej kontrolce. To oczekiwane zachowanie na podstawie kodu, nie wynik ręcznej próby Qt.
+
 ## Findings and disposition
 
 | ID | Source baseline | Observation | Initial disposition |
@@ -32,7 +42,7 @@ Baseline: `a2bc9388180f163b19e0e5d5875c3f2235387f19`. Scope: Qt desktop only; no
 | Surface | Source-inspected controls | Follow-up |
 |---|---|---|
 | Dashboard | Patient/measurement/game navigation, scan ports, connect/disconnect | Test tab availability during active session, port disappearance and keyboard |
-| Patients | Add/edit/delete, clear form, ICF/new/history, CSV import/export, legacy refresh | Runtime tests for selection/empty state, cancellation, transactional refresh, permissions |
+| Patients | Add/edit/delete, clear form, ICF/new/history and CSV import/export. The legacy refresh placeholder was removed (MENU-007). | The [offscreen regression](../../tests/patient_card_menu_regression.cpp) covers selection, empty-state controls and edit cancellation. Durable writes, transactional refresh and permissions still require separate verification. |
 | Measurements | Start/stop, single sample, reset, four file formats, RAW/SI, unit selector, trends | One unit selector without data mutation during capture; card settings; staged CSV import; actual dialog and file tests |
 | Outlines | Load outline, video, game selection, session Start/Stop/Pause/Previous/Next, clinical episode/assessment/goal/observation/report, graph actions | Separate treatment workflow actions from plan/configuration; audit actual session enablement and unsupported media |
 | Games/training | Add/remove exercise, start/stop/pause, save results, load/export plan, open game | Move file actions to plan menu; distinguish training settings from history and preview |
@@ -46,3 +56,13 @@ Acceptance: every visible command has a real route, disabled state reflects actu
 ## MENU-011 follow-up — single measurement unit setting
 
 One selector RAW (ADC), N, kgf replaces RAW/SI toggle plus the separate selector. Unit and trend controls are grouped under card settings. Unit changes are allowed only before data exist and outside acquisition, including manual capture and imported statistics. The previous conversion loop rewrote cached recorded sample values and calibration metadata when choosing a display unit; the new control does not rewrite recorded data. Imported sample view synchronizes the selector with the displayed unit. N/kgf require the existing validated calibration profile. Reset is explicit and guarded by MENU-003. Runtime hardware and file round-trip acceptance remains pending; static regression is extended. A separate display-only N/kgf selector for archived calibrated records may be considered later without changing archive values.
+
+## Próba ręczna menu Desktop: klawiatura i anulowanie ustawień
+
+Użyj testowej instancji Desktop bez czujnika, aktywnej sesji i rzeczywistych kartotek. Zapisz użyty system, wersję Qt i rozmiar okna. Nie zmieniaj parametrów urządzeń ani pomiarów.
+
+1. Otwórz menu aplikacji klawiaturą i przejdź strzałkami do ustawień. Sprawdź, czy zaznaczenie jest widoczne, a Enter otwiera jedno okno ustawień. Skrót preferencji zależy od platformy: odczytaj go z menu, zamiast zakładać stałą kombinację.
+2. W oknie ustawień przejdź Tabem do gęstości i motywu nawigacji. Wybierz inne wartości i zamknij okno przez Anuluj. Ponownie otwórz ustawienia: zapisane wartości powinny pozostać bez zmian.
+3. Wybierz inny motyw i gęstość, zatwierdź, otwórz menu ponownie i sprawdź widoczność zaznaczenia. Sprawdź obie kombinacje jasny/ciemny i przywróć ustawienia wejściowe. Użyj F11 dwukrotnie: drugi raz powinien przywrócić pierwotny tryb okna.
+
+Ten scenariusz nie zastępuje testu logowania, obsługi urządzenia ani sesji pomiarowej. Odhacz go dopiero po rzeczywistym wykonaniu w oknie Qt.
