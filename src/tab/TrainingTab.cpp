@@ -608,6 +608,8 @@ void TrainingTab::setupUI()
     m_sinusWaveformCombo->addItem(QStringLiteral("Piłokształtny"), 3);
     m_sinusWaveformCombo->addItem(QStringLiteral("Impulsowy"), 4);
     m_sinusWaveformCombo->setToolTip(QStringLiteral("Kształt przebiegu celu dla Sinus Force Trainer"));
+    m_sinusWaveformCombo->setAccessibleName(tr("Kształt fali gry Sinus Force Trainer"));
+    m_sinusWaveformCombo->setAccessibleDescription(m_sinusWaveformCombo->toolTip());
     m_sinusWaveformCombo->setVisible(false);
     configLayout->addWidget(m_sinusWaveformCombo);
 
