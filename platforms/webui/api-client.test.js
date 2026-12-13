@@ -396,3 +396,18 @@ test("WebSocket does not report a late handler failure after close", async (t) =
     });
   }
 });
+
+test("HTTP reads preserve a configured mount path with or without a final slash", async () => {
+  for (const baseUrl of ["https://service.example.test/demo", "https://service.example.test/demo/"]) {
+    const urls = [];
+    const api = createApiClient({
+      baseUrl,
+      fetchImpl: async (url) => {
+        urls.push(url);
+        return response(200, { ok: true });
+      }
+    });
+    assert.deepEqual(await api.getStatus(), { ok: true });
+    assert.deepEqual(urls, ["https://service.example.test/demo/api/v1/status"]);
+  }
+});
