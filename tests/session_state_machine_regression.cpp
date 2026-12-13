@@ -60,6 +60,20 @@ int main() {
     assert(recovered.restTarget() == RestTarget::NextSeries);
     assert(recovered.endRest());
 
+    // Ending a recovered paused break must clear both continuation fields.
+    for (const bool completed : {false, true}) {
+        SessionStateMachine terminal;
+        assert(terminal.restore(SessionState::Paused, SessionState::Resting, RestTarget::NextExercise));
+        assert(completed ? terminal.complete() : terminal.interrupt());
+        assert(terminal.state() == (completed ? SessionState::Completed : SessionState::Interrupted));
+        assert(!terminal.running() && !terminal.paused() && !terminal.resting());
+        assert(terminal.resumeState() == SessionState::Active);
+        assert(terminal.restTarget() == RestTarget::NextSeries);
+        assert(!terminal.resume());
+        assert(terminal.start());
+        assert(terminal.state() == SessionState::Active && !terminal.resting());
+    }
+
     assert(machine.interrupt() && machine.state() == SessionState::Interrupted && machine.canStart());
     assert(!machine.interrupt() && !machine.complete());
     assert(machine.start() && machine.complete());
@@ -81,6 +95,14 @@ int main() {
     assert(!checkpoint.restore(SessionState::Resting, SessionState::Resting, RestTarget::NextSeries));
     assertPausedRestUnchanged();
     assert(!checkpoint.restore(SessionState::Active, SessionState::Active, static_cast<RestTarget>(99)));
+    assertPausedRestUnchanged();
+
+    // Stale controls must not consume or replace a restored, paused rest.
+    assert(!checkpoint.endRest());
+    assertPausedRestUnchanged();
+    assert(!checkpoint.beginRest(RestTarget::NextSeries));
+    assertPausedRestUnchanged();
+    assert(!checkpoint.start());
     assertPausedRestUnchanged();
     assert(checkpoint.resume() && checkpoint.state() == SessionState::Resting);
     assert(checkpoint.restTarget() == RestTarget::NextExercise);
