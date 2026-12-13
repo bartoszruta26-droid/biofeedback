@@ -622,6 +622,15 @@ assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);
 print("desktop_presentation_regression: PASS")
 
 
+# Program settings can remain open while the user works in a card.
+assert 'm_settingsWidget = new QDialog(this);' in settings_dialog, "settings retain a parent window"
+assert 'm_settingsWidget->setModal(false);' in settings_dialog, "settings must stay non-modal"
+assert 'm_settingsWidget->show();' in settings_dialog, "settings open without blocking the main window"
+assert not re.search(r'm_settingsWidget->(?:exec|setWindowModality)\s*\(', settings_dialog), (
+    "settings must not enter a modal event loop or override their modality"
+)
+
+
 # Expiry to a singleton or empty buffer restores the chronological fast path.
 prune_graph = graph[graph.index("void GraphWidget::pruneOldData()"):
                     graph.index("void GraphWidget::invalidateRemovedExtremum(")]
