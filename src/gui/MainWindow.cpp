@@ -563,6 +563,7 @@ void MainWindow::setupMenuBar()
     m_actionConfig->setObjectName(QStringLiteral("applicationPreferences"));
     m_actionConfig->setIcon(navigation::icon(*this, QStringLiteral("preferences-system"), QStyle::SP_FileDialogDetailedView));
     m_actionConfig->setShortcut(QKeySequence::Preferences);
+    m_actionConfig->setStatusTip(tr("Otwiera ustawienia programu. Zmiany zatwierdza przycisk Zastosuj."));
     appMenu->addSeparator();
     m_actionExit = appMenu->addAction(tr("&Zakończ"));
     m_actionExit->setObjectName(QStringLiteral("applicationQuit"));
