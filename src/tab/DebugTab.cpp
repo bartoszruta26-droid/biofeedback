@@ -204,7 +204,7 @@ void DebugTab::setupUI()
     m_arduinoStatusLayout = new QVBoxLayout();
     
     m_lblPortName = new QLabel(tr("Port: ---"), this);
-    m_lblBaudRate = new QLabel(tr("Baud rate: ---"), this);
+    m_lblBaudRate = new QLabel(tr("Szybkość portu: ---"), this);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
     m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
@@ -458,8 +458,8 @@ void DebugTab::resetSensorSnapshot()
     m_lastDataTime = QDateTime{};
     m_currentPort.clear();
     m_baudRate = 0;
-    m_lblPortName->setText("Port: ---");
-    m_lblBaudRate->setText("Baud rate: ---");
+    m_lblPortName->setText(tr("Port: ---"));
+    m_lblBaudRate->setText(tr("Szybkość portu: ---"));
     m_lblLastDataTime->setText("Ostatnie dane: ---");
     m_lblRawValue->setText("Wartość surowa: ---");
     m_lblCalibratedValue->setText("Wartość skalibrowana: ---");
@@ -589,8 +589,8 @@ void DebugTab::onConnectionStatusChanged(bool connected, const QString& message)
         m_currentPort = m_serialPort ? QString::fromStdString(m_serialPort->getPortName()) : tr("Nieznany");
         m_baudRate = m_serialPort ? m_serialPort->getBaudRate() : 0;
         
-        m_lblPortName->setText(QString("Port: %1").arg(m_currentPort));
-        m_lblBaudRate->setText(QString("Baud rate: %1").arg(m_baudRate));
+        m_lblPortName->setText(tr("Port: %1").arg(m_currentPort));
+        m_lblBaudRate->setText(tr("Szybkość portu: %1 baud").arg(m_baudRate));
         
         addDebugMessage(QString("Połączono z Arduino: %1 @ %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
         addDebugMessage(message, "INFO");
