@@ -688,3 +688,188 @@ test("HTTP reads preserve a configured mount path with or without a final slash"
     assert.deepEqual(urls, ["https://service.example.test/demo/api/v1/status"]);
   }
 });
+
+
+test("versioned updates preserve explicitly supplied false-like record fields", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return response(200, {});
+    }
+  });
+  const record = { fixtureCount: 0, fixtureEnabled: false, fixtureLabel: "" };
+  await api.updateResource("training-results", "fixture-record", 2, record);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/v1/training-results/fixture-record");
+  assert.equal(calls[0].init.method, "PUT");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { expected_version: 2, record });
+});
+
+test("the read deadline stays set until a successful response body is consumed", async () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const source = fs.readFileSync(require.resolve("./api-client.js"), "utf8");
+  const pending = new Map();
+  const cleared = [];
+  let finish, seenSignal;
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout(callback) {
+      pending.set(1, callback);
+      return 1;
+    },
+    clearTimeout(id) {
+      cleared.push(id);
+      pending.delete(id);
+    }
+  };
+  vm.runInNewContext(source, sandbox);
+  const api = sandbox.module.exports.createApiClient({
+    fetchImpl: async (url, init) => {
+      seenSignal = init.signal;
+      return {
+        ok: true, status: 200,
+        text: () => new Promise(resolve => { finish = resolve; })
+      };
+    }
+  });
+  const result = api.getStatus();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.size, 1, "deadline must cover the unread body");
+  assert.equal(seenSignal.aborted, false);
+  finish('{"status":"ready"}');
+  assert.equal((await result).status, "ready");
+  assert.deepEqual(cleared, [1], "completed read must clear its own deadline once");
+  assert.equal(pending.size, 0);
+  assert.equal(seenSignal.aborted, false);
+});
+
+test("an unserializable draft never reaches the transport", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method, JSON.parse(init.body)]);
+      return response(201, { saved: true });
+    },
+  });
+  const draft = { label: "synthetic draft" };
+  draft.loop = draft;
+  assert.throws(() => api.createResource("training-sessions", draft), TypeError);
+  assert.deepEqual(calls, [], "serialization failure must not send an empty write");
+
+  const valid = { label: "independent synthetic draft" };
+  assert.deepEqual(await api.createResource("training-sessions", valid), { saved: true });
+  assert.deepEqual(calls, [["/api/v1/training-sessions", "POST", valid]]);
+});
+
+test("a status read still works when AbortController is not available", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const sandbox = {
+    module: { exports: {} },
+    setTimeout() { assert.fail("no deadline without AbortController"); },
+    clearTimeout() { assert.fail("no deadline handle to clear"); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { createApiClient } = sandbox.module.exports;
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      assert.equal(init.signal, undefined);
+      calls.push(url);
+      return response(200, { ready: true });
+    },
+  });
+
+  assert.equal((await api.getStatus()).ready, true);
+  assert.deepEqual(calls, ["/api/v1/status"]);
+});
+
+test("a stale training session write reports conflict without retrying or blocking a fresh read", async () => {
+  const endpoint = "/api/v1/training-sessions/fixture";
+  const conflict = { message: "synthetic version conflict", current_version: 3 };
+  const current = { version: 3, label: "existing synthetic entry" };
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init.method ?? "GET", body: init.body });
+      return init.method === "PUT" ? response(409, conflict) : response(200, current);
+    }
+  });
+
+  await assert.rejects(api.updateResource("training-sessions", "fixture", 2, { label: "draft" }), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 409);
+    assert.deepEqual(error.payload, conflict);
+    return true;
+  });
+  assert.equal(calls.length, 1, "a rejected write must not be retried automatically");
+  assert.deepEqual(await api.getResource("training-sessions", "fixture"), current);
+  assert.deepEqual(calls.map(({ url, method }) => [url, method]), [[endpoint, "PUT"], [endpoint, "GET"]]);
+  assert.deepEqual(JSON.parse(calls[0].body), { expected_version: 2, record: { label: "draft" } });
+});
+
+test("an unavailable WebSocket reports once without disabling HTTP status reads", async () => {
+  const states = [];
+  const messages = [];
+  const calls = [];
+  const api = createApiClient({
+    WebSocketImpl: null,
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return response(200, { ready: true });
+    }
+  });
+
+  const subscription = api.subscribeMeasurements((message) => messages.push(message),
+    (state) => states.push(state));
+  subscription.close();
+  subscription.close();
+
+  assert.deepEqual(states.map(({ state }) => state), ["unavailable"]);
+  assert.ok(states[0].error instanceof ApiError);
+  assert.equal(states[0].error.message, "WebSocket is unavailable");
+  assert.deepEqual(messages, []);
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(calls, ["/api/v1/status"]);
+});
+
+test("response parsing failures cancel the request deadline without a late abort", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const pending = new Map();
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout(callback) {
+      const handle = Symbol("deadline");
+      pending.set(handle, callback);
+      return handle;
+    },
+    clearTimeout(handle) { pending.delete(handle); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { createApiClient, ApiError } = sandbox.module.exports;
+
+  for (const failure of ["malformed", "unreadable"]) {
+    let signal;
+    const api = createApiClient({
+      fetchImpl: async (url, init) => {
+        signal = init.signal;
+        assert.equal(pending.size, 1);
+        return {
+          ok: true, status: 200,
+          text: async () => {
+            if (failure === "unreadable") throw new Error("synthetic body read error");
+            return "broken JSON";
+          }
+        };
+      }
+    });
+    const expected = failure === "unreadable" ? "API is unavailable" : "API returned invalid JSON";
+    await assert.rejects(api.getStatus(), error => error instanceof ApiError &&
+      error.message === expected && error.code === undefined);
+    assert.equal(pending.size, 0, "response failure must cancel its deadline");
+    assert.equal(signal.aborted, false);
+  }
+});
