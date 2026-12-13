@@ -49,6 +49,16 @@
 .resource-form input,.resource-form textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
 .resource-form textarea{resize:vertical;grid-column:1/-1}
 .resource-form button{justify-self:start}
+/* Retain the full status text in narrow archives. */
+#measurementMessage,
+#trainingMessage {
+  overflow-wrap: anywhere;
+}
+#measurementMessage:not(:empty),
+#trainingMessage:not(:empty) {
+  margin-block-end: .75rem;
+}
+
 .resource-list{display:grid;gap:10px;margin-top:12px}
 .resource-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .resource-card h3{margin:0 0 4px;font-size:13px;color:var(--text)}
