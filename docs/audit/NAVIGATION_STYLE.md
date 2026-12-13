@@ -13,3 +13,14 @@ Użyj profilu testowego Qt bez urządzeń i kartotek. W **Ustawienia programu �
 3. W każdym wariancie sprawdź czytelność zaznaczenia w menu i aktywnej zakładki. Wykresy i panele pomiarowe nie są częścią tej preferencji. Zapisz system, wersję Qt, styl aplikacji i wynik; przywróć ustawienia profilu wejściowego.
 
 [Kod okna](../../src/gui/MainWindow.cpp) aktualizuje styl po zdarzeniu `ApplicationPaletteChange` tylko w trybie systemowym. [Wybór palety](../../include/gui/NavigationStyle.hpp) zależy od jasności koloru tła okna Qt. To scenariusz do wykonania, nie wynik próby na pulpicie.
+
+## Sprawdzenie zapisu dwóch ustawień wyglądu
+
+W pustym profilu testowym, bez czujnika i bez kartotek, otwórz **Aplikacja → Ustawienia programu → Wygląd i nawigacja**. Zapisz parę ustawień wejściowych: **Rozmiar menu i kart** oraz **Motyw menu i pulpitu**. W tej próbie użyj motywu **Jasny** albo **Ciemny**, żeby wynik nie zależał od motywu systemu.
+
+1. Zmień oba pola i wybierz **Anuluj**. Otwórz okno ponownie: oba pola powinny pokazywać wartości wejściowe.
+2. Zmień tylko rozmiar, wybierz **Zastosuj** i ponownie uruchom aplikację. Rozmiar powinien odpowiadać nowemu wyborowi, a motyw pozostać bez zmian.
+3. Zmień tylko motyw, ponownie wybierz **Zastosuj** i uruchom aplikację jeszcze raz. Sprawdź, czy motyw się zapisał i czy rozmiar z kroku 2 nadal obowiązuje.
+4. Zapisz wartości obu pól po każdym kroku, zamiast oceniać jedynie wygląd okna. Na koniec przywróć ustawienia wejściowe w profilu testowym.
+
+Kod zapisuje obie preferencje pod osobnymi kluczami przy **Zastosuj** i wczytuje je przy starcie. To oczekiwanie zweryfikowane w źródle, nie zapis próby na pulpicie.
