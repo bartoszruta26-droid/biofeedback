@@ -1419,6 +1419,30 @@ test("Escape clears only the active history search without fetching again", asyn
   assert.equal(prevented, 2);
 });
 
+test("an Escape already handled upstream preserves the current search and its results", async () => {
+  let reads = 0;
+  const view = page({
+    listResources: async () => {
+      reads += 1;
+      return { items: [{ id: "synthetic-alpha" }, { id: "synthetic-beta" }] };
+    }
+  });
+  await view.refreshMeasurements();
+  const search = view.select("measurementSearch");
+  search.value = "alpha";
+  search.invoke("input");
+  let cancelledAgain = false;
+  search.invoke("keydown", {
+    key: "Escape", defaultPrevented: true,
+    preventDefault() { cancelledAgain = true; }
+  });
+  assert.equal(search.value, "alpha");
+  assert.equal(cancelledAgain, false);
+  assert.match(view.text("measurementRecords"), /synthetic-alpha/);
+  assert.doesNotMatch(view.text("measurementRecords"), /synthetic-beta/);
+  assert.equal(reads, 1);
+});
+
 test("history search matches Polish letters and canonical Unicode forms without changing labels", async () => {
   let measurementReads = 0, trainingReads = 0;
   const view = page({
