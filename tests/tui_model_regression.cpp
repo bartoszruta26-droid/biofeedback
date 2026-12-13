@@ -33,6 +33,20 @@ int main() {
             expect(trainingHint.find(token) != std::string::npos, "training shortcut is visible");
         const std::string patientHint = TuiModel::moduleHint(Screen::Patients);
         expect(patientHint.find("A: bez przypisania") != std::string::npos, "patient clearing hint");
+        // The last fractional millisecond interval must not disappear during a pause.
+        {
+            using namespace std::chrono_literals;
+            const auto time = tui::RestCountdown::TimePoint{};
+            tui::RestCountdown lastTick;
+            lastTick.start(1, time);
+            lastTick.pause(time + 999ms);
+            expect(lastTick.remainingSeconds() == 1, "last millisecond of a paused countdown remains visible");
+            lastTick.resume(time + 4s);
+            lastTick.update(time + 4s);
+            expect(lastTick.remainingSeconds() == 1, "resume preserves the remaining millisecond");
+            lastTick.update(time + 4001ms);
+            expect(lastTick.remainingSeconds() == 0, "last millisecond expires exactly once");
+        }
         const std::string deviceHint = TuiModel::moduleHint(Screen::Devices);
         expect(deviceHint.find("D: rozlacz/ponow") != std::string::npos, "device retry hint");
         expect(TuiModel::clampSelection(-10) == 0, "selection must clamp at first module");
