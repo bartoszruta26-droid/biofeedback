@@ -499,6 +499,8 @@ void MainWindow::showSettingsDialog()
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                                              Qt::Horizontal, m_settingsWidget);
         buttons->button(QDialogButtonBox::Ok)->setText(tr("Zastosuj"));
+        buttons->button(QDialogButtonBox::Ok)->setAccessibleDescription(
+            tr("Zapisuje ustawienia programu i zamyka to okno. Nie zmienia ustawień poszczególnych kart."));
         buttons->button(QDialogButtonBox::Cancel)->setText(tr("Anuluj"));
         layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::accepted, m_settingsWidget, [this]() {
