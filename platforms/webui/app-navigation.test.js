@@ -865,6 +865,12 @@ test("inactive module content stays hidden instead of only visually transparent"
   assert.deepEqual(display(".page.active"), ["block"]);
 });
 
+test("sidebar reserves space around links scrolled into view by keyboard focus", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /\.sidebar\s*\{[^}]*scroll-padding-block:\s*\.5rem[;}]/,
+    "scroll padding keeps the focused link from meeting the viewport edge");
+});
+
 test("every page section is labelled by its own unique focusable title", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const pages = Array.from(html.matchAll(/<section\b[^>]*\bid="page-([^"]+)"[^>]*>[\s\S]*?<\/section>/g));

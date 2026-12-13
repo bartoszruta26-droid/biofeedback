@@ -280,3 +280,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:700px){
   .sidebar.open{overscroll-behavior-y:contain}
 }
+
+/* Leave room for keyboard focus outlines when sidebar links scroll into view. */
+.sidebar{scroll-padding-block:.5rem}
