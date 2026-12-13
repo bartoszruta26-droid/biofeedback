@@ -119,6 +119,8 @@ int main(int argc, char** argv)
     auto* stop = outline.findChild<QPushButton*>("outlineStop");
     auto* pause = outline.findChild<QPushButton*>("outlinePause");
     auto* video = outline.findChild<QPushButton*>("outlineVideo");
+    REQUIRE(video && video->accessibleDescription() ==
+        QStringLiteral("Otwiera dostępny film dla wybranego ćwiczenia w systemowym odtwarzaczu."));
     auto* clear = outline.findChild<QPushButton*>("outlineGraphClear");
     auto* exportGraph = outline.findChild<QPushButton*>("outlineGraphExport");
     auto* saveSeries = outline.findChild<QPushButton*>("saveForceSeries");
