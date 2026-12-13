@@ -29,6 +29,12 @@ for required in (
     if required not in source and required not in header:
         raise SystemExit(f"Missing idle live-preview invariant: {required}")
 
+# Hiding the archived trend view is not a destructive action.
+trend_controls = source[source.index("m_chkShowTrends = new QCheckBox"):]
+assert 'm_chkShowTrends->setToolTip(tr("Pokaż lub ukryj trendy zapisanych sesji. Ukrycie widoku nie usuwa sesji."));' in trend_controls
+assert "m_chkShowTrends->setAccessibleDescription(m_chkShowTrends->toolTip());" in trend_controls
+assert "connect(m_chkShowTrends, &QCheckBox::toggled, this, &MeasurementTab::onShowTrends);" in trend_controls
+
 if "MeasurementSerialAdapter" not in source:
     raise SystemExit("MeasurementTab must retain the shared measurement adapter")
 if "m_repetitionDetector.process(deviceTimestampMs, forceValue, true, repetition)" not in source:
@@ -639,3 +645,15 @@ assert 'new QLabel(tr("Aktualny odczyt: —"), this)' in source
 assert 'm_lblCurrentForce->setText(tr("Aktualny odczyt: —"));' in source
 assert '"Aktualna siła: 0.0 N"' not in source
 assert 'case ForceUnit::Kilograms: unitLabel = "kg";' not in source
+
+# Name each measurement file control before it opens its own keyboard menu.
+file_controls = source[source.index("m_btnFileSave = new QToolButton"):
+                       source.index('m_btnReset = new QPushButton("RESET SESJI"')]
+for control, popup, name in (
+    ("m_btnFileSave", "saveMenu", "Zapisz lub eksportuj pomiary"),
+    ("m_btnFileLoad", "loadMenu", "Wczytaj plik pomiarów"),
+):
+    block = file_controls.split(f"{control} = new QToolButton", 1)[1]
+    block = block.split(f"{control}->setMenu({popup});", 1)[0]
+    assert f'{control}->setAccessibleName(tr("{name}"));' in block
+    assert f"{control}->setPopupMode(QToolButton::InstantPopup);" in block

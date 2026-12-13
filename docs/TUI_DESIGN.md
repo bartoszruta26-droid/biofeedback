@@ -43,6 +43,24 @@ Minimalny rozmiar terminala: 72 kolumny × 25 wierszy. Po zmniejszeniu okna do r
 - W module Trening: R — ponowienie oczekującego zapisu.
 - Q lub Esc — próba zakończenia z zapisem; niepotwierdzone dane blokują zwykłe wyjście. Dwukrotne X pozwala świadomie odrzucić te dane i kończy proces kodem błędu.
 
+### Zaznaczenie a otwarty moduł
+
+W menu `>` oznacza pozycję zaznaczoną klawiaturą, a `*` moduł otwarty po
+prawej. Oba znaki mogą wskazywać jeden wiersz. Strzałki i Home/End przesuwają
+tylko `>`; dopiero Enter przenosi `*` i zmienia panel. Drugi wiersz podpowiedzi
+opisuje moduł oznaczony `*`, nie pozycję pod `>`. Dlatego przed użyciem
+skrótu właściwego dla modułu najpierw go otwórz.
+
+Próba bez sprzętu i danych: w testowym terminalu od co najmniej 72 × 25
+przejdź na **Pulpit** przez Home i Enter. Naciśnij End: `>` ma wskazać
+**Ustawienia**, a panel i `*` mają pozostać na Pulpicie. Naciśnij Enter i
+sprawdź, czy oba znaki są przy Ustawieniach. Naciśnij strzałkę w dół: na
+ostatniej pozycji zaznaczenie nie powinno zawinąć się na pierwszą. W tej
+próbie nie używaj klawiszy łączenia, zapisu ani odrzucania danych.
+
+Scenariusz sprawdzono w [kodzie TUI](../src/tui/main.cpp); próby w
+uruchomionym terminalu nie wykonano.
+
 Domyślny plan treningowy to 3 serie po 8 powtórzeń, cel 50 N i odpoczynek 60 sekund. Zakresy regulacji wynikają z implementacji w `src/tui/main.cpp`.
 
 ## 5. Ograniczenia
@@ -83,5 +101,7 @@ Użyj lokalnej instancji testowej z pustą, fikcyjną listą. Nie podłączaj cz
 1. Ustaw terminal na **72 × 25**. Sprawdź, czy pod panelami widać osobno wiersz nawigacji z klawiszami Home, End, Enter i Q/Esc oraz wiersz skrótów bieżącego modułu.
 2. Naciśnij End, ale jeszcze nie Enter. Zaznaczenie przechodzi na ostatni moduł, a otwarta karta i jej skróty się nie zmieniają. Naciśnij Enter: otwiera się ostatni moduł. Powtórz próbę z Home i pierwszym modułem.
 3. Zmniejsz okno do **71 × 25**, a w osobnej próbie do **72 × 24**. W obu przypadkach zamiast paneli widać komunikat o wymaganym rozmiarze i podpowiedź Q/Esc. Naciśnij End i Enter; po powrocie do 72 × 25 otwarta karta i zaznaczenie powinny pozostać bez zmian.
+
+4. Sprawdź osobno **uruchomienie** w już za małym terminalu: w lokalnej instancji testowej zakończ pustą sesję, ustaw **71 × 25** i ponownie uruchom interfejs. Po dojściu do ekranu terminalowego program powinien wrócić do powłoki z komunikatem `Terminal must be at least 72x25 characters.` i niezerowym kodem zakończenia. To nie jest ten sam stan co zmniejszenie działającego okna w kroku 3. Zwiększ okno i uruchom program ponownie; samo zwiększenie nie przywróci procesu, który zakończył działanie.
 
 Test `tui_model_regression` sprawdza długość i treść skrótów. Nie zastępuje tej próby: nie sprawdza rysowania w ncurses ani wysyłania klawiszy przez terminal.

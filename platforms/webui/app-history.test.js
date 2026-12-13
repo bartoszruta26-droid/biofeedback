@@ -8,10 +8,15 @@ const vm = require("node:vm");
 
 function element() {
   const handlers = {};
-  const attributes = new Map();
+  const attributes = new Map(), classes = new Set();
   return {
     children: [], textContent: "", dataset: {},
-    classList: { toggle() {}, remove() {}, add() {} },
+    classList: {
+      toggle(name, force = !classes.has(name)) { if (force) classes.add(name); else classes.delete(name); },
+      contains(name) { return classes.has(name); },
+      remove(name) { classes.delete(name); },
+      add(name) { classes.add(name); }
+    },
     setAttribute(name, value) { attributes.set(name, value); },
     getAttribute(name) { return attributes.get(name); },
     removeAttribute(name) { attributes.delete(name); },
@@ -26,8 +31,10 @@ function element() {
   };
 }
 
-function page(api, { withSelectors = false, confirm = () => false } = {}) {
-  const elements = new Map();
+function page(api, { withSelectors = false, confirm = () => false, withRoutes = false } = {}) {
+  const elements = new Map(), windowEvents = {};
+  const routes = withRoutes ? ["patients", "dashboard", "training"].map(name =>
+    Object.assign(element(), {id:"page-" + name})) : [];
   const document = {
     documentElement: element(),
     getElementById(id) {
@@ -45,12 +52,13 @@ function page(api, { withSelectors = false, confirm = () => false } = {}) {
       if (!elements.has(id)) elements.set(id, element());
       return elements.get(id);
     },
-    querySelectorAll() { return []; },
+    querySelectorAll(selector) { return selector === ".page" ? routes : []; },
     addEventListener() {},
     createElement() { return element(); }
   };
   const window = {
-    location: { hash: "" }, addEventListener() {}, confirm,
+    location: { hash: withRoutes ? "#patients" : "" },
+    addEventListener(name, fn) { windowEvents[name] = fn; }, confirm,
     BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
   };
   // Test-only seam for automatic refreshes (e.g. after a mutation or login).
@@ -73,6 +81,7 @@ function page(api, { withSelectors = false, confirm = () => false } = {}) {
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
     internalRefresh: window.internalRefresh,
     logout: () => document.getElementById("logoutButton").invoke("click"),
+    navigate: hash => { window.location.hash = hash; windowEvents.hashchange(); },
     select: id => document.getElementById(id) };
 }
 
@@ -280,6 +289,31 @@ test("measurement search filters returned summaries without extra requests and c
   filter("alpha");
   assert.equal(view.text("measurementRecords"), "");
   assert.equal(search.disabled, true);
+});
+
+test("filtered measurement refresh distinguishes an empty archive from no matches", async () => {
+  let records = [{ id: "fixture-alpha" }];
+  let calls = 0;
+  const view = page({ listResources: async () => { calls++; return { items: records }; } });
+  await view.refreshMeasurements();
+  const search = view.select("measurementSearch");
+  search.value = "beta";
+  search.invoke("input");
+  assert.match(view.text("measurementRecords"), /Nie znaleziono pasujących sesji/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 0\/1/);
+  assert.equal(calls, 1);
+
+  records = [];
+  await view.refreshMeasurements();
+  assert.equal(view.text("measurementMessage"), "Brak zapisanych sesji pomiarowych.");
+  assert.equal(view.text("measurementRecords"), "Brak zapisanych sesji pomiarowych.");
+  assert.equal(search.value, "beta");
+
+  records = [{ id: "fixture-beta" }];
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /fixture-beta/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 1\/1/);
+  assert.equal(calls, 3);
 });
 
 test("measurement history can be sorted locally and unknown dates stay last", async () => {
@@ -799,6 +833,33 @@ test("an unreadable patient collection is not an empty or partially loaded list"
     assert.match(view.text("patientRecords"), /Nie udało się odświeżyć tej listy/);
     assert.doesNotMatch(view.text("patientRecords"), /Brak kart pacjentów|sample/);
     assert.match(view.text("patientMessage"), /Nie można odczytać listy kart pacjentów/);
+  }
+});
+
+test("a late history panel does not replace already displayed rows", async () => {
+  let finishResults;
+  const lateResults = new Promise(resolve => { finishResults = resolve; });
+  const view = page({
+    getTrainingSessions: withId("first-visible"),
+    getTrainingResults: () => lateResults,
+    getGameSessions: empty,
+    getGameResults: empty
+  });
+  const refresh = view.refresh();
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    const rendered = view.select("trainingSessions").children[0];
+    assert.match(view.text("trainingSessions"), /first-visible/);
+    assert.equal(view.attr("trainingResults", "aria-busy"), "true");
+
+    finishResults({ items: [{ id: "later-result" }] });
+    await refresh;
+    assert.match(view.text("trainingResults"), /later-result/);
+    assert.strictEqual(view.select("trainingSessions").children[0], rendered,
+      "a late response for another panel must not replace existing row nodes");
+  } finally {
+    finishResults({ items: [] });
+    await refresh;
   }
 });
 
@@ -1419,6 +1480,30 @@ test("Escape clears only the active history search without fetching again", asyn
   assert.equal(prevented, 2);
 });
 
+test("an Escape already handled upstream preserves the current search and its results", async () => {
+  let reads = 0;
+  const view = page({
+    listResources: async () => {
+      reads += 1;
+      return { items: [{ id: "synthetic-alpha" }, { id: "synthetic-beta" }] };
+    }
+  });
+  await view.refreshMeasurements();
+  const search = view.select("measurementSearch");
+  search.value = "alpha";
+  search.invoke("input");
+  let cancelledAgain = false;
+  search.invoke("keydown", {
+    key: "Escape", defaultPrevented: true,
+    preventDefault() { cancelledAgain = true; }
+  });
+  assert.equal(search.value, "alpha");
+  assert.equal(cancelledAgain, false);
+  assert.match(view.text("measurementRecords"), /synthetic-alpha/);
+  assert.doesNotMatch(view.text("measurementRecords"), /synthetic-beta/);
+  assert.equal(reads, 1);
+});
+
 test("history search matches Polish letters and canonical Unicode forms without changing labels", async () => {
   let measurementReads = 0, trainingReads = 0;
   const view = page({
@@ -1864,4 +1949,29 @@ test("partial manual saves distinguish confirmed sessions from unconfirmed resul
       for(const [id,value] of Object.entries(f.fields))assert.equal(view.select(id).value,value,id);
     }
   }
+});
+
+test("browser history navigation retires the patient editor and clears drafts", async () => {
+  let writes = 0;
+  const view = page({getPatients: async () => ({items:[{id:"fixture-route",version:1,
+    firstName:"Test",lastName:"Patient",medicalHistory:"Synthetic note"}]}),
+    updatePatient:async()=>{writes++;}}, {withRoutes:true});
+  await view.refreshPatients();
+  const edit = view.select("patientRecords").children[0].children[1].children[0];
+  const dialog = view.select("patientEditDialog");
+  const pending = edit.invoke("click");
+  try {
+    assert.equal(dialog.open,true);
+    view.select("editPatientHistory").value="Unsaved synthetic note";
+    view.navigate("#patients");
+    assert.equal(dialog.open,true);
+    view.navigate("#training");
+    assert.equal(dialog.open,false);
+    for(const id of ["editPatientFirstName","editPatientLastName","editPatientHistory"])
+      assert.equal(view.select(id).value,"");
+    view.navigate("#patients");
+    assert.equal(dialog.open,false);
+  } finally {if(dialog.open)dialog.close();await pending;}
+  assert.equal(writes,0);
+  assert.equal(edit.getAttribute("aria-disabled"),undefined);
 });
