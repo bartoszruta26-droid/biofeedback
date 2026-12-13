@@ -14,6 +14,15 @@ void expect(bool condition, const char* message) {
 }
 int main() {
     try {
+        {
+            biofeedback::measurement::MeasurementSample fractional;
+            fractional.quality = biofeedback::measurement::Quality::Valid;
+            fractional.unit = "kg";
+            fractional.value = 0.25;
+            const auto force = tui::forceInNewtons(fractional);
+            expect(force.has_value() && *force > 2.45166 && *force < 2.45167,
+                   "fractional synthetic reading must survive force conversion");
+        }
         using tui::Screen; using tui::TuiModel;
         expect(TuiModel::screenCount() == 7, "TUI should expose seven modules");
         // Footer starts at column 2 of the minimum 72-column terminal.
