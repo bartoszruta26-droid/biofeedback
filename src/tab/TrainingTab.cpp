@@ -548,6 +548,7 @@ void TrainingTab::setupUI()
         label->setBuddy(field);
         field->setAccessibleName(name);
         field->setToolTip(description);
+        field->setAccessibleDescription(description);
         configLayout->addWidget(label);
         configLayout->addWidget(field);
     };
@@ -608,6 +609,8 @@ void TrainingTab::setupUI()
     m_sinusWaveformCombo->addItem(QStringLiteral("Piłokształtny"), 3);
     m_sinusWaveformCombo->addItem(QStringLiteral("Impulsowy"), 4);
     m_sinusWaveformCombo->setToolTip(QStringLiteral("Kształt przebiegu celu dla Sinus Force Trainer"));
+    m_sinusWaveformCombo->setAccessibleName(tr("Kształt fali gry Sinus Force Trainer"));
+    m_sinusWaveformCombo->setAccessibleDescription(m_sinusWaveformCombo->toolTip());
     m_sinusWaveformCombo->setVisible(false);
     configLayout->addWidget(m_sinusWaveformCombo);
 
@@ -696,10 +699,12 @@ void TrainingTab::setupUI()
         QStringLiteral("folder-open"), QStyle::SP_DirOpenIcon);
     planFiles->setText(tr("Plan…"));
     planFiles->setToolTip(tr("Wczytaj lub eksportuj plan ćwiczeń w formacie CSV"));
+    planFiles->setAccessibleDescription(planFiles->toolTip());
     planFiles->setMinimumHeight(35);
     planFiles->setPopupMode(QToolButton::InstantPopup);
     planFiles->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* planMenu = new QMenu(planFiles);
+    planMenu->setAccessibleName(tr("Pliki planu treningowego"));
     auto* importPlan = planMenu->addAction(tr("Wczytaj plan CSV…"));
     importPlan->setObjectName(QStringLiteral("trainingImportPlan"));
     connect(importPlan, &QAction::triggered, this, &TrainingTab::onLoadPlan);
@@ -726,6 +731,7 @@ void TrainingTab::setupUI()
     m_btnPauseResume = new QPushButton("Pauza", this);
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_btnPauseResume->setMinimumHeight(40);
@@ -738,6 +744,7 @@ void TrainingTab::setupUI()
     gui::navigation::configureButton(*m_btnSave, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnSave->setToolTip(tr("Eksportuj wyniki treningu do pliku CSV. Historia sesji jest zapisywana osobno."));
+    m_btnSave->setAccessibleDescription(m_btnSave->toolTip());
     m_btnSave->setMinimumHeight(35);
     m_btnSave->setFont(QFont("Arial", 7));
     m_controlLayout->addWidget(m_btnSave);
@@ -1013,6 +1020,7 @@ void TrainingTab::startTraining()
     m_btnPauseResume->setText("Pauza");
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_configBox->setEnabled(false);
@@ -1067,6 +1075,7 @@ void TrainingTab::stopTraining(bool completed)
     m_btnPauseResume->setText("Pauza");
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     m_configBox->setEnabled(true);
@@ -1104,6 +1113,7 @@ void TrainingTab::pauseTraining()
     m_btnPauseResume->setText("Wznów");
     m_btnPauseResume->setAccessibleName(tr("Wznów trening"));
     m_btnPauseResume->setToolTip(tr("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     
@@ -1157,6 +1167,7 @@ void TrainingTab::resumeTraining()
     m_btnPauseResume->setText("Pauza");
     m_btnPauseResume->setAccessibleName(tr("Wstrzymaj trening"));
     m_btnPauseResume->setToolTip(tr("Wstrzymaj trening bez kończenia sesji."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
     
@@ -2619,6 +2630,7 @@ bool TrainingTab::restoreExecutionCheckpoint(const QJsonObject& checkpoint)
     m_btnPauseResume->setText("Wznów");
     m_btnPauseResume->setAccessibleName(tr("Wznów trening"));
     m_btnPauseResume->setToolTip(tr("Wznów wstrzymaną sesję po sprawdzeniu gotowości czujnika."));
+    m_btnPauseResume->setAccessibleDescription(m_btnPauseResume->toolTip());
     gui::navigation::configureButton(*m_btnPauseResume, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     configureGameForExercise();

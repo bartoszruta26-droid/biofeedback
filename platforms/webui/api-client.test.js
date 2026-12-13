@@ -4,6 +4,27 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createApiClient, ApiError } = require("./api-client.js");
 
+test("HTTP request joins a configured prefix with exactly one boundary slash", async () => {
+  const cases = [
+    ["", "/api/v1/status"],
+    ["/", "/api/v1/status"],
+    ["/tools/biofeedback///", "/tools/biofeedback/api/v1/status"],
+    ["https://fixture.invalid/tools/biofeedback//", "https://fixture.invalid/tools/biofeedback/api/v1/status"]
+  ];
+  for (const [baseUrl, expected] of cases) {
+    const calls = [];
+    const api = createApiClient({
+      baseUrl,
+      fetchImpl: async (url) => {
+        calls.push(url);
+        return response(200, { ready: true });
+      }
+    });
+    assert.deepEqual(await api.getStatus(), { ready: true });
+    assert.deepEqual(calls, [expected]);
+  }
+});
+
 function response(status, payload) {
   return {
     ok: status >= 200 && status < 300,
@@ -11,6 +32,38 @@ function response(status, payload) {
     text: async () => payload === undefined ? "" : JSON.stringify(payload)
   };
 }
+
+test("a synchronous transport failure cancels its deadline and allows a fresh read", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const pending = new Map(), signals = [];
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout(callback) {
+      const handle = Symbol("deadline");
+      pending.set(handle, callback);
+      return handle;
+    },
+    clearTimeout(handle) { pending.delete(handle); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { ApiError, createApiClient } = sandbox.module.exports;
+  const api = createApiClient({
+    fetchImpl(_url, init) {
+      signals.push(init.signal);
+      if (signals.length === 1) throw Error("synthetic transport startup failure");
+      return Promise.resolve(response(200, { ready: true }));
+    },
+  });
+  await assert.rejects(api.getStatus(), error => error instanceof ApiError &&
+    error.status === 0 && error.code === undefined && error.message === "API is unavailable");
+  assert.equal(pending.size, 0, "failed transport must not leave a deadline");
+  assert.equal(signals[0].aborted, false);
+  assert.equal((await api.getStatus()).ready, true);
+  assert.equal(pending.size, 0);
+  assert.equal(signals.length, 2);
+  assert.notEqual(signals[0], signals[1]);
+});
 
 test("status and device endpoints use the v1 API contract", async () => {
   const calls = [];
@@ -24,6 +77,25 @@ test("status and device endpoints use the v1 API contract", async () => {
   assert.deepEqual(await api.getDevices(), { ok: true });
   assert.equal(calls[0].url, "/api/v1/status");
   assert.equal(calls[1].url, "/api/v1/devices");
+});
+
+test("a missing fetch transport fails before allocating a read deadline", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  let deadlines = 0;
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout() { deadlines++; return 1; },
+    clearTimeout() {}
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { createApiClient, ApiError } = sandbox.module.exports;
+  const api = createApiClient({ fetchImpl: null });
+
+  await assert.rejects(api.getStatus(), error =>
+    error instanceof ApiError && error.status === 0 && error.code === undefined &&
+    error.message === "Fetch API is unavailable");
+  assert.equal(deadlines, 0);
 });
 
 test("a server error retains its HTTP status when reading the body fails", async () => {
@@ -47,6 +119,19 @@ test("a server error retains its HTTP status when reading the body fails", async
   assert.equal(requests, 2);
 });
 
+test("an aborted 503 body is not recast as a completed HTTP failure", async () => {
+  const api = createApiClient({ fetchImpl: async () => ({
+    ok: false,
+    status: 503,
+    text: async () => { throw Object.assign(new Error("synthetic cancellation"), { name: "AbortError" }); }
+  }) });
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0);
+    return true;
+  });
+});
+
 test("device identifiers are URL encoded and commands are POST", async () => {
   let call;
   const api = createApiClient({
@@ -60,6 +145,36 @@ test("device identifiers are URL encoded and commands are POST", async () => {
   assert.equal(call.init.method, "POST");
 });
 
+test("a timed-out status read does not abort a parallel successful read", { timeout: 2000 }, async () => {
+  const requests = [];
+  const api = createApiClient({
+    requestTimeoutMs: 15,
+    fetchImpl: async (url, { signal }) => {
+      assert.equal(url, "/api/v1/status");
+      requests.push(signal);
+      if (requests.length === 1) {
+        return new Promise((resolve, reject) => {
+          signal.addEventListener("abort", () => {
+            reject(Object.assign(new Error("synthetic slow response"), { name: "AbortError" }));
+          }, { once: true });
+        });
+      }
+      return response(200, { ready: true });
+    }
+  });
+
+  const timeoutCheck = assert.rejects(api.getStatus(), error =>
+    error instanceof ApiError && error.code === "REQUEST_TIMEOUT");
+  const quickRead = api.getStatus();
+  const [result] = await Promise.all([quickRead, timeoutCheck]);
+
+  assert.deepEqual(result, { ready: true });
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[0], requests[1]);
+  assert.equal(requests[0].aborted, true);
+  assert.equal(requests[1].aborted, false);
+});
+
 test("HTTP errors preserve status and payload", async () => {
   const api = createApiClient({
     fetchImpl: async () => response(503, { message: "service unavailable" })
@@ -68,6 +183,21 @@ test("HTTP errors preserve status and payload", async () => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 503);
     assert.equal(error.message, "service unavailable");
+    return true;
+  });
+});
+
+test("an HTML gateway failure retains its HTTP status without exposing the body", async () => {
+  const api = createApiClient({
+    fetchImpl: async () => ({
+      ok: false, status: 502, text: async () => "<html>Synthetic gateway failure</html>"
+    })
+  });
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 502);
+    assert.equal(error.payload, null);
+    assert.equal(error.message, "API request failed");
     return true;
   });
 });
@@ -83,6 +213,20 @@ test("HTTP errors distinguish false-like JSON values from an absent payload", as
       return true;
     });
   }
+});
+
+test("a successful JSON read preserves scalar values distinct from an empty response", async () => {
+  const payloads = [false, 0, "", undefined];
+  let calls = 0;
+  const api = createApiClient({
+    fetchImpl: async () => response(calls === 3 ? 204 : 200, payloads[calls++])
+  });
+
+  assert.equal(await api.getStatus(), false);
+  assert.equal(await api.getStatus(), 0);
+  assert.equal(await api.getStatus(), "");
+  assert.equal(await api.getStatus(), null);
+  assert.equal(calls, 4);
 });
 
 test("a successful 204 response needs no JSON body and does not affect the next read", async () => {
@@ -102,6 +246,30 @@ test("a successful 204 response needs no JSON body and does not affect the next 
   ]);
 });
 
+test("validation details stay intact without retrying a rejected draft", async () => {
+  const calls = [];
+  const validation = {
+    message: "Nie zapisano szkicu ćwiczenia",
+    details: [{ field: "label", reason: "synthetic validation result" }],
+  };
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method]);
+      return calls.length === 1 ? response(422, validation) : response(201, { saved: true });
+    },
+  });
+  await assert.rejects(api.createResource("training-sessions", { label: "" }), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 422);
+    assert.equal(error.message, validation.message);
+    assert.deepEqual(error.payload, validation);
+    return true;
+  });
+  assert.deepEqual(calls, [["/api/v1/training-sessions", "POST"]]);
+  assert.deepEqual(await api.createResource("training-sessions", { label: "synthetic" }), { saved: true });
+  assert.equal(calls.length, 2);
+});
+
 test("invalid JSON is reported as an API error", async () => {
   const api = createApiClient({
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => "not-json" })
@@ -109,11 +277,49 @@ test("invalid JSON is reported as an API error", async () => {
   await assert.rejects(api.getStatus(), (error) => error instanceof ApiError && error.message === "API returned invalid JSON");
 });
 
+test("malformed HTTP error messages use a generic label without losing their payload", async () => {
+  for (const message of [{ reason: "synthetic" }, 17, " \t "]) {
+    const payload = { message, category: "fixture" };
+    const api = createApiClient({ fetchImpl: async () => response(422, payload) });
+    await assert.rejects(api.getStatus(), (error) => {
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.status, 422);
+      assert.equal(error.message, "API request failed");
+      assert.deepEqual(error.payload, payload);
+      return true;
+    });
+  }
+});
+
 test("network failures are normalized without inventing a successful state", async () => {
   const api = createApiClient({
     fetchImpl: async () => { throw new Error("connection refused"); }
   });
   await assert.rejects(api.getStatus(), (error) => error instanceof ApiError && error.status === 0 && error.message === "API is unavailable");
+});
+
+test("a throttled read reports HTTP 429 and is not retried by the API client", async () => {
+  const urls = [];
+  const payload = { message: "Synthetic request limit", retry_after_seconds: 15 };
+  const api = createApiClient({
+    fetchImpl: async (url) => {
+      urls.push(url);
+      return urls.length === 1 ? response(429, payload) : response(200, { ready: true });
+    }
+  });
+
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 429);
+    assert.equal(error.message, payload.message);
+    assert.deepEqual(error.payload, payload);
+    return true;
+  });
+  assert.deepEqual(urls, ["/api/v1/status"]);
+
+  // Simulate a deliberate later read; no real wait or network is needed.
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(urls, ["/api/v1/status", "/api/v1/status"]);
 });
 
 test("measurement WebSocket uses secure transport on HTTPS origins", () => {
@@ -130,6 +336,31 @@ test("measurement WebSocket uses secure transport on HTTPS origins", () => {
   const subscription = api.subscribeMeasurements(() => {});
   assert.equal(socketUrl, "wss://biofeedback.example/ws/measurements");
   subscription.close();
+});
+
+test("overlapping status reads retain the status and body of their own response", { timeout: 1000 }, async () => {
+  let releaseFirst;
+  const firstResponse = new Promise((resolve) => { releaseFirst = resolve; });
+  let calls = 0;
+  const api = createApiClient({
+    fetchImpl: async (url) => {
+      assert.equal(url, "/api/v1/status");
+      calls += 1;
+      return calls === 1 ? firstResponse : response(200, { ready: true });
+    }
+  });
+
+  const previous = api.getStatus();
+  const rejected = assert.rejects(previous, (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 503);
+    assert.deepEqual(error.payload, { message: "synthetic service unavailable" });
+    return true;
+  });
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  releaseFirst(response(503, { message: "synthetic service unavailable" }));
+  await rejected;
+  assert.equal(calls, 2);
 });
 
 test("login stores bearer token in memory and protected calls attach it", async () => {
@@ -159,6 +390,35 @@ test("login stores bearer token in memory and protected calls attach it", async 
   assert.equal(calls[3].init.headers.Authorization, undefined);
 });
 
+test("lost write response leaves the result unconfirmed until a separate read", async () => {
+  const methods = [];
+  const applied = { version: 3, label: "synthetic saved entry" };
+  let current = { version: 2, label: "synthetic prior entry" };
+  const api = createApiClient({
+    fetchImpl: async (_url, init) => {
+      const method = init.method ?? "GET";
+      methods.push(method);
+      if (method === "PUT") {
+        current = applied;
+        return {
+          ok: true, status: 200,
+          text: async () => { throw new Error("synthetic lost write response"); }
+        };
+      }
+      return response(200, current);
+    }
+  });
+
+  await assert.rejects(api.updateResource("training-sessions", "fixture", 2, { label: applied.label }), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0, "the response body did not confirm the save");
+    return true;
+  });
+  assert.deepEqual(methods, ["PUT"], "an uncertain write must not trigger a retry");
+  assert.deepEqual(await api.getResource("training-sessions", "fixture"), applied);
+  assert.deepEqual(methods, ["PUT", "GET"]);
+});
+
 test("login rejects malformed bearer tokens", async () => {
   const api = createApiClient({ fetchImpl: async () => response(200, { access_token: "g".repeat(64) }) });
   await assert.rejects(api.login("operator", "example-password"), (error) =>
@@ -171,6 +431,31 @@ test("login rejects a successful response without an access token", async () => 
     error instanceof ApiError && error.message === "API login response did not contain an access token");
 });
 
+
+test("a body read failure is not readiness and a fresh status request still succeeds", async () => {
+  let requests = 0;
+  const api = createApiClient({
+    fetchImpl: async () => {
+      requests++;
+      if (requests !== 1) return response(200, { ready: true });
+      return {
+        ok: true,
+        status: 200,
+        text: async () => { throw new Error("synthetic response body read failure"); }
+      };
+    }
+  });
+
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0);
+    assert.equal(error.code, undefined);
+    assert.equal(error.payload.cause, "synthetic response body read failure");
+    return true;
+  });
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.equal(requests, 2);
+});
 
 test("shared resource CRUD methods use versioned collection routes", async () => {
   const calls = [];
@@ -206,10 +491,69 @@ test("shared resource CRUD methods use versioned collection routes", async () =>
   assert.equal(calls[7].url, "/api/v1/game-results");
 });
 
+test("an explicit zero resource identifier does not become a collection read", async () => {
+  const paths = [];
+  const api = createApiClient({
+    fetchImpl: async (url) => {
+      paths.push(url);
+      return response(200, {});
+    }
+  });
+
+  await api.getResource("training-results", 0);
+  await api.getResource("training-results", "0");
+  await api.listResources("training-results");
+
+  assert.deepEqual(paths, [
+    "/api/v1/training-results/0",
+    "/api/v1/training-results/0",
+    "/api/v1/training-results"
+  ]);
+});
+
 test("resource client rejects unsupported collection names", async () => {
   const api = createApiClient({ fetchImpl: async () => response(200, {}) });
   assert.throws(() => api.listResources("../users"), (error) =>
     error instanceof ApiError && error.status === 400);
+});
+
+test("a caller cancellation reaches the transport without becoming a deadline error", async () => {
+  const caller = new AbortController();
+  const options = { signal: caller.signal };
+  let transportSignal;
+  const api = createApiClient({
+    requestTimeoutMs: 200,
+    fetchImpl: async (url, init) => {
+      transportSignal = init.signal;
+      return new Promise((resolve, reject) => {
+        transportSignal.addEventListener("abort", () => {
+          reject(Object.assign(new Error("synthetic cancellation"), { name: "AbortError" }));
+        }, { once: true });
+      });
+    }
+  });
+
+  const pending = api.request("/api/v1/status", options);
+  const check = assert.rejects(pending, (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0);
+    return error.code !== "REQUEST_TIMEOUT";
+  });
+  caller.abort();
+  await check;
+  assert.equal(transportSignal.aborted, true);
+  assert.equal(options.signal, caller.signal);
+
+  const next = new AbortController();
+  const recovered = createApiClient({
+    fetchImpl: async (url, init) => {
+      transportSignal = init.signal;
+      return response(200, { ready: true });
+    }
+  });
+  assert.deepEqual(await recovered.request("/api/v1/status", { signal: next.signal }), { ready: true });
+  next.abort();
+  assert.equal(transportSignal.aborted, false, "completion removes the caller's abort listener");
 });
 
 test("request deadline exposes a typed timeout distinct from an unrelated abort", async () => {
@@ -231,6 +575,36 @@ test("request deadline exposes a typed timeout distinct from an unrelated abort"
   });
 });
 
+
+test("request deadline covers the response body and a fresh read still succeeds", { timeout: 2000 }, async () => {
+  const signals = [];
+  const api = createApiClient({
+    requestTimeoutMs: 10,
+    fetchImpl: async (url, init) => {
+      assert.equal(url, "/api/v1/status");
+      signals.push(init.signal);
+      if (signals.length === 1) {
+        return {
+          status: 200,
+          ok: true,
+          text: () => new Promise((resolve, reject) => {
+            init.signal.addEventListener("abort", () => {
+              reject(Object.assign(new Error("synthetic interrupted body"), { name: "AbortError" }));
+            }, { once: true });
+          })
+        };
+      }
+      return response(200, { ready: true });
+    }
+  });
+  await assert.rejects(api.getStatus(), (error) =>
+    error instanceof ApiError && error.code === "REQUEST_TIMEOUT" && error.status === 0);
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.equal(signals.length, 2);
+  assert.notEqual(signals[0], signals[1]);
+  assert.equal(signals[0].aborted, true);
+  assert.equal(signals[1].aborted, false);
+});
 
 test("WebSocket separates invalid JSON from a local message handler error", () => {
   let receive;
@@ -256,6 +630,27 @@ test("WebSocket separates invalid JSON from a local message handler error", () =
   assert.equal(states[1].error, handlerError);
 });
 
+
+test("independent reads do not add default headers to caller-owned options", async () => {
+  const headers = Object.freeze({ "X-Read-Label": "fixture" });
+  const options = Object.freeze({ headers });
+  const observed = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      observed.push({ url, headers: init.headers });
+      return response(200, { ready: true });
+    }
+  });
+
+  assert.deepEqual(await api.request("/api/v1/status", options), { ready: true });
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(observed, [
+    { url: "/api/v1/status", headers: { Accept: "application/json", "X-Read-Label": "fixture" } },
+    { url: "/api/v1/status", headers: { Accept: "application/json" } }
+  ]);
+  assert.notEqual(observed[0].headers, headers);
+  assert.deepEqual(options, { headers: { "X-Read-Label": "fixture" } });
+});
 
 test("WebSocket reports a rejected async message handler without dropping the next event", async () => {
   let receive;
@@ -310,5 +705,20 @@ test("WebSocket does not report a late handler failure after close", async (t) =
 
       assert.deepEqual(states, [{ state: "disconnected", code: 1000 }]);
     });
+  }
+});
+
+test("HTTP reads preserve a configured mount path with or without a final slash", async () => {
+  for (const baseUrl of ["https://service.example.test/demo", "https://service.example.test/demo/"]) {
+    const urls = [];
+    const api = createApiClient({
+      baseUrl,
+      fetchImpl: async (url) => {
+        urls.push(url);
+        return response(200, { ok: true });
+      }
+    });
+    assert.deepEqual(await api.getStatus(), { ok: true });
+    assert.deepEqual(urls, ["https://service.example.test/demo/api/v1/status"]);
   }
 });
