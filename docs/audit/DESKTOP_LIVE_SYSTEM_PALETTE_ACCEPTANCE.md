@@ -18,6 +18,18 @@ Zapisz system, wersję Qt i sposób zmiany palety. Jeżeli ustawienie systemu
 zmieniło się, ale Qt nie przekazał zmiany działającej aplikacji, zaznacz to
 osobno. Nie licz ponownego uruchomienia jako zaliczenia próby na żywo.
 
+### Niezapisany wybór nie steruje reakcją na paletę
+
+1. W pustym profilu zastosuj tryb **Systemowy**. Ponownie otwórz ustawienia
+   i wybierz **Jasny**, ale pozostaw okno otwarte bez **Zastosuj**.
+2. Zmień paletę pulpitu na ciemną. Jeśli Qt dostarczy zdarzenie zmiany
+   palety, menu i Pulpit powinny zareagować zgodnie z nadal zastosowanym
+   trybem **Systemowy**. W otwartym dialogu **Jasny** ma pozostać szkicem,
+   a nie nową wartością programu.
+3. Kliknij **Anuluj** i otwórz ustawienia ponownie. Lista powinna pokazać
+   **Systemowy**. Zapisz osobno reakcję głównego okna i wartość na liście;
+   jedna obserwacja nie zastępuje drugiej. Przywróć ustawienia systemu.
+
 [Kod okna](../../src/gui/MainWindow.cpp) reaguje na zmianę palety tylko
 w trybie systemowym. [Kod stylu](../../include/gui/NavigationStyle.hpp)
 wybiera wariant z bieżącej palety Qt. Dokument opisuje oczekiwania
