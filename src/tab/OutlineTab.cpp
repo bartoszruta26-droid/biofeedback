@@ -1260,6 +1260,9 @@ void OutlineTab::setupExerciseView()
     populateGameCombo();
     
     
+    const auto gameSelectionHelp = tr("Ustawienie dotyczy bieżącego ćwiczenia. Grę można zmienić przed rozpoczęciem sesji.");
+    m_gameCombo->setToolTip(gameSelectionHelp);
+    m_gameCombo->setAccessibleDescription(gameSelectionHelp);
     m_gameSelectionLayout->addWidget(m_gameLabel);
     m_gameSelectionLayout->addWidget(m_gameCombo, 1);
     
