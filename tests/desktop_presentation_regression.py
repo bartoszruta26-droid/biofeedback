@@ -750,6 +750,17 @@ assert 'navigation::setConnectionState(*m_dashboardConnectionValue, connected);'
 assert 'navigation::setConnectionState(*m_lblConnectionStatus, false);' in debug
 assert 'navigation::setConnectionState(*m_lblConnectionStatus, connected);' in debug
 assert '🟢 Połączony' not in debug and '🔴 Rozłączony' not in debug
+# Closing the Diagnostic export dialog without a path is not a write request.
+diagnostic_export = debug[debug.index("void DebugTab::onExportButtonClicked("):
+                          debug.index("void DebugTab::onAutoScrollToggled(")]
+diagnostic_export = " ".join(diagnostic_export.split())
+assert "QFileDialog::getSaveFileName(this," in diagnostic_export.replace("( ", "("), "Diagnostic export needs its owning tab"
+assert diagnostic_export.count("exportLogsToFile(") == 1
+assert "if (!filename.isEmpty()) { exportLogsToFile(filename); }" in diagnostic_export, (
+    "cancelling Diagnostic export must not call the file writer"
+)
+
+
 # Check the actual color pairs selected by the stylesheet.
 import re
 def luminance(color):
