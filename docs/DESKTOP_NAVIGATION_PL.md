@@ -36,6 +36,13 @@ Skróty na **Pulpicie** i odpowiadające im zakładki mają te same ograniczenia
 
 Wstrzymanie treningu nie kończy sesji i nie odblokowuje **Pomiarów**. Aby otworzyć zablokowaną kartę, zakończ trening albo pomiar w jego własnej karcie. Nie trzeba restartować programu.
 
+### Informacje o aplikacji i zakończenie pracy
+
+* **Pomoc → O aplikacji** pokazuje numer wersji. To okno informacji, nie instrukcja obsługi. Qt przypisuje mu standardowy skrót pomocy. Jeśli skrót nie działa w danym środowisku pulpitu, wybierz polecenie z menu.
+* **Aplikacja → Zakończ** zamyka główne okno tak samo jak przycisk zamknięcia okna. Gdy trwa pomiar, trening (również wstrzymany) lub sesja konspektu, program prosi o potwierdzenie. Domyślne **Nie** pozostawia aplikację otwartą; samo wywołanie polecenia nie kończy sesji. Standardowy skrót zakończenia zależy od platformy i może być niedostępny.
+
+**Próba bez sprzętu i danych:** otwórz **O aplikacji** z menu, zamknij okno informacji i sprawdź, czy nadal jesteś w głównym oknie. W osobnym uruchomieniu bez aktywnej sesji wybierz **Zakończ** z menu. Okno ma się zamknąć bez pytania o przerwanie sesji. Sprawdzenie dialogu przy aktywnej sesji należy do odrębnej próby z symulowanym stanem; brak sesji nie sprawdza tej ścieżki.
+
 ## Kontrola po zmianie menu
 
 1. W testowym profilu otwórz polskie **Ustawienia programu**. Sprawdź kolejno **Alt+R** i **Alt+M**: każdy skrót powinien przenieść fokus do właściwego pola, nie zmieniając wyboru. Zmień motyw i kliknij **Anuluj**. Po ponownym otwarciu poprzedni wybór powinien pozostać bez zmian.
