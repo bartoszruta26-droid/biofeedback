@@ -2789,7 +2789,12 @@ bool MeasurementTab::importFromJSON(const QString& filename)
     }
     
     QByteArray jsonContent;
-    if (!measurementjson::readArchiveJson(file, jsonContent)) return false;
+    if (!measurementjson::readArchiveJson(file, jsonContent)) {
+        file.close();
+        QMessageBox::warning(this, tr("Import sesji"),
+            tr("Nie można odczytać zawartości pliku. Nie zmieniono bieżących danych."));
+        return false;
+    }
     file.close();
 
     MeasurementSession session = deserializeSessionFromJSON(jsonContent);
