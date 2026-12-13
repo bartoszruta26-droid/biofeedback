@@ -38,10 +38,12 @@ Ręczny wpis treningu lub wyniku gry jest archiwizacją danych wprowadzonych prz
 
 ## Testy
 
-Test klienta JavaScript:
+Test klienta JavaScript i test nawigacji z zastępczym DOM nie wymagają
+uruchamiania przeglądarki ani usługi. Z katalogu głównego repozytorium:
 
 ```bash
 node --test platforms/webui/api-client.test.js
+node --test platforms/webui/app-navigation.test.js
 ```
 
 Testy te weryfikują zachowanie klienta z kontrolowanymi odpowiedziami HTTP; nie zastępują testów integracyjnych z uruchomionym backendem.
