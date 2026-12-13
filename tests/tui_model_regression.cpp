@@ -63,6 +63,13 @@ int main() {
         expect(TuiModel::visibleWindowStart(12, 0, 7) == 0, "zero capacity");
         expect(tui::singleLineText("A\nB\rC\tD\x1b" "E") == "A B C D E", "control bytes cannot move cursor");
         expect(tui::singleLineText(std::string("A\0B", 3)) == "A B", "embedded NUL is neutralized");
+        {
+            biofeedback::measurement::MeasurementSample missing;
+            missing.quality = biofeedback::measurement::Quality::Valid;
+            missing.unit = "kg";
+            missing.value = std::numeric_limits<double>::quiet_NaN();
+            expect(!tui::forceInNewtons(missing), "a synthetic NaN must not appear as numeric zero");
+        }
         expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
         using namespace std::chrono_literals;
         tui::RestCountdown rest;
