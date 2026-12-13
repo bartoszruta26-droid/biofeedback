@@ -152,6 +152,8 @@ assert "m_rightLayout->addWidget(m_outlineInfoGroup);" in outline
 assert "m_rightLayout->addWidget(m_gameSelectionGroup);" in outline
 assert "m_mainLayout->insertWidget(0, m_controlGroup);" in outline
 assert 'settingsTabs->addTab(graphSettings, tr("Wykres"));' in outline
+assert 'yMinSpin->setAccessibleName(tr("Minimum osi Y w niutonach"));' in outline, "the vertical-axis setting lacks its distinct accessible name"
+assert 'yMaxSpin->setAccessibleName(tr("Maksimum osi Y w niutonach"));' in outline, "the vertical-axis setting lacks its distinct accessible name"
 assert 'QPair<QWidget*, QString>(m_controlGroup' not in outline
 assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in outline
 assert "m_leftLayout->addWidget(m_exerciseGroup);" in outline
