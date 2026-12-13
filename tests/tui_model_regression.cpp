@@ -93,6 +93,15 @@ int main() {
         expect(!tui::isCurrentSample(sample, true, 2000000001ULL), "expired reading");
         expect(!tui::isCurrentSample(sample, false, 1000000000ULL), "disconnected reading");
         expect(!tui::isCurrentSample(sample, true, 1ULL), "future timestamp rejected");
+        // Zero is a present reading, unlike an absent conversion result.
+        {
+            biofeedback::measurement::MeasurementSample zero;
+            zero.quality = biofeedback::measurement::Quality::Valid;
+            zero.unit = "kg";
+            zero.value = 0.0;
+            const auto result = tui::forceInNewtons(zero);
+            expect(result.has_value() && *result == 0.0, "measurement zero is present");
+        }
         sample.unit = "N";
         expect(!tui::forceInNewtons(sample), "unexpected unit rejected");
         sample.unit = "kg";
