@@ -2,6 +2,7 @@
 #include "tui/RestCountdown.hpp"
 #include "tui/LiveForcePresentation.hpp"
 #include "tui/SingleLineText.hpp"
+#include <array>
 #include <limits>
 #include <cstdlib>
 #include <iostream>
@@ -30,6 +31,19 @@ int main() {
                "global navigation must tell users how to move the highlighted row");
         expect(selectionHint.find("LEWO/PRAWO") == std::string::npos,
                "horizontal controls belong to modules, not the global menu");
+        // A stale module identifier must not strand navigation outside the menu.
+        const auto unknown = static_cast<Screen>(-1);
+        expect(TuiModel::next(unknown) == Screen::Dashboard,
+               "next from an unknown module should recover to dashboard");
+        expect(TuiModel::previous(unknown) == Screen::Dashboard,
+               "previous from an unknown module should recover to dashboard");
+        bool unknownInfoRejected = false;
+        try {
+            (void)TuiModel::info(unknown);
+        } catch (const std::out_of_range&) {
+            unknownInfoRejected = true;
+        }
+        expect(unknownInfoRejected, "metadata lookup must not mislabel an unknown module");
         // Footer starts at column 2 of the minimum 72-column terminal.
         const std::string navigation = TuiModel::navigationHint();
         expect(navigation.size() <= 70 && navigation.find("HOME/END") != std::string::npos &&
@@ -95,6 +109,16 @@ int main() {
                "patient R hint must describe refreshing the list");
         expect(navigation.find(" R:") == std::string::npos,
                "the global menu must not present R as a shared action");
+        // UP/DOWN uses a clamped index: valid rows must not move at the boundaries.
+        const auto last = static_cast<int>(TuiModel::screenCount()) - 1;
+        for (int row = 0; row <= last; ++row) {
+            expect(TuiModel::clampSelection(row) == static_cast<std::size_t>(row),
+                   "an in-range highlighted row must be preserved");
+        }
+        expect(TuiModel::clampSelection(std::numeric_limits<int>::min()) == 0,
+               "the lowest representable row clamps to the first module");
+        expect(TuiModel::clampSelection(std::numeric_limits<int>::max()) == static_cast<std::size_t>(last),
+               "the highest representable row clamps to the last module");
         expect(TuiModel::clampSelection(-10) == 0, "selection must clamp at first module");
         expect(TuiModel::clampSelection(100) == 6, "selection must clamp at last module");
         {
@@ -116,6 +140,19 @@ int main() {
                    "moving forward then backward must restore the module");
             expect(TuiModel::next(TuiModel::previous(module.id)) == module.id,
                    "moving backward then forward must restore the module");
+        }
+        // Every listed module must be reached once in either direction.
+        constexpr std::array expected{
+            Screen::Dashboard, Screen::Measurements, Screen::Patients,
+            Screen::Training, Screen::Devices, Screen::Diagnostics, Screen::Settings
+        };
+        for (std::size_t index = 0; index < expected.size(); ++index) {
+            const auto screen = expected[index];
+            expect(TuiModel::screenAt(index) == screen, "menu index and screen must agree");
+            expect(TuiModel::next(screen) == expected[(index + 1) % expected.size()],
+                   "next must visit each module in menu order");
+            expect(TuiModel::previous(screen) == expected[(index + expected.size() - 1) % expected.size()],
+                   "previous must visit each module in reverse menu order");
         }
         expect(std::string(TuiModel::info(Screen::Devices).title) == "Urządzenia",
                "device screen title should be localized");
@@ -192,6 +229,17 @@ int main() {
                     expect(large <= small && large + capacity + 1 >= small + capacity,
                            "one additional visible row must not hide an already visible row");
                 }
+            }
+        }
+        for (const auto& module : TuiModel::screens()) {
+            const auto& shown = TuiModel::info(module.id);
+            expect(shown.id == module.id, "active panel metadata must match its module");
+            expect(shown.title && *shown.title && shown.subtitle && *shown.subtitle,
+                   "every menu destination needs a visible title and summary");
+            for (const auto& other : TuiModel::screens()) {
+                if (other.id == module.id) continue;
+                expect(other.title && std::string(shown.title) != other.title,
+                       "different modules must not share a menu label");
             }
         }
         using namespace std::chrono_literals;
@@ -320,6 +368,26 @@ int main() {
             expect(rest.remainingSeconds() == 1, "second pause does not shift resumed deadline");
             rest.update(origin + 21500ms);
             expect(rest.remainingSeconds() == 0, "resumed countdown expires at exact remainder");
+        }
+        // Clearing a timer must discard remaining time even before expiry.
+        for (bool paused : {false, true}) {
+            rest.start(4, origin + 30s);
+            if (paused) rest.pause(origin + 31s);
+            else rest.update(origin + 31s);
+            expect(rest.remainingSeconds() == 3, "reset fixture starts with nonzero time");
+            rest.reset();
+            rest.resume(origin + 32s);
+            rest.update(origin + 33s);
+            expect(rest.remainingSeconds() == 0, "reset timer cannot resume a previous countdown");
+        }
+        for (const auto index : {TuiModel::screenCount(), maximum}) {
+            bool outOfRange = false;
+            try {
+                static_cast<void>(TuiModel::screenAt(index));
+            } catch (const std::out_of_range&) {
+                outOfRange = true;
+            }
+            expect(outOfRange, "unlisted menu index must not open a module");
         }
         std::cout << "OK: tui_model_regression\n";
         return EXIT_SUCCESS;
