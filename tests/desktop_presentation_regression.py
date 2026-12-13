@@ -330,6 +330,22 @@ assert "visualLayout->addWidget(m_gameBox, 0);" in training
 assert "visualLayout->addWidget(m_statsBox, 3);" in training
 assert "QVBoxLayout* configLayout = new QVBoxLayout(m_configBox);" in training
 
+# Re-check the context after the native chooser returns and do not import on Cancel.
+plan_import = training.split("void TrainingTab::onLoadPlan()", 1)[1].split(
+    "void TrainingTab::onExportPlan()", 1
+)[0]
+assert "if (m_stateMachine.running() || patient != m_currentPatientPesel) return;" in plan_import, "plan import must re-check context"
+assert "if (!filename.isEmpty())" in plan_import, "plan import must honor Cancel"
+assert (plan_import.index("if (m_stateMachine.running())")
+        < plan_import.index("const QString patient = m_currentPatientPesel;")
+        < plan_import.index("QFileDialog::getOpenFileName")
+        < plan_import.index("if (m_stateMachine.running() || patient != m_currentPatientPesel) return;")
+        < plan_import.index("if (!filename.isEmpty())")
+        < plan_import.index("if (importTrainingPlan(filename))")), (
+    "plan import must keep context and honor Cancel"
+)
+assert plan_import.count("importTrainingPlan(") == 1
+
 # Training parameter fields remain readable in the compact sidebar, support
 # keyboard mnemonic navigation and expose their meaning to assistive tools.
 assert 'auto addTrainingField = ' in training
