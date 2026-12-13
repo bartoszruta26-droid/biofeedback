@@ -83,6 +83,17 @@ assert "m_currentGame->handleSensorInput(gameInput);" in training
 assert "m_trainingMeasurementEngine->ingest(input);" in measurement
 assert "m_trainingTab->setMeasurementEngine(m_measurementTab->trainingMeasurementEngine());" in main
 assert "selectedGame->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);" in main
+# The Training Plan toolbutton chooses an operation; it has no default I/O action.
+plan_controls = training[training.index("auto* planFiles = new QToolButton("):
+                         training.index("configLayout->addWidget(planFiles);")]
+assert "planFiles->setPopupMode(QToolButton::InstantPopup);" in plan_controls
+assert "planFiles->setMenu(planMenu);" in plan_controls
+assert "planFiles->setDefaultAction(" not in plan_controls
+assert plan_controls.count("planMenu->addAction(") == 2
+assert "connect(importPlan, &QAction::triggered, this, &TrainingTab::onLoadPlan);" in plan_controls
+assert "connect(exportPlan, &QAction::triggered, this, &TrainingTab::onExportPlan);" in plan_controls
+assert "connect(planFiles, &QToolButton::clicked" not in plan_controls
+
 # Measurement and training use an 89:11 horizontal workspace: visual content
 # remains on the left while configuration is isolated in a compact sidebar.
 for source in (measurement, training):
