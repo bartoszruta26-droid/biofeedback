@@ -825,6 +825,18 @@ for state in ("connected", "disconnected"):
         assert contrast(fg, bg) >= 4.5, (state, fg, bg)
 
 
+# Changing the display mode from the Desktop menu must not switch tabs.
+fullscreen_handler = re.search(
+    r"connect\(m_actionFullscreen,\s*&QAction::toggled,\s*this,\s*\[this\]\(bool enabled\)\s*\{([^}]+)\}\);",
+    menu,
+)
+assert fullscreen_handler is not None, "fullscreen needs its checked-state handler"
+assert re.fullmatch(
+    r"\s*if\s*\(enabled\)\s*showFullScreen\(\);\s*else\s*showNormal\(\);\s*",
+    fullscreen_handler.group(1),
+), "fullscreen must enter or leave full screen without changing the open tab"
+
+
 # The plotted clock and displayed time labels must agree, and the newest
 # reading must stay inside the plot even at the rightmost sample.
 graph_labels = graph[graph.index("void GraphWidget::drawLabels("):
