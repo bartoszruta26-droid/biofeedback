@@ -776,6 +776,15 @@ test("settings shows the current theme without a duplicate toggle", () => {
   assert.match(html, /id="themeSettingsHelp"[^>]*>[^<]*górnym pasku/);
 });
 
+test("the theme setting keeps its explanation and status within the panel", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/#page-settings\s+\.settings-row\s*>\s*\*\s*\{([^}]+)\}/);
+  assert.ok(rule, "theme settings need an explicit reflow rule");
+  assert.match(rule[1], /min-inline-size:\s*0\s*;/);
+  assert.match(rule[1], /max-inline-size:\s*100%\s*;/);
+  assert.match(rule[1], /overflow-wrap:\s*anywhere\s*;/);
+});
+
 test("shared appearance tokens have readable foregrounds in both themes", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const rules = [css.match(/:root\{([^}]+)\}/)?.[1],
