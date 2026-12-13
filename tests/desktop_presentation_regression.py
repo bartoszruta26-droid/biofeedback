@@ -35,6 +35,22 @@ assert 'assessmentHistory.append(previousAssessment)' in application
 assert 'icf_assessment_history' in application
 
 assert 'setPatientIcfAssessment(' in application
+# Recheck training-plan export scope after the save dialog returns.
+training_plan_export_scope = training.split("void TrainingTab::onExportPlan()", 1)[1]
+training_plan_export_scope = " ".join(
+    training_plan_export_scope.split("void TrainingTab::onStartStopClicked()", 1)[0].split()
+)
+plan_context_guard = "if (m_stateMachine.running() || patient != m_currentPatientPesel) return;"
+assert plan_context_guard in training_plan_export_scope, "export plan guard after the dialog is missing"
+assert (
+    training_plan_export_scope.index("const QString patient = m_currentPatientPesel;")
+    < training_plan_export_scope.index("QFileDialog::getSaveFileName")
+    < training_plan_export_scope.index(plan_context_guard)
+    < training_plan_export_scope.index("if (!filename.isEmpty())")
+    < training_plan_export_scope.index("exportTrainingPlan(filename)")
+)
+assert training_plan_export_scope.count("exportTrainingPlan(filename)") == 1
+
 assert 'Historia ICF' in patient
 assert 'openIcfAssessmentHistoryDialog()' in patient
 assert 'm_icfAssessmentHistories' in patient
