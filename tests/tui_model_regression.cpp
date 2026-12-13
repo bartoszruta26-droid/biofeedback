@@ -146,6 +146,16 @@ int main() {
             expect(!tui::forceInNewtons(missing), "a synthetic NaN must not appear as numeric zero");
         }
         expect(tui::singleLineText("Zażółć") == "Zażółć", "UTF-8 preserved");
+        for (std::size_t count = 2; count <= 32; ++count) {
+            for (std::size_t selected = 0; selected < count; ++selected) {
+                for (std::size_t capacity = 1; capacity < count; ++capacity) {
+                    const auto small = TuiModel::visibleWindowStart(count, capacity, selected);
+                    const auto large = TuiModel::visibleWindowStart(count, capacity + 1, selected);
+                    expect(large <= small && large + capacity + 1 >= small + capacity,
+                           "one additional visible row must not hide an already visible row");
+                }
+            }
+        }
         using namespace std::chrono_literals;
         // A new positive duration replaces a paused timer rather than resuming it.
         {
