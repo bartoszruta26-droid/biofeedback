@@ -731,6 +731,20 @@ assert 'tr("Stan rejestracji sesji")' in main
 assert 'detailLabel->setWordWrap(true);' in main
 
 
+# The Diagnostics view restores its own auto-scroll preference before wiring persistence.
+scroll_restore = 'm_autoScroll = settings.value(QStringLiteral("view/autoScroll"), true).toBool();'
+scroll_check = "m_chkAutoScroll->setChecked(m_autoScroll);"
+scroll_connect = "connect(m_chkAutoScroll, &QCheckBox::toggled, this, &DebugTab::onAutoScrollToggled);"
+restore_at, check_at, connect_at = map(debug.find, (scroll_restore, scroll_check, scroll_connect))
+assert 0 <= restore_at < check_at < connect_at, "restore diagnostic scrolling before connecting its save handler"
+scroll_handler = debug[debug.index("void DebugTab::onAutoScrollToggled("):
+                       debug.index("void DebugTab::onFilterTypeChanged(")]
+scroll_key = 'settings.setValue(QStringLiteral("view/autoScroll"), checked);'
+assert scroll_handler.count("settings.setValue(") == 1 and scroll_key in scroll_handler, (
+    "the Diagnostics auto-scroll toggle must save only its own preference"
+)
+
+
 # All hardware connection indicators share text and theme-aware styling.
 assert 'inline void setConnectionState(QWidget& label, bool connected)' in navigation_style
 assert 'label.property("connectionState").toString() == state' in navigation_style
