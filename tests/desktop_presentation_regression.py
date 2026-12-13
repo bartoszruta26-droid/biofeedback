@@ -182,6 +182,23 @@ assert "button->setEnabled(available);" not in session_navigation
 assert "refreshSessionNavigation();" in session_navigation
 assert 'tr("🎮 Trening (Gry)")' not in main
 assert 'tr("🎮 Trening (Outline)")' not in main
+# The two Patient tab menu buttons open a choice rather than a default action.
+import re as menu_re
+for control, popup, actions in (
+    ("m_icfMenuButton", "icfMenu", ("openIcfAssessmentDialog", "openIcfAssessmentHistoryDialog")),
+    ("m_fileMenuButton", "files", ("importPatients", "exportPatients")),
+):
+    menu_setup = patient.split(f"{control} = new QToolButton", 1)[1]
+    menu_binding = f"{control}->setMenu({popup});"
+    assert menu_binding in menu_setup, control
+    menu_setup = menu_setup.split(menu_binding, 1)[0]
+    assert f"{control}->setPopupMode(QToolButton::InstantPopup);" in menu_setup, control
+    assert f"{control}->setDefaultAction(" not in patient, control
+    assert not menu_re.search(rf"connect\(\s*{control}\s*,\s*&Q(?:ToolButton|AbstractButton)::clicked", patient), control
+    assert menu_setup.count(f"{popup}->addAction(") == 2, control
+    for target in actions:
+        assert menu_re.search(rf"&QAction::triggered,\s*this,\s*&PatientTab::{target}\b", menu_setup), target
+
 # The rehabilitation workspace receives the repository UUID, not the PESEL
 # or the legacy per-patient filesystem path.
 assert "setCurrentPatientContext(const QString& patientUuid" in read("include/tab/OutlineTab.hpp")
