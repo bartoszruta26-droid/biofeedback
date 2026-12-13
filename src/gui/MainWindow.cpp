@@ -494,6 +494,8 @@ void MainWindow::showSettingsDialog()
         deviceLayout->addWidget(deviceHint);
         auto* baudLabel = new QLabel(tr("Szybkość protokołu urządzenia: %1 baud (stała)").arg(sensor::protocol::DefaultBaudRate), devices);
         deviceLayout->addWidget(baudLabel);
+        baudLabel->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        baudLabel->setFocusPolicy(Qt::StrongFocus);
         layout->addWidget(devices);
 
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
