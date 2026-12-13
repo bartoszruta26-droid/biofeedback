@@ -62,6 +62,20 @@
   .sidebar { transition: none; }
 }
 
+/* Give the dashboard chart status its own line when the header is narrow. */
+.chart-panel .panel-heading {
+  flex-wrap: wrap;
+}
+.chart-panel .panel-heading > div {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chart-panel .panel-heading > .live-tag {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* Keep keyboard focus visible in the sidebar and at its mobile entry point. */
 .sidebar .brand:focus-visible,
 .sidebar .nav-item:focus-visible,
