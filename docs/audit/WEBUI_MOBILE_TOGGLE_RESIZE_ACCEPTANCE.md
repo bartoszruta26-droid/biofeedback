@@ -16,6 +16,19 @@ na Pulpicie z oknem do 700 pikseli CSS. Zapisz adres i bieżący moduł.
    Jeśli narzędzie do zmiany szerokości odbiera fokus stronie,
    zanotuj to oddzielnie i nie licz jako wyniku próby.
 
+### Sprawdzenie dokładnej granicy
+
+Dodatkowo ustaw szerokość obszaru strony na **701**, potem **700** i znów
+**701 pikseli CSS**, pozostając na **Pulpicie**. Przy 701 pikselach widoczny
+ma być stały pasek nawigacji, a przycisk menu ma być ukryty. Przy 700
+pikselach przycisk ma się pojawić, a pasek ma pozostać ukryty do otwarcia
+menu. Przed powrotem do 701 ustaw fokus na przycisku i sprawdź, czy przejdzie
+na bieżącą ścieżkę, bez zmiany adresu. Oceniaj widoczność i fokus oddzielnie.
+
+Zapisz szerokość obszaru strony, nie szerokość zewnętrzną okna. Jeśli
+narzędzie do zmiany szerokości odbiera fokus, wynik widoczności pozostaje
+użyteczny, ale próbę przeniesienia fokusu oznacz jako niewykonaną.
+
 Podstawa: [obsługa zmiany szerokości](../../platforms/webui/app.js)
 i [regresja fokusu ukrywanego przycisku](../../platforms/webui/app-navigation.test.js).
 Scenariusz sprawdzono w kodzie; nie wykonano próby w przeglądarce ani z czytnikiem.
