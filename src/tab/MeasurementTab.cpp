@@ -1193,6 +1193,7 @@ void MeasurementTab::setupUI()
     auto* calibrationDetails = new QPushButton(tr("Szczegóły profilu…"), viewSettings);
     calibrationDetails->setObjectName(QStringLiteral("measurementCalibrationDetails"));
     calibrationDetails->setToolTip(tr("Pokaż wynik ostatniego wczytania profilu bez jego przeładowywania"));
+    calibrationDetails->setAccessibleDescription(calibrationDetails->toolTip());
     connect(calibrationDetails, &QPushButton::clicked, this, &MeasurementTab::showCalibrationDetails);
     viewLayout->addWidget(calibrationDetails);
     updateCalibrationStatus();
