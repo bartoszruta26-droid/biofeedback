@@ -116,6 +116,19 @@ int main() {
         expect(!tui::forceInNewtons(sample), "nonfinite force rejected");
         rest.reset();
         expect(rest.remainingSeconds() == 0, "reset clears countdown");
+        // Pressing pause again must not consume any of the paused interval.
+        {
+            tui::RestCountdown rest;
+            rest.start(3, origin);
+            rest.pause(origin + 1500ms);
+            rest.pause(origin + 10s);
+            expect(rest.remainingSeconds() == 2, "second pause retains the fractional remainder");
+            rest.resume(origin + 20s);
+            rest.update(origin + 21499ms);
+            expect(rest.remainingSeconds() == 1, "second pause does not shift resumed deadline");
+            rest.update(origin + 21500ms);
+            expect(rest.remainingSeconds() == 0, "resumed countdown expires at exact remainder");
+        }
         std::cout << "OK: tui_model_regression\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
