@@ -264,6 +264,7 @@ void PatientTab::setupPatientForm()
     gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_clearButton->setToolTip(tr("Wyczyść formularz"));
+    m_clearButton->setAccessibleDescription(m_clearButton->toolTip());
     m_clearButton->setMinimumHeight(35);
     m_clearButton->setFont(QFont("Arial", 7));
 
@@ -279,6 +280,7 @@ void PatientTab::setupPatientForm()
     m_icfMenuButton->setMinimumHeight(35);
     m_icfMenuButton->setPopupMode(QToolButton::InstantPopup);
     auto* icfMenu = new QMenu(m_icfMenuButton);
+    icfMenu->setAccessibleName(tr("Oceny ICF"));
     auto* assess = icfMenu->addAction(tr("Ocena funkcjonalna ICF"));
     assess->setObjectName(QStringLiteral("patientIcfAssessment"));
     connect(assess, &QAction::triggered, this, &PatientTab::openIcfAssessmentDialog);
@@ -366,6 +368,7 @@ void PatientTab::setupButtons()
     m_fileMenuButton->setMinimumHeight(35);
     m_fileMenuButton->setPopupMode(QToolButton::InstantPopup);
     auto* files = new QMenu(m_fileMenuButton);
+    files->setAccessibleName(tr("Kartoteki CSV"));
     auto* importAction = files->addAction(tr("Importuj kartoteki CSV…"));
     importAction->setObjectName(QStringLiteral("patientImport"));
     connect(importAction, &QAction::triggered, this, &PatientTab::importPatients);
@@ -829,6 +832,7 @@ void PatientTab::resetPatientForm()
     gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_clearButton->setToolTip(tr("Wyczyść pola formularza bez usuwania kartoteki"));
+    m_clearButton->setAccessibleDescription(m_clearButton->toolTip());
     m_patientTable->setEnabled(true);
     updateActionAvailability();
 }
@@ -1112,6 +1116,7 @@ void PatientTab::editSelectedPatient()
     gui::navigation::configureButton(*m_clearButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-undo"), QStyle::SP_DialogCancelButton);
     m_clearButton->setToolTip(tr("Porzuć niezapisane zmiany formularza"));
+    m_clearButton->setAccessibleDescription(m_clearButton->toolTip());
     m_patientTable->setEnabled(false);
     updateActionAvailability();
     m_firstNameEdit->setFocus();
