@@ -11,6 +11,10 @@ The card restores the operator's previous autoscroll choice; a new profile defau
 
 W polu **Szukaj w treści logów** wpisz fragment komunikatu. Wielkość liter nie ma znaczenia, a spacje na początku i końcu wpisu są pomijane. Gdy wybierzesz również kategorię, widoczne są tylko komunikaty spełniające oba warunki. Puste pole tekstowe zostawia sam filtr kategorii.
 
+**Inne** pokazuje wpisy o typie, który nie ma osobnej pozycji na liście kategorii. Nie pokazuje wpisów z nazwanych kategorii, takich jak **INFO** czy **ERROR**. Filtr treści nadal obowiązuje. Gdy szukasz wpisu o nieznanej kategorii, zacznij od **Wszystkie**, a dopiero potem zawęź wybór do **Inne**.
+
+Scenariusz testowy: na trzech fikcyjnych wpisach o typach `INFO`, `ERROR` i `PROBA` wybierz **Inne**. Z tych trzech wpisów ma zostać widoczny tylko `PROBA`. Wpisz frazę nieobecną w jego treści: `PROBA` ma zniknąć z widoku i pojawić się ponownie po wyczyszczeniu pola. To oczekiwanie z [kodu filtra](../../src/tab/DebugTab.cpp), nie wynik próby w Qt.
+
 Wyczyszczenie pola wyszukiwania nie kasuje dziennika. Gdy znikną wszystkie wyniki, wyczyść pole lub zmień kategorię, aby znów zobaczyć zapisane wpisy. Eksport obejmuje tylko widoczne wyniki. Filtr tekstu nie jest zapamiętywany po ponownym uruchomieniu.
 
 ## Ręczna próba: widoczność fokusu dziennika
