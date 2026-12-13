@@ -160,6 +160,17 @@ int main() {
         sample.unit = "kg";
         sample.value = -1;
         expect(!tui::forceInNewtons(sample), "negative force rejected");
+        {
+            biofeedback::measurement::MeasurementSample huge;
+            huge.quality = biofeedback::measurement::Quality::Valid;
+            huge.unit = "kg";
+            huge.value = std::numeric_limits<double>::max();
+            expect(!tui::forceInNewtons(huge), "nonfinite conversion output is rejected");
+            huge.value = std::numeric_limits<double>::max() / 16.0;
+            const auto stillFinite = tui::forceInNewtons(huge);
+            expect(stillFinite.has_value() && *stillFinite > huge.value,
+                   "large but finite conversion is represented");
+        }
         sample.value = std::numeric_limits<double>::infinity();
         expect(!tui::forceInNewtons(sample), "nonfinite force rejected");
         rest.reset();
