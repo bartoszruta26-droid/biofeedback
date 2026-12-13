@@ -126,6 +126,16 @@ assert 'QFont("Sans Serif", 12' not in outline
 assert 'QFont("Sans Serif", 14' not in outline
 assert 'QFont("Courier New", 9' not in debug
 assert "titleFont.setPointSize(12);" not in graph
+# Keep Diagnostic view preferences separate from the log commands.
+assert "m_filterBox->setLayout(m_filterLayout);" in debug
+for control in ("m_filterCombo", "textFilter", "m_chkAutoScroll"):
+    assert f"m_filterLayout->addWidget({control}" in debug, f"{control} belongs in Diagnostic view settings"
+    assert f"m_controlLayout->addWidget({control}" not in debug, f"{control} is not a log command"
+for action in ("m_btnClear", "m_btnExport"):
+    assert f"m_controlLayout->addWidget({action});" in debug, f"{action} belongs in the Diagnostic toolbar"
+    assert f"m_filterLayout->addWidget({action}" not in debug, f"{action} is not a view preference"
+
+
 # Full-screen game HUD typography is compacted as well; only the title/score
 # hierarchy remains moderately larger than ordinary controls.
 for source in games:
