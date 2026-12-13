@@ -240,6 +240,12 @@ int main() {
         }
         sample.value = std::numeric_limits<double>::infinity();
         expect(!tui::forceInNewtons(sample), "nonfinite force rejected");
+        sample.value = 2.0;
+        sample.quality = biofeedback::measurement::Quality::SensorRejected;
+        expect(!tui::forceInNewtons(sample), "rejected sample cannot become a numeric force");
+        sample.quality = biofeedback::measurement::Quality::Valid;
+        expect(tui::forceInNewtons(sample).value() == 19.6133,
+               "valid quality with identical synthetic value still converts");
         rest.reset();
         expect(rest.remainingSeconds() == 0, "reset clears countdown");
         // Pressing pause again must not consume any of the paused interval.
