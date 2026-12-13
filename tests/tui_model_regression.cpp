@@ -102,6 +102,17 @@ int main() {
         expect(!tui::forceInNewtons(sample), "nonfinite force rejected");
         rest.reset();
         expect(rest.remainingSeconds() == 0, "reset clears countdown");
+        // Clearing a timer must discard remaining time even before expiry.
+        for (bool paused : {false, true}) {
+            rest.start(4, origin + 30s);
+            if (paused) rest.pause(origin + 31s);
+            else rest.update(origin + 31s);
+            expect(rest.remainingSeconds() == 3, "reset fixture starts with nonzero time");
+            rest.reset();
+            rest.resume(origin + 32s);
+            rest.update(origin + 33s);
+            expect(rest.remainingSeconds() == 0, "reset timer cannot resume a previous countdown");
+        }
         std::cout << "OK: tui_model_regression\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
