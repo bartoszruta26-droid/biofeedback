@@ -30,7 +30,11 @@
     }, options || {});
 
     function url(path) {
-      return config.baseUrl.replace(/\/$/, "") + path;
+      // Only normalize the join boundary; keep the configured prefix intact.
+      const base = config.baseUrl;
+      let end = base.length;
+      while (end > 0 && base[end - 1] === "/") end -= 1;
+      return base.slice(0, end) + path;
     }
 
     async function request(path, init) {

@@ -4,6 +4,27 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createApiClient, ApiError } = require("./api-client.js");
 
+test("HTTP request joins a configured prefix with exactly one boundary slash", async () => {
+  const cases = [
+    ["", "/api/v1/status"],
+    ["/", "/api/v1/status"],
+    ["/tools/biofeedback///", "/tools/biofeedback/api/v1/status"],
+    ["https://fixture.invalid/tools/biofeedback//", "https://fixture.invalid/tools/biofeedback/api/v1/status"]
+  ];
+  for (const [baseUrl, expected] of cases) {
+    const calls = [];
+    const api = createApiClient({
+      baseUrl,
+      fetchImpl: async (url) => {
+        calls.push(url);
+        return response(200, { ready: true });
+      }
+    });
+    assert.deepEqual(await api.getStatus(), { ready: true });
+    assert.deepEqual(calls, [expected]);
+  }
+});
+
 function response(status, payload) {
   return {
     ok: status >= 200 && status < 300,
