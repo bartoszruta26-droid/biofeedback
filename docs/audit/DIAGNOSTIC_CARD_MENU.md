@@ -13,6 +13,21 @@ W liczniku **Widoczne: 0 / 3** pierwsza liczba oznacza wpisy zgodne z aktywnymi 
 
 Próba bez sprzętu: na trzech fikcyjnych wpisach uzyskaj najpierw **0 / 3**, potem **2 / 3**. Sprawdź, czy eksport jest wyłączony w pierwszym stanie i czy w drugim zapisuje tylko dwa widoczne wpisy. Gdy zaznaczysz ponownie filtr dający **0 / 3**, sprawdź osobno na danych testowych, że **Wyczyść logi** zeruje także liczbę zachowanych wpisów. Oczekiwania wynikają z kodu i [testu karty Diagnostyka](../../tests/debug_tab_menu_regression.cpp); ta instrukcja nie jest wynikiem ręcznej próby Qt.
 
+## Jak czytać `Filter: ALL` w wyeksportowanym pliku
+
+`Filter: ALL` oznacza kategorię **Wszystkie**, nie kompletną zawartość
+dziennika. Aktywne wyszukiwanie tekstowe nadal zawęża eksport. Nagłówek
+nie zapisuje szukanej frazy, więc przy interpretacji pliku porównaj
+`Visible messages` z `Retained messages`. Zgodne liczby oznaczają tylko,
+że w chwili eksportu nie odfiltrowano żadnego zachowanego wpisu; nie
+dowodzą, że plik obejmuje całą wcześniejszą historię.
+
+Próba do wykonania: w pustym profilu testowym dodaj dwa fikcyjne wpisy
+z różnymi treściami. Pozostaw kategorię **Wszystkie**, wpisz frazę pasującą
+do jednego wpisu i wybierz **Eksportuj widok…** do katalogu testowego.
+Oczekuj `Filter: ALL`, jednej wiadomości widocznej i dwóch zachowanych.
+Zależność potwierdzono w kodzie; nie wykonano eksportu z aplikacji Qt.
+
 ## Remember autoscroll, not the current filter
 
 The card restores the operator's previous autoscroll choice; a new profile defaults to on. Only this view preference is written to the card's per-user settings. The filter starts at All on every launch so a previous session cannot silently hide diagnostic categories. The retained buffer, exports, acquisition and log generation are unchanged. The Qt regression uses a temporary settings directory to verify that the checkbox reads and saves the preference without producing a log event.
