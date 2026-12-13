@@ -550,6 +550,7 @@ menu = main[main.index("void MainWindow::setupMenuBar()"):main.index("void MainW
 assert menu.count('addAction(tr("') == 4
 assert "m_actionStart" not in main and "m_actionStop" not in main
 assert "m_actionClear" not in main and "m_actionExport" not in main
+assert 'bar->setAccessibleName(tr("Menu programu Biofeedback"));' in menu, "the native menu bar needs an accessible name distinct from the tab bar"
 assert "QKeySequence::Delete" not in menu
 assert "showFullScreen();" in menu and "showNormal();" in menu
 # F11 uses the actual window state even if the menu was never opened.
