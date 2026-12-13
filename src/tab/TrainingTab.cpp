@@ -738,6 +738,7 @@ void TrainingTab::setupUI()
     gui::navigation::configureButton(*m_btnSave, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     m_btnSave->setToolTip(tr("Eksportuj wyniki treningu do pliku CSV. Historia sesji jest zapisywana osobno."));
+    m_btnSave->setAccessibleDescription(m_btnSave->toolTip());
     m_btnSave->setMinimumHeight(35);
     m_btnSave->setFont(QFont("Arial", 7));
     m_controlLayout->addWidget(m_btnSave);
