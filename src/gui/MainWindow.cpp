@@ -504,6 +504,7 @@ void MainWindow::showSettingsDialog()
         buttons->button(QDialogButtonBox::Ok)->setAccessibleDescription(
             tr("Zapisuje ustawienia programu i zamyka to okno. Nie zmienia ustawień poszczególnych kart."));
         buttons->button(QDialogButtonBox::Cancel)->setText(tr("Anuluj"));
+        buttons->button(QDialogButtonBox::Cancel)->setAccessibleDescription(tr("Zamknij ustawienia. Niezastosowane zmiany nie zostaną zapisane."));
         layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::accepted, m_settingsWidget, [this]() {
             const bool comfortable = m_navigationDensityCombo->currentData().toBool();
