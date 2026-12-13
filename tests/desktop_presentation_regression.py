@@ -473,6 +473,12 @@ assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toB
 assert 'settings.setValue("sampling/rate"' not in main
 assert 'settings.setValue("graph/duration"' not in main
 assert 'settings.setValue("measurement/unit"' not in main
+# About belongs to the main window and must not navigate away from the current card.
+about = main[main.index("void MainWindow::showAbout()"):main.index("void MainWindow::closeEvent(")]
+assert 'QMessageBox::about(this, tr("O aplikacji")' in about, "About must have the main window as parent"
+assert "BIOFEEDBACK_BUILD_VERSION" in about, "the information command must show the built version"
+assert "setCurrentIndex(" not in about and "setCurrentWidget(" not in about
+
 assert 'm_measurementTab->onSaveData();' in main
 assert 'm_measurementTab->requestResetSession();' in main
 assert 'm_debugTab->clearTerminal();' in main
