@@ -1099,7 +1099,9 @@ void MeasurementTab::setupUI()
     gui::navigation::configureButton(*m_btnReadManual, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("view-refresh"), QStyle::SP_BrowserReload);
     m_btnReadManual->setMinimumHeight(30);
-    m_btnReadManual->setToolTip(tr("Wczytaj jedną próbkę z czujnika"));
+    const auto singleReadDescription = tr("Wczytaj jedną nową próbkę z czujnika poza aktywną rejestracją.");
+    m_btnReadManual->setToolTip(singleReadDescription);
+    m_btnReadManual->setAccessibleDescription(singleReadDescription);
     m_btnReadManual->setFont(QFont("Arial", 7));
     connect(m_btnReadManual, &QPushButton::clicked, this, &MeasurementTab::onReadSingleSample);
     
