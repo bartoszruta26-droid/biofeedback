@@ -136,6 +136,10 @@ int main(int argc, char** argv)
     REQUIRE(!grid->isChecked() && values->isChecked());
     resetView->click();
     REQUIRE(grid->isChecked() && !values->isChecked());
+    REQUIRE(grid->accessibleDescription() == grid->toolTip());
+    REQUIRE(grid->toolTip() == QStringLiteral("Pokazuje linie pomocnicze wykresu. Program zapamiętuje wybór."));
+    REQUIRE(values->accessibleDescription() == values->toolTip());
+    REQUIRE(values->toolTip() == QStringLiteral("Pokazuje etykiety liczbowe na wykresie. Nie zmienia próbek; program zapamiętuje wybór."));
     {
         QSettings preferences(QSettings::IniFormat, QSettings::UserScope,
                               QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));
