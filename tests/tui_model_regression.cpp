@@ -92,6 +92,12 @@ int main() {
         expect(TuiModel::screenAt(0) == Screen::Dashboard, "dashboard should be first");
         expect(TuiModel::next(Screen::Settings) == Screen::Dashboard, "next should wrap");
         expect(TuiModel::previous(Screen::Dashboard) == Screen::Settings, "previous should wrap");
+        for (const auto& module : TuiModel::screens()) {
+            expect(TuiModel::previous(TuiModel::next(module.id)) == module.id,
+                   "moving forward then backward must restore the module");
+            expect(TuiModel::next(TuiModel::previous(module.id)) == module.id,
+                   "moving backward then forward must restore the module");
+        }
         expect(std::string(TuiModel::info(Screen::Devices).title) == "Urządzenia",
                "device screen title should be localized");
         expect(TuiModel::visibleWindowStart(0, 4, 0) == 0, "empty list");
