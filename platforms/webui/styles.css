@@ -96,6 +96,11 @@
   outline-offset: 2px;
 }
 
+/* Keep the retry control readable and reachable in compact diagnostics. */
+@media(max-width:700px){
+  #retryApiStatus{min-height:44px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
+
 /* Shared controls and readable records, without changing clinical data. */
 .secondary-button,.resource-actions button {
   border:1px solid var(--line);border-radius:8px;
