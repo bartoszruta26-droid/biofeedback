@@ -206,6 +206,26 @@ test("shared resource CRUD methods use versioned collection routes", async () =>
   assert.equal(calls[7].url, "/api/v1/game-results");
 });
 
+test("an explicit zero resource identifier does not become a collection read", async () => {
+  const paths = [];
+  const api = createApiClient({
+    fetchImpl: async (url) => {
+      paths.push(url);
+      return response(200, {});
+    }
+  });
+
+  await api.getResource("training-results", 0);
+  await api.getResource("training-results", "0");
+  await api.listResources("training-results");
+
+  assert.deepEqual(paths, [
+    "/api/v1/training-results/0",
+    "/api/v1/training-results/0",
+    "/api/v1/training-results"
+  ]);
+});
+
 test("resource client rejects unsupported collection names", async () => {
   const api = createApiClient({ fetchImpl: async () => response(200, {}) });
   assert.throws(() => api.listResources("../users"), (error) =>
