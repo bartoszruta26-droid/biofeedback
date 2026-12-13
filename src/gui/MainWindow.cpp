@@ -586,6 +586,7 @@ void MainWindow::setupMenuBar()
     m_actionAbout->setObjectName(QStringLiteral("applicationAbout"));
     m_actionAbout->setIcon(navigation::icon(*this, QStringLiteral("help-about"), QStyle::SP_MessageBoxInformation));
     m_actionAbout->setShortcut(QKeySequence::HelpContents);
+    m_actionAbout->setStatusTip(tr("Pokaż wersję i informacje o programie"));
 }
 
 void MainWindow::setupStatusBar()
