@@ -67,6 +67,18 @@ int main() {
         using namespace std::chrono_literals;
         tui::RestCountdown rest;
         const auto origin = tui::RestCountdown::TimePoint{};
+        // A nonpositive restart must not leave an earlier pause in effect.
+        for (const int emptyDuration : {0, -1}) {
+            tui::RestCountdown replacement;
+            replacement.start(5, origin);
+            replacement.pause(origin + 1s);
+            expect(replacement.remainingSeconds() == 4, "test starts with a paused countdown");
+            replacement.start(emptyDuration, origin + 2s);
+            expect(replacement.remainingSeconds() == 0, "nonpositive restart clears paused countdown");
+            replacement.resume(origin + 3s);
+            replacement.update(origin + 4s);
+            expect(replacement.remainingSeconds() == 0, "old countdown cannot resume after empty restart");
+        }
         rest.start(3, origin);
         rest.update(origin + 750ms);
         expect(rest.remainingSeconds() == 3, "partial second rounds up");
