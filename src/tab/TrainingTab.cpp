@@ -696,6 +696,7 @@ void TrainingTab::setupUI()
         QStringLiteral("folder-open"), QStyle::SP_DirOpenIcon);
     planFiles->setText(tr("Plan…"));
     planFiles->setToolTip(tr("Wczytaj lub eksportuj plan ćwiczeń w formacie CSV"));
+    planFiles->setAccessibleDescription(planFiles->toolTip());
     planFiles->setMinimumHeight(35);
     planFiles->setPopupMode(QToolButton::InstantPopup);
     planFiles->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
