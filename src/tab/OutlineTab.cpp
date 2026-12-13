@@ -1155,6 +1155,8 @@ void OutlineTab::setupOutlineSelector()
     
     m_loadOutlineButton = new QPushButton(tr("Wczytaj..."), this);
     m_loadOutlineButton->setToolTip(tr("Wczytaj plik JSON konspektu"));
+    m_loadOutlineButton->setAccessibleName(tr("Wczytaj konspekt"));
+    m_loadOutlineButton->setAccessibleDescription(m_loadOutlineButton->toolTip());
     m_loadOutlineButton->setMinimumHeight(35);
     m_loadOutlineButton->setFont(QFont("Arial", 7));
     
