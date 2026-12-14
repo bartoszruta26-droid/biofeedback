@@ -1905,3 +1905,66 @@ test("a dashboard shortcut with an unknown destination leaves route and focus un
   assert.equal(view.active(), "module");
   assert.deepEqual(view.focusCalls, originalFocusCalls);
 });
+
+
+test("WebUI accessibility references identify exactly one element", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const counts = new Map();
+  const attributes = /\s(id|aria-controls|aria-describedby|aria-labelledby)\s*=\s*(["'])(.*?)\2/g;
+  const references = [];
+  for (const [tag] of html.matchAll(/<[a-z][\w-]*\b[^<>]*>/gi)) {
+    for (const [, attribute, , value] of tag.matchAll(attributes)) {
+      if (attribute === "id") counts.set(value, (counts.get(value) ?? 0) + 1);
+      else references.push([attribute, value]);
+    }
+  }
+  assert.ok(references.length > 0, "the page contains accessibility relationships");
+  for (const [attribute, value] of references) {
+    for (const id of value.trim().split(/\s+/)) {
+      assert.equal(counts.get(id), 1, attribute + " must resolve to one #" + id);
+    }
+  }
+});
+
+test("a repeat API check does not retain prior readiness when the service is starting", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let finish;
+  let calls = 0;
+  const ui = loadMenu(undefined, "#diagnostics", () => {
+    calls += 1;
+    return calls === 1
+      ? Promise.resolve({ status: "ready" })
+      : new Promise(resolve => { finish = resolve; });
+  });
+  await turn();
+  assert.equal(ui.apiStatus.classList.contains("status-ok"), true);
+  ui.reopenApi.click();
+  assert.equal(ui.apiStatus.classList.contains("status-pending"), true);
+  assert.equal(ui.apiStatus.classList.contains("status-ok"), false, "pending retry must clear old readiness");
+  finish({ status: "starting" });
+  await turn();
+  assert.equal(ui.apiStatus.classList.contains("status-pending"), false);
+  assert.equal(ui.apiStatus.classList.contains("status-ok"), false);
+  assert.equal(ui.apiSummaryDetail.textContent, "Serwer odpowiada, ale nie zgłasza gotowości.");
+  assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
+  assert.equal(calls, 2);
+});
+
+test("readiness accepts exact status tokens even with whitespace and mixed case", async () => {
+  for (const [status, ready] of [[" ReAdY ", true], [" oK ", true], ["not ready", false], ["ready later", false]]) {
+    const view = loadMenu(undefined, "#diagnostics", async () => ({ status }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.apiStatus.classList.contains("status-ok"), ready, status);
+    assert.equal(view.apiStatus.classList.contains("status-pending"), false, status);
+  }
+});
+
+test("compact menu opener has a spoken label and remains outside the collapsible sidebar", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const toggle = html.match(/<button\b[^>]*\bid="mobileMenu"[^>]*>/)?.[0];
+  const sidebar = html.match(/<nav\b[^>]*\bid="sidebar"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(toggle && sidebar);
+  assert.ok(!sidebar.includes(toggle), "closing navigation must not hide its opener");
+  assert.match(toggle, /\baria-label="Menu nawigacji"/);
+  assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
+});
