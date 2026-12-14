@@ -567,7 +567,7 @@
     const container = document.getElementById("patientRecords");
     if (!container) return;
     const query = resourceSearchKey(document.getElementById("patientSearch")?.value || "");
-    const terms = query ? query.split(/\s+/) : [];
+    const terms = query ? [...new Set(query.split(/\s+/))] : [];
     const shown = terms.length ? patientSearchRows.filter(row =>
       terms.every(term => row.searchText.includes(term))) : patientSearchRows;
     if (!shown.length) {
@@ -760,7 +760,9 @@
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
     const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "");
-    const terms = query ? query.split(/\s+/) : [];
+    let terms = query ? query.split(/\s+/) : [];
+    // Repeated terms cannot change an AND search result.
+    if (terms.length > 1) terms = [...new Set(terms)];
     const order = document.getElementById("measurementSort")?.value;
     const sorted = order === "newest" || order === "oldest";
     // Reuse an unfiltered sort for later searches with the same ordering.
@@ -885,7 +887,7 @@
   function renderTrainingHistory(onlyId = null) {
     if (!trainingHistoryRows.size) return;
     const query = resourceSearchKey(document.getElementById("trainingHistorySearch")?.value || "");
-    const terms = query ? query.split(/\s+/) : [];
+    const terms = query ? [...new Set(query.split(/\s+/))] : [];
     let visible = 0;
     let total = 0;
     const order = document.getElementById("trainingHistoryOrder")?.value;

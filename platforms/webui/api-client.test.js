@@ -786,6 +786,36 @@ test("a status read still works when AbortController is not available", async ()
   assert.deepEqual(calls, ["/api/v1/status"]);
 });
 
+test("independent concurrent updates keep their own revisions and outcomes", { timeout: 1000 }, async () => {
+  const calls = [];
+  const pending = new Map();
+  const api = createApiClient({
+    fetchImpl: (url, init) => new Promise(resolve => {
+      calls.push([url, init.method, JSON.parse(init.body)]);
+      pending.set(url, resolve);
+    }),
+  });
+  const slow = "/api/v1/training-sessions/fixture-a";
+  const fast = "/api/v1/training-sessions/fixture-b";
+  const conflict = { message: "synthetic conflict", current_version: 4 };
+  const existing = api.updateResource("training-sessions", "fixture-a", 3, { label: "Draft A" });
+  const failed = assert.rejects(existing, error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 409);
+    assert.deepEqual(error.payload, conflict);
+    return true;
+  });
+  const other = api.updateResource("training-sessions", "fixture-b", 7, { label: "Draft B" });
+  pending.get(fast)(response(200, { id: "fixture-b", version: 8 }));
+  assert.deepEqual(await other, { id: "fixture-b", version: 8 });
+  pending.get(slow)(response(409, conflict));
+  await failed;
+  assert.deepEqual(calls, [
+    [slow, "PUT", { expected_version: 3, record: { label: "Draft A" } }],
+    [fast, "PUT", { expected_version: 7, record: { label: "Draft B" } }],
+  ]);
+});
+
 test("a stale training session write reports conflict without retrying or blocking a fresh read", async () => {
   const endpoint = "/api/v1/training-sessions/fixture";
   const conflict = { message: "synthetic version conflict", current_version: 3 };

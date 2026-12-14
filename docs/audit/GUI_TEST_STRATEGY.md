@@ -53,6 +53,22 @@ do wykonania**. Np. zaliczenie testu źródłowego Desktop nadal pozostawia
 otwartą [próbę menu w Qt](DESKTOP_ABOUT_MENU_ACCEPTANCE.md). Zaliczenie
 testów Node pozostawia otwartą [próbę zmiany szerokości w przeglądarce](WEBUI_MOBILE_TOGGLE_RESIZE_ACCEPTANCE.md).
 
+## Opcjonalne próby izolowane: Qt i TUI
+
+Te polecenia nie uruchamiają całej aplikacji ani urządzeń. Uruchom je
+osobno; zielony standardowy przebieg CI nie jest wynikiem tych prób.
+
+| Co sprawdza próba | Polecenie i wymagania |
+|---|---|
+| Esc, Enter i F1 w izolowanym oknie Pomocy (F1 tylko jeśli profil Qt je przypisuje) | `python3 tests/desktop_qt_menu_help_shortcut_regression.py`; PyQt5. |
+| Miejsce na menu i jego etykiety przy trzech wielkościach tekstu | `python3 tests/desktop_qt_menu_text_size_acceptance.py`; PyQt5. |
+| Komunikat i powrót menu po zmianie rozmiaru bufora terminala | `python3 tests/tui_curses_resize_regression.py`; C++17, nagłówki i biblioteka ncursesw, terminfo xterm. |
+| Sekwencje strzałek, Home/End i Enter w prywatnym pseudoterminalu | `python3 tests/tui_keypad_pty_regression.py`; C++17, ncursesw, terminfo xterm i obsługa PTY. |
+
+Bez odpowiedniej zależności oznacz próbę jako niewykonaną. Wynik
+izolowanego okna lub terminala nie zastępuje testu pełnego interfejsu
+i technologii asystujących.
+
 ## Ograniczenia
 
 Symulator nie zastępuje walidacji sprzętowej. Testy kliniczne, użyteczności i zgodności regulacyjnej wymagają odrębnych protokołów i zatwierdzeń.
