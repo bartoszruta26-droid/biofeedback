@@ -486,7 +486,7 @@ void MainWindow::showSettingsDialog()
 
         auto* devices = new QGroupBox(tr("Urządzenia i komunikacja"), m_settingsWidget);
         auto* deviceLayout = new QVBoxLayout(devices);
-        m_autoScanPortsCheck = new QCheckBox(tr("Automatycznie odświeżaj porty USB"), devices);
+        m_autoScanPortsCheck = new QCheckBox(tr("Automaty&cznie odświeżaj porty USB"), devices);
         m_autoScanPortsCheck->setObjectName(QStringLiteral("deviceAutoScan"));
         const auto deviceDiscoveryDescription = tr("Odświeżanie co 2 sekundy, tylko bez połączenia i poza otwartą listą portów. "
             "Ręczne odświeżanie pozostaje dostępne na pulpicie. Ta opcja nie nawiązuje połączenia automatycznie.");
