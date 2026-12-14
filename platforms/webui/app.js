@@ -568,8 +568,16 @@
     if (!container) return;
     const query = resourceSearchKey(document.getElementById("patientSearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
-    const shown = terms.length ? patientSearchRows.filter(row =>
-      terms.every(term => row.searchText.includes(term))) : patientSearchRows;
+    let shown = patientSearchRows;
+    if (terms.length === 1) {
+      const term = terms[0];
+      shown = [];
+      for (const row of patientSearchRows) {
+        if (row.searchText.includes(term)) shown.push(row);
+      }
+    } else if (terms.length > 1) {
+      shown = patientSearchRows.filter(row => terms.every(term => row.searchText.includes(term)));
+    }
     if (!shown.length) {
       setCollectionStatus("patientRecords", patientSearchRows.length
         ? "Nie znaleziono pasujących kart pacjentów." : "Brak kart pacjentów.");
