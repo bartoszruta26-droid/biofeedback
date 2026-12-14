@@ -488,6 +488,8 @@
 
   // Match accents only in the local search index, never in displayed or stored data.
   function resourceSearchKey(value) {
+    // ASCII text already has canonical form and contains no accent marks.
+    if (!/[^\x00-\x7f]/.test(value)) return value.toLowerCase().trim();
     return value.toLowerCase().normalize("NFD")
       .replace(/\p{M}/gu, "").replace(/ł/g, "l").trim();
   }

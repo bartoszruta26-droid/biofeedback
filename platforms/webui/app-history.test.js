@@ -89,6 +89,22 @@ const failure = () => Promise.reject(new Error("synthetic transport error"));
 const empty = async () => ({ items: [] });
 const withId = (id) => async () => ({ items: [{ id }] });
 
+
+test("ASCII search keys skip normalization without changing Polish search", () => {
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const source = app.match(/  function resourceSearchKey\(value\) \{[\s\S]*?\n  \}/)?.[0];
+  assert.ok(source);
+  const scope = vm.createContext({ calls: 0 });
+  vm.runInContext(
+    "const originalNormalize = String.prototype.normalize;" +
+    "String.prototype.normalize = function(form) { calls++; return originalNormalize.call(this, form); };" +
+    source, scope);
+  assert.equal(vm.runInContext("resourceSearchKey('  FIXTURE-730\\t ')", scope), "fixture-730");
+  assert.equal(scope.calls, 0);
+  assert.equal(vm.runInContext("resourceSearchKey('  ŻÓŁĆ i e\\u0301  ')", scope), "zolc i e");
+  assert.equal(scope.calls, 1);
+});
+
 test("one failed history list does not suppress the other three", async () => {
   const view = page({
     getTrainingSessions: withId("example-session"),
