@@ -44,6 +44,15 @@ int main(int argc, char** argv)
     auto* count = tab.findChild<QLabel*>("diagnosticMessageCount");
     auto* scroll = tab.findChild<QCheckBox*>("diagnosticAutoScroll");
     assert(filter && log && clear && exportButton && count && scroll);
+    // Human-readable Polish labels must not replace the machine filter codes.
+    assert(filter->count() == 11);
+    const QStringList expectedCodes{QStringLiteral("ALL"), QStringLiteral("INFO"), QStringLiteral("ERROR"), QStringLiteral("WARNING"), QStringLiteral("DATA"), QStringLiteral("SERIAL"), QStringLiteral("ARDUINO"), QStringLiteral("DEBUG"), QStringLiteral("VERBOSE"), QStringLiteral("CRITICAL"), QStringLiteral("OTHER")};
+    const QStringList expectedLabels{QStringLiteral("Wszystkie"), QStringLiteral("Informacje (INFO)"), QStringLiteral("Błędy (ERROR)"), QStringLiteral("Ostrzeżenia (WARNING)"), QStringLiteral("Dane (DATA)"), QStringLiteral("Port szeregowy (SERIAL)"), QStringLiteral("Arduino (ARDUINO)"), QStringLiteral("Debugowanie (DEBUG)"), QStringLiteral("Szczegóły (VERBOSE)"), QStringLiteral("Błędy krytyczne (CRITICAL)"), QStringLiteral("Inne")};
+    for (int i = 0; i < expectedCodes.size(); ++i) {
+        assert(filter->itemData(i).toString() == expectedCodes.at(i));
+        assert(filter->itemText(i) == expectedLabels.at(i));
+        assert(filter->findData(expectedCodes.at(i)) == i);
+    }
     assert(!scroll->accessibleDescription().isEmpty());
     assert(scroll->accessibleDescription() == scroll->toolTip());
     const QString logStyle = log->styleSheet();
