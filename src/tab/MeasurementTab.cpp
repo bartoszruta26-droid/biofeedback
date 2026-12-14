@@ -2506,10 +2506,22 @@ void MeasurementTab::onSaveData()
                              tr("Zatrzymaj pomiar przed zapisaniem wyników."));
         return;
     }
+    const auto requireStatistics = [this] {
+        const bool available = std::any_of(
+            m_completedSeriesStats.cbegin(), m_completedSeriesStats.cend(),
+            [](const SeriesStats& series) { return !series.reps.isEmpty(); });
+        if (!available) {
+            QMessageBox::warning(this, tr("Eksport statystyk"),
+                tr("Brak wyników powtórzeń do zapisania w CSV."));
+        }
+        return available;
+    };
+    if (!requireStatistics()) return;
     const QString patient = m_patientId;
     const QString filename = QFileDialog::getSaveFileName(this, tr("Eksport statystyk pomiaru"),
         QStringLiteral("sesja_pomiarowa.csv"), tr("Pliki CSV (*.csv)"));
     if (filename.isEmpty() || m_isMeasuring || patient != m_patientId) return;
+    if (!requireStatistics()) return;
     exportToCSV(filename);
 }
 
