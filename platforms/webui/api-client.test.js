@@ -546,6 +546,41 @@ test("a caller cancellation reaches the transport without becoming a deadline er
   assert.equal(transportSignal.aborted, false, "completion removes the caller's abort listener");
 });
 
+test("a completed read detaches only its own caller abort listener", async () => {
+  const handlers = new Set(), pending = new Map();
+  const signal = {
+    aborted: false,
+    addEventListener(type, handler) {
+      assert.equal(type, "abort");
+      handlers.add(handler);
+    },
+    removeEventListener(type, handler) {
+      assert.equal(type, "abort");
+      assert.equal(handlers.delete(handler), true);
+    }
+  };
+  const api = createApiClient({
+    fetchImpl: (url, init) => new Promise(resolve => pending.set(url, { resolve, signal: init.signal }))
+  });
+
+  const first = api.request("/api/v1/status?fixture=first", { signal });
+  const second = api.request("/api/v1/status?fixture=second", { signal });
+  const [a, b] = Array.from(pending.values());
+  assert.equal(handlers.size, 2);
+
+  a.resolve(response(200, { ready: true }));
+  assert.deepEqual(await first, { ready: true });
+  assert.equal(handlers.size, 1);
+  handlers.forEach(handle => handle());
+  assert.equal(a.signal.aborted, false);
+  assert.equal(b.signal.aborted, true);
+
+  const error = assert.rejects(second, { name: "ApiError", status: 200 });
+  b.resolve({ ok: true, status: 200, text: async () => "not JSON" });
+  await error;
+  assert.equal(handlers.size, 0);
+});
+
 test("request deadline exposes a typed timeout distinct from an unrelated abort", async () => {
   const err = Object.assign(new Error("synthetic transport detail"), { name: "AbortError" });
   const unrelated = createApiClient({ fetchImpl: async () => { throw err; } });
