@@ -2012,3 +2012,32 @@ test("measurement sorting after a successful refresh never reuses prior sorted r
   selectOrder("server");
   assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
 });
+
+
+test("switching measurement order preserves timestamp ties and refresh discards both previous orders", async () => {
+  const early = "2026-01-01T10:00:00Z", late = "2026-01-02T10:00:00Z";
+  let items = [
+    {id:"unknown-a"}, {id:"late",started_at:late,version:"late"},
+    {id:"tie-a",started_at:early,version:"tie-a"},
+    {id:"tie-b",started_at:early,version:"tie-b"}, {id:"unknown-b"}
+  ];
+  const view = page({listResources:async()=>({items})});
+  const field = view.select("measurementSort");
+  const labels = () => view.select("measurementRecords").children.map(card =>
+    card.children[0].children.map(child=>child.textContent).join(" "));
+  const order = value => { field.value = value; field.invoke("change"); };
+  await view.refreshMeasurements();
+  for (let i=0;i<2;i++) {
+    order("newest");
+    assert.match(labels().join("|"), /Wersja: late.*Wersja: tie-a.*Wersja: tie-b.*unknown-a.*unknown-b/);
+    order("oldest");
+    assert.match(labels().join("|"), /Wersja: tie-a.*Wersja: tie-b.*Wersja: late.*unknown-a.*unknown-b/);
+  }
+  items = [{id:"fresh"}];
+  await view.refreshMeasurements();
+  for (const mode of ["newest","oldest","server"]) {
+    order(mode);
+    assert.equal(labels().length,1);
+    assert.match(labels()[0], /^fresh /);
+  }
+});
