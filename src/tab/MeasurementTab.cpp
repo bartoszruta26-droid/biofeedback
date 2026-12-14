@@ -561,13 +561,13 @@ void ForcePlotWidget::paintEvent(QPaintEvent *event)
         painter.setBrush(Qt::NoBrush);
         painter.drawPath(tracePath);
 
-        QPainterPath fillPath = tracePath;
-        fillPath.lineTo(QPointF(margin + plotWidth, zeroY));
-        fillPath.lineTo(QPointF(margin, zeroY));
-        fillPath.closeSubpath();
+        // The trace has already been drawn; extend it in place for the fill.
+        tracePath.lineTo(QPointF(margin + plotWidth, zeroY));
+        tracePath.lineTo(QPointF(margin, zeroY));
+        tracePath.closeSubpath();
         painter.setBrush(QBrush(QColor(0, 100, 200, 50)));
         painter.setPen(Qt::NoPen);
-        painter.drawPath(fillPath);
+        painter.drawPath(tracePath);
     }
 
 }
