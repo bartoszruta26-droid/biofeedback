@@ -267,9 +267,18 @@ void DebugTab::setupDebugTerminal()
 
 bool DebugTab::matchesFilter(const LogEntry& entry) const
 {
-    if (!m_messageFilter.isEmpty() && !entry.message.contains(m_messageFilter, Qt::CaseInsensitive))
-        return false;
-    const QString filter = m_filterCombo->currentData().toString();
+    return matchesTextFilter(entry) &&
+        matchesTypeFilter(entry, m_filterCombo->currentData().toString());
+}
+
+bool DebugTab::matchesTextFilter(const LogEntry& entry) const
+{
+    return m_messageFilter.isEmpty() ||
+        entry.message.contains(m_messageFilter, Qt::CaseInsensitive);
+}
+
+bool DebugTab::matchesTypeFilter(const LogEntry& entry, const QString& filter) const
+{
     if (filter == QStringLiteral("ALL")) return true;
     if (filter == QStringLiteral("OTHER")) {
         const int index = m_filterCombo->findData(entry.type);
@@ -330,8 +339,13 @@ void DebugTab::rebuildFilteredView()
     QTextCursor cursor(m_debugTerminal->document());
     cursor.movePosition(QTextCursor::End);
     cursor.beginEditBlock();
-    for (const auto& entry : std::as_const(m_logEntries))
-        if (matchesFilter(entry)) appendVisibleEntry(cursor, entry);
+    if (!m_logEntries.isEmpty()) {
+        // The selected type is fixed throughout this synchronous rebuild.
+        const QString filter = m_filterCombo->currentData().toString();
+        for (const auto& entry : std::as_const(m_logEntries))
+            if (matchesTextFilter(entry) && matchesTypeFilter(entry, filter))
+                appendVisibleEntry(cursor, entry);
+    }
     cursor.endEditBlock();
     updateLogControls();
 }
