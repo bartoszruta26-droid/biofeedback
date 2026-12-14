@@ -1975,3 +1975,40 @@ test("browser history navigation retires the patient editor and clears drafts", 
   assert.equal(writes,0);
   assert.equal(edit.getAttribute("aria-disabled"),undefined);
 });
+
+test("measurement sorting after a successful refresh never reuses prior sorted rows", async () => {
+  const tie = "2026-02-02T10:00:00Z";
+  const later = "2026-02-02T11:00:00Z";
+  let items = [
+    { id: "fixture-old", started_at: later, status: "Match" },
+    { id: "fixture-other", started_at: tie, status: "Other" }
+  ];
+  const view = page({ listResources: async () => ({ items }) });
+  const sort = view.select("measurementSort");
+  const search = view.select("measurementSearch");
+  const selectOrder = (order) => { sort.value = order; sort.invoke("change"); };
+  const filter = (value) => { search.value = value; search.invoke("input"); };
+  const lines = () => view.select("measurementRecords").children.map(card => [
+    card.children[0].children[0].textContent,
+    card.children[0].children[1].textContent
+  ]);
+
+  await view.refreshMeasurements();
+  selectOrder("newest");
+  filter("fixture-old");
+  assert.equal(lines()[0][0], later);
+
+  items = [
+    { id: "fixture-new-a", started_at: tie, status: "Match first" },
+    { id: "fixture-new-b", started_at: tie, status: "Match second" },
+    { id: "fixture-new-c", status: "Match unknown" }
+  ];
+  filter("");
+  await view.refreshMeasurements();
+  filter("fixture-new");
+  assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
+  assert.match(lines()[0][1], /Match first/);
+  assert.match(lines()[1][1], /Match second/);
+  selectOrder("server");
+  assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
+});
