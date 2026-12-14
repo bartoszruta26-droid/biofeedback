@@ -1636,7 +1636,7 @@ void TrainingTab::onLoadPlan()
         if (importTrainingPlan(filename)) {
             QMessageBox::information(this, tr("Import planu"), tr("Wczytano plan treningowy."));
         } else {
-            QMessageBox::critical(this, tr("Import planu"), tr("Nie udało się wczytać planu. Sprawdź format pliku i parametry ćwiczeń."));
+            QMessageBox::critical(this, tr("Import planu"), tr("Nie udało się wczytać planu CSV. Dotychczasowy plan pozostał bez zmian. Sprawdź, czy plik jest czytelny i ma poprawny format."));
         }
     }
 }
