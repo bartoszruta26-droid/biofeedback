@@ -212,6 +212,9 @@ void DebugTab::setupUI()
     
     m_lblPortName = new QLabel(tr("Port: ---"), this);
     m_lblBaudRate = new QLabel(tr("Szybkość portu: ---"), this);
+    const auto baudHint = tr("Prędkość transmisji portu szeregowego w bodach, nie częstotliwość próbkowania.");
+    m_lblBaudRate->setToolTip(baudHint);
+    m_lblBaudRate->setAccessibleDescription(baudHint);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
     m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
