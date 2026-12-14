@@ -2012,3 +2012,31 @@ test("measurement sorting after a successful refresh never reuses prior sorted r
   selectOrder("server");
   assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
 });
+
+
+test("equivalent filters do not detach patient cards, but a refresh with the same filter replaces them", async () => {
+  let records = [{ id: "fixture-old", firstName: "Próba", lastName: "Stara", version: 1 }];
+  const view = page({ getPatients: async () => ({items:records}) }, { withSelectors: true });
+  await view.refreshPatients();
+  const field = view.select("patientSearch");
+  const list = view.select("patientRecords");
+  let replacements = 0;
+  const replace = list.replaceChildren;
+  list.replaceChildren = function (...nodes) { ++replacements; replace.apply(this, nodes); };
+  const filter = value => { field.value = value; field.invoke("input"); };
+  filter("próba");
+  assert.equal(replacements, 1);
+  const oldCard = list.children[0];
+  const oldMessage = view.text("patientSearchMessage");
+  filter("  PROBA  ");
+  assert.equal(replacements, 1, "an equivalent filter must not detach the card");
+  assert.equal(list.children[0], oldCard);
+  assert.equal(view.text("patientSearchMessage"), oldMessage);
+  records = [{ id: "fixture-new", firstName: "Próba", lastName: "Nowa", version: 1 }];
+  await view.refreshPatients();
+  assert.notEqual(list.children[0], oldCard);
+  assert.match(view.text("patientRecords"), /Próba Nowa/);
+  assert.doesNotMatch(view.text("patientRecords"), /Stara/);
+  filter("missing");
+  assert.match(view.text("patientRecords"), /Nie znaleziono pasujących/);
+});
