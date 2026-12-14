@@ -675,6 +675,18 @@ window_change = main[main.index("void MainWindow::changeEvent("):main.index("voi
 assert "QEvent::WindowStateChange" in window_change, "Fullscreen action does not observe external window-state changes"
 assert "m_actionFullscreen->setChecked(isFullScreen());" in window_change
 assert "QSignalBlocker blocker(m_actionFullscreen);" in window_change
+# Sync from the window manager must not emit the toggle action a second time.
+fullscreen_sync = window_change.split(
+    "if (event->type() == QEvent::WindowStateChange && m_actionFullscreen) {", 1
+)
+assert len(fullscreen_sync) == 2, "sync only when the fullscreen action exists and window mode changed"
+fullscreen_sync = fullscreen_sync[1].split("}", 1)[0]
+assert 0 <= fullscreen_sync.find("QSignalBlocker blocker(m_actionFullscreen);") < fullscreen_sync.find(
+    "m_actionFullscreen->setChecked(isFullScreen());"
+), "block the fullscreen action before syncing its checked state"
+assert 0 <= menu.find("m_actionFullscreen->setChecked(isFullScreen());") < menu.find(
+    "connect(m_actionFullscreen, &QAction::toggled"
+), "initialize the fullscreen action from the window before connecting its handler"
 assert "m_actionFullscreen->setShortcut(QKeySequence(Qt::Key_F11));" in menu
 assert 'm_actionFullscreen->setStatusTip(tr("Pełny ekran zmienia widok okna bez przełączania karty."));' in menu, "missing fullscreen scope hint"
 
