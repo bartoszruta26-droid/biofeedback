@@ -491,14 +491,20 @@ void GraphWidget::mouseMoveEvent(QMouseEvent *event)
     // fall back to a correct bounded-buffer scan rather than mis-hitting.
     const QRectF area = plotArea();
     if (area.width() > 0.0 && !m_dataPoints.isEmpty()) {
+        constexpr double hoverRadius = 5.0;
         const qint64 centerMs = static_cast<qint64>(dataPos.x());
         const qint64 radiusMs = qMax<qint64>(
             1, static_cast<qint64>(
-                (5.0 * m_timeRangeSeconds * 1000.0) / area.width()));
+                (hoverRadius * m_timeRangeSeconds * 1000.0) / area.width()));
 
+        const QPointF cursorPos(event->pos());
         auto testPoint = [&](const DataPoint& point) {
             const QPointF screenPos = dataToScreen(point);
-            if (QLineF(screenPos, event->pos()).length() < 5.0) {
+            // Reject outside the bounding square before measuring radial distance.
+            if (std::abs(screenPos.x() - cursorPos.x()) >= hoverRadius ||
+                std::abs(screenPos.y() - cursorPos.y()) >= hoverRadius)
+                return false;
+            if (QLineF(screenPos, cursorPos).length() < hoverRadius) {
                 m_isHovering = true;
                 m_hoveredPoint = point;
                 emit hovered(point, dataPos);
