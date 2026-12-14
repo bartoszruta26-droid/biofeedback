@@ -133,9 +133,16 @@
         return { close: function () {} };
       }
       const base = config.baseUrl || (root.location ? root.location.origin : "");
-      const socketUrl = new URL(path, base || "http://localhost");
-      socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
-      const socket = new config.WebSocketImpl(socketUrl.toString());
+      let socket;
+      try {
+        const socketUrl = new URL(path, base || "http://localhost");
+        socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
+        socket = new config.WebSocketImpl(socketUrl.toString());
+      } catch (_) {
+        const error = new ApiError("WebSocket could not be started", 0);
+        onState?.({ state: "unavailable", error });
+        return { close: function () {} };
+      }
       let closed = false;
       socket.addEventListener("open", () => onState && onState({ state: "connected" }));
       socket.addEventListener("message", (event) => {

@@ -288,6 +288,24 @@ test("a throttled read reports HTTP 429 and is not retried by the API client", a
   assert.deepEqual(urls, ["/api/v1/status", "/api/v1/status"]);
 });
 
+test("a failure to start WebSocket transport leaves HTTP reads working", async () => {
+  const states = [];
+  class FailingFixtureSocket {
+    constructor() { throw new Error("synthetic transport start failure"); }
+  }
+  const api = createApiClient({
+    WebSocketImpl: FailingFixtureSocket,
+    fetchImpl: async () => response(200, { ready: true })
+  });
+  const subscription = api.subscribeEvents(() => assert.fail("no messages expected"), state => states.push(state));
+  subscription.close();
+  assert.equal(states.length, 1);
+  assert.equal(states[0].state, "unavailable");
+  assert.ok(states[0].error instanceof ApiError);
+  assert.equal(states[0].error.message, "WebSocket could not be started");
+  assert.deepEqual(await api.getStatus(), { ready: true });
+});
+
 test("measurement WebSocket uses secure transport on HTTPS origins", () => {
   let socketUrl;
   class FakeWebSocket {
