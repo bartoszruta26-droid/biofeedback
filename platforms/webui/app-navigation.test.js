@@ -1379,6 +1379,33 @@ test("the focused destination heading uses a theme-aware visible outline", () =>
   assert.match(rule[1], /\boutline-offset:\s*2px\s*;/);
 });
 
+test("API diagnostics distinguish a rate-limited check and wait for a manual retry", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let calls = 0;
+  const { createApiClient } = require("./api-client.js");
+  const api = createApiClient({ fetchImpl: async () => {
+    const throttled = ++calls === 1;
+    return {
+      ok: !throttled, status: throttled ? 429 : 200,
+      text: async () => throttled ? '{"message":"synthetic private transport detail"}' : '{"status":"ready"}'
+    };
+  } });
+  const ui = loadMenu(undefined, "#diagnostics", undefined, { createApiClient: () => api });
+  await turn();
+  const advice = "Serwer ogranicza liczbę prób. Odczekaj przed ponowieniem kontroli.";
+  assert.equal(ui.apiStatus.textContent, "Błąd HTTP 429");
+  assert.equal(ui.apiStatus.classList.contains("status-unavailable"), true);
+  assert.equal(ui.apiDiagnosticDetail.textContent, advice);
+  assert.equal(ui.apiSummaryDetail.textContent, advice);
+  assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
+  assert.equal(calls, 1);
+  ui.reopenApi.click();
+  await turn();
+  assert.equal(calls, 2);
+  assert.equal(ui.apiStatus.textContent, "Gotowe");
+  assert.equal(ui.apiDiagnosticDetail.textContent, "API zgłosiło gotowość.");
+});
+
 test("diagnostics retry identifies all outputs after the trigger", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const section = html.split('id="page-diagnostics"')[1].split("</section>")[0];
