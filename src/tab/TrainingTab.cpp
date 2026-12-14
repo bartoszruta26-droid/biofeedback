@@ -625,7 +625,10 @@ void TrainingTab::setupUI()
     m_reactionForceDifficultySpin->setRange(1, 5);
     m_reactionForceDifficultySpin->setValue(1);
     m_reactionForceDifficultySpin->setPrefix(QStringLiteral("Trudność Reaction Force: "));
-    m_reactionForceDifficultySpin->setToolTip(QStringLiteral("Wyższy poziom skraca czas reakcji i zawęża pasmo siły."));
+    const auto reactionDifficultyHelp = tr("Wyższy poziom skraca czas reakcji i zawęża pasmo siły.");
+    m_reactionForceDifficultySpin->setToolTip(reactionDifficultyHelp);
+    m_reactionForceDifficultySpin->setAccessibleName(tr("Trudność gry Reaction Force"));
+    m_reactionForceDifficultySpin->setAccessibleDescription(reactionDifficultyHelp);
     m_reactionForceDifficultySpin->setVisible(false);
     configLayout->addWidget(m_reactionForceDifficultySpin);
 
