@@ -236,6 +236,30 @@ test("validation details stay intact without retrying a rejected draft", async (
   assert.equal(calls.length, 2);
 });
 
+test("a malformed success envelope does not confirm or repeat an update", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method ?? "GET"]);
+      if (url === "/api/v1/status") return response(200, { ready: true });
+      return { ok: true, status: 200, text: async () => '{"saved":' };
+    },
+  });
+  const result = await Promise.allSettled([
+    api.updateResource("training-sessions", "fictional-update", 2, { label: "Fixture" }),
+    api.getStatus(),
+  ]);
+  assert.equal(result[0].status, "rejected");
+  assert.ok(result[0].reason instanceof ApiError);
+  assert.equal(result[0].reason.message, "API returned invalid JSON");
+  assert.equal(result[0].reason.status, 200);
+  assert.deepEqual(result[1], { status: "fulfilled", value: { ready: true } });
+  assert.deepEqual(calls, [
+    ["/api/v1/training-sessions/fictional-update", "PUT"],
+    ["/api/v1/status", "GET"],
+  ]);
+});
+
 test("invalid JSON is reported as an API error", async () => {
   const api = createApiClient({
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => "not-json" })
@@ -784,6 +808,36 @@ test("a status read still works when AbortController is not available", async ()
 
   assert.equal((await api.getStatus()).ready, true);
   assert.deepEqual(calls, ["/api/v1/status"]);
+});
+
+test("independent concurrent updates keep their own revisions and outcomes", { timeout: 1000 }, async () => {
+  const calls = [];
+  const pending = new Map();
+  const api = createApiClient({
+    fetchImpl: (url, init) => new Promise(resolve => {
+      calls.push([url, init.method, JSON.parse(init.body)]);
+      pending.set(url, resolve);
+    }),
+  });
+  const slow = "/api/v1/training-sessions/fixture-a";
+  const fast = "/api/v1/training-sessions/fixture-b";
+  const conflict = { message: "synthetic conflict", current_version: 4 };
+  const existing = api.updateResource("training-sessions", "fixture-a", 3, { label: "Draft A" });
+  const failed = assert.rejects(existing, error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 409);
+    assert.deepEqual(error.payload, conflict);
+    return true;
+  });
+  const other = api.updateResource("training-sessions", "fixture-b", 7, { label: "Draft B" });
+  pending.get(fast)(response(200, { id: "fixture-b", version: 8 }));
+  assert.deepEqual(await other, { id: "fixture-b", version: 8 });
+  pending.get(slow)(response(409, conflict));
+  await failed;
+  assert.deepEqual(calls, [
+    [slow, "PUT", { expected_version: 3, record: { label: "Draft A" } }],
+    [fast, "PUT", { expected_version: 7, record: { label: "Draft B" } }],
+  ]);
 });
 
 test("a stale training session write reports conflict without retrying or blocking a fresh read", async () => {

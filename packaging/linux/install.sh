@@ -27,7 +27,7 @@ INSTALL_DIR="$(cd -- "$INSTALL_DIR" && pwd -P)"
 cp -a -- "$BUNDLE_DIR/." "$INSTALL_DIR/"
 chmod +x -- "$INSTALL_DIR/run.sh" "$INSTALL_DIR/uninstall.sh"
 
-escaped_install_dir="$(printf '%s' "$INSTALL_DIR" | sed 's/[&|]/\\\\&/g')"
+escaped_install_dir="$(printf '%s' "$INSTALL_DIR" | sed 's/[&|]/\\&/g')"
 sed "s|@INSTALL_DIR@|$escaped_install_dir|g" "$BUNDLE_DIR/biofeedback.desktop.in" > "$DESKTOP_FILE"
 
 if ! id -nG "${USER:-$(id -un)}" | tr ' ' '\\n' | grep -qx dialout; then

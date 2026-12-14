@@ -1979,3 +1979,14 @@ test("the patient search names its Escape shortcut without making the hint a liv
   assert.match(hint?.[2] ?? "", /Esc czyści filtr bez ponownego pobierania danych/);
   assert.doesNotMatch(hint?.[1] ?? "", /\b(?:aria-live|role)=/);
 });
+
+
+test("compact action buttons can wrap labels without exceeding the row", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.split("/* Compact form ergonomics */")[1]?.split("/*")[0] ?? "";
+  const rules = compact.match(/\.resource-actions button\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(rules, /min-inline-size:\s*0/);
+  assert.match(rules, /max-inline-size:\s*100%/);
+  assert.match(rules, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /\.resource-actions button\s*\{\s*min-height:\s*44px/);
+});
