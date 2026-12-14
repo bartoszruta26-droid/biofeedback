@@ -316,6 +316,35 @@ test("filtered measurement refresh distinguishes an empty archive from no matche
   assert.equal(calls, 3);
 });
 
+test("equivalent measurement searches keep rows until order or snapshot changes", async () => {
+  let items = [
+    { id: "Łódź fixture", status: "Match" },
+    { id: "Another fixture", status: "Match" }
+  ];
+  const view = page({ listResources: async () => ({ items }) });
+  await view.refreshMeasurements();
+  const search = view.select("measurementSearch");
+  const rows = view.select("measurementRecords");
+  const filter = value => { search.value = value; search.invoke("input"); };
+  filter("ŁÓDŹ fixture");
+  const first = rows.children[0];
+  const message = view.text("measurementMessage");
+  assert.match(view.text("measurementRecords"), /Łódź fixture/);
+  filter("  lodz   fixture  ");
+  assert.equal(rows.children[0], first);
+  assert.equal(view.text("measurementMessage"), message);
+
+  const sort = view.select("measurementSort");
+  sort.value = "newest";
+  sort.invoke("change");
+  assert.notEqual(rows.children[0], first);
+  items = [{ id: "Łódź fixture new", status: "Match" }];
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /Łódź fixture new/);
+  filter("not-in-fixture");
+  assert.match(view.text("measurementRecords"), /Nie znaleziono pasujących sesji/);
+});
+
 test("measurement history can be sorted locally and unknown dates stay last", async () => {
   let calls = 0;
   let load = async () => ({ items: [
