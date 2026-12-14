@@ -572,6 +572,26 @@ test("request deadline covers the response body and a fresh read still succeeds"
   assert.equal(signals[1].aborted, false);
 });
 
+test("closing a live WebSocket subscription twice closes its transport only once", () => {
+  const callbacks = {};
+  const states = [];
+  let closeCalls = 0;
+  class FixtureSocket {
+    addEventListener(name, callback) { callbacks[name] = callback; }
+    close() { closeCalls++; }
+  }
+  const api = createApiClient({ WebSocketImpl: FixtureSocket });
+  const subscription = api.subscribeEvents(() => {}, state => states.push(state));
+
+  subscription.close();
+  subscription.close();
+  assert.equal(closeCalls, 1);
+  callbacks.close({ code: 1000 });
+  subscription.close();
+  assert.equal(closeCalls, 1);
+  assert.deepEqual(states, [{ state: "disconnected", code: 1000 }]);
+});
+
 test("WebSocket separates invalid JSON from a local message handler error", () => {
   let receive;
   class FixtureSocket {

@@ -163,6 +163,7 @@
         onState?.({ state: "disconnected", code: event.code });
       });
       return { close: () => {
+        if (closed) return;
         closed = true;
         socket.close();
       } };
