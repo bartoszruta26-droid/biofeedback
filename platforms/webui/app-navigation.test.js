@@ -488,6 +488,16 @@ test("compact sidebar avoids sliding when reduced motion is requested", () => {
 });
 
 
+test("theme preference panel is named without adding a second control", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const theme = html.match(/<section class="panel settings-row" aria-labelledby="themeSettingsTitle">([\s\S]*?)<\/section>/);
+  assert.ok(theme, "theme preference has a named panel");
+  assert.match(theme[1], /<b id="themeSettingsTitle">Motyw interfejsu<\/b>/);
+  assert.match(theme[1], /id="themeStatus"[^>]*aria-describedby="themeSettingsHelp"/);
+  assert.equal((html.match(/\bid="themeSettingsTitle"/g) || []).length, 1);
+  assert.equal((html.match(/\bid="themeToggle"/g) || []).length, 1);
+});
+
 test("one theme control and the settings status reflect the restored light preference", () => {
   const view = loadMenu("light");
   assert.equal(view.themeState(), "light");
