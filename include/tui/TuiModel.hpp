@@ -23,7 +23,7 @@ public:
         switch (screen) {
         case Screen::Devices: return "LEWO/PRAWO: port C: polacz D: rozlacz/ponow R: skanuj";
         case Screen::Patients: return "LEWO/PRAWO: pacjent A: bez przypisania R: odswiez";
-        case Screen::Training: return "S start/stop P pauza R ponow E cw. +/- cel [] serie ,. powt. ;' odp.";
+        case Screen::Training: return "S start/stop P pauza/wznow R ponow E cw. +/- cel [] ser ,. powt ;' odp";
         default: return "";
         }
     }
