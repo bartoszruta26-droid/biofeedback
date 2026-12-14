@@ -936,6 +936,12 @@ assert 'const QDateTime now = m_renderNow;' in graph_labels
 assert 'horizontalAdvance(QStringLiteral("00:00:00"))' in graph_labels
 assert 'qBound(0.0, x - labelWidth / 2.0, width() - labelWidth)' in graph_labels
 assert 'labelLeft < previousRight + 4.0' in graph_labels
+# Invisible X-axis ticks must not perform clock conversion or text formatting.
+x_ticks = graph_labels[graph_labels.index("int timeSteps = 6;"):]
+assert (x_ticks.index("labelLeft < previousRight + 4.0") < x_ticks.index("continue;")
+        < x_ticks.index("now.addSecs(seconds).time().toString") < x_ticks.index("painter.drawText(")), (
+    "Format time labels only after deciding that the tick fits"
+)
 assert 'elidedText(m_title, Qt::ElideRight' in graph_labels
 assert 'm_yLabel + QStringLiteral(" [") + m_unit + QStringLiteral("]")' in graph_labels
 assert 'qBound(area.left(), left, area.right() - labelWidth)' in graph_value
