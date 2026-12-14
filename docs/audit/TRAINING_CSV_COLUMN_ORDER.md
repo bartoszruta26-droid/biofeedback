@@ -1,11 +1,11 @@
 # Plan treningowy CSV: kolejność kolumn ma znaczenie
 
-Podczas importu programu pierwszy wiersz nie może być pusty, ale nazwy w nagłówku nie mapują pól. Import odczytuje wartości według ich pozycji. Zachowaj oryginalną kolejność eksportu: **Nazwa → Serie → Powtórzenia → Siła celu → Odpoczynek → Typ gry**. Zmiana podpisów nie zamienia pól, a przestawienie kolumn z dwiema poprawnymi liczbami może przejść walidację, ale zmienić plan.
+Import odczytuje wartości według pozycji. Zachowaj oryginalną kolejność eksportu: **Nazwa → Serie → Powtórzenia → Siła celu → Odpoczynek → Typ gry**. Program odrzuca standardową polską parę nagłówków `Powtórzenia,Serie` oraz starszą angielską `reps,series`, gdy występują w drugiej i trzeciej kolumnie w tej odwróconej kolejności. Nie jest to ogólne mapowanie kolumn po nazwie. Pozostałe historyczne nagłówki zachowują odczyt pozycyjny.
 
 W lokalnej instancji bez sprzętu przygotuj kopię wyeksportowanego, całkowicie fikcyjnego planu, w którym liczba serii i powtórzeń się różnią. Nie uruchamiaj treningu.
 
-1. Zamień kolejność wyłącznie dwóch podpisów **Serie** i **Powtórzenia** w nagłówku. Oczekuj, że po imporcie liczby nie zamienią się w edytorze.
-2. W odrębnej kopii zamień również odpowiadające im dane w wierszu. Jeśli obie wartości są poprawne dla obu pól, oczekuj zamiany liczb w edytorze, mimo poprawnego odczytu pliku. To nie jest zalecany sposób edycji. Nie zapisuj wyniku jako planu rzeczywistego.
-3. Po edycji arkuszowej użyj pierwotnego układu kolumn i po imporcie porównaj te dwa pola z zamierzoną treścią, nie tylko z komunikatem o powodzeniu.
+1. Zamień dwie nazwy **Serie** i **Powtórzenia** w nagłówku kopii. Po imporcie oczekuj komunikatu o błędzie i zachowania bieżącego planu.
+2. Przywróć nazwy i wartości do pierwotnego układu, następnie wczytaj poprawną kopię. Sprawdź wartości obu pól w edytorze, nie tylko komunikat o powodzeniu.
+3. Nie traktuj braku komunikatu jako weryfikacji kolejności w starszym pliku z innymi nazwami kolumn. Porównaj taki plik z aktualnym nagłówkiem eksportu, zanim go wczytasz.
 
-[Implementacja importu](../../src/tab/TrainingTab.cpp) pomija nazwy kolumn i przypisuje serie oraz powtórzenia z drugiego i trzeciego pola. To instrukcja do próby, nie wynik uruchomienia Qt.
+[Implementacja importu](../../src/tab/TrainingTab.cpp) odrzuca rozpoznaną zamianę przed zmianą planu. [Test regresji](../../tests/training_tab_process_restart_regression.cpp) zawiera fikcyjne przypadki obu języków oraz starszy plik pięciokolumnowy.
