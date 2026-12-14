@@ -873,3 +873,27 @@ test("response parsing failures cancel the request deadline without a late abort
     assert.equal(signal.aborted, false);
   }
 });
+
+
+test("a 429 during a write preserves the rate-limit details without replaying the POST", async () => {
+  const calls = [];
+  const limited = {message: "Synthetic rate limit", retry_after_seconds: 15};
+  const data = {exercise_name: "Synthetic result", completed_repetitions: 0};
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method ?? "GET", init.body ? JSON.parse(init.body) : null]);
+      if (calls.length === 1) return response(429, limited);
+      return response(200, {ready: true});
+    }
+  });
+  await assert.rejects(api.createResource("training-results", data), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 429);
+    assert.deepEqual(error.payload, limited);
+    return true;
+  });
+  const write = ["/api/v1/training-results", "POST", data];
+  assert.deepEqual(calls, [write]);
+  assert.deepEqual(await api.getStatus(), {ready: true});
+  assert.deepEqual(calls, [write, ["/api/v1/status", "GET", null]]);
+});
