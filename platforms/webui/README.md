@@ -52,15 +52,19 @@ W menu **Diagnostyka** wybierz **Sprawdź API ponownie**. To sprawdza odpowiedź
 
 ## Testy
 
-Test klienta JavaScript i test nawigacji z zastępczym DOM nie wymagają
-uruchamiania przeglądarki ani usługi. Z katalogu głównego repozytorium:
+Z katalogu głównego repozytorium uruchom ten sam zestaw testów Node,
+który wykonuje zadanie WebUI na GitHubie:
 
 ```bash
-node --test platforms/webui/api-client.test.js
-node --test platforms/webui/app-navigation.test.js
+node --test platforms/webui/api-client.test.js platforms/webui/app-history.test.js platforms/webui/app-navigation.test.js
 ```
 
-Testy te weryfikują zachowanie klienta z kontrolowanymi odpowiedziami HTTP; nie zastępują testów integracyjnych z uruchomionym backendem.
+- `api-client.test.js`: odpowiedzi HTTP i zachowanie klienta przy błędach.
+- `app-history.test.js`: widoki historii, filtrowanie, sortowanie i stany błędów.
+- `app-navigation.test.js`: nawigacja i fokus na zastępczym modelu strony.
+
+Nie potrzebujesz przeglądarki, żywego API ani danych. Te testy nie zastępują
+próby klawiatury w przeglądarce ani integracji z uruchomioną usługą.
 
 ## Próba klawiatury: przejście do treści i zwijane menu
 
