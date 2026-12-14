@@ -57,6 +57,20 @@ int main(int argc, char** argv) {
     manager.sendDebugMessage(QStringLiteral("synthetic accepted"), DebugLevel::ERROR);
     if (delivered.load() != 1002 || manager.getTotalMessageCount() != 1002)
         std::abort();
+    std::atomic<int> resets{0};
+    const auto connection = QObject::connect(&manager, &DebugManager::statisticsReset, &app, [&] {
+        if (manager.getMessageCount(QStringLiteral("ERROR")) != 0 ||
+            manager.getTotalMessageCount() != 0)
+            std::abort();
+        resets.fetch_add(1, std::memory_order_relaxed);
+    }, Qt::DirectConnection);
+    auto reset = std::async(std::launch::async, [&] { manager.resetStatistics(); });
+    if (reset.wait_for(std::chrono::seconds(3)) != std::future_status::ready)
+        std::abort();
+    reset.get();
+    if (resets.load() != 1)
+        std::abort();
+    QObject::disconnect(connection);
     manager.unregisterDebugCallback();
     return 0;
 }

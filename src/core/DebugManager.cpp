@@ -175,17 +175,20 @@ int DebugManager::getTotalMessageCount() const
 
 void DebugManager::resetStatistics()
 {
-    QMutexLocker locker(&m_mutex);
-    for (auto& pair : m_messageCounts) {
-        pair.second = 0;
+    {
+        QMutexLocker locker(&m_mutex);
+        for (auto& pair : m_messageCounts) {
+            pair.second = 0;
+        }
+        m_totalMessageCount = 0;
+        m_criticalCount = 0;
     }
-    m_totalMessageCount = 0;
-    m_criticalCount = 0;
-    
+
 #if DEBUG_DEBUGMANAGER
     qInfo() << "[DEBUG_MANAGER] Statistics reset";
 #endif
-    
+
+    // Direct Qt receivers may read statistics, so notify without the mutex.
     emit statisticsReset();
 }
 
