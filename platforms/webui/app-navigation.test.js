@@ -739,6 +739,8 @@ test("the single theme switch has an explicit theme-aware keyboard focus indicat
   assert.ok(rule, "the visible theme control needs a focus rule");
   assert.match(rule[1], /outline:\s*2px solid var\(--text\)/);
   assert.match(rule[1], /outline-offset:\s*2px/);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{\s*#themeToggle:focus-visible\s*\{\s*outline-color:\s*Highlight\s*;/,
+    "system high-contrast mode needs an explicit theme-toggle focus color");
 });
 
 test("clicking outside compact navigation restores focus only if it would otherwise be hidden", () => {
