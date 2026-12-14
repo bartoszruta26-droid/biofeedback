@@ -703,6 +703,23 @@ test("skip control precedes the sidebar and page headings accept focus", () => {
   assert.ok(headings.every(([tag]) => tag.includes('tabindex="-1"')));
 });
 
+test("skip activation preserves navigation when the current heading is unavailable", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.menu.click();
+  const before = view.active();
+  const lookup = view.measurements.querySelector;
+  view.measurements.querySelector = () => null;
+  view.skip.click();
+  assert.equal(view.active(), before);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.window.location.hash, "#measurements");
+
+  view.measurements.querySelector = lookup;
+  view.skip.click();
+  assert.equal(view.active(), "page-measurements-title");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
 test("focused skip button stays visible above compact navigation", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const skip = css.match(/\.skip-to-page\s*\{([^{}]+)\}/);
