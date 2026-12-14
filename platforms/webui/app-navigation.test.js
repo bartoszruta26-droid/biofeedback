@@ -40,7 +40,8 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       },
       focus: () => { focus = id; focusCalls.push(id); },
       querySelector: selector => selector === "h1" ? element(id + "-title") : null,
-      contains: other => other === node || (id === "sidebar" && other?.id === "nav-measurements") ||
+      contains: other => other === node || (id.startsWith("page-") && other?.id === id + "-title") ||
+        (id === "sidebar" && other?.id === "nav-measurements") ||
         ((id === "page-dashboard" || id === "quickModules") && other?.id === "module"),
     };
     elements.set(id, node);
@@ -1967,4 +1968,22 @@ test("compact menu opener has a spoken label and remains outside the collapsible
   assert.ok(!sidebar.includes(toggle), "closing navigation must not hide its opener");
   assert.match(toggle, /\baria-label="Menu nawigacji"/);
   assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
+});
+
+test("Back and Forward move focus from the heading reached by Skip to content", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.skip.click();
+  assert.equal(view.active(), "page-measurements-title");
+  const calls = view.focusCalls.length;
+  view.restore("#dashboard");
+  assert.equal(view.active(), "breadcrumb");
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.nav.getAttribute("aria-current"), undefined);
+  view.skip.click();
+  assert.equal(view.active(), "page-dashboard-title");
+  view.restore("#measurements");
+  assert.equal(view.active(), "breadcrumb");
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.equal(view.nav.getAttribute("aria-current"), "page");
+  assert.deepEqual(view.focusCalls.slice(calls), ["breadcrumb", "page-dashboard-title", "breadcrumb"]);
 });
