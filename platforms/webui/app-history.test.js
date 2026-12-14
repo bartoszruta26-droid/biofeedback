@@ -1833,6 +1833,47 @@ test("training history search includes displayed results but not hidden payload 
   assert.equal(calls, 4);
 });
 
+test("a late history panel uses the newest filter and preserves the earlier filtered rows", async () => {
+  let finishGames;
+  const waiting = new Promise((resolve) => { finishGames = resolve; });
+  const view = page({
+    getTrainingSessions: empty,
+    getTrainingResults: async () => ({ items: [
+      { exercise_name: "Synthetic alpha", maximum_peak_force_n: 8 },
+      { exercise_name: "Synthetic beta", maximum_peak_force_n: 13 }
+    ] }),
+    getGameSessions: () => waiting,
+    getGameResults: empty
+  });
+  const search = view.select("trainingHistorySearch");
+  const order = view.select("trainingHistoryOrder");
+  const filter = (value) => { search.value = value; search.invoke("input"); };
+  const pending = view.refresh();
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    filter("alpha");
+    assert.match(view.text("trainingResults"), /Synthetic alpha/);
+    filter("beta");
+    assert.match(view.text("trainingResults"), /Synthetic beta/);
+    assert.doesNotMatch(view.text("trainingResults"), /Synthetic alpha/);
+    order.value = "result-desc";
+    order.invoke("change");
+    const rendered = view.select("trainingResults").children[0];
+    finishGames({ items: [{ game_id: "alpha-game" }, { game_id: "beta-game" }] });
+    await pending;
+    assert.strictEqual(view.select("trainingResults").children[0], rendered);
+    assert.match(view.text("gameSessions"), /beta-game/);
+    assert.doesNotMatch(view.text("gameSessions"), /alpha-game/);
+    assert.match(view.text("trainingSearchMessage"), /Widoczne: 2\/4/);
+    filter("");
+    assert.match(view.text("trainingResults"), /Synthetic alpha/);
+    assert.match(view.text("gameSessions"), /alpha-game/);
+  } finally {
+    finishGames({ items: [] });
+    await pending;
+  }
+});
+
 test("training history ordering is numeric with unknown values last, stable ties and reversible server order", async () => {
   let calls = 0;
   const read = items => async () => { calls++; return {items}; };
