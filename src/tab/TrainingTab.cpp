@@ -1656,7 +1656,8 @@ void TrainingTab::onExportPlan()
         if (exportTrainingPlan(filename)) {
             QMessageBox::information(this, tr("Eksport planu"), tr("Zapisano plik CSV z planem treningowym."));
         } else {
-            QMessageBox::critical(this, tr("Eksport planu"), tr("Nie udało się zatwierdzić pliku CSV."));
+            QMessageBox::critical(this, tr("Eksport planu"),
+                tr("Nie zapisano planu treningowego do CSV. Sprawdź, czy możesz zapisać plik w wybranym folderze oraz czy pola planu nie zawierają znaków nowego wiersza."));
         }
     }
 }
