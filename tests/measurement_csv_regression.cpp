@@ -53,6 +53,18 @@ int main()
     assert(parse(old, patient, parsed));
     assert(parsed.first().metrics[4] == 5 && parsed.first().metrics[5] == 0 &&
            parsed.first().metrics[6] == 0 && parsed.first().metrics[7] == 8);
+    // The header determines the width of every row. Do not retain a
+    // valid prefix from a mixed-width file or replace the previous result.
+    const auto legacyRows = parsed;
+    const QString rowWithoutTimes = patient +
+        QStringLiteral(",2,1,1,2,3,4,5,8,9,10,11,12,13\n");
+    assert(!parse(prefix + row + rowWithoutTimes, patient, parsed));
+    assert(parsed.size() == legacyRows.size() &&
+           parsed.first().metrics == legacyRows.first().metrics);
+    assert(!parse(old + patient +
+        QStringLiteral(",2,1,1,2,3,4,5,6,7,8,9,10,11,12,13\n"), patient, parsed));
+    assert(parsed.size() == legacyRows.size() &&
+           parsed.first().metrics == legacyRows.first().metrics);
     QString complete = prefix;
     for (int s = 1; s <= 3; ++s)
         for (int r = 1; r <= 8; ++r)
