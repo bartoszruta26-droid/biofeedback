@@ -143,15 +143,15 @@ void DebugTab::setupUI()
     m_filterCombo->setAccessibleDescription(tr("Zawęża widok do wybranego typu wiadomości. Nie usuwa ukrytych wpisów."));
     m_lblFilter->setBuddy(m_filterCombo);
     m_filterCombo->addItem(tr("Wszystkie"), "ALL");
-    m_filterCombo->addItem("INFO", "INFO");
-    m_filterCombo->addItem("ERROR", "ERROR");
-    m_filterCombo->addItem("WARNING", "WARNING");
-    m_filterCombo->addItem("DATA", "DATA");
-    m_filterCombo->addItem("SERIAL", "SERIAL");
-    m_filterCombo->addItem("ARDUINO", "ARDUINO");
-    m_filterCombo->addItem("DEBUG", "DEBUG");
-    m_filterCombo->addItem("VERBOSE", "VERBOSE");
-    m_filterCombo->addItem("CRITICAL", "CRITICAL");
+    m_filterCombo->addItem(tr("Informacje (INFO)"), "INFO");
+    m_filterCombo->addItem(tr("Błędy (ERROR)"), "ERROR");
+    m_filterCombo->addItem(tr("Ostrzeżenia (WARNING)"), "WARNING");
+    m_filterCombo->addItem(tr("Dane (DATA)"), "DATA");
+    m_filterCombo->addItem(tr("Port szeregowy (SERIAL)"), "SERIAL");
+    m_filterCombo->addItem(tr("Arduino (ARDUINO)"), "ARDUINO");
+    m_filterCombo->addItem(tr("Debugowanie (DEBUG)"), "DEBUG");
+    m_filterCombo->addItem(tr("Szczegóły (VERBOSE)"), "VERBOSE");
+    m_filterCombo->addItem(tr("Błędy krytyczne (CRITICAL)"), "CRITICAL");
     m_filterCombo->addItem(tr("Inne"), "OTHER");
     
     connect(m_filterCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), 
