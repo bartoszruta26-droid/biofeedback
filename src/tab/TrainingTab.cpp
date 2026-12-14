@@ -1539,7 +1539,17 @@ bool TrainingTab::importTrainingPlan(const QString& filename)
     QVector<TrainingExercise> staged;
     QTextStream in(&file);
     in.setCodec("UTF-8");
-    if (in.readLine().isEmpty()) return false; // header
+    const QString header = in.readLine();
+    if (header.isEmpty()) return false;
+    QStringList headerFields;
+    if (splitPlanRow(header, headerFields) && headerFields.size() >= 3) {
+        const QString second = headerFields.at(1).trimmed();
+        const QString third = headerFields.at(2).trimmed();
+        // Keep legacy positional headers, but do not silently invert a named pair.
+        if ((second == QStringLiteral("Powtórzenia") && third == QStringLiteral("Serie")) ||
+            (second == QStringLiteral("reps") && third == QStringLiteral("series")))
+            return false;
+    }
     while (!in.atEnd()) {
         const QString line = in.readLine();
         if (line.trimmed().isEmpty()) continue;
