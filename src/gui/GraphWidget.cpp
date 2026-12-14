@@ -391,11 +391,11 @@ void GraphWidget::paintEvent(QPaintEvent *event)
         painter.fillRect(rect(), m_bgColor);
         
         if (m_dataPoints.isEmpty()) {
-            // Wyświetl komunikat o braku danych
-
+            // Keep the quantity and unit visible without drawing numeric ticks.
+            drawLabels(painter);
             painter.setPen(m_textColor);
             painter.setFont(QFont("Arial", 8));
-            painter.drawText(rect(), Qt::AlignCenter, tr("Brak danych"));
+            painter.drawText(plotArea(), Qt::AlignCenter, tr("Brak danych"));
             return;
         }
 
@@ -839,6 +839,9 @@ void GraphWidget::drawLabels(QPainter& painter)
                     qMax(0, static_cast<int>(area.width()))));
         }
         
+        // An empty buffer must not imply any measured values or time ticks.
+        if (m_dataPoints.isEmpty()) return;
+
         // Wartości na osi Y
 
         int gridLines = 5;
