@@ -525,10 +525,10 @@ assert 'label->setWordWrap(true);' in training
 assert 'label->setBuddy(field);' in training
 assert 'field->setAccessibleName(name);' in training
 assert 'field->setToolTip(description);' in training
-assert 'addTrainingField(tr("Ć&wiczenie:"), m_exerciseSelector, tr("Ćwiczenie"),' in training
+assert 'addTrainingField(tr("Ćwicze&nie:"), m_exerciseSelector, tr("Ćwiczenie"),' in training
 assert 'addTrainingField(tr("Siła &celu [N]:"), m_targetForceSpin, tr("Siła celu w niutonach"),' in training
 assert 'addTrainingField(tr("&Serie:"), m_seriesSpin, tr("Liczba serii"),' in training
-assert 'addTrainingField(tr("&Powtórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),' in training
+assert 'addTrainingField(tr("Pow&tórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),' in training
 assert 'addTrainingField(tr("&Odpoczynek [s]:"), m_restTimeSpin, tr("Odpoczynek w sekundach"),' in training
 assert 'addTrainingField(tr("&Gra:"), m_gameTypeCombo, tr("Gra treningowa"),' in training
 assert 'm_targetForceSpin->setRange(0, MaximumTargetForceN);' in training
