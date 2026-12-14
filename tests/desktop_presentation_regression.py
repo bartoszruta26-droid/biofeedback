@@ -752,6 +752,11 @@ required_guard = "if (filename.isEmpty() || m_isMeasuring || patient != m_patien
 assert required_guard in measurement_save, "measurement CSV export must recheck the context"
 recheck_context = measurement_save.index(required_guard)
 assert capture_context < choose_file < recheck_context < measurement_save.index("exportToCSV(filename);")
+# A statistics CSV must contain at least one result, even after the dialog.
+require_statistics = "if (!requireStatistics()) return;"
+assert require_statistics in measurement_save[:choose_file]
+assert require_statistics in measurement_save[recheck_context:measurement_save.index("exportToCSV(filename);")]
+assert "return !series.reps.isEmpty();" in measurement_save
 
 csv_export = measurement[measurement.index("bool MeasurementTab::exportToCSV("):measurement.index("bool MeasurementTab::importFromCSV(")]
 assert csv_export.index("QSaveFile file(filename);") < csv_export.index("out.flush();") < csv_export.index("file.commit()") < csv_export.index('QMessageBox::information')
