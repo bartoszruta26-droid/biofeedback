@@ -260,9 +260,9 @@ void DebugTab::setupUI()
 
 void DebugTab::setupDebugTerminal()
 {
-    addDebugMessage("=== Debug Terminal Tab Initialized ===", "INFO");
-    addDebugMessage(QString("Debug tab opened at %1").arg(QDateTime::currentDateTime().toString()), "INFO");
-    addDebugMessage("Oczekiwanie na dane z Arduino Nano z HX711...", "SERIAL");
+    addDebugMessage(tr("Uruchomiono terminal diagnostyczny."), "INFO");
+    addDebugMessage(tr("Terminal otwarto o %1.").arg(QDateTime::currentDateTime().toString()), "INFO");
+    addDebugMessage(tr("Oczekiwanie na dane z czujnika."), "SERIAL");
 }
 
 bool DebugTab::matchesFilter(const LogEntry& entry) const
