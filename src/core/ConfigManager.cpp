@@ -212,6 +212,8 @@ bool ConfigManager::save(const std::string& path, bool backup) const {
                 setNestedValue(j, key, value);
             }
             
+            // Complete serialization before opening the destination in truncate mode.
+            const auto payload = j.dump(4);
             std::ofstream file(path);
             if (!file.is_open()) {
                 logMessage(ConfigManagerLogLevel::ERROR,
@@ -228,7 +230,7 @@ bool ConfigManager::save(const std::string& path, bool backup) const {
                 return false;
             }
             
-            file << j.dump(4);
+            file << payload;
             file.close();
             
             if (!file.good()) {
