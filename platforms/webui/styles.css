@@ -187,6 +187,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+@media (forced-colors: active) {
+  .skip-to-page:focus,
+  .page h1[tabindex="-1"]:focus,
+  .page .page-heading h1[tabindex="-1"]:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
 .page input[type="search"],.page select,.resource-form input,.resource-form textarea{
   width:100%;min-width:0;min-height:42px;padding:10px 12px;
   border:1px solid var(--line);border-radius:8px;background:var(--surface2);
