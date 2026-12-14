@@ -1879,6 +1879,29 @@ test("compact navigation does not exceed the viewport at high zoom", () => {
     "The fixed-width overlay must be capped by the available viewport");
 });
 
+test("compact topbar controls keep their touch area without flex shrink", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const compactRules = [];
+  for (const media of css.matchAll(/@media\s*\(\s*max-width:\s*700px\s*\)\s*\{/g)) {
+    const start = media.index + media[0].length;
+    let end = start, depth = 1;
+    for (; end < css.length && depth > 0; end++) {
+      if (css[end] === "{") depth++;
+      if (css[end] === "}") depth--;
+    }
+    assert.equal(depth, 0, "compact media rule must close");
+    const scoped = css.slice(start, end - 1);
+    compactRules.push(...scoped.matchAll(/(?:^|})\s*\.icon-button\s*,\s*\.mobile-menu\s*\{([^}]+)\}/g));
+  }
+  assert.equal(compactRules.length, 1, "mobile menu and theme toggle share one compact size rule");
+  const declarations = Object.fromEntries(compactRules[0][1].trim().split(";").filter(Boolean)
+    .map(line => line.split(":").map(value => value.trim())));
+  assert.equal(declarations.width, "44px");
+  assert.equal(declarations.height, "44px");
+  assert.equal(declarations["flex-shrink"], "0");
+});
+
 test("compact resource forms have readable full-width touch controls", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   assert.match(css, /\.resource-form select\s*\{margin:0\}/);
