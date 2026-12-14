@@ -488,6 +488,11 @@ void ForcePlotWidget::paintEvent(QPaintEvent *event)
         const double dt = m_times[right] - m_times[left];
         return dt > 0.0 ? (m_forces[right] - m_forces[left]) / dt : 0.0;
     };
+    // Each segment can supply several display points. Its limited tangents
+    // depend only on the current samples, not the position within the segment.
+    std::size_t tangentSegment = sampleCount;
+    double tangent0 = 0.0;
+    double tangent1 = 0.0;
     const auto interpolate = [&](std::size_t segment, double time) {
         const double t0 = m_times[segment];
         const double t1 = m_times[segment + 1];
@@ -496,27 +501,30 @@ void ForcePlotWidget::paintEvent(QPaintEvent *event)
         const double dt = t1 - t0;
         if (dt <= 0.0) return y1;
 
-        const double delta = (y1 - y0) / dt;
-        double tangent0 = segment > 0
-            ? secant(segment - 1, segment + 1) : delta;
-        double tangent1 = segment + 2 < sampleCount
-            ? secant(segment, segment + 2) : delta;
+        if (segment != tangentSegment) {
+            const double delta = (y1 - y0) / dt;
+            tangent0 = segment > 0
+                ? secant(segment - 1, segment + 1) : delta;
+            tangent1 = segment + 2 < sampleCount
+                ? secant(segment, segment + 2) : delta;
 
-        // Fritsch-Carlson limiter prevents overshoot around sharp load changes.
-        if (std::abs(delta) < 1e-12) {
-            tangent0 = 0.0;
-            tangent1 = 0.0;
-        } else {
-            if (tangent0 * delta <= 0.0) tangent0 = 0.0;
-            if (tangent1 * delta <= 0.0) tangent1 = 0.0;
-            const double alpha = tangent0 / delta;
-            const double beta = tangent1 / delta;
-            const double magnitude = alpha * alpha + beta * beta;
-            if (magnitude > 9.0) {
-                const double scale = 3.0 / std::sqrt(magnitude);
-                tangent0 = scale * alpha * delta;
-                tangent1 = scale * beta * delta;
+            // Fritsch-Carlson limiter prevents overshoot around sharp load changes.
+            if (std::abs(delta) < 1e-12) {
+                tangent0 = 0.0;
+                tangent1 = 0.0;
+            } else {
+                if (tangent0 * delta <= 0.0) tangent0 = 0.0;
+                if (tangent1 * delta <= 0.0) tangent1 = 0.0;
+                const double alpha = tangent0 / delta;
+                const double beta = tangent1 / delta;
+                const double magnitude = alpha * alpha + beta * beta;
+                if (magnitude > 9.0) {
+                    const double scale = 3.0 / std::sqrt(magnitude);
+                    tangent0 = scale * alpha * delta;
+                    tangent1 = scale * beta * delta;
+                }
             }
+            tangentSegment = segment;
         }
 
         const double u = qBound(0.0, (time - t0) / dt, 1.0);
