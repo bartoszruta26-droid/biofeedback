@@ -212,6 +212,25 @@ test("a successful 204 response needs no JSON body and does not affect the next 
   ]);
 });
 
+test("an absent body and a whitespace-only body are not equivalent on successful status reads", async () => {
+  const bodies = ["", " \t\r\n", "{\"ready\":true}"];
+  const requests = [];
+  const api = createApiClient({ fetchImpl: async (url) => {
+    const index = requests.push(url) - 1;
+    assert.ok(index < bodies.length, "unexpected retry");
+    return { ok: true, status: 200, text: async () => bodies[index] };
+  } });
+  assert.equal(await api.getStatus(), null);
+  await assert.rejects(api.getStatus(), error => {
+    assert.equal(error.status, 200);
+    assert.equal(error.message, "API returned invalid JSON");
+    return true;
+  });
+  assert.equal(requests.length, 2, "malformed data must not trigger a retry");
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.deepEqual(requests, Array(3).fill("/api/v1/status"));
+});
+
 test("validation details stay intact without retrying a rejected draft", async () => {
   const calls = [];
   const validation = {
