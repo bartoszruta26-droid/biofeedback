@@ -385,6 +385,49 @@ test("lost write response leaves the result unconfirmed until a separate read", 
   assert.deepEqual(methods, ["PUT", "GET"]);
 });
 
+test("a timed-out write response stays unconfirmed until an explicit read", { timeout: 1000 }, async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const timers = new Map(), methods = [];
+  const sandbox = {
+    module: { exports: {} }, AbortController,
+    setTimeout(callback) {
+      const handle = Symbol("deadline");
+      timers.set(handle, callback);
+      return handle;
+    },
+    clearTimeout(handle) { timers.delete(handle); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  let bodyStarted;
+  const reading = new Promise(resolve => { bodyStarted = resolve; });
+  let record = { version: 2 };
+  const api = sandbox.module.exports.createApiClient({
+    fetchImpl: async (_url, init) => {
+      const method = init.method ?? "GET";
+      methods.push(method);
+      if (method !== "PUT") return response(200, record);
+      record = { version: 3 };
+      return { status: 200, ok: true, text: () => new Promise((_, reject) => {
+        init.signal.addEventListener("abort", () =>
+          reject(Object.assign(new Error("synthetic write body timeout"), { name: "AbortError" })), { once: true });
+        bodyStarted();
+      }) };
+    }
+  });
+  const pending = api.updateResource("training-sessions", "fixture", 2, { label: "synthetic" });
+  const expectedError = assert.rejects(pending, error =>
+    error instanceof sandbox.module.exports.ApiError && error.status === 0 && error.code === "REQUEST_TIMEOUT");
+  await reading;
+  assert.equal(timers.size, 1);
+  timers.values().next().value();
+  await expectedError;
+  assert.equal(timers.size, 0);
+  assert.deepEqual(methods, ["PUT"], "no automatic write replay or follow-up read");
+  assert.equal((await api.getResource("training-sessions", "fixture")).version, 3);
+  assert.deepEqual(methods, ["PUT", "GET"]);
+  assert.equal(timers.size, 0);
+});
+
 test("login rejects malformed bearer tokens", async () => {
   const api = createApiClient({ fetchImpl: async () => response(200, { access_token: "g".repeat(64) }) });
   await assert.rejects(api.login("operator", "example-password"), (error) =>
