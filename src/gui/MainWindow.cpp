@@ -483,7 +483,8 @@ void MainWindow::showSettingsDialog()
         scopeHint->setWordWrap(true);
         m_navigationThemeCombo->setAccessibleDescription(scopeHint->text());
         groupLayout->addWidget(scopeHint);
-        auto* hint = new QLabel(tr("Ustawienia pomiaru, jednostek i protokołu znajdują się w odpowiednich kartach. "
+        auto* hint = new QLabel(tr("Jednostkę wyświetlania znajdziesz w Pomiary → Ustawienia karty. "
+                                   "Stałą szybkość protokołu pokazuje sekcja Urządzenia i komunikacja. "
                                    "Rozmiar nawigacji nie zmienia częstotliwości próbkowania ani danych pomiarowych."), group);
         hint->setWordWrap(true);
         groupLayout->addWidget(hint);
