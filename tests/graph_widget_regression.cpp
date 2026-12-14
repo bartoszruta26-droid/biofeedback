@@ -515,6 +515,11 @@ int main(int argc, char** argv)
         empty.setUnit(QStringLiteral("kgf"));
         const auto changedUnit = snapshot();
         if (changedUnit.copy(60, 20, 320, 16) == labelled.copy(60, 20, 320, 16)) return 72;
+        // Changing axis ranges while empty must not introduce numeric/time ticks.
+        empty.setYRange(-9876.0, 54321.0, false);
+        if (snapshot() != changedUnit) return 74;
+        empty.setTimeRange(300);
+        if (snapshot() != changedUnit) return 75;
         if (empty.dataPointCount() != 0 || empty.dataRevision() != revision) return 73;
     }
     return 0;
