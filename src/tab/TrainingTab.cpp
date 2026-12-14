@@ -194,6 +194,7 @@ void TrainingProgressWidget::setCurrentExercise(int current, int total)
     if (m_currentExercise == current && m_totalExercises == total) return;
     m_currentExercise = current;
     m_totalExercises = total;
+    m_exerciseLabel = QString{};
     update();
 }
 
@@ -202,6 +203,7 @@ void TrainingProgressWidget::setCurrentSeries(int current, int total)
     if (m_currentSeries == current && m_totalSeries == total) return;
     m_currentSeries = current;
     m_totalSeries = total;
+    m_seriesLabel = QString{};
     update();
 }
 
@@ -210,6 +212,7 @@ void TrainingProgressWidget::setCurrentRep(int current, int total)
     if (m_currentRep == current && m_totalReps == total) return;
     m_currentRep = current;
     m_totalReps = total;
+    m_repLabel = QString{};
     update();
 }
 
@@ -274,12 +277,15 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
     
     // Empty plans and idle sessions are represented explicitly; never display
     // a phantom "1/0" progress state. Clamp stale indices after plan edits.
-    const auto progressLabel = [](const QString& name, int current, int total) {
+    const auto progressLabel = [](QString& cached, const QString& name, int current, int total) -> const QString& {
+        if (!cached.isNull()) return cached;
         if (total <= 0) {
-            return QString("%1 —/0").arg(name);
+            cached = QString("%1 —/0").arg(name);
+            return cached;
         }
         const int safeCurrent = qBound(0, current, total - 1);
-        return QString("%1 %2/%3").arg(name).arg(safeCurrent + 1).arg(total);
+        cached = QString("%1 %2/%3").arg(name).arg(safeCurrent + 1).arg(total);
+        return cached;
     };
 
     // Sekcja 1: Ćwiczenie
@@ -287,17 +293,17 @@ void TrainingProgressWidget::paintEvent(QPaintEvent *event)
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 7, QFont::Bold));
     painter.drawText(exerciseRect, Qt::AlignTop | Qt::AlignHCenter,
-                    progressLabel(QStringLiteral("Ćwiczenie"), m_currentExercise, m_totalExercises));
+                    progressLabel(m_exerciseLabel, QStringLiteral("Ćwiczenie"), m_currentExercise, m_totalExercises));
 
     // Sekcja 2: Seria
     QRect seriesRect(margin + sectionWidth, margin, sectionWidth - margin, height() - 2 * margin);
     painter.drawText(seriesRect, Qt::AlignTop | Qt::AlignHCenter,
-                    progressLabel(QStringLiteral("Seria"), m_currentSeries, m_totalSeries));
+                    progressLabel(m_seriesLabel, QStringLiteral("Seria"), m_currentSeries, m_totalSeries));
 
     // Sekcja 3: Powtórzenie
     QRect repRect(margin + 2 * sectionWidth, margin, sectionWidth - margin, height() - 2 * margin);
     painter.drawText(repRect, Qt::AlignTop | Qt::AlignHCenter,
-                    progressLabel(QStringLiteral("Powtórzenie"), m_currentRep, m_totalReps));
+                    progressLabel(m_repLabel, QStringLiteral("Powtórzenie"), m_currentRep, m_totalReps));
     
     // Live force magnitude trace: bounded 7.5-second monotonic ingress window.
     // Coalesced GUI observations retain their actual host arrival times.
