@@ -91,6 +91,19 @@ int main(int argc, char** argv)
     clear->click();
     assert(log->toPlainText().isEmpty());
     assert(log->placeholderText() == QStringLiteral("Brak wpisów diagnostycznych."));
+    // The rebuilt "Other" view combines severity and case-insensitive text.
+    tab.addDebugMessage("FIXTURE-ALPHA-KNOWN", "INFO");
+    tab.addDebugMessage("FIXTURE-ALPHA-CUSTOM", "CUSTOM");
+    tab.addDebugMessage("FIXTURE-BETA-OTHER", "OTHER");
+    filter->setCurrentIndex(filter->findData("OTHER"));
+    assert(count->text().contains("2 / 3") && !log->toPlainText().contains("KNOWN"));
+    textFilter->setText("  alpha  ");
+    assert(count->text().contains("1 / 3") && log->toPlainText().contains("CUSTOM"));
+    assert(!log->toPlainText().contains("BETA"));
+    filter->setCurrentIndex(filter->findData("ALL"));
+    assert(count->text().contains("2 / 3") && log->toPlainText().contains("KNOWN"));
+    textFilter->clear();
+    clear->click();
     // Growing/repeating the retention limit must not rebuild the document.
     tab.setMaxLines(3);
     tab.addDebugMessage("HIDDEN-OLD", "INFO");
