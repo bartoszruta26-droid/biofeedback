@@ -137,6 +137,19 @@ int main(int argc, char** argv)
     assert(reloaded.getStatistics().loadsFailed.load() == 3);
     assert(reloaded.getStatistics().validationErrors.load() == 2);
 
+    // Skipping field rules does not permit a non-object configuration.
+    for (const auto* nonObject : {"[]", "null", R"("fixture")"}) {
+        writeFixture(nonObject);
+        assert(!reloaded.load(replacement, false));
+        assert(reloaded.getString("serial.port") == "recovery-fixture-port");
+    }
+    assert(reloaded.getStatistics().loadsFailed.load() == 6);
+    assert(reloaded.getStatistics().loadsSuccessful.load() == 3);
+
+    writeFixture(R"({"custom":{"label":"fixture-recovered"}})");
+    assert(reloaded.load(replacement, false));
+    assert(reloaded.getString("custom.label") == "fixture-recovered");
+
     std::cout << "config_manager_regression: PASS\n";
     return 0;
 }
