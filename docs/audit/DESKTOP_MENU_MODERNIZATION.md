@@ -63,6 +63,6 @@ Użyj testowej instancji Desktop bez czujnika, aktywnej sesji i rzeczywistych ka
 
 1. Otwórz menu aplikacji klawiaturą i przejdź strzałkami do ustawień. Sprawdź, czy zaznaczenie jest widoczne, a Enter otwiera jedno okno ustawień. Skrót preferencji zależy od platformy: odczytaj go z menu, zamiast zakładać stałą kombinację.
 2. W oknie ustawień przejdź Tabem do gęstości i motywu nawigacji. Wybierz inne wartości i zamknij okno przez Anuluj. Ponownie otwórz ustawienia: zapisane wartości powinny pozostać bez zmian.
-3. Wybierz inny motyw i gęstość, zatwierdź, otwórz menu ponownie i sprawdź widoczność zaznaczenia. Sprawdź obie kombinacje jasny/ciemny i przywróć ustawienia wejściowe. Użyj F11 dwukrotnie: drugi raz powinien przywrócić pierwotny tryb okna.
+3. Wybierz inny motyw i gęstość, zatwierdź, otwórz menu ponownie i sprawdź widoczność zaznaczenia. Sprawdź obie kombinacje jasny/ciemny i przywróć ustawienia wejściowe. Zacznij w zwykłym oknie. Naciśnij F11, sprawdź zaznaczenie w menu **Widok → Pełny ekran**, zamknij menu i naciśnij F11 ponownie. Program żąda wtedy powrotu do zwykłego okna (`showNormal()`), a znacznik ma się odznaczyć. Nie zakładaj przywrócenia wcześniejszej maksymalizacji. Zobacz [osobny scenariusz pełnego ekranu](DESKTOP_FULLSCREEN_KEYBOARD_ACCEPTANCE.md).
 
 Ten scenariusz nie zastępuje testu logowania, obsługi urządzenia ani sesji pomiarowej. Odhacz go dopiero po rzeczywistym wykonaniu w oknie Qt.
