@@ -160,6 +160,13 @@ assert draw_path.index("if (LINES < kMinimumRows || COLS < kMinimumColumns)") < 
 assert "if (key != 'q' && key != 'Q' && key != 27) key = ERR;" in tui
 assert "constexpr int kMinimumRows = 25;" in tui
 
+# Moving the highlighted menu row must not advertise actions for a module
+# that has not been opened. The footer follows the same module as the panel.
+assert "drawModule(screens[active].id," in draw_path, "render the opened module"
+assert "tui::TuiModel::moduleHint(screens[active].id)" in draw_path, (
+    "TUI shortcut hints must follow the opened module, not the highlighted row"
+)
+
 start_path = tui[tui.index("case 's':"):tui.index("case 'p':")]
 assert start_path.index("else if (!currentForce(live, true))") < start_path.index("live.trainingActive = true;")
 
