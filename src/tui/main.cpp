@@ -752,7 +752,7 @@ void draw(std::size_t selected,
     mvhline(0, 0, ' ', COLS);
     drawText(0, 2, "BIOFEEDBACK  /  TERMINAL WORKSPACE");
     attroff(A_BOLD | COLOR_PAIR(1));
-    drawText(1, 2, "Interfejs TUI | wspolny adapter szeregowy");
+    drawText(1, 2, "Menu: > zaznaczony | * otwarty");
     drawPanel(3, 1, LINES - 7, 22, "MODULY");
     const auto& screens = tui::TuiModel::screens();
     for (std::size_t i = 0; i < screens.size(); ++i) {
