@@ -10,6 +10,7 @@
 #include <cassert>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 
 int main(int argc, char** argv)
@@ -23,6 +24,23 @@ int main(int argc, char** argv)
     biofeedback::ConfigManager writer;
     writer.setDefaults();
     assert(writer.save(path, false));
+
+    // A JSON encoding failure must not truncate an already saved file.
+    const std::string snapshotPath = directory.filePath("save-snapshot.json").toStdString();
+    const auto readSnapshot = [&]() {
+        std::ifstream in(snapshotPath, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    writer.setValue("custom.label", std::string("fixture-original"));
+    assert(writer.save(snapshotPath, false));
+    const auto original = readSnapshot();
+    assert(!original.empty());
+    writer.setValue("custom.label", std::string(1, static_cast<char>(0xff)));
+    assert(!writer.save(snapshotPath, false));
+    assert(readSnapshot() == original);
+    writer.setValue("custom.label", std::string("fixture-recovered"));
+    assert(writer.save(snapshotPath, false));
+    assert(readSnapshot().find("fixture-recovered") != std::string::npos);
 
     biofeedback::ConfigManager reader;
     assert(reader.load(path, true));
