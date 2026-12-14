@@ -19,3 +19,17 @@ Podstawa: [MainWindow.cpp](../../src/gui/MainWindow.cpp), metody
 `setupMenuBar` i `changeEvent` oraz istniejąca
 [regresja statyczna](../../tests/desktop_presentation_regression.py).
 Sprawdzono zgodność scenariusza z kodem, nie uruchomiono Qt.
+
+## Gdy fokus jest w osobnym oknie ustawień
+
+Próbę F11 zacznij od aktywnego **głównego okna**. Następnie, w zwykłym
+trybie okna, otwórz **Ustawienia programu** i przenieś fokus na jedno
+z jego pól, niczego nie zmieniając. Sprawdź F11 i zapisz, które okno
+było aktywne oraz czy zmienił się stan głównego okna. Zamknij
+ustawienia przez **Anuluj**, wróć fokusem do głównego okna i powtórz F11.
+
+Brak reakcji przy aktywnym oknie ustawień nie jest sam w sobie błędem
+przełączania pełnego ekranu. Akcja nie ustawia skrótu ogólnoaplikacyjnego;
+sprawdź też, czy środowisko pulpitu nie przechwytuje F11 w obu próbach.
+[Dokumentacja Qt](https://doc.qt.io/qt-6/qaction.html#shortcutContext-prop)
+objaśnia domyślny zakres skrótu. Nie sprawdzano rzeczywistego fokusu.
