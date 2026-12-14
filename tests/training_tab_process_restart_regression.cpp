@@ -558,12 +558,36 @@ private:
         assert(training.getExercisePlan().size() == 1);
 
         const QString csv = QDir(root).filePath(QStringLiteral("plan-limits.csv"));
-        const auto writeCsv = [&csv](const QString& rows) {
+        const auto writeCsv = [&csv](const QString& rows,
+                                     const QString& header = QStringLiteral("name,series,reps,force,rest,game")) {
             QFile file(csv);
             assert(file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
             QTextStream out(&file);
-            out << "name,series,reps,force,rest,game\n" << rows;
+            out.setCodec("UTF-8");
+            out << header << '\n' << rows;
         };
+        // Both numbers would be valid under the old positional-only importer.
+        for (const auto& reversedHeader : {
+                 QStringLiteral("Nazwa,Powtórzenia,Serie,Siła_celu,Odpoczynek,Typ_gry"),
+                 QStringLiteral("name,reps,series,force,rest")}) {
+            const bool hasGame = reversedHeader.endsWith(QStringLiteral("Typ_gry"));
+            writeCsv(hasGame ? QStringLiteral("swapped,8,3,50,60,none\n")
+                             : QStringLiteral("swapped,8,3,50,60\n"), reversedHeader);
+            assert(!training.importTrainingPlan(csv));
+            assert(training.getExercisePlan().size() == 1);
+            const auto unchanged = training.getExercisePlan()[0];
+            assert(unchanged.name == initial[0].name);
+            assert(unchanged.seriesCount == initial[0].seriesCount);
+            assert(unchanged.repsPerSeries == initial[0].repsPerSeries);
+        }
+        writeCsv(QStringLiteral("legacy,2,7,50,60\n"),
+                 QStringLiteral("legacy header without known labels"));
+        assert(training.importTrainingPlan(csv));
+        assert(training.getExercisePlan().size() == 1);
+        assert(training.getExercisePlan()[0].seriesCount == 2);
+        assert(training.getExercisePlan()[0].repsPerSeries == 7);
+        training.clearPlan();
+        training.addExercise(initial[0]);
         writeCsv(QStringLiteral("valid,3,8,50,60,none\ninvalid,3,8,no-number,60,none\n"));
         assert(!training.importTrainingPlan(csv));
         assert(training.getExercisePlan().size() == 1);
