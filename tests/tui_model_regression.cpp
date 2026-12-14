@@ -236,6 +236,10 @@ int main() {
             expect(shown.id == module.id, "active panel metadata must match its module");
             expect(shown.title && *shown.title && shown.subtitle && *shown.subtitle,
                    "every menu destination needs a visible title and summary");
+            // The renderer passes 18 bytes to ncurses, including both two-byte markers.
+            const std::string fullyMarkedRow = std::string("> * ") + shown.title;
+            expect(fullyMarkedRow.size() <= 18,
+                   "a marked TUI menu title must fit without byte truncation");
             for (const auto& other : TuiModel::screens()) {
                 if (other.id == module.id) continue;
                 expect(other.title && std::string(shown.title) != other.title,
