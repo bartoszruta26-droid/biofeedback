@@ -46,3 +46,20 @@ W profilu testowym otwórz **Diagnostykę → Ustawienia widoku logów**. Użyj 
 3. Wyłącz przewijanie, wybierz kategorię inną niż **Wszystkie** i wpisz fikcyjną frazę. Uruchom program ponownie w tym samym profilu. Przewijanie ma pozostać wyłączone, kategoria ma wrócić do **Wszystkie**, a pole frazy ma być puste.
 
 Zgodność właściwości podpowiedzi i opisu w teście Qt nie dowodzi, że konkretny czytnik odczytał opis. Zapisz te wyniki oddzielnie.
+
+## Nowe wpisy po wyczyszczeniu przy zachowanym filtrze
+
+**Wyczyść logi** opróżnia historię karty, ale nie zmienia wybranej
+kategorii ani frazy wyszukiwania. Dlatego pierwsza wiadomość odebrana
+po czyszczeniu może być w historii, lecz nie pojawić się na ekranie.
+
+W odizolowanym teście z fikcyjnym dziennikiem wybierz **ERROR** i frazę
+`NOWY`. Dodaj wpis testowy, aby uaktywnić polecenie czyszczenia, a następnie
+użyj **Wyczyść logi**. Sprawdź **0 / 0** i zachowanie obu ustawień.
+Podaj kolejno `INFO – NOWY 1`, `ERROR – STARY` oraz `ERROR – NOWY 2`
+(kategoria i treść są osobnymi polami). Licznik powinien wskazać kolejno
+**0 / 1**, **0 / 2** i **1 / 3**. Po przejściu na **Wszystkie** i
+wyczyszczeniu frazy widać trzy nowe wpisy, nie wpis sprzed czyszczenia.
+
+Oczekiwania zweryfikowano w [kodzie karty](../../src/tab/DebugTab.cpp).
+Nie uruchamiano scenariusza w Qt, na sprzęcie ani z prawdziwymi logami.
