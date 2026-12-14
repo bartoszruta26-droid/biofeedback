@@ -1451,6 +1451,25 @@ test("cached WebUI reconciles a changed fragment before the next hash notificati
   assert.deepEqual(ui.focusCalls, ["module", "breadcrumb"]);
 });
 
+test("cached route change moves focus from a collapsed menu even without matchMedia", () => {
+  const ui = loadMenu(undefined, "#measurements", undefined, undefined, false, false);
+  ui.menu.focus();
+  ui.menu.click();
+  assert.equal(ui.active(), "nav-measurements");
+  assert.equal(ui.menu.getAttribute("aria-expanded"), "true");
+  ui.window.location.hash = "#dashboard";
+  ui.showPage(true);
+  assert.equal(ui.dashboard.classList.contains("active"), true);
+  assert.equal(ui.nav.getAttribute("aria-current"), undefined);
+  assert.equal(ui.breadcrumb.textContent, "Pulpit");
+  assert.equal(ui.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(ui.active(), "breadcrumb");
+
+  const settledFocus = [...ui.focusCalls];
+  ui.restore("#dashboard");
+  assert.deepEqual(ui.focusCalls, settledFocus);
+});
+
 test("cached WebUI keeps an open compact menu when the route has not changed", () => {
   const ui = loadMenu(undefined, "#measurements");
   ui.menu.focus();
