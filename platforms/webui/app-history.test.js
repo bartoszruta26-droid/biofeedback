@@ -253,6 +253,19 @@ test("measurement counts distinguish real zero from unavailable summary values",
   }
 });
 
+test("measurement summaries keep the safe integer boundary without rounding larger counts", async () => {
+  const counts = [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER + 1, Number.MAX_SAFE_INTEGER + 2];
+  for (const [index, sample_count] of counts.entries()) {
+    const view = page({
+      listResources: async () => ({ items: [{ id: "synthetic-safe-count", sample_count, series: [] }] })
+    });
+    await view.refreshMeasurements();
+    assert.match(view.text("measurementRecords"),
+      index === 0 ? /Próbki: 9007199254740991 · Serie: 0$/ : /Próbki: brak danych · Serie: 0$/);
+    assert.equal(view.text("measurementMessage"), "Pobrano sesji: 1");
+  }
+});
+
 test("measurement search filters returned summaries without extra requests and clears on logout", async () => {
   let calls = 0;
   let load = async () => ({ items: [
