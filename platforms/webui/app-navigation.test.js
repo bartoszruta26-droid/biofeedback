@@ -1320,6 +1320,16 @@ test("API diagnostics show a visible explanation through errors and recovery", a
 });
 
 
+test("history cards wrap long headings and detail text without widening the row", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /\.resource-card\s*>\s*div:first-child\s*\{[^}]*min-width:\s*0(?=\s*[;}])/,
+    "the flex content must be allowed to shrink");
+  assert.match(css, /\.resource-card\s+h3\s*\{[^}]*overflow-wrap:\s*anywhere(?=\s*[;}])/,
+    "a long archive heading must remain readable");
+  assert.match(css, /\.resource-card\s+p\s*\{[^}]*overflow-wrap:\s*anywhere(?=\s*[;}])/,
+    "a long archive detail must remain readable");
+});
+
 test("empty-state title and guidance can wrap inside the panel", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const rule = css.match(/\.empty-state h2\s*,\s*\.empty-state p\s*\{([^}]+)\}/);
