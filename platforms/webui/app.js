@@ -80,6 +80,8 @@
 
   function restorePage(fromHistory = false) {
     const name = requestedPageName();
+    // Browser Back/Forward must follow the same editor retirement rule as clicks.
+    if (fromHistory && name !== "patients") finishPatientEditor();
     const focused = document.activeElement;
     const hidesFocusedPage = fromHistory && pages.some((page) =>
       page.id !== "page-" + name && page.classList.contains("active") &&
@@ -113,7 +115,8 @@
   window.addEventListener("hashchange", reconcileHistoryPage);
   restorePage();
 
-  document.getElementById("skipToPage").addEventListener("click", () => {
+  document.getElementById("skipToPage").addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
     const currentPage = pages.find((page) => page.classList.contains("active"));
     const heading = currentPage?.querySelector("h1");
     if (!heading) return;
@@ -221,7 +224,7 @@
     if (restoreToggleFocus) mobileMenu.focus();
   });
   document.addEventListener("keydown", (event) => {
-    if (!event.defaultPrevented && event.key === "Escape" && sidebar.classList.contains("open")) {
+    if (!event.defaultPrevented && !event.isComposing && event.key === "Escape" && sidebar.classList.contains("open")) {
       // A resize can precede its media-query notification. Reconcile
       // only hidden focus and let other shortcuts handle Escape.
       if (compactLayout?.matches === false) {
@@ -763,7 +766,7 @@
       ? "Nie znaleziono pasujących sesji pomiarowych." : "Brak zapisanych sesji pomiarowych.";
     renderSimpleCollection("measurementRecords", rows, row => row.title, row => row.detail, emptyText);
     const message = total ? "Pobrano sesji: " + total : emptyText;
-    setMessage("measurementMessage", message + (terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
+    setMessage("measurementMessage", message + (total && terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
   }
 
   async function refreshMeasurements() {
@@ -863,7 +866,7 @@
     return rows;
   }
 
-  function renderTrainingHistory() {
+  function renderTrainingHistory(onlyId = null) {
     if (!trainingHistoryRows.size) return;
     const query = resourceSearchKey(document.getElementById("trainingHistorySearch")?.value || "");
     const terms = query ? query.split(/\s+/) : [];
@@ -872,11 +875,13 @@
     const order = document.getElementById("trainingHistoryOrder")?.value;
     for (const [id, { rows, emptyText }] of trainingHistoryRows) {
       const filtered = terms.length ? rows.filter(row => terms.every(term => row.searchText.includes(term))) : rows;
-      const shown = orderTrainingRows(id, filtered, order);
       total += rows.length;
-      visible += shown.length;
-      renderSimpleCollection(id, shown, row => row.title, row => row.detail,
-        rows.length && terms.length ? "Nie znaleziono pasujących rekordów." : emptyText);
+      visible += filtered.length;
+      if (onlyId === null || id === onlyId) {
+        const shown = orderTrainingRows(id, filtered, order);
+        renderSimpleCollection(id, shown, row => row.title, row => row.detail,
+          rows.length && terms.length ? "Nie znaleziono pasujących rekordów." : emptyText);
+      }
     }
     setMessage("trainingSearchMessage", terms.length ? "Widoczne: " + visible + "/" + total + " pobranych rekordów." : "");
   }
@@ -953,7 +958,7 @@
           if (search) search.disabled = false;
           const order = document.getElementById("trainingHistoryOrder");
           if (order) order.disabled = false;
-          renderTrainingHistory();
+          renderTrainingHistory(id);
         } else {
           setCollectionStatus(id, "Nie udało się odświeżyć tej listy.");
           unavailable += 1;
@@ -1176,7 +1181,7 @@
     if (!field) return;
     field.addEventListener("input", render);
     field.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || event.isComposing || field.disabled || !field.value) return;
+      if (event.defaultPrevented || event.key !== "Escape" || event.isComposing || field.disabled || !field.value) return;
       event.preventDefault();
       field.value = "";
       render();
@@ -1186,8 +1191,8 @@
   bindHistorySearch("measurementSearch", renderMeasurementHistory);
   document.getElementById("measurementSort")?.addEventListener("change", renderMeasurementHistory);
   bindRefreshButton("refreshTraining", refreshTraining);
-  bindHistorySearch("trainingHistorySearch", renderTrainingHistory);
-  document.getElementById("trainingHistoryOrder")?.addEventListener("change", renderTrainingHistory);
+  bindHistorySearch("trainingHistorySearch", () => renderTrainingHistory());
+  document.getElementById("trainingHistoryOrder")?.addEventListener("change", () => renderTrainingHistory());
 
   function setApiDiagnosticDetail(detail) {
     const field = document.getElementById("apiDiagnosticDetail");
@@ -1236,10 +1241,11 @@
         document.getElementById("apiSummaryDetail").textContent = "Serwer odpowiada, ale nie zgłasza gotowości.";
         return;
       }
-      settleApiStatus(label, true, "API zgłosiło gotowość.");
+      const detail = "API zgłosiło gotowość.";
+      settleApiStatus("Gotowe", true, detail);
       if (loginMessageFromStartupCheck) setLoginMessage("");
       document.getElementById("apiSummary").textContent = "API dostępne";
-      document.getElementById("apiSummaryDetail").textContent = label;
+      document.getElementById("apiSummaryDetail").textContent = detail;
     } catch (error) {
       const status = error?.status;
       const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
