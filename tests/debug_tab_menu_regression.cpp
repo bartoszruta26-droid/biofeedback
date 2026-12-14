@@ -11,6 +11,9 @@
 #include <QCheckBox>
 #include <QSettings>
 #include <QStringList>
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#include <QTextCodec>
+#endif
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -357,4 +360,26 @@ int main(int argc, char** argv)
     assert(!tab.isArduinoConnected() && lastData->text().contains("---"));
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
     assert(lastData->text().contains("---"));
+
+    // The exported human-readable text is portable across system locales.
+    filter->setCurrentIndex(filter->findData("ALL"));
+    clear->click();
+    const QString unicodeMessage = QStringLiteral("Fikcyjna próba: żółć i łąka");
+    tab.addDebugMessage(unicodeMessage, QStringLiteral("INFO"));
+    const QString utf8Path = directory.filePath(QStringLiteral("diagnostic-utf8.txt"));
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    auto* previousCodec = QTextCodec::codecForLocale();
+    auto* testCodec = QTextCodec::codecForName("ISO-8859-1");
+    assert(testCodec);
+    QTextCodec::setCodecForLocale(testCodec);
+#endif
+    const bool exported = tab.exportLogsToFile(utf8Path);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    QTextCodec::setCodecForLocale(previousCodec);
+#endif
+    assert(exported);
+    QFile utf8File(utf8Path);
+    assert(utf8File.open(QIODevice::ReadOnly));
+    assert(utf8File.readAll().contains(unicodeMessage.toUtf8()));
+
 }
