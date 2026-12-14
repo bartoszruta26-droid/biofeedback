@@ -350,6 +350,33 @@ test("measurement history can be sorted locally and unknown dates stay last", as
   assert.equal(sort.disabled, true);
 });
 
+test("measurement history retains server order for equal instants across offsets", async () => {
+  let calls = 0;
+  const offset = "2026-01-03T13:00:00+02:00", utc = "2026-01-03T11:00:00Z";
+  const later = "2026-01-03T11:01:00Z", unknown = "2026-01-03T10:00:00";
+  const view = page({ listResources: async () => {
+    calls += 1;
+    return { items: [
+      { id: "synthetic-unknown-zone", started_at: unknown },
+      { id: "synthetic-offset", started_at: offset },
+      { id: "synthetic-later", started_at: later },
+      { id: "synthetic-utc", started_at: utc }
+    ] };
+  } });
+  await view.refreshMeasurements();
+  const sort = view.select("measurementSort");
+  const check = (order, expected) => {
+    sort.value = order;
+    sort.invoke("change");
+    const rows = view.select("measurementRecords").children;
+    assert.deepEqual(rows.map(card => card.children[0].children[0].textContent), expected);
+  };
+  check("newest", [later, offset, utc, unknown]);
+  check("oldest", [offset, utc, later, unknown]);
+  check("server", [unknown, offset, later, utc]);
+  assert.equal(calls, 1);
+});
+
 test("failed measurement refresh marks old rows unavailable until recovery", async () => {
   let load = withId("previous-measurement");
   const view = page({ listResources: () => load() });
