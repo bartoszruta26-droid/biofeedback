@@ -597,6 +597,31 @@ test("WebSocket separates invalid JSON from a local message handler error", () =
 });
 
 
+test("a previously cancelled read reaches transport aborted without poisoning a fresh read", async () => {
+  const prior = new AbortController();
+  const next = new AbortController();
+  prior.abort();
+  const seen = [];
+  const api = createApiClient({ fetchImpl: async (url, init) => {
+    seen.push([url, init.signal.aborted]);
+    if (init.signal.aborted) {
+      throw Object.assign(new Error("synthetic cancellation"), { name: "AbortError" });
+    }
+    return response(200, { ready: true });
+  } });
+
+  await assert.rejects(api.request("/api/v1/status?fixture=cancelled", { signal: prior.signal }), error => {
+    assert.equal(error.status, 0);
+    assert.equal(error.code, undefined);
+    return true;
+  });
+  assert.deepEqual(await api.request("/api/v1/status?fixture=fresh", { signal: next.signal }), { ready: true });
+  assert.deepEqual(seen, [
+    ["/api/v1/status?fixture=cancelled", true],
+    ["/api/v1/status?fixture=fresh", false]
+  ]);
+});
+
 test("independent reads do not add default headers to caller-owned options", async () => {
   const headers = Object.freeze({ "X-Read-Label": "fixture" });
   const options = Object.freeze({ headers });
