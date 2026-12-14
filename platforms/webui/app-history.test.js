@@ -611,6 +611,34 @@ test("each history collection exposes only its own pending state", async () => {
   assert.equal(view.attr("gameResults", "aria-busy"), "false");
 });
 
+test("an older history refresh cannot unlock the button while the current refresh is still pending", async () => {
+  let settleOlder, settleCurrent, calls = 0;
+  const olderRows = new Promise((resolve) => { settleOlder = resolve; });
+  const currentRows = new Promise((resolve) => { settleCurrent = resolve; });
+  const view = page({
+    getTrainingSessions: empty, getTrainingResults: empty, getGameSessions: empty,
+    getGameResults: () => (++calls === 1 ? olderRows : currentRows)
+  });
+  const older = view.refresh();
+  const current = view.internalRefresh.refreshTraining();
+  try {
+    assert.equal(view.attr("refreshTraining", "aria-disabled"), "true");
+    settleOlder({ items: [{ id: "outdated-fixture" }] });
+    await older;
+    assert.equal(view.attr("refreshTraining", "aria-disabled"), "true");
+    assert.equal(view.attr("gameResults", "aria-busy"), "true");
+    assert.match(view.text("gameResults"), /Pobieranie tej listy/);
+    await view.select("refreshTraining").invoke("click");
+    assert.equal(calls, 2, "the current refresh blocks another manual read");
+  } finally {
+    settleOlder({ items: [] });
+    settleCurrent({ items: [{ id: "current-fixture" }] });
+    await Promise.all([older, current]);
+  }
+  assert.equal(view.attr("refreshTraining", "aria-disabled"), undefined);
+  assert.match(view.text("gameResults"), /current-fixture/);
+});
+
 test("measurement history busy state follows the current request, not a stale one", async () => {
   let load, finishOld, finishCurrent;
   const old = new Promise((resolve) => { finishOld = resolve; });
