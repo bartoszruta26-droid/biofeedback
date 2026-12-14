@@ -478,7 +478,8 @@ void MainWindow::showSettingsDialog()
         auto* scopeHint = new QLabel(tr("Motyw obejmuje menu, główne zakładki i pulpit. Wykresy i panele pomiarowe zachowują dotychczasowe kolory."), group);
         scopeHint->setWordWrap(true);
         groupLayout->addWidget(scopeHint);
-        auto* hint = new QLabel(tr("Ustawienia pomiaru, jednostek i protokołu znajdują się w odpowiednich kartach. "
+        auto* hint = new QLabel(tr("Jednostkę wyświetlania znajdziesz w Pomiary → Ustawienia karty. "
+                                   "Stałą szybkość protokołu pokazuje sekcja Urządzenia i komunikacja. "
                                    "Rozmiar nawigacji nie zmienia częstotliwości próbkowania ani danych pomiarowych."), group);
         hint->setWordWrap(true);
         groupLayout->addWidget(hint);
