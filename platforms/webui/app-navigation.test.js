@@ -1182,6 +1182,20 @@ test("API status distinguishes endpoint reachability from confirmed readiness", 
   assert.equal(view.apiDiagnosticDetail.textContent, view.apiSummaryDetail.textContent);
 });
 
+test("readiness normalizes exact status tokens without accepting almost-ready text", async () => {
+  for (const [status, ready] of [
+    ["  ReAdY  ", true], ["\tOK\n", true],
+    ["not ready", false], ["ready soon", false], ["okay", false]
+  ]) {
+    const view = loadMenu(undefined, "#diagnostics", async () => ({ status }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.apiStatus.textContent, ready ? "Gotowe" : "Gotowość niepotwierdzona", status);
+    assert.equal(view.apiSummary.textContent, ready ? "API dostępne" : "Gotowość API niepotwierdzona", status);
+    assert.equal(view.apiStatus.classList.contains("status-ok"), ready, status);
+    assert.equal(view.reopenApi.getAttribute("aria-disabled"), "false", status);
+  }
+});
+
 test("failed API diagnostics settle even when the adapter supplies no error details", async () => {
   for (const rejection of [null, undefined, {}, new Error(), { status: 0 }, { status: "503" }]) {
     const view = loadMenu(undefined, "", async () => { throw rejection; });
