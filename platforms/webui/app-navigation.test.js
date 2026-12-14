@@ -1905,3 +1905,15 @@ test("a dashboard shortcut with an unknown destination leaves route and focus un
   assert.equal(view.active(), "module");
   assert.deepEqual(view.focusCalls, originalFocusCalls);
 });
+
+test("diagnostics panel is named by its visible heading without losing retry and status", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const section = html.match(/<section\b[^>]*\bid="page-diagnostics"[^>]*>([\s\S]*?)<\/section>/);
+  assert.ok(section);
+  const panel = section[1].match(/<article\b[^>]*\baria-labelledby="diagnosticsStatusTitle"[^>]*>([\s\S]*?)<\/article>/);
+  assert.ok(panel, "Diagnostics status panel must have an accessible name");
+  assert.match(panel[1], /^\s*<h2 id="diagnosticsStatusTitle">Stan usług i integracji<\/h2>/);
+  assert.equal((html.match(/\bid="diagnosticsStatusTitle"/g) || []).length, 1);
+  assert.match(panel[1], /id="retryApiStatus"[^>]*aria-controls="apiStatus apiDiagnosticDetail apiLastCheckTime"/);
+  assert.match(panel[1], /<div role="status" aria-atomic="true">[^]*?id="apiStatus"/);
+});
