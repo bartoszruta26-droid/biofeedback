@@ -567,7 +567,7 @@
     const container = document.getElementById("patientRecords");
     if (!container) return;
     const query = resourceSearchKey(document.getElementById("patientSearch")?.value || "");
-    const terms = query ? query.split(/\s+/) : [];
+    const terms = query ? [...new Set(query.split(/\s+/))] : [];
     const shown = terms.length ? patientSearchRows.filter(row =>
       terms.every(term => row.searchText.includes(term))) : patientSearchRows;
     if (!shown.length) {
@@ -876,7 +876,7 @@
   function renderTrainingHistory(onlyId = null) {
     if (!trainingHistoryRows.size) return;
     const query = resourceSearchKey(document.getElementById("trainingHistorySearch")?.value || "");
-    const terms = query ? query.split(/\s+/) : [];
+    const terms = query ? [...new Set(query.split(/\s+/))] : [];
     let visible = 0;
     let total = 0;
     const order = document.getElementById("trainingHistoryOrder")?.value;
