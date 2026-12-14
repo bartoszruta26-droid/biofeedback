@@ -1572,7 +1572,7 @@ bool TrainingTab::importTrainingPlan(const QString& filename)
 
 bool TrainingTab::exportTrainingPlan(const QString& filename)
 {
-    if (m_stateMachine.running()) return false;
+    if (m_stateMachine.running() || m_exercisePlan.isEmpty()) return false;
     for (const auto& ex : m_exercisePlan) {
         if (!singleLinePlanField(ex.name) || !singleLinePlanField(ex.gameType)) return false;
     }
@@ -1646,6 +1646,10 @@ void TrainingTab::onExportPlan()
     if (m_stateMachine.running()) {
         QMessageBox::information(this, tr("Trening w toku"),
                                  tr("Zakończ trening przed wykonaniem tej operacji."));
+        return;
+    }
+    if (m_exercisePlan.isEmpty()) {
+        QMessageBox::information(this, tr("Eksport planu"), tr("Dodaj co najmniej jedno ćwiczenie przed eksportem planu."));
         return;
     }
     const QString patient = m_currentPatientPesel;
