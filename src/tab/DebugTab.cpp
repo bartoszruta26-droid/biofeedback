@@ -631,9 +631,12 @@ void DebugTab::onExportButtonClicked()
         tr("Pliki tekstowe (*.txt);;Wszystkie pliki (*)")
     );
     
-    if (!filename.isEmpty()) {
-        exportLogsToFile(filename);
+    if (filename.isEmpty()) return;
+    if (m_visibleCount == 0) {
+        QMessageBox::information(this, tr("Eksport logów"), tr("Brak widocznych wpisów do zapisania. Nie utworzono ani nie zmieniono pliku."));
+        return;
     }
+    exportLogsToFile(filename);
 }
 
 void DebugTab::onAutoScrollToggled(bool checked)
