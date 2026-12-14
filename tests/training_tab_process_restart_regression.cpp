@@ -630,6 +630,18 @@ private:
         assert(!training.exportTrainingPlan(exportedPath));
         assert(exported.open(QIODevice::ReadOnly));
         assert(exported.readAll() == quotedBytes);
+        exported.close();
+
+        // An empty plan cannot be read back; do not overwrite a valid plan
+        // or create a header-only file when the editor has no exercises.
+        training.clearPlan();
+        assert(!training.exportTrainingPlan(exportedPath));
+        assert(exported.open(QIODevice::ReadOnly));
+        assert(exported.readAll() == quotedBytes);
+        exported.close();
+        const auto emptyPath = QDir(root).filePath(QStringLiteral("empty-plan-not-exported.csv"));
+        assert(!training.exportTrainingPlan(emptyPath));
+        assert(!QFile::exists(emptyPath));
         return 0;
     }
 
