@@ -756,8 +756,8 @@ void OutlineTab::setupUI()
     resetView->setAccessibleDescription(resetView->toolTip());
     graphSettingsLayout->addRow(tr("Okno bufora:"), timeRangeCombo);
     graphSettingsLayout->addRow(autoScaleCheck);
-    graphSettingsLayout->addRow(tr("Y min [N]:"), yMinSpin);
-    graphSettingsLayout->addRow(tr("Y max [N]:"), yMaxSpin);
+    graphSettingsLayout->addRow(tr("&Minimum osi Y [N]:"), yMinSpin);
+    graphSettingsLayout->addRow(tr("Ma&ksimum osi Y [N]:"), yMaxSpin);
     graphSettingsLayout->addRow(gridCheck);
     graphSettingsLayout->addRow(valuesCheck);
     graphSettingsLayout->addRow(resetView);
