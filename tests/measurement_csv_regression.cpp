@@ -86,6 +86,30 @@ int main()
         assert(parsed[i].repetition == retained[i].repetition);
         assert(parsed[i].metrics == retained[i].metrics);
     }
+    // A final row without a newline still has to be complete and unique.
+    // None of these malformed replacements may alter the retained archive.
+    const auto assertRetained = [&] {
+        assert(parsed.size() == retained.size());
+        for (int i = 0; i < retained.size(); ++i) {
+            assert(parsed[i].series == retained[i].series);
+            assert(parsed[i].repetition == retained[i].repetition);
+            assert(parsed[i].metrics == retained[i].metrics);
+        }
+    };
+    QString duplicateWithoutNewline = replacementSecond;
+    duplicateWithoutNewline.chop(1);
+    QString truncatedWithoutNewline = replacementSecond;
+    truncatedWithoutNewline.chop(3); // remove the last statistic and newline
+    assert(!parse(replacement + duplicateWithoutNewline, patient, parsed));
+    assertRetained();
+    assert(!parse(prefix + replacementFirst + truncatedWithoutNewline, patient, parsed));
+    assertRetained();
+    QString windowsWithoutNewline = prefix + replacementFirst + replacementSecond;
+    windowsWithoutNewline.chop(1);
+    windowsWithoutNewline.replace("\n", "\r\n");
+    windowsWithoutNewline.prepend(QChar(0xfeff));
+    assert(parse(windowsWithoutNewline, patient, parsed));
+    assert(parsed.size() == 2 && parsed[0].metrics[0] == 21 && parsed[1].metrics[0] == 31);
     assert(parse(replacement, patient, parsed));
     assert(parsed.size() == 2);
     assert(parsed[0].series == 3 && parsed[0].repetition == 8 &&
