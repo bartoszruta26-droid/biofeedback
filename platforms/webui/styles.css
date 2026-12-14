@@ -151,6 +151,13 @@
   outline-offset: 2px;
 }
 
+@media (forced-colors: active) {
+  .chart-history-link:focus-visible,
+  .activity-panel .module-link:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
 /* Keep diagnostic detail and the last-check time inside their grid panel. */
 .diagnostics > p { min-width: 0; overflow-wrap: anywhere; }
 
