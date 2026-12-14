@@ -748,14 +748,14 @@ void GraphWidget::drawDataLine(QPainter& painter)
     painter.setPen(QPen(m_lineColor, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter.drawPath(path);
 
-    QPainterPath fillPath = path;
-    fillPath.lineTo(area.right(), area.bottom());
-    fillPath.lineTo(area.left(), area.bottom());
-    fillPath.closeSubpath();
+    // The stroke is already painted; reuse its path for the fill.
+    path.lineTo(area.right(), area.bottom());
+    path.lineTo(area.left(), area.bottom());
+    path.closeSubpath();
 
     painter.setBrush(m_fillColor);
     painter.setPen(Qt::NoPen);
-    painter.drawPath(fillPath);
+    painter.drawPath(path);
 }
 
 void GraphWidget::drawDataPoints(QPainter& painter, const QPointF& lastPoint)
