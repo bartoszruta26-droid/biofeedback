@@ -481,6 +481,7 @@ void MainWindow::showSettingsDialog()
         groupLayout->addWidget(m_navigationThemeCombo);
         auto* scopeHint = new QLabel(tr("Motyw obejmuje menu, główne zakładki i pulpit. Wykresy i panele pomiarowe zachowują dotychczasowe kolory."), group);
         scopeHint->setWordWrap(true);
+        m_navigationThemeCombo->setAccessibleDescription(scopeHint->text());
         groupLayout->addWidget(scopeHint);
         auto* hint = new QLabel(tr("Ustawienia pomiaru, jednostek i protokołu znajdują się w odpowiednich kartach. "
                                    "Rozmiar nawigacji nie zmienia częstotliwości próbkowania ani danych pomiarowych."), group);
