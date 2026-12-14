@@ -633,6 +633,32 @@ void GraphWidget::drawAxes(QPainter& painter)
     }
 }
 
+namespace {
+QPointF projectGraphPoint(const QDateTime& timestamp, double value, const QRectF& area,
+                         qint64 msNow, qint64 msRange, double yMin, double yMax, double yRange)
+{
+    const qint64 msPoint = timestamp.toMSecsSinceEpoch();
+    double xRatio = static_cast<double>(msPoint - (msNow - msRange)) / msRange;
+    xRatio = qBound(0.0, xRatio, 1.0);
+
+    // Respect every valid fixed range. Clamp before subtraction to
+    // avoid overflow from finite samples far outside the viewport.
+    const double boundedValue = qBound(yMin, value, yMax);
+    const double yRatio = qBound(0.0, (boundedValue - yMin) / yRange, 1.0);
+
+    double x = area.left() + xRatio * area.width();
+    double y = area.bottom() - yRatio * area.height();
+
+    // Validate result
+    if (std::isnan(x) || std::isnan(y) || std::isinf(x) || std::isinf(y)) {
+
+        return QPointF(0, 0);
+    }
+
+    return QPointF(x, y);
+}
+} // namespace
+
 void GraphWidget::drawDataLine(QPainter& painter)
 {
     if (m_dataPoints.size() < 2) {
@@ -653,8 +679,17 @@ void GraphWidget::drawDataLine(QPainter& painter)
     // This preserves narrow peaks while avoiding thousands of off-screen
     // painter path segments when the sample rate exceeds display resolution.
     QVector<PixelBucket> buckets(bucketCount);
+    // All points in this paint use the same area, time anchor and window.
+    const QDateTime now = m_renderNow.isValid() ? m_renderNow : QDateTime::currentDateTime();
+    const qint64 msNow = now.toMSecsSinceEpoch();
+    const qint64 msRange = static_cast<qint64>(m_timeRangeSeconds) * 1000;
+    const double yRange = m_yMax - m_yMin;
+    const bool projectable = area.width() > 0 && area.height() > 0 && msRange > 0 &&
+                             std::isfinite(yRange) && yRange > 0.0;
     for (int i = 0; i < m_dataPoints.size(); ++i) {
-        const QPointF point = dataToScreen(m_dataPoints.at(i));
+        const DataPoint& sample = m_dataPoints.at(i);
+        const QPointF point = projectable ? projectGraphPoint(sample.timestamp, sample.value, area,
+                                               msNow, msRange, m_yMin, m_yMax, yRange) : QPointF(0, 0);
         if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {
             continue;
         }
@@ -904,55 +939,18 @@ void GraphWidget::drawCurrentValue(QPainter& painter)
 QPointF GraphWidget::dataToScreen(const DataPoint& point) const
 {
     try {
-
-        QRectF area = plotArea();
-        
-        // Validate plot area
-        if (area.width() <= 0 || area.height() <= 0) {
-
+        const QRectF area = plotArea();
+        if (area.width() <= 0 || area.height() <= 0)
             return QPointF(0, 0);
-        }
-        
+        const qint64 msRange = static_cast<qint64>(m_timeRangeSeconds) * 1000;
+        const double yRange = m_yMax - m_yMin;
+        if (msRange <= 0 || !std::isfinite(yRange) || yRange <= 0.0)
+            return QPointF(0, 0);
         const QDateTime now = m_renderNow.isValid()
             ? m_renderNow : QDateTime::currentDateTime();
-        const qint64 msNow = now.toMSecsSinceEpoch();
-        qint64 msPoint = point.timestamp.toMSecsSinceEpoch();
-        const qint64 msRange = static_cast<qint64>(m_timeRangeSeconds) * 1000;
-        
-        // Avoid division by zero
-        if (msRange <= 0) {
-
-            return QPointF(0, 0);
-        }
-        
-        double xRatio = static_cast<double>(msPoint - (msNow - msRange)) / msRange;
-        xRatio = qBound(0.0, xRatio, 1.0);
-        
-        // Avoid division by zero for Y-axis
-        const double yRange = m_yMax - m_yMin;
-        if (!std::isfinite(yRange) || yRange <= 0.0)
-            return QPointF(0, 0);
-
-        // Respect every valid fixed range. Clamp before subtraction to
-        // avoid overflow from finite samples far outside the viewport.
-        const double boundedValue = qBound(m_yMin, point.value, m_yMax);
-        const double yRatio = qBound(0.0, (boundedValue - m_yMin) / yRange, 1.0);
-        
-        double x = area.left() + xRatio * area.width();
-        double y = area.bottom() - yRatio * area.height();
-        
-        // Validate result
-        if (std::isnan(x) || std::isnan(y) || std::isinf(x) || std::isinf(y)) {
-
-            return QPointF(0, 0);
-        }
-
-        return QPointF(x, y);
-    } catch (const std::exception& e) {
-
-        return QPointF(0, 0);
+        return projectGraphPoint(point.timestamp, point.value, area, now.toMSecsSinceEpoch(),
+                                 msRange, m_yMin, m_yMax, yRange);
     } catch (...) {
-
         return QPointF(0, 0);
     }
 }
