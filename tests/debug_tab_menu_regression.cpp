@@ -6,6 +6,8 @@
 #include <QTextDocument>
 #include <QComboBox>
 #include <QLineEdit>
+#include <QKeySequence>
+#include <QShortcut>
 #include <QPushButton>
 #include <QLabel>
 #include <QCheckBox>
@@ -68,6 +70,9 @@ int main(int argc, char** argv)
     assert(log->placeholderText() == QStringLiteral("Brak wpisów diagnostycznych."));
     auto* textFilter = tab.findChild<QLineEdit*>("diagnosticTextFilter");
     assert(textFilter && textFilter->text().isEmpty());
+    auto* findLog = tab.findChild<QShortcut*>("diagnosticFindText");
+    assert(findLog && findLog->key() == QKeySequence(QKeySequence::Find));
+    assert(findLog->context() == Qt::WidgetWithChildrenShortcut);
     assert(filter->accessibleDescription() == QStringLiteral("Zawęża widok do wybranego typu wiadomości. Nie usuwa ukrytych wpisów."));
     assert(textFilter->accessibleDescription() == QStringLiteral("Działa razem z filtrem typu. Wyczyszczenie pola nie usuwa wpisów."));
     tab.setMaxLines(3);
