@@ -33,6 +33,7 @@ function element() {
 
 function page(api, { withSelectors = false, confirm = () => false, withRoutes = false } = {}) {
   const elements = new Map(), windowEvents = {};
+  let searchComparisons = 0;
   const routes = withRoutes ? ["patients", "dashboard", "training"].map(name =>
     Object.assign(element(), {id:"page-" + name})) : [];
   const document = {
@@ -59,12 +60,14 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   const window = {
     location: { hash: withRoutes ? "#patients" : "" },
     addEventListener(name, fn) { windowEvents[name] = fn; }, confirm,
+    searchIncludes(text, term) { searchComparisons++; return text.includes(term); },
     BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
   };
   // Test-only seam for automatic refreshes (e.g. after a mutation or login).
   // Manual clicks must not launch overlapping requests; internal refreshes
   // still need the generation guards that discard stale completions.
   const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
+    .replaceAll("row.searchText.includes(term)", "window.searchIncludes(row.searchText, term)")
     .replace(/\}\)\(\);\s*$/, "window.internalRefresh = { refreshPatients, refreshMeasurements, refreshTraining }; })();");
   vm.runInNewContext(source, {
     document, window, Option: function(text, value) { this.text = text; this.value = String(value); }
@@ -80,6 +83,7 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   const refreshPatients = () => document.getElementById("refreshPatients").invoke("click");
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
     internalRefresh: window.internalRefresh,
+    searchComparisons: () => searchComparisons,
     logout: () => document.getElementById("logoutButton").invoke("click"),
     navigate: hash => { window.location.hash = hash; windowEvents.hashchange(); },
     select: id => document.getElementById(id) };
@@ -2013,6 +2017,40 @@ test("measurement sorting after a successful refresh never reuses prior sorted r
   assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
 });
 
+test("repeated normalized patient and training search terms do not repeat comparisons", async () => {
+  let patientReads = 0, trainingReads = 0;
+  const view = page({
+    getPatients: async () => { patientReads++; return {items:[
+      {id:"fixture-a",firstName:"Łucja",lastName:"Test"},
+      {id:"fixture-b",firstName:"Anna",lastName:"Test"}
+    ]}; },
+    getTrainingSessions:empty, getGameSessions:empty, getGameResults:empty,
+    getTrainingResults:async()=>{trainingReads++;return {items:[
+      {id:"fixture-a",exercise_name:"Łokieć"},
+      {id:"fixture-b",exercise_name:"Stopa"}
+    ]};}
+  });
+  await view.refreshPatients();
+  await view.refresh();
+  for(const [field,list,word,repeated,expected,excluded] of [
+    ["patientSearch","patientRecords","lucja","ŁUCJA lucja Łucja",/Łucja/,/Anna/],
+    ["trainingHistorySearch","trainingResults","lokiec","ŁOKIEĆ lokiec łokiec",/Łokieć/,/Stopa/]
+  ]) {
+    const input=view.select(field);
+    const before=view.searchComparisons();
+    input.value=word;input.invoke("input");
+    const single=view.searchComparisons()-before;
+    assert.ok(single>0);
+    const first=view.text(list);
+    const next=view.searchComparisons();
+    input.value=repeated;input.invoke("input");
+    assert.equal(view.searchComparisons()-next,single);
+    assert.equal(view.text(list),first);
+    assert.match(first,expected);assert.doesNotMatch(first,excluded);
+  }
+  assert.equal(patientReads,1);assert.equal(trainingReads,1);
+});
+
 
 test("equivalent filters do not detach patient cards, but a refresh with the same filter replaces them", async () => {
   let records = [{ id: "fixture-old", firstName: "Próba", lastName: "Stara", version: 1 }];
@@ -2039,4 +2077,31 @@ test("equivalent filters do not detach patient cards, but a refresh with the sam
   assert.doesNotMatch(view.text("patientRecords"), /Stara/);
   filter("missing");
   assert.match(view.text("patientRecords"), /Nie znaleziono pasujących/);
+});
+
+test("equivalent empty-match filters do not rebuild status but recovery uses current cards", async () => {
+  let load = async () => ({items:[{id:"fixture-a", firstName:"Anna"}]});
+  const view = page({getPatients: () => load(), logout: async () => {}});
+  await view.refreshPatients();
+  const field = view.select("patientSearch");
+  const list = view.select("patientRecords");
+  let replacements = 0;
+  const replace = list.replaceChildren;
+  list.replaceChildren = function (...nodes) { ++replacements; replace.apply(this, nodes); };
+  const filter = value => { field.value = value; field.invoke("input"); };
+  filter("Łukasz");
+  const before = replacements;
+  assert.match(view.text("patientRecords"), /Nie znaleziono pasujących/);
+  filter("  LUKASZ ");
+  assert.equal(replacements, before);
+  load = failure;
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Nie udało się odświeżyć/);
+  load = async () => ({items:[{id:"fixture-b", firstName:"Łukasz"}]});
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Łukasz/);
+  assert.doesNotMatch(view.text("patientRecords"), /Anna/);
+  await view.logout();
+  assert.equal(field.value, "");
+  assert.equal(view.text("patientRecords"), "");
 });
