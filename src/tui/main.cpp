@@ -757,14 +757,12 @@ void draw(std::size_t selected,
     const auto& screens = tui::TuiModel::screens();
     for (std::size_t i = 0; i < screens.size(); ++i) {
         const int y = 5 + static_cast<int>(i);
-        const std::string marker = (i == active ? "* " : "  ");
-        if (i == selected) {
-            attron(A_REVERSE | A_BOLD);
-            drawText(y, 3, std::string("> ") + marker + screens[i].title, 18);
-            attroff(A_REVERSE | A_BOLD);
-        } else {
-            drawText(y, 3, marker + screens[i].title, 18);
-        }
+        const bool highlighted = i == selected;
+        const std::string selection = highlighted ? "> " : "  ";
+        const std::string marker = i == active ? "* " : "  ";
+        if (highlighted) attron(A_REVERSE | A_BOLD);
+        drawText(y, 3, selection + marker + screens[i].title, 18);
+        if (highlighted) attroff(A_REVERSE | A_BOLD);
     }
     drawModule(screens[active].id, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady);
     attron(COLOR_PAIR(1));
