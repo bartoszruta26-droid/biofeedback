@@ -803,6 +803,14 @@ test("patient search filters local cards, preserves selection and clears on logo
   assert.equal(view.select("patientRecords").children[0], original);
   assert.equal(select.value, "synthetic-2");
   assert.equal(select.children.length, 3);
+  filter("  ÓŁĆ ");
+  assert.equal(view.select("patientRecords").children[0], original);
+  assert.match(view.text("patientSearchMessage"), /1\/2/);
+  filter("synthetic");
+  assert.equal(view.select("patientRecords").children[0], original);
+  assert.equal(view.select("patientRecords").children.length, 2);
+  assert.match(view.text("patientSearchMessage"), /2\/2/);
+  assert.equal(select.value, "synthetic-2");
   filter("synthetic-2");
   assert.match(view.text("patientRecords"), /Anna/);
   filter("no-match");
