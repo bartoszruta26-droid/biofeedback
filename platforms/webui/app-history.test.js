@@ -2012,3 +2012,21 @@ test("measurement sorting after a successful refresh never reuses prior sorted r
   selectOrder("server");
   assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
 });
+
+test("a mixed training results response is unavailable without hiding the other histories", async () => {
+  const view = page({
+    getTrainingSessions: withId("visible-training-session"),
+    getTrainingResults: async () => ({ items: [{ id: "partial-result" }, []] }),
+    getGameSessions: empty,
+    getGameResults: withId("visible-game-result")
+  });
+  await view.refresh();
+  assert.match(view.text("trainingResults"), /Nie udało się odświeżyć tej listy/);
+  assert.doesNotMatch(view.text("trainingResults"), /partial-result|Brak zapisanych wyników/);
+  assert.match(view.text("trainingSessions"), /visible-training-session/);
+  assert.match(view.text("gameResults"), /visible-game-result/);
+  assert.match(view.text("gameSessions"), /Brak zapisanych sesji gier/);
+  assert.match(view.text("trainingMessage"), /Odświeżono część historii/);
+  assert.equal(view.attr("trainingResults", "aria-busy"), "false");
+  assert.equal(view.select("trainingHistorySearch").disabled, false);
+});
