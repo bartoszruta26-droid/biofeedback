@@ -1189,7 +1189,7 @@ void MeasurementTab::setupUI()
     auto* viewSettings = new QGroupBox(tr("Ustawienia karty"), optionsPanel);
     auto* viewLayout = new QVBoxLayout(viewSettings);
     viewLayout->setContentsMargins(4, 8, 4, 4);
-    auto* unitLabel = new QLabel(tr("Jednostka:"), viewSettings);
+    auto* unitLabel = new QLabel(tr("&Jednostka:"), viewSettings);
     unitLabel->setBuddy(m_unitSelector);
     viewLayout->addWidget(unitLabel);
     viewLayout->addWidget(m_unitSelector);
