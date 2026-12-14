@@ -22,5 +22,19 @@ int main() {
     assert(pending.first().toObject().value("sequence").toInt() == 3);
     assert(tui::acknowledgeMeasurementPrefix(pending, 1));
     assert(pending.isEmpty());
+    // A fresh sample may have exactly the same payload as a submitted
+    // one. The acknowledgement is positional, not a match on payload.
+    const QJsonObject identical{{"sequence", 7}};
+    const QJsonObject later{{"sequence", 8}};
+    QJsonArray duplicates{identical};
+    const int transmittedCount = duplicates.size();
+    duplicates.append(identical);
+    duplicates.append(later);
+    assert(tui::acknowledgeMeasurementPrefix(duplicates, transmittedCount));
+    assert(duplicates.size() == 2);
+    assert(duplicates.at(0).toObject() == identical);
+    assert(duplicates.at(1).toObject() == later);
+    assert(tui::acknowledgeMeasurementPrefix(duplicates, 1));
+    assert(duplicates.size() == 1 && duplicates.at(0).toObject() == later);
     return 0;
 }
