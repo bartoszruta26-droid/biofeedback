@@ -1263,10 +1263,11 @@
       const label = httpError ? "Błąd HTTP " + status
         : unreadableReply ? "Odpowiedź API nieczytelna"
           : timedOut ? "Przekroczono czas oczekiwania na API" : "API nieosiągalne";
-      const detail = httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
-        : unreadableReply ? "Serwer odpowiedział, ale nie odczytano stanu usługi."
-          : timedOut ? "Kontrola nie zakończyła się w limicie czasu. Można ją ponowić."
-            : "Nie potwierdzono połączenia z API.";
+      const detail = status === 429 ? "Serwer ogranicza liczbę prób. Odczekaj przed ponowieniem kontroli."
+        : httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
+          : unreadableReply ? "Serwer odpowiedział, ale nie odczytano stanu usługi."
+            : timedOut ? "Kontrola nie zakończyła się w limicie czasu. Można ją ponowić."
+              : "Nie potwierdzono połączenia z API.";
       settleApiStatus(label, false, detail);
       document.getElementById("apiSummary").textContent = label;
       document.getElementById("apiSummaryDetail").textContent = detail;
