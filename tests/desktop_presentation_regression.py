@@ -963,6 +963,43 @@ assert len(re.findall(r'(?:m_btnPauseResume = new QPushButton\("Wznów", this\);
 assert 'QLabel* deviceHeading = new QLabel(tr("Połączenie z urzą&dzeniem"), dashboard);' in main, "the dashboard port picker needs a keyboard mnemonic"
 assert 'deviceHeading->setBuddy(m_devicePortCombo);' in main
 
+
+# Of the four global actions, only fullscreen represents an on/off state.
+import re
+checkable = re.findall(r"\b(m_action\w+)->setCheckable\(\s*true\s*\)", menu)
+assert checkable == ["m_actionFullscreen"], "only fullscreen may be a toggle in the desktop menu"
+
+# A keyboard shortcut and a click both activate the same QAction; neither
+# should dispatch the command twice through duplicated signal connections.
+for action, signal in (
+    ("m_actionConfig", "triggered"),
+    ("m_actionExit", "triggered"),
+    ("m_actionAbout", "triggered"),
+    ("m_actionFullscreen", "toggled"),
+):
+    connections = re.findall(rf"\bconnect\(\s*{action}\s*,\s*&QAction::(\w+)", main)
+    assert connections == [signal], f"{action}: expected one {signal} connection, got {connections}"
+
+expected_tab_order = [
+    "dashboard", "m_patientTab", "m_measurementTab",
+    "m_outlineTab", "m_trainingTab", "m_debugTab",
+]
+assert re.findall(r"m_tabWidget->addTab\((\w+),", main) == expected_tab_order, (
+    "main tab insertion order changed"
+)
+
+theme_ids = re.findall(r'm_navigationThemeCombo->addItem\(tr\("[^"]+"\), QStringLiteral\("([^"]+)"\)\);', settings_dialog)
+assert set(theme_ids) == {"light", "dark", "system"} and len(theme_ids) == 3
+assert 'navigation::normalizedTheme(m_navigationThemeCombo->currentData().toString())' in settings_dialog, (
+    "theme persistence must use stable option data, not translated labels"
+)
+
+# Serial settings expose the discovery preference, not the fixed wire protocol.
+assert re.search(r'auto\*\s+baudLabel\s*=\s*new QLabel\([^;]*\bDefaultBaudRate\b', settings_dialog), (
+    "the fixed protocol speed must be displayed with a read-only label"
+)
+assert 'deviceLayout->addWidget(baudLabel);' in settings_dialog
+
 print("desktop_presentation_regression: PASS")
 
 
