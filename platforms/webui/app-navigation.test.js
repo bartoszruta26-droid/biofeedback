@@ -1152,6 +1152,17 @@ test("keyboard focus on dashboard shortcuts has an explicit theme-aware outline"
   assert.match(rule[1], /outline-offset:\s*2px;/);
 });
 
+
+test("dashboard links use a system focus outline in forced-colors mode", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rules = [...css.matchAll(/@media\s*\(forced-colors:\s*active\)\s*\{\s*([^{}]+)\{([^{}]*)\}/g)];
+  const rule = rules.find(([, selectors]) => selectors.includes(".chart-history-link:focus-visible") &&
+    selectors.includes(".activity-panel .module-link:focus-visible"));
+  assert.ok(rule, "both dashboard link types need the forced-color focus treatment");
+  assert.match(rule[2], /outline-color:\s*Highlight;/);
+  assert.doesNotMatch(rule[2], /forced-color-adjust:\s*none/);
+});
+
 test("activating a focused dashboard shortcut moves focus to the destination only once", () => {
   const ui = loadMenu();
   ui.module.focus();
