@@ -352,6 +352,25 @@ test("unknown and inherited hash names restore a usable dashboard", () => {
   }
 });
 
+test("an outdated module link keeps its fragment while the dashboard remains usable", () => {
+  const stale = "#old-module";
+  const view = loadMenu(null, stale);
+  for (const stage of ["startup", "history"]) {
+    if (stage === "history") {
+      view.nav.click();
+      assert.equal(view.measurements.classList.contains("active"), true);
+      view.restore(stale);
+    }
+    assert.equal(view.window.location.hash, stale, stage);
+    assert.equal(view.title(), "Pulpit | Biofeedback", stage);
+    assert.equal(view.breadcrumb.textContent, "Pulpit", stage);
+    assert.equal(view.dashboard.classList.contains("active"), true, stage);
+  }
+  view.nav.click();
+  assert.equal(view.measurements.classList.contains("active"), true);
+  assert.equal(view.window.location.hash.replace(/^#/, ""), "measurements");
+});
+
 test("an unknown history route closes the mobile overlay and restores focus", () => {
   const view = loadMenu();
   view.nav.click();
