@@ -641,6 +641,15 @@ assert force_paint.count('tr("Czas [s]")') == 1
 assert 'painter.fontMetrics().height() + 4' in force_paint
 assert 'const int tickSteps = ' in force_paint
 assert 'i <= tickSteps' in force_paint
+
+# Reuse the already drawn trace for the area fill without copying it.
+trace_fill = force_paint[force_paint.index("if (sampleCount >= 2 && !tracePath.isEmpty())"):]
+assert "QPainterPath fillPath = tracePath;" not in trace_fill
+assert trace_fill.count("painter.drawPath(tracePath);") == 2
+assert trace_fill.index("painter.drawPath(tracePath);") < trace_fill.index("tracePath.lineTo(QPointF(margin + plotWidth, zeroY));")
+assert trace_fill.index("tracePath.closeSubpath();") < trace_fill.index("painter.setPen(Qt::NoPen);")
+assert trace_fill.index("painter.setPen(Qt::NoPen);") < trace_fill.rindex("painter.drawPath(tracePath);")
+
 assert 'new QLabel(tr("Aktualny odczyt: —"), this)' in source
 assert 'm_lblCurrentForce->setText(tr("Aktualny odczyt: —"));' in source
 assert '"Aktualna siła: 0.0 N"' not in source

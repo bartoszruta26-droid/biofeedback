@@ -14,6 +14,9 @@ text = (root / "src/tui/main.cpp").read_text(encoding="utf-8")
 start = text.index("        switch (key) {\n        case KEY_UP:")
 end = text.index("        case KEY_LEFT:", start)
 navigation = text[start:end]
+default_start = text.index("        default:", end)
+default_end = text.index("\n        }", default_start)
+default_case = text[default_start:default_end]
 
 fixture = r'''
 #include <fstream>
@@ -32,13 +35,16 @@ int main(int argc, char** argv)
     std::ofstream result(argv[1]);
     result << "ready" << std::endl;
     std::size_t selected = 0, active = 0;
-    for (int i = 0; i < 8; ++i) {
+    const int expectedKeys[] = {KEY_DOWN, KEY_END, KEY_UP, KEY_ENTER, KEY_HOME,
+                                0, KEY_UP, KEY_DOWN, '\t', KEY_PPAGE, KEY_NPAGE};
+    for (const int expected : expectedKeys) {
         const int key = getch();
-''' + navigation + r'''
-        default:
+        if (expected ? key != expected : key != 10 && key != 13) {
             result << "unexpected key " << key << std::endl;
             endwin();
             return 4;
+        }
+''' + navigation + default_case + r'''
         }
         result << selected << ' ' << active << std::endl;
     }
@@ -50,10 +56,10 @@ int main(int argc, char** argv)
 
 def main():
     curses.setupterm(term="xterm")
-    key_names = ("kcud1", "kend", "kcuu1", "kent", "khome", None, "kcuu1", "kcud1")
-    keys = [curses.tigetstr(name) if name else b"\r" for name in key_names]
+    key_names = ("kcud1", "kend", "kcuu1", "kent", "khome", None, "kcuu1", "kcud1", "tab", "kpp", "knp")
+    keys = [b"\t" if name == "tab" else curses.tigetstr(name) if name else b"\r" for name in key_names]
     assert all(keys), "xterm terminfo must define the selected navigation keys"
-    expected = ["ready", "1 0", "6 0", "5 0", "5 5", "0 5", "0 0", "0 0", "1 0"]
+    expected = ["ready", "1 0", "6 0", "5 0", "5 5", "0 5", "0 0", "0 0", "1 0", "1 0", "1 0", "1 0"]
     with tempfile.TemporaryDirectory(prefix="biofeedback-tui-keypad-") as work:
         directory = Path(work)
         code = directory / "keys.cpp"
@@ -87,7 +93,7 @@ def main():
         finally:
             os.close(master)
             os.close(slave)
-    print("Eight terminal key sequences preserved the expected selection and open module")
+    print("Eleven terminal inputs, including Tab/Page Up/Page Down, preserved the expected selection and open module")
 
 
 if __name__ == "__main__":

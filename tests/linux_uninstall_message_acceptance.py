@@ -37,3 +37,22 @@ run("0", "", 0, True, "Dane pacjentów pozostawiono bez zmian.")
 run("1", "ANULUJ\n", 1, True, "Anulowano usuwanie danych.")
 run("1", "USUŃ DANE POMIAROWE\n", 0, False, "Usunięto pliki aplikacji i dane Biofeedback.")
 print("Three synthetic uninstall outcomes and messages verified.")
+
+def missing_data():
+    with tempfile.TemporaryDirectory(prefix="biofeedback-uninstall-missing-") as work:
+        home = Path(work).resolve()
+        installation = home / ".local/opt/biofeedback"
+        installation.mkdir(parents=True)
+        env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "LC_ALL": "C",
+               "BIOFEEDBACK_REMOVE_DATA": "1"}
+        result = subprocess.run(["bash", str(SCRIPT)], cwd=home, env=env,
+                                input="", text=True, encoding="utf-8",
+                                capture_output=True, timeout=10)
+        assert result.returncode == 1, result
+        assert "katalog danych nie istnieje" in result.stderr, result
+        assert "Usunięto pliki aplikacji i dane Biofeedback." not in result.stdout, result
+        assert not installation.exists(), result
+
+
+missing_data()
+print("Missing data directory is not reported as successful deletion.")
