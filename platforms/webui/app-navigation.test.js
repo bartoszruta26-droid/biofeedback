@@ -6,6 +6,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+test("form controls use a system focus color when colors are forced", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{\s*button:focus-visible,\s*input:focus-visible,\s*select:focus-visible,\s*textarea:focus-visible\s*\{\s*outline-color:\s*Highlight;/);
+});
+
 function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false, withMatchMedia = true) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0, created = 0;
