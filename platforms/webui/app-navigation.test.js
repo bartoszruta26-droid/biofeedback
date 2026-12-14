@@ -1352,6 +1352,13 @@ test("patient and history refresh controls expose their targets before the resul
   }
 });
 
+test("device empty state distinguishes reachable API from a connected sensor", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const devices = html.split('<section class="page" id="page-devices"', 2)[1]?.split("</section>", 1)[0] || "";
+  assert.match(devices, /Dostępne API nie oznacza, że czujnik jest podłączony\./);
+  assert.match(devices, /Sprawdź połączenie w aplikacji Desktop\./);
+});
+
 test("the device shortcut does not advertise hardware controls in WebUI", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const shortcut = html.match(/<a\b(?=[^>]*\bclass="module-link")(?=[^>]*\bdata-open="devices")[^>]*>[\s\S]*?<\/a>/)?.[0];
