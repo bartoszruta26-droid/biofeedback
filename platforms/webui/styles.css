@@ -134,6 +134,9 @@
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+@media (forced-colors: active) {
+  #themeToggle:focus-visible { outline-color: Highlight; }
+}
 
 .chart-history-link {
   color: var(--text);
