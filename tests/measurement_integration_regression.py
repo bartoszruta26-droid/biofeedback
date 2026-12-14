@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Cross-module integration checks for patient routing and device timestamps."""
 from pathlib import Path
+import re
 
 main_window = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
 patient_tab = Path("src/tab/PatientTab.cpp").read_text(encoding="utf-8")
@@ -177,6 +178,16 @@ assert "selectedPatientIndex = -1;" in anonymous
 assert "const auto previousPort = selectedPort < ports.size() ? ports[selectedPort]" in tui
 assert "selectedPort = found == ports.end() ? ports.size()" in tui
 assert "!serial.isConnected() && selectedPort < ports.size()" in tui
+
+# Curses keypad Enter, line feed, and carriage return must open the
+# highlighted module through the same dispatch, regardless of terminal encoding.
+assert tui.index("keypad(stdscr, TRUE);") < tui.index("switch (key)")
+activation = tui[tui.index("switch (key)"):tui.index("case KEY_LEFT:")]
+assert re.search(
+    r"case\s+KEY_ENTER\s*:\s*case\s+10\s*:\s*case\s+13\s*:\s*"
+    r"active\s*=\s*selected\s*;\s*break\s*;",
+    activation,
+), "all Enter encodings must activate the selected TUI module"
 
 # BF-030: a patient switch invalidates the GUI cache and rejects older queued
 # frames before they can feed preview, manual capture or the calibrated stream.
