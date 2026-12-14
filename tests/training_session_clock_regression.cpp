@@ -4,6 +4,7 @@
 #endif
 #include <cassert>
 #include <limits>
+#include <initializer_list>
 
 using biofeedback::training::TrainingSessionClock;
 
@@ -48,6 +49,21 @@ int main()
     c.update(1500, true);
     check(1500, 1400);
 
+    // Splitting the same active interval into short ticks must not change its duration.
+    for (const bool running : {false, true}) {
+        TrainingSessionClock coarse, fine;
+        for (auto* clock : {&coarse, &fine}) {
+            clock->restore(800, 200);
+            clock->update(1000, false);
+        }
+        coarse.update(2001, running);
+        for (std::int64_t tick = 1001; tick <= 2001; ++tick) fine.update(tick, running);
+        assert(fine.sessionMilliseconds() == coarse.sessionMilliseconds());
+        assert(fine.activeMilliseconds() == (running ? 1201 : 200));
+        assert(fine.activeMilliseconds() == coarse.activeMilliseconds());
+        assert(fine.activeSeconds() == (running ? 1 : 0));
+    }
+
     const auto maximum = std::numeric_limits<std::int64_t>::max();
     c.restore(maximum - 10, maximum - 20);
     c.update(maximum, true);
@@ -68,5 +84,43 @@ int main()
     check(0, 0);
     c.update(100, true);
     check(100, 0);
+    // Restart twice with a checkpoint taken during a pause, then after resuming.
+    // A fresh clock must continue from both exact millisecond values, not zero or whole seconds.
+    TrainingSessionClock uninterrupted;
+    uninterrupted.update(0, true);
+    uninterrupted.update(375, true);
+    uninterrupted.update(880, false);
+    TrainingSessionClock firstRestart;
+    firstRestart.restore(uninterrupted.sessionMilliseconds(), uninterrupted.activeMilliseconds());
+    assert(firstRestart.sessionMilliseconds() == 880 && firstRestart.activeMilliseconds() == 375);
+    for (auto* clock : {&uninterrupted, &firstRestart}) {
+        clock->update(880, true);  // Replayed checkpoint observation.
+        clock->update(870, true);  // A stale observation cannot move the baseline.
+        clock->update(1025, false);
+        clock->update(1250, true);
+    }
+    assert(firstRestart.sessionMilliseconds() == 1250 && firstRestart.activeMilliseconds() == 600);
+    TrainingSessionClock secondRestart;
+    secondRestart.restore(firstRestart.sessionMilliseconds(), firstRestart.activeMilliseconds());
+    for (auto* clock : {&uninterrupted, &secondRestart}) {
+        clock->update(1460, false);
+        clock->update(1880, true);
+    }
+    assert(secondRestart.sessionMilliseconds() == 1880 && secondRestart.activeMilliseconds() == 1020);
+    assert(secondRestart.sessionMilliseconds() == uninterrupted.sessionMilliseconds());
+    assert(secondRestart.activeMilliseconds() == uninterrupted.activeMilliseconds());
+    assert(secondRestart.sessionSeconds() == 1 && secondRestart.activeSeconds() == 1);
+    // A negative observation after reset must not backdate the new session.
+    for (bool initiallyActive : {false, true}) {
+        TrainingSessionClock restarted;
+        restarted.restore(1234, 567);
+        restarted.reset();
+        restarted.update(-75, initiallyActive);
+        assert(restarted.sessionMilliseconds() == 0 && restarted.activeMilliseconds() == 0);
+        restarted.update(100, false);
+        assert(restarted.sessionMilliseconds() == 100 && restarted.activeMilliseconds() == 0);
+        restarted.update(225, true);
+        assert(restarted.sessionMilliseconds() == 225 && restarted.activeMilliseconds() == 125);
+    }
     return 0;
 }

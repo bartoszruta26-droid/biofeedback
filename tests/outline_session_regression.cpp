@@ -119,6 +119,8 @@ int main(int argc, char** argv)
     auto* stop = outline.findChild<QPushButton*>("outlineStop");
     auto* pause = outline.findChild<QPushButton*>("outlinePause");
     auto* video = outline.findChild<QPushButton*>("outlineVideo");
+    REQUIRE(video && video->accessibleDescription() ==
+        QStringLiteral("Otwiera dostępny film dla wybranego ćwiczenia w systemowym odtwarzaczu."));
     auto* clear = outline.findChild<QPushButton*>("outlineGraphClear");
     auto* exportGraph = outline.findChild<QPushButton*>("outlineGraphExport");
     auto* saveSeries = outline.findChild<QPushButton*>("saveForceSeries");
@@ -132,7 +134,9 @@ int main(int argc, char** argv)
     auto* grid = outline.findChild<QCheckBox*>("outlineGraphGrid");
     auto* values = outline.findChild<QCheckBox*>("outlineGraphValues");
     auto* resetView = outline.findChild<QPushButton*>("outlineGraphResetView");
-    REQUIRE(grid && values && resetView);
+    REQUIRE(range && grid && values && resetView);
+    REQUIRE(range->accessibleDescription() == QStringLiteral("Zmiana okna bufora jest dostępna tylko poza sesją, gdy wykres nie zawiera próbek."));
+    REQUIRE(resetView->accessibleDescription() == QStringLiteral("Przywróć siatkę, etykiety i autoskalowanie. Nie zmienia okna bufora i nie usuwa próbek."));
     REQUIRE(!grid->isChecked() && values->isChecked());
     resetView->click();
     REQUIRE(grid->isChecked() && !values->isChecked());
@@ -150,6 +154,8 @@ int main(int argc, char** argv)
     REQUIRE(pause->property("buttonRole").toString() == "secondary");
     REQUIRE(clear->property("buttonRole").toString() == "destructive");
     REQUIRE(exportGraph->property("buttonRole").toString() == "secondary");
+    REQUIRE(exportGraph->accessibleDescription() == QStringLiteral("Zapisz próbki znajdujące się w buforze wykresu, nie całą sesję"));
+    REQUIRE(clear->accessibleDescription() == QStringLiteral("Usuń niezapisane próbki z bufora wykresu; nie usuwa zapisanych sesji"));
     REQUIRE(!settings->isAncestorOf(controls));
     REQUIRE(settings->indexOf(graphSettings) >= 0);
     REQUIRE(graphSettings->isAncestorOf(range) && graphSettings->isAncestorOf(automatic));
@@ -162,6 +168,32 @@ int main(int argc, char** argv)
     REQUIRE(!graph->isAutoScaling() && minY->isEnabled() && maxY->isEnabled());
     minY->setValue(minY->maximum());
     REQUIRE(minY->value() < maxY->value());
+
+    // Save visual preferences while the rolling window and Y mode are
+    // non-default; reopening a card must restore only grid and value labels.
+    grid->click();
+    values->click();
+    {
+        QSettings stored(QSettings::IniFormat, QSettings::UserScope,
+                         QStringLiteral("Biofeedback"), QStringLiteral("OutlineTab"));
+        stored.setFallbacksEnabled(false);
+        stored.sync();
+        const QStringList expectedKeys{QStringLiteral("graph/grid"), QStringLiteral("graph/values")};
+        auto actualKeys = stored.allKeys();
+        actualKeys.sort();
+        REQUIRE(stored.status() == QSettings::NoError && actualKeys == expectedKeys);
+
+        tab::OutlineTab reopened;
+        const auto* reopenedGrid = reopened.findChild<QCheckBox*>("outlineGraphGrid");
+        const auto* reopenedValues = reopened.findChild<QCheckBox*>("outlineGraphValues");
+        const auto* reopenedGraph = reopened.findChild<gui::GraphWidget*>();
+        REQUIRE(reopenedGrid && reopenedValues && reopenedGraph);
+        REQUIRE(!reopenedGrid->isChecked() && reopenedValues->isChecked());
+        REQUIRE(reopenedGraph->timeRange() == 30 && reopenedGraph->isAutoScaling());
+    }
+    REQUIRE(graph->timeRange() == 60 && !graph->isAutoScaling());
+    grid->click();
+    values->click();
     automatic->click();
     REQUIRE(graph->isAutoScaling() && !minY->isEnabled() && !maxY->isEnabled());
     REQUIRE(outline.loadOutlineFromFile(filename));
@@ -177,6 +209,19 @@ int main(int argc, char** argv)
     REQUIRE(!start->isEnabled() && !video->isEnabled());
     REQUIRE(outline.loadOutlineFromFile(filename));
     REQUIRE(start->isEnabled() && !video->isEnabled());
+    auto* previousControl = outline.findChild<QPushButton*>("outlinePrevious");
+    REQUIRE(previousControl && !previousControl->isEnabled());
+    REQUIRE(previousControl->accessibleDescription() ==
+            QStringLiteral("Przechodzi do poprzedniego ćwiczenia w tym samym konspekcie."));
+    int navigatedIndex = -1;
+    const auto previousNavigation = QObject::connect(&outline, &tab::OutlineTab::exerciseChanged,
+        &outline, [&](int index, const tab::ExerciseData&) { navigatedIndex = index; });
+    outline.nextExercise();
+    REQUIRE(navigatedIndex == 1 && previousControl->isEnabled());
+    previousControl->click();
+    REQUIRE(navigatedIndex == 0 && !previousControl->isEnabled());
+    REQUIRE(!outline.isSessionActive());
+    QObject::disconnect(previousNavigation);
     QStringList starts;
     QVector<bool> pauses;
     QVector<int> completed;
@@ -225,6 +270,15 @@ int main(int argc, char** argv)
     range->setCurrentIndex(range->findData(10));
     REQUIRE(graph->timeRange() == 60 && graph->dataPointCount() == buffered);
     REQUIRE(range->currentData().toInt() == 60);
+    REQUIRE(automatic->toolTip() == QStringLiteral("Zmienia tylko skalę pionową. Wyłącz, aby ręcznie ustawić minimum i maksimum osi Y."));
+    REQUIRE(automatic->accessibleDescription() == automatic->toolTip());
+    const auto scaleRevision = graph->dataRevision();
+    automatic->click();
+    REQUIRE(!graph->isAutoScaling() && minY->isEnabled() && maxY->isEnabled());
+    REQUIRE(graph->dataPointCount() == buffered && graph->dataRevision() == scaleRevision);
+    automatic->click();
+    REQUIRE(graph->isAutoScaling() && !minY->isEnabled() && !maxY->isEnabled());
+    REQUIRE(graph->dataPointCount() == buffered && graph->dataRevision() == scaleRevision);
     grid->click();
     values->click();
     resetView->click();
@@ -237,14 +291,23 @@ int main(int argc, char** argv)
     REQUIRE(!clear->isEnabled() && exportGraph->isEnabled() && !range->isEnabled());
     REQUIRE(!saveSeries->isEnabled() && !compareSeries->isEnabled());
     REQUIRE(starts.size() == 1 && starts.last() == QStringLiteral("archer"));
+    auto* nextControl = outline.findChild<QPushButton*>("outlineNext");
+    REQUIRE(nextControl);
+    REQUIRE(nextControl->accessibleDescription() == QStringLiteral("Następne ćwiczenie"));
     REQUIRE(!outline.loadOutlineFromFile(filename));
     outline.setGameForCurrentExercise(QStringLiteral("galaga"));
     pause->click();
     REQUIRE(pauses.size() == 1 && pauses.last());
+    REQUIRE(pause->text() == QStringLiteral("Wznów"));
+    REQUIRE(pause->toolTip() == QStringLiteral("Wznów wstrzymaną sesję konspektu."));
+    REQUIRE(pause->accessibleDescription() == pause->toolTip());
     outline.onGameFinished(99);
     REQUIRE(completed.isEmpty());
     pause->click();
     REQUIRE(pauses.size() == 2 && !pauses.last());
+    REQUIRE(pause->text() == QStringLiteral("Pauza"));
+    REQUIRE(pause->toolTip() == QStringLiteral("Wstrzymaj sesję konspektu bez jej kończenia."));
+    REQUIRE(pause->accessibleDescription() == pause->toolTip());
     outline.onGameFinished(25);
     REQUIRE(completed.size() == 1 && completed.last() == 0 && scores.last() == 25);
     REQUIRE(starts.last() == QStringLiteral("pong"));
@@ -257,6 +320,9 @@ int main(int argc, char** argv)
     outline.nextExercise();
     REQUIRE(completed.size() == 2 && completed.last() == 1);
     REQUIRE(starts.last() == QStringLiteral("scorched_earth"));
+    REQUIRE(nextControl->text() == QStringLiteral("Zakończ ćwiczenie"));
+    REQUIRE(nextControl->toolTip() == QStringLiteral("Kończy ostatnie ćwiczenie i sesję konspektu."));
+    REQUIRE(nextControl->accessibleDescription() == nextControl->toolTip());
     graph->addDataPoint(4.0);
     graph->addDataPoint(5.0);
     outline.nextExercise();
