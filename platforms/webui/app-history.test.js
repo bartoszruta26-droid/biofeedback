@@ -1102,17 +1102,21 @@ test("patient cards and selector labels agree when names are absent or malformed
     {id: "synthetic-1", firstName: {}, lastName: "  Przykładowa  "},
     {id: "synthetic-2", firstName: true, lastName: "   "},
     {id: "synthetic-3", firstName: "  Jan  ", lastName: " Testowy "},
+    {id: "synthetic-4", firstName: "\u00a0Model  Alfa\u00a0", lastName: " \t "},
+    {id: "synthetic-5", firstName: "  Łódź\tBeta  ", lastName: "  Test  "},
   ]})}, {withSelectors: true});
   await view.refreshPatients();
   const text = view.text("patientRecords");
   assert.match(text, /Przykładowa/);
   assert.match(text, /Pacjent Wersja/);
   assert.match(text, /Jan Testowy/);
+  assert.match(text, /Model  Alfa/);
+  assert.match(text, /Łódź\tBeta Test/);
   assert.doesNotMatch(text, /\[object Object\]|\btrue\b/);
   for (const id of ["trainingPatient", "gamePatient"]) {
     assert.deepEqual(view.select(id).children.map(option => option.text), [
       "Wybierz pacjenta", "Przykładowa · synthetic-1", "Pacjent · synthetic-2",
-      "Jan Testowy · synthetic-3"
+      "Jan Testowy · synthetic-3", "Model  Alfa · synthetic-4", "Łódź\tBeta Test · synthetic-5"
     ]);
   }
 });
