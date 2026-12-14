@@ -159,6 +159,20 @@ test("navigation closes mobile menu and moves focus to the new breadcrumb", () =
   assert.equal(view.active(), "breadcrumb");
 });
 
+test("keyboard-style activation reaches the module from both navigation surfaces", () => {
+  for (const key of ["nav", "module"]) {
+    const view = loadMenu(null, "#dashboard");
+    if (key === "nav") view.menu.click();
+    view[key].focus();
+    const event = view[key].click({ button: 0, detail: 0 });
+    assert.equal(event.defaultPrevented, true, key);
+    assert.equal(view.measurements.classList.contains("active"), true, key);
+    assert.equal(view.nav.getAttribute("aria-current"), "page", key);
+    assert.equal(view.menu.getAttribute("aria-expanded"), "false", key);
+    assert.equal(view.active(), "breadcrumb", key);
+  }
+});
+
 test("sidebar destinations expose genuine permalinks", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const sidebar = html.match(/<nav\b[^>]*id="sidebar"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? "";
