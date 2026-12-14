@@ -445,8 +445,14 @@ bool DebugTab::exportLogsToFile(const QString& filename)
     out << "Retained messages: " << m_logEntries.size() << "\n\n";
     out << m_debugTerminal->toPlainText();
     out.flush();
-    if (out.status() != QTextStream::Ok || !file.commit()) {
-        QMessageBox::critical(this, tr("Błąd eksportu"), tr("Nie udało się zapisać logów."));
+    if (out.status() != QTextStream::Ok) {
+        QMessageBox::critical(this, tr("Błąd eksportu"),
+                             tr("Nie zapisano dziennika: błąd podczas zapisu treści."));
+        return false;
+    }
+    if (!file.commit()) {
+        QMessageBox::critical(this, tr("Błąd eksportu"),
+                             tr("Nie zapisano dziennika: nie udało się zatwierdzić pliku docelowego."));
         return false;
     }
     return true;
