@@ -243,6 +243,31 @@ test("invalid JSON is reported as an API error", async () => {
   await assert.rejects(api.getStatus(), (error) => error instanceof ApiError && error.message === "API returned invalid JSON");
 });
 
+test("a successful write status with a broken receipt still needs a separate read", async () => {
+  const calls = [];
+  const receipt = { id: "synthetic-confirmed", fixtureLabel: "created" };
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method || "GET"]);
+      if (init.method === "POST") return {
+        status: 201, ok: true, text: async () => '{"id":'
+      };
+      return response(200, { items: [receipt] });
+    }
+  });
+  const url = "/api/v1/training-results";
+  await assert.rejects(api.createTrainingResult({ fixtureLabel: "created" }), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 201);
+    assert.equal(error.message, "API returned invalid JSON");
+    assert.equal(error.payload, null);
+    return true;
+  });
+  assert.deepEqual(calls, [[url, "POST"]]);
+  assert.deepEqual(await api.getTrainingResults(), { items: [receipt] });
+  assert.deepEqual(calls, [[url, "POST"], [url, "GET"]]);
+});
+
 test("malformed HTTP error messages use a generic label without losing their payload", async () => {
   for (const message of [{ reason: "synthetic" }, 17, " \t "]) {
     const payload = { message, category: "fixture" };
