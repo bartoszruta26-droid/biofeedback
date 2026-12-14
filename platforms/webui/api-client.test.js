@@ -566,6 +566,49 @@ test("request deadline exposes a typed timeout distinct from an unrelated abort"
 });
 
 
+test("caller cancellation while reading a body leaves a concurrent body readable", { timeout: 1000 }, async () => {
+  const caller = new AbortController();
+  const signals = [];
+  const release = [];
+  let signalBodyReads;
+  const bodiesReading = new Promise((resolve) => { signalBodyReads = resolve; });
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      assert.equal(url, "/api/v1/status");
+      signals.push(init.signal);
+      return {
+        ok: true,
+        status: 200,
+        text: () => new Promise((resolve, reject) => {
+          release.push(resolve);
+          init.signal.addEventListener("abort", () => {
+            reject(Object.assign(new Error("synthetic body cancelled"), { name: "AbortError" }));
+          }, { once: true });
+          if (release.length === 2) signalBodyReads();
+        })
+      };
+    }
+  });
+
+  const first = api.request("/api/v1/status", { signal: caller.signal });
+  const second = api.getStatus();
+  const outcomes = Promise.allSettled([first, second]);
+  await bodiesReading;
+  caller.abort();
+  release[1](JSON.stringify({ ready: true }));
+  const [cancelled, completed] = await outcomes;
+
+  assert.equal(cancelled.status, "rejected");
+  assert.ok(cancelled.reason instanceof ApiError);
+  assert.equal(cancelled.reason.status, 0);
+  assert.notEqual(cancelled.reason.code, "REQUEST_TIMEOUT");
+  assert.deepEqual(completed, { status: "fulfilled", value: { ready: true } });
+  assert.equal(signals.length, 2);
+  assert.notEqual(signals[0], signals[1]);
+  assert.equal(signals[0].aborted, true);
+  assert.equal(signals[1].aborted, false);
+});
+
 test("request deadline covers the response body and a fresh read still succeeds", { timeout: 2000 }, async () => {
   const signals = [];
   const api = createApiClient({
