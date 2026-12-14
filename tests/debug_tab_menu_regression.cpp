@@ -291,6 +291,18 @@ int main(int argc, char** argv)
     auto* sampleTimer = tab.findChild<QTimer*>("diagnosticSensorUiTimer");
     auto* lastData = tab.findChild<QLabel*>("diagnosticLastDataTime");
     assert(sampleTimer && lastData);
+    // Diagnostic snapshots should remain readable on narrow displays.
+    for (const auto* name : {"diagnosticPortName", "diagnosticBaudRate",
+                            "diagnosticLastDataTime", "diagnosticRawValue",
+                            "diagnosticCalibratedValue"}) {
+        const auto* label = tab.findChild<QLabel*>(name);
+        assert(label && label->wordWrap());
+        assert(label->textFormat() == Qt::PlainText);
+    }
+    const auto* portLabel = tab.findChild<QLabel*>("diagnosticPortName");
+    const auto* baudLabel = tab.findChild<QLabel*>("diagnosticBaudRate");
+    assert(portLabel->text() == QStringLiteral("Port: ---"));
+    assert(baudLabel->text() == QStringLiteral("Szybkość portu: ---"));
     assert(!sampleTimer->isActive());
     tab.show();
     assert(sampleTimer->isActive());
@@ -307,6 +319,8 @@ int main(int argc, char** argv)
     assert(lastData->text() == receivedTimestamp); // no new frame, no fake new receipt time
     tab.onSensorDataReceived(sample); // pending snapshot from old connection
     tab.onConnectionStatusChanged(false, QStringLiteral("synthetic disconnect"));
+    assert(portLabel->text() == QStringLiteral("Port: ---"));
+    assert(baudLabel->text() == QStringLiteral("Szybkość portu: ---"));
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
     assert(lastData->text().contains("---"));
     tab.onConnectionStatusChanged(true, QStringLiteral("synthetic reconnect"));
