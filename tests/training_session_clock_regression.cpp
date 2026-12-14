@@ -49,6 +49,21 @@ int main()
     c.update(1500, true);
     check(1500, 1400);
 
+    // Splitting the same active interval into short ticks must not change its duration.
+    for (const bool running : {false, true}) {
+        TrainingSessionClock coarse, fine;
+        for (auto* clock : {&coarse, &fine}) {
+            clock->restore(800, 200);
+            clock->update(1000, false);
+        }
+        coarse.update(2001, running);
+        for (std::int64_t tick = 1001; tick <= 2001; ++tick) fine.update(tick, running);
+        assert(fine.sessionMilliseconds() == coarse.sessionMilliseconds());
+        assert(fine.activeMilliseconds() == (running ? 1201 : 200));
+        assert(fine.activeMilliseconds() == coarse.activeMilliseconds());
+        assert(fine.activeSeconds() == (running ? 1 : 0));
+    }
+
     const auto maximum = std::numeric_limits<std::int64_t>::max();
     c.restore(maximum - 10, maximum - 20);
     c.update(maximum, true);
@@ -95,5 +110,17 @@ int main()
     assert(secondRestart.sessionMilliseconds() == uninterrupted.sessionMilliseconds());
     assert(secondRestart.activeMilliseconds() == uninterrupted.activeMilliseconds());
     assert(secondRestart.sessionSeconds() == 1 && secondRestart.activeSeconds() == 1);
+    // A negative observation after reset must not backdate the new session.
+    for (bool initiallyActive : {false, true}) {
+        TrainingSessionClock restarted;
+        restarted.restore(1234, 567);
+        restarted.reset();
+        restarted.update(-75, initiallyActive);
+        assert(restarted.sessionMilliseconds() == 0 && restarted.activeMilliseconds() == 0);
+        restarted.update(100, false);
+        assert(restarted.sessionMilliseconds() == 100 && restarted.activeMilliseconds() == 0);
+        restarted.update(225, true);
+        assert(restarted.sessionMilliseconds() == 225 && restarted.activeMilliseconds() == 125);
+    }
     return 0;
 }
