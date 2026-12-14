@@ -1123,6 +1123,15 @@ test("dashboard chart offers a named shortcut to archived measurements", () => {
   assert.match(css, /\.chart-history-link:focus-visible\s*\{[^}]*outline:\s*2px solid currentColor/);
 });
 
+
+test("measurement search names the keyboard shortcut for clearing its local filter", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const input = html.match(/<input\b[^>]*\bid="measurementSearch"[^>]*>/)?.[0];
+  assert.ok(input);
+  assert.match(input, /\baria-describedby="measurementSearchClearHint"/);
+  assert.match(html, /<p\b[^>]*\bid="measurementSearchClearHint"[^>]*>W polu wyszukiwania Esc czyści filtr bez ponownego pobierania danych\.<\/p>/);
+});
+
 test("dashboard measurement panel is a named region without changing its empty state", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const region = html.match(/<section class="panel chart-panel" aria-labelledby="measurementChartTitle">([\s\S]*?)<\/section>/);
