@@ -280,3 +280,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:700px){
   .sidebar.open{overscroll-behavior-y:contain}
 }
+
+/* Keep compact dashboard shortcut text inside its flex row at high zoom. */
+.activity-panel .module-link > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity-panel .module-icon { flex-shrink: 0; }
