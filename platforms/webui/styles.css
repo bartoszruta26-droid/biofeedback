@@ -271,7 +271,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .resource-form input,.resource-form select,.resource-form textarea,
   .page input[type="search"],.page select{font-size:16px;min-height:44px}
   .resource-form > button{width:100%;min-height:44px}
-  .resource-actions button{flex:1 1 auto}
+  .resource-actions button{flex:1 1 auto;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
   .logout-button{min-height:44px}
   .resource-form textarea:disabled{color:var(--muted);cursor:not-allowed}
 }
@@ -279,4 +279,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Keep gestures at the end of the compact menu from scrolling the page behind it. */
 @media(max-width:700px){
   .sidebar.open{overscroll-behavior-y:contain}
+}
+
+/* Move the empty-chart badge below the heading when compact space runs out. */
+@media (max-width: 700px) {
+  .chart-panel > .panel-heading { flex-wrap: wrap; }
+  .chart-panel > .panel-heading > div { min-inline-size: 0; overflow-wrap: anywhere; }
+  .chart-panel > .panel-heading > .live-tag { max-inline-size: 100%; overflow-wrap: anywhere; }
 }
