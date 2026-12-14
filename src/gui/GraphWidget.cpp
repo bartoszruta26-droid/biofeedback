@@ -1,4 +1,5 @@
 #include "gui/GraphWidget.hpp"
+#include <QLine>
 #include <QPainterPath>
 #include <QFontMetrics>
 #include <QLineF>
@@ -590,21 +591,22 @@ void GraphWidget::drawGrid(QPainter& painter)
         
         painter.setPen(QPen(m_gridColor, 1, Qt::DashLine));
         
-        // Linie poziome
-        int gridLines = 5;
+        constexpr int gridLines = 5;
+        constexpr int timeSteps = 6;
+        QLine lines[gridLines + timeSteps + 2];
+        const int left = static_cast<int>(area.left());
+        const int right = static_cast<int>(area.right());
+        const int top = static_cast<int>(area.top());
+        const int bottom = static_cast<int>(area.bottom());
         for (int i = 0; i <= gridLines; ++i) {
-            double y = area.top() + (area.height() * i / gridLines);
-            painter.drawLine(area.left(), static_cast<int>(y), 
-                            static_cast<int>(area.right()), static_cast<int>(y));
+            const int y = static_cast<int>(area.top() + area.height() * i / gridLines);
+            lines[i] = QLine(left, y, right, y);
         }
-        
-        // Linie pionowe
-        int timeSteps = 6;
         for (int i = 0; i <= timeSteps; ++i) {
-            double x = area.left() + (area.width() * i / timeSteps);
-            painter.drawLine(static_cast<int>(x), static_cast<int>(area.top()),
-                            static_cast<int>(x), static_cast<int>(area.bottom()));
+            const int x = static_cast<int>(area.left() + area.width() * i / timeSteps);
+            lines[gridLines + 1 + i] = QLine(x, top, x, bottom);
         }
+        painter.drawLines(lines, gridLines + timeSteps + 2);
 
     } catch (const std::exception& e) {
 
