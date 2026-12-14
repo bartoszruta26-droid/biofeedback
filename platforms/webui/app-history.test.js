@@ -169,6 +169,32 @@ test("older overlapping refresh cannot replace newer history", async () => {
   assert.doesNotMatch(view.text("trainingSessions"), /outdated-example/);
 });
 
+test("a late failed training read does not replace a successful refresh summary", async () => {
+  let rejectOld, calls = 0;
+  const old = new Promise((_, reject) => { rejectOld = reject; });
+  const view = page({
+    getTrainingSessions: () => (++calls === 1 ? old : withId("newest-training")()),
+    getTrainingResults: empty, getGameSessions: empty, getGameResults: empty
+  });
+  const earlier = view.refresh();
+  try {
+    await view.internalRefresh.refreshTraining();
+    const summary = view.text("trainingMessage");
+    const visible = view.select("trainingSessions").children[0];
+    assert.match(summary, /Pobrane listy: 4\/4/);
+    assert.match(summary, /Niepobrane: 0/);
+    rejectOld(new Error("synthetic outdated failure"));
+    await earlier;
+    assert.equal(view.text("trainingMessage"), summary);
+    assert.strictEqual(view.select("trainingSessions").children[0], visible);
+    assert.match(view.text("trainingSessions"), /newest-training/);
+    assert.equal(view.attr("trainingSessions", "aria-busy"), "false");
+  } finally {
+    rejectOld(new Error("synthetic cleanup"));
+    await earlier;
+  }
+});
+
 test("all failures keep a failure summary and mark every list", async () => {
   const view = page({
     getTrainingSessions: failure, getTrainingResults: failure,
