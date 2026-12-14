@@ -472,6 +472,10 @@ void MainWindow::showSettingsDialog()
         m_navigationThemeCombo->addItem(tr("Jasny"), QStringLiteral("light"));
         m_navigationThemeCombo->addItem(tr("Ciemny"), QStringLiteral("dark"));
         m_navigationThemeCombo->addItem(tr("Systemowy"), QStringLiteral("system"));
+        const int systemThemeIndex = m_navigationThemeCombo->findData(QStringLiteral("system"));
+        const auto systemThemeHint = tr("Używa bieżącego motywu systemowego i dostosowuje widok po jego zmianie.");
+        m_navigationThemeCombo->setItemData(systemThemeIndex, systemThemeHint, Qt::ToolTipRole);
+        m_navigationThemeCombo->setItemData(systemThemeIndex, systemThemeHint, Qt::AccessibleDescriptionRole);
         themeLabel->setBuddy(m_navigationThemeCombo);
         groupLayout->addWidget(themeLabel);
         groupLayout->addWidget(m_navigationThemeCombo);
