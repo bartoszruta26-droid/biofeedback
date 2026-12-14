@@ -2648,7 +2648,11 @@ bool MeasurementTab::exportToCSV(const QString& filename)
     }
     
     out.flush();
-    if (out.status() != QTextStream::Ok || !file.commit()) {
+    if (out.status() != QTextStream::Ok) {
+        QMessageBox::critical(this, tr("Eksport statystyk"), tr("Nie udało się zapisać danych CSV. Plik nie został zatwierdzony."));
+        return false;
+    }
+    if (!file.commit()) {
         QMessageBox::critical(this, tr("Eksport statystyk"), tr("Nie udało się zatwierdzić pliku CSV."));
         return false;
     }
