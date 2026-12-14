@@ -281,9 +281,17 @@ void TrainingAnalyticsWidget::loadHistory() {
         m_summaryLabel->setText(tr("Nie można odczytać lokalnej historii treningów."));
         return;
     }
-    QJsonParseError error;
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
+    const QByteArray contents = file.readAll();
+    const bool readOk = file.error() == QFileDevice::NoError;
     file.close();
+    if (!readOk) {
+        m_historyReadable = false;
+        m_saveHistoryButton->setEnabled(false);
+        m_summaryLabel->setText(tr("Nie można odczytać lokalnej historii treningów."));
+        return;
+    }
+    QJsonParseError error;
+    const QJsonDocument document = QJsonDocument::fromJson(contents, &error);
     if (error.error != QJsonParseError::NoError || !document.isArray()) {
         m_historyReadable = false;
         m_saveHistoryButton->setEnabled(false);

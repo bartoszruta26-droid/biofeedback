@@ -55,6 +55,18 @@ main = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
 if "MeasurementTab::measurementStarted" not in main or "MeasurementTab::measurementStopped" not in main:
     raise SystemExit("Patient switching must be locked during measurement acquisition")
 
+# A file that reported a read error is not an authoritative empty history.
+load = widget[widget.index("void TrainingAnalyticsWidget::loadHistory()"):
+              widget.index("void TrainingAnalyticsWidget::rebuildHistoryTable()")]
+read = load.index("file.readAll()")
+status = load.index("file.error() == QFileDevice::NoError", read)
+failure = load.index("if (!readOk)", status)
+decode = load.index("QJsonDocument::fromJson", failure)
+failure_branch = load[failure:decode]
+assert "m_historyReadable = false" in failure_branch
+assert "m_saveHistoryButton->setEnabled(false)" in failure_branch
+assert "return;" in failure_branch
+
 # Missing historical measurements are not measured zeros.
 history_view = widget[widget.index("void TrainingAnalyticsWidget::rebuildHistoryTable()"):
                       widget.index("void TrainingAnalyticsWidget::onHistoryEntryActivated(")]
