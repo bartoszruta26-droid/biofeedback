@@ -126,6 +126,8 @@ private:
         assert(results->property("buttonRole").toString() == "secondary");
         assert(training.m_btnStartStop->property("buttonRole").toString() == "primary");
         assert(training.m_btnRemoveExercise->property("buttonRole").toString() == "destructive");
+        assert(training.m_btnAddExercise->accessibleName() == QStringLiteral("Dodaj ćwiczenie do planu"));
+        assert(training.m_btnRemoveExercise->accessibleName() == QStringLiteral("Usuń wybrane ćwiczenie z planu"));
         const auto actions = planFiles->menu()->actions();
         assert(actions.size() == 2);
         assert(actions.at(0)->objectName() == QStringLiteral("trainingImportPlan"));

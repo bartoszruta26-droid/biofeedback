@@ -37,6 +37,8 @@ int main(int argc, char** argv)
     tab::DebugTab tab;
     auto* filter = tab.findChild<QComboBox*>("diagnosticFilter");
     auto* log = tab.findChild<QTextEdit*>("diagnosticLog");
+    assert(log && log->accessibleName() == QStringLiteral("Dziennik diagnostyczny"));
+    assert(log->isReadOnly());
     auto* clear = tab.findChild<QPushButton*>("diagnosticClear");
     auto* exportButton = tab.findChild<QPushButton*>("diagnosticExport");
     auto* count = tab.findChild<QLabel*>("diagnosticMessageCount");
@@ -56,13 +58,18 @@ int main(int argc, char** argv)
             filterMnemonicFound = true;
     }
     assert(filterMnemonicFound);
+    assert(clear->accessibleDescription() == QStringLiteral("Usuń wszystkie wiadomości z bieżącej historii diagnostycznej, także ukryte przez filtr"));
+    assert(exportButton->accessibleDescription() == QStringLiteral("Zapisz tylko wiadomości widoczne po zastosowaniu filtra"));
     assert(!scroll->isChecked());
     assert(filter->currentData().toString() == QStringLiteral("ALL"));
     clear->click();
     assert(log->toPlainText().isEmpty() && tab.getMessageCount() == 0);
     assert(!clear->isEnabled() && !exportButton->isEnabled());
+    assert(log->placeholderText() == QStringLiteral("Brak wpisów diagnostycznych."));
     auto* textFilter = tab.findChild<QLineEdit*>("diagnosticTextFilter");
     assert(textFilter && textFilter->text().isEmpty());
+    assert(filter->accessibleDescription() == QStringLiteral("Zawęża widok do wybranego typu wiadomości. Nie usuwa ukrytych wpisów."));
+    assert(textFilter->accessibleDescription() == QStringLiteral("Działa razem z filtrem typu. Wyczyszczenie pola nie usuwa wpisów."));
     tab.setMaxLines(3);
     tab.addDebugMessage("SYNTHETIC-ALPHA", "INFO");
     tab.addDebugMessage("SYNTHETIC-ALPHA", "ERROR");
@@ -76,11 +83,14 @@ int main(int argc, char** argv)
     tab.addDebugMessage("SYNTHETIC-DELTA", "INFO"); // evict visible ERROR
     assert(count->text().contains("0 / 3") && !exportButton->isEnabled());
     assert(clear->isEnabled() && log->toPlainText().isEmpty());
+    assert(log->placeholderText() == QStringLiteral("Żaden wpis nie pasuje do filtrów."));
     textFilter->clear();
     assert(count->text().contains("2 / 3") && exportButton->isEnabled());
     filter->setCurrentIndex(filter->findData("ALL"));
     assert(count->text().contains("3 / 3"));
     clear->click();
+    assert(log->toPlainText().isEmpty());
+    assert(log->placeholderText() == QStringLiteral("Brak wpisów diagnostycznych."));
     // Growing/repeating the retention limit must not rebuild the document.
     tab.setMaxLines(3);
     tab.addDebugMessage("HIDDEN-OLD", "INFO");

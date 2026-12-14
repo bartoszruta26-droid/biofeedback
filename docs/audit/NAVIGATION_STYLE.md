@@ -4,6 +4,14 @@ Baseline 0c300eafcc156403c63606a97ac29deea7ce5e0f. Extract existing Qt Widgets p
 
 Scope intentionally restricted to menus, main tabs and dashboard; it is not a full dark application theme. A visual/contrast and accessibility review, full card palette conversion, additional semantic button roles, and Qt6 build matrix remain pending. Existing static desktop regression is extended; rendering on real displays remains unverified.
 
+## Brak albo nierozpoznana wartość motywu
+
+Po uruchomieniu programu brak zapisanej wartości motywu lub wartość spoza obsługiwanego zestawu daje motyw **Jasny**. Nie oznacza to zmiany rozmiaru menu i kart: rozmiar jest odczytywany z osobnego ustawienia.
+
+Aby to sprawdzić, użyj wyłącznie odizolowanego profilu testowego. Przygotuj w nim nieobsługiwaną wartość motywu i zapisany rozmiar **Wygodny**. Po otwarciu okna **Wygląd i nawigacja** spodziewaj się pary **Jasny / Wygodny**. Samo otwarcie i anulowanie okna nie zapisuje nowego wyboru motywu. Użyj przycisku **Zastosuj**, jeśli chcesz zapisać prawidłową wartość w profilu testowym.
+
+Zachowanie wynika z [odczytu ustawień](../../src/gui/MainWindow.cpp) i [wyboru motywu](../../include/gui/NavigationStyle.hpp); próba w działającej aplikacji nie została tu wykonana.
+
 ## Sprawdzenie trybu „Systemowy”
 
 Użyj profilu testowego Qt bez urządzeń i kartotek. W **Ustawienia programu → Wygląd i nawigacja → Motyw menu i pulpitu** wybierz **Systemowy** i kliknij **Zastosuj**.
@@ -13,3 +21,14 @@ Użyj profilu testowego Qt bez urządzeń i kartotek. W **Ustawienia programu �
 3. W każdym wariancie sprawdź czytelność zaznaczenia w menu i aktywnej zakładki. Wykresy i panele pomiarowe nie są częścią tej preferencji. Zapisz system, wersję Qt, styl aplikacji i wynik; przywróć ustawienia profilu wejściowego.
 
 [Kod okna](../../src/gui/MainWindow.cpp) aktualizuje styl po zdarzeniu `ApplicationPaletteChange` tylko w trybie systemowym. [Wybór palety](../../include/gui/NavigationStyle.hpp) zależy od jasności koloru tła okna Qt. To scenariusz do wykonania, nie wynik próby na pulpicie.
+
+## Sprawdzenie zapisu dwóch ustawień wyglądu
+
+W pustym profilu testowym, bez czujnika i bez kartotek, otwórz **Aplikacja → Ustawienia programu → Wygląd i nawigacja**. Zapisz parę ustawień wejściowych: **Rozmiar menu i kart** oraz **Motyw menu i pulpitu**. W tej próbie użyj motywu **Jasny** albo **Ciemny**, żeby wynik nie zależał od motywu systemu.
+
+1. Zmień oba pola i wybierz **Anuluj**. Otwórz okno ponownie: oba pola powinny pokazywać wartości wejściowe.
+2. Zmień tylko rozmiar, wybierz **Zastosuj** i ponownie uruchom aplikację. Rozmiar powinien odpowiadać nowemu wyborowi, a motyw pozostać bez zmian.
+3. Zmień tylko motyw, ponownie wybierz **Zastosuj** i uruchom aplikację jeszcze raz. Sprawdź, czy motyw się zapisał i czy rozmiar z kroku 2 nadal obowiązuje.
+4. Zapisz wartości obu pól po każdym kroku, zamiast oceniać jedynie wygląd okna. Na koniec przywróć ustawienia wejściowe w profilu testowym.
+
+Kod zapisuje obie preferencje pod osobnymi kluczami przy **Zastosuj** i wczytuje je przy starcie. To oczekiwanie zweryfikowane w źródle, nie zapis próby na pulpicie.

@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false, withSettings = false) {
+function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false, withMatchMedia = true, withSettings = false) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0, created = 0;
   const focusCalls = [];
@@ -100,6 +100,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       return list;
     },
   };
+  if (!withMatchMedia) delete window.matchMedia;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "app.js"), "utf8"), { document, window, Option: function(text, value) { this.text = text; this.value = value; } });
   return { focusCalls, viewportSubscriptions, theme: element('themeToggle'), themeStatus: element('themeStatus'),
     apiLastCheckTime: element("apiLastCheckTime"),
@@ -109,8 +110,8 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
     reopenApi: element("retryApiStatus"), apiStatus: element("apiStatus"), apiSummary: element("apiSummary"), apiSummaryDetail: element("apiSummaryDetail"),
     title: () => document.title, themeState: () => document.documentElement.dataset.theme, savedTheme: () => savedTheme,
     skip: element('skipToPage'), nav, brand, module, dashboard, measurements, menu: element("mobileMenu"), sidebar: element("sidebar"),
-    key: (key, defaultPrevented = false) => {
-      const event = { key, defaultPrevented, preventDefault() { this.defaultPrevented = true; } };
+    key: (key, defaultPrevented = false, isComposing = false) => {
+      const event = { key, defaultPrevented, isComposing, preventDefault() { this.defaultPrevented = true; } };
       keys.keydown(event);
       return event;
     },
@@ -199,6 +200,24 @@ test("collapsed navigation identifies the controlled sidebar", () => {
   assert.match(html, /id="breadcrumb"[^>]*tabindex="-1"/);
 });
 
+test("keyboard navigation still works where matchMedia is not provided", () => {
+  const view = loadMenu(undefined, "#measurements", undefined, undefined, false, false);
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.deepEqual(view.viewportSubscriptions, { modern: 0, legacy: 0 });
+
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "nav-measurements");
+  view.showPage(true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+
+  assert.equal(view.key("Escape").defaultPrevented, true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "mobileMenu");
+  assert.equal(view.window.location.hash, "#measurements");
+});
+
 test("Back to the initial URL restores the dashboard and active navigation", () => {
   const view = loadMenu();
   assert.equal(view.breadcrumb.textContent, "Pulpit");
@@ -263,6 +282,12 @@ test("older media query listeners still close a compact overlay and restore focu
 test("modern media query listeners are preferred without double subscription", () => {
   const view = loadMenu();
   assert.deepEqual(view.viewportSubscriptions, { modern: 1, legacy: 0 });
+});
+
+test("scrolling an open compact sidebar is contained to the menu", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.sidebar\.open\s*\{\s*overscroll-behavior-y:\s*contain\s*\}/,
+    "The open compact menu must not continue a completed scroll on the page behind it");
 });
 
 test("mobile navigation JavaScript observes the same breakpoint as CSS", () => {
@@ -387,6 +412,17 @@ test("restoring the same page or navigating from persistent sidebar preserves fo
   assert.equal(view.active(), "nav-measurements");
 });
 
+test("the sidebar dashboard link can wrap its title without compressing the emblem", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const mark = css.match(/\.sidebar \.brand > \.brand-mark\s*\{([^}]+)\}/);
+  const title = css.match(/\.sidebar \.brand > span:not\(\.brand-mark\)\s*\{([^}]+)\}/);
+  assert.ok(mark, "dashboard link emblem needs a stable width");
+  assert.match(mark[1], /flex-shrink:\s*0\s*;/);
+  assert.ok(title);
+  assert.match(title[1], /min-width:\s*0\s*;/);
+  assert.match(title[1], /overflow-wrap:\s*anywhere\s*;/);
+});
+
 test("modified brand link clicks leave native browser navigation and focus alone", () => {
   for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true },
       { altKey: true }, { button: 1 }]) {
@@ -398,6 +434,24 @@ test("modified brand link clicks leave native browser navigation and focus alone
     assert.equal(view.measurements.classList.contains("active"), true);
     assert.equal(view.active(), "brand");
   }
+});
+
+test("cancelled route clicks preserve the current page and keyboard focus", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  view.menu.click();
+  view.nav.click({ defaultPrevented: true });
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.active(), "nav-measurements");
+
+  view.key("Escape");
+  view.module.focus();
+  view.module.click({ defaultPrevented: true });
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.active(), "module");
 });
 
 test("plain primary and keyboard-compatible brand clicks still open the dashboard", () => {
@@ -422,7 +476,7 @@ test("opening the compact menu from its focused button enters navigation", () =>
 
 
 test("keyboard opening prioritizes the active sidebar link over the first link", () => {
-  const view = loadMenu(undefined, "#settings", undefined, undefined, false, true);
+  const view = loadMenu(undefined, "#settings", undefined, undefined, false, true, true);
   view.menu.focus();
   view.menu.click();
   assert.equal(view.menu.getAttribute("aria-expanded"), "true");
@@ -436,7 +490,6 @@ test("keyboard opening prioritizes the active sidebar link over the first link",
   view.menu.click();
   assert.equal(view.active(), "nav-measurements");
 });
-
 
 test("leaving the open compact menu by focus closes it without changing destination", () => {
   const view = loadMenu();
@@ -472,6 +525,24 @@ test("one theme control and the settings status reflect the restored light prefe
   assert.equal(view.savedTheme(), "light");
   assert.equal(view.theme.getAttribute("aria-pressed"), "true");
   assert.equal(view.themeStatus.textContent, "Jasny");
+});
+
+test("an unavailable theme write does not undo the visible choice or move focus", () => {
+  const view = loadMenu("dark");
+  let rejectedWrites = 0;
+  view.window.localStorage.setItem = () => {
+    rejectedWrites++;
+    throw new Error("storage write unavailable");
+  };
+
+  view.theme.focus();
+  assert.doesNotThrow(() => view.theme.click());
+  assert.equal(rejectedWrites, 1);
+  assert.equal(view.themeState(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
+  assert.equal(view.savedTheme(), "dark", "the rejected write must not be reported as saved");
+  assert.equal(view.active(), view.theme.id);
 });
 
 test("a theme change in another tab updates the control and status without saving it again", () => {
@@ -527,6 +598,16 @@ test("compact menu does not consume Escape already handled by a child control", 
   assert.equal(view.key("Escape").defaultPrevented, false);
 });
 
+test("compact menu leaves Escape available to an active input composition", () => {
+  const view = loadMenu();
+  view.menu.click();
+  const composing = view.key("Escape", false, true);
+  assert.equal(composing.defaultPrevented, false);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.key("Escape").defaultPrevented, true);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+});
+
 test("closing the menu with its toggle restores focus if pointer activation leaves focus inside", () => {
   const view = loadMenu();
   view.menu.focus();
@@ -544,6 +625,16 @@ test("closing the menu with its toggle does not steal focus from outside", () =>
   view.menu.click();
   assert.equal(view.menu.getAttribute("aria-expanded"), "false");
   assert.equal(view.active(), "breadcrumb");
+});
+
+test("sidebar labels can wrap without reducing the reserved glyph width", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const item = css.match(/\.sidebar \.nav-item\s*\{([^}]+)\}/);
+  const icon = css.match(/\.sidebar \.nav-item > span\[aria-hidden="true"\]\s*\{([^}]+)\}/);
+  assert.ok(item, "sidebar label needs a wrapping rule");
+  assert.match(item[1], /overflow-wrap:\s*anywhere\s*;/);
+  assert.ok(icon);
+  assert.match(icon[1], /flex-shrink:\s*0\s*;/);
 });
 
 test("sidebar navigation names exclude decorative glyphs", () => {
@@ -567,6 +658,15 @@ test("sidebar and mobile toggle retain an explicit keyboard focus indicator", ()
 });
 
 
+test("navigation focus uses a system outline color in forced-colors mode", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/@media\s*\(forced-colors:\s*active\)\s*\{\s*([^{}]+)\{[^}]*outline-color:\s*Highlight\s*;/);
+  assert.ok(rule, "forced-colors navigation needs a system focus outline");
+  for (const selector of [".sidebar .brand", ".sidebar .nav-item", ".mobile-menu", "#breadcrumb"]) {
+    assert.ok(rule[1].includes(selector + ":focus-visible"), selector);
+  }
+});
+
 test("page breadcrumb has a visible keyboard focus after navigation", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
@@ -585,6 +685,21 @@ test("browser title follows the selected page and Back/Forward", () => {
   assert.equal(view.title(), "Pomiary | Biofeedback");
   view.restore("#unknown");
   assert.equal(view.title(), "Pulpit | Biofeedback");
+});
+
+test("an already cancelled skip click leaves navigation and focus unchanged", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.menu.focus();
+  view.menu.click();
+  assert.equal(view.active(), "nav-measurements");
+  view.skip.click({ defaultPrevented: true });
+  assert.equal(view.active(), "nav-measurements");
+  assert.equal(view.window.location.hash, "#measurements");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+
+  view.skip.click();
+  assert.equal(view.active(), "page-measurements-title");
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
 });
 
 test("skip control focuses the current heading without switching pages", () => {
@@ -610,6 +725,19 @@ test("skip control precedes the sidebar and page headings accept focus", () => {
   const headings = [...shell.matchAll(/<h1(?:\s[^>]*)?>/g)];
   assert.equal(headings.length, 7);
   assert.ok(headings.every(([tag]) => tag.includes('tabindex="-1"')));
+});
+
+test("focused skip button stays visible above compact navigation", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const skip = css.match(/\.skip-to-page\s*\{([^{}]+)\}/);
+  const compactSidebar = [...css.matchAll(/\.sidebar\s*\{([^{}]+)\}/g)]
+    .find(([, declarations]) => /position\s*:\s*fixed\b/.test(declarations));
+  assert.ok(skip && compactSidebar, "both controls need explicit stacking rules");
+  assert.match(skip[1], /position\s*:\s*fixed\b/);
+  const zIndex = declarations => Number(declarations.match(/z-index\s*:\s*(\d+)/)?.[1]);
+  assert.ok(zIndex(skip[1]) > zIndex(compactSidebar[1]), "focused skip button should sit above the compact sidebar");
+  assert.doesNotMatch(skip[1], /clip-path\s*:|visibility\s*:\s*hidden|display\s*:\s*none/);
+  assert.match(css, /\.skip-to-page:not\(:focus\)\s*\{[^{}]*clip-path\s*:\s*inset\(50%\)/);
 });
 
 test("removing the persisted theme in another tab restores the default in the control and status", () => {
@@ -750,6 +878,17 @@ test("desktop navigation retains focus already on the visible navigation button"
 });
 
 
+test("inactive module content stays hidden instead of only visually transparent", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = selector => [...css.matchAll(/(?:^|(?<=[{}]))\s*([^{}]+)\{([^{}]*)\}/g)]
+    .filter(match => match[1].trim() === selector).map(match => match[2]);
+  const display = selector => rules(selector).flatMap(body =>
+    [...body.matchAll(/(?:^|;)\s*display\s*:\s*([^;]+?)\s*(?=;|$)/g)].map(match => match[1]));
+  assert.deepEqual(display(".page"), ["none"]);
+  assert.deepEqual(display(".page.active"), ["block"]);
+});
+
 test("every page section is labelled by its own unique focusable title", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const pages = Array.from(html.matchAll(/<section\b[^>]*\bid="page-([^"]+)"[^>]*>[\s\S]*?<\/section>/g));
@@ -801,6 +940,15 @@ test("settings shows the current theme without a duplicate toggle", () => {
   assert.match(html, /id="themeSettingsHelp"[^>]*>[^<]*górnym pasku/);
 });
 
+test("the theme setting keeps its explanation and status within the panel", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/#page-settings\s+\.settings-row\s*>\s*\*\s*\{([^}]+)\}/);
+  assert.ok(rule, "theme settings need an explicit reflow rule");
+  assert.match(rule[1], /min-inline-size:\s*0\s*;/);
+  assert.match(rule[1], /max-inline-size:\s*100%\s*;/);
+  assert.match(rule[1], /overflow-wrap:\s*anywhere\s*;/);
+});
+
 test("shared appearance tokens have readable foregrounds in both themes", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const rules = [css.match(/:root\{([^}]+)\}/)?.[1],
@@ -818,6 +966,7 @@ test("shared appearance tokens have readable foregrounds in both themes", () => 
   const dark = tokens(rules[0]);
   for (const palette of [dark, { ...dark, ...tokens(rules[1]) }]) {
     for (const [fg, bg] of [["text", "surface"], ["muted", "surface2"],
+      ["accent", "surface2"],
       ["accent-text", "accent"], ["danger", "surface"], ["green", "surface"],
       ["cyan", "surface"], ["violet", "surface"], ["amber", "surface"]]) {
       const pair = [luminance(palette[fg]), luminance(palette[bg])].sort((a,b) => b-a);
@@ -868,6 +1017,15 @@ test("the API diagnostic row exposes its label and changing status together", ()
   assert.equal((diagnostics.match(/\brole="status"/g) || []).length, 1);
 });
 
+test("forced-colors keeps the active sidebar entry distinct from keyboard focus", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const contrast = css.match(/@media\s*\(forced-colors:\s*active\)\s*\{\s*\.sidebar\s+\.nav-item\.active\s*\{([^}]+)\}\s*\}/);
+  assert.ok(contrast, "The active marker needs a forced-colors fallback");
+  assert.match(contrast[1], /border-inline-start:\s*3px solid currentColor/);
+  assert.doesNotMatch(contrast[1], /outline\s*:/);
+  assert.match(css, /\.sidebar\s+\.nav-item:focus-visible,\s*\.mobile-menu:focus-visible\s*\{[^}]*outline:\s*2px solid currentColor/);
+});
+
 test("the sidebar can scroll when its navigation exceeds the viewport height", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const sidebar = css.match(/\.sidebar\{([^}]+)\}/)?.[1];
@@ -905,7 +1063,7 @@ test("API diagnostics stop showing pending styling only when the check settles",
     assert.equal(view.apiStatus.classList.contains("status-pending"), false);
     assert.equal(view.apiStatus.classList.contains("status-unavailable"), fail);
     assert.equal(view.apiStatus.classList.contains("status-ok"), !fail);
-    assert.equal(view.apiStatus.textContent, fail ? "Błąd HTTP 503" : "OK");
+    assert.equal(view.apiStatus.textContent, fail ? "Błąd HTTP 503" : "Gotowe");
     assert.equal(view.apiSummary.textContent, fail ? "Błąd HTTP 503" : "API dostępne");
   }
 });
@@ -923,6 +1081,14 @@ test("device empty state and diagnostic dots are decorative and keep their text"
   for (const label of ["Warstwa prezentacji", "API aplikacyjne", "Strumień pomiarowy", "Urządzenie"]) {
     assert.ok(diagnostics.includes("<b>" + label + "</b>"));
   }
+});
+
+test("focused skip link can wrap without running outside the viewport", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.skip-to-page:focus\s*\{([^}]+)\}/);
+  assert.ok(rule, "the focused skip link needs a wrapping rule");
+  assert.match(rule[1], /max-inline-size:\s*calc\(100% - 1\.5rem\)/);
+  assert.match(rule[1], /overflow-wrap:\s*anywhere\b/);
 });
 
 test("dashboard availability announces label and result without needing diagnostics", () => {
@@ -949,6 +1115,17 @@ test("dashboard chart placeholder hides empty axis and glyph but keeps its expla
 });
 
 
+test("dashboard empty chart can grow when its explanation wraps", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const frame = css.match(/\.chart-panel \.empty-chart\s*\{([^}]+)\}/);
+  const placeholder = css.match(/\.chart-panel \.chart-placeholder\s*\{([^}]+)\}/);
+  assert.ok(frame && placeholder, "dashboard needs a reflowing empty-chart layout");
+  assert.match(frame[1], /(?:^|;)\s*height:\s*auto\s*;/);
+  assert.match(frame[1], /(?:^|;)\s*min-height:\s*265px\s*;/);
+  assert.match(placeholder[1], /(?:^|;)\s*max-width:\s*100%\s*;/);
+  assert.match(placeholder[1], /(?:^|;)\s*overflow-wrap:\s*anywhere\s*;/);
+});
+
 test("dashboard shortcuts form a distinct navigation landmark with a visible name", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const nav = html.match(/<nav class="panel activity-panel" aria-labelledby="quickModulesTitle" id="quickModules">([\s\S]*?)<\/nav>/);
@@ -959,6 +1136,16 @@ test("dashboard shortcuts form a distinct navigation landmark with a visible nam
                    ["measurements", "patients", "training", "devices"]);
 });
 
+
+test("dashboard chart offers a named shortcut to archived measurements", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const region = html.match(/<section class="panel chart-panel" aria-labelledby="measurementChartTitle">([\s\S]*?)<\/section>/);
+  assert.ok(region, "Measurement destination needs to be beside the unavailable chart");
+  assert.match(region[1], /<a class="chart-history-link" href="#measurements" data-open="measurements">Zapisane sesje pomiarowe<\/a>/);
+  assert.match(css, /\.chart-history-link\s*\{[^}]*text-decoration:\s*underline/);
+  assert.match(css, /\.chart-history-link:focus-visible\s*\{[^}]*outline:\s*2px solid currentColor/);
+});
 
 test("dashboard measurement panel is a named region without changing its empty state", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
@@ -1014,7 +1201,9 @@ test("API status distinguishes endpoint reachability from confirmed readiness", 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(view.apiStatus.classList.contains("status-ok"), true);
   assert.equal(view.apiSummary.textContent, "API dostępne");
-  assert.equal(view.apiStatus.textContent, "ready");
+  assert.equal(view.apiStatus.textContent, "Gotowe");
+  assert.equal(view.apiSummaryDetail.textContent, "API zgłosiło gotowość.");
+  assert.equal(view.apiDiagnosticDetail.textContent, view.apiSummaryDetail.textContent);
 });
 
 test("failed API diagnostics settle even when the adapter supplies no error details", async () => {
@@ -1054,7 +1243,7 @@ test("API diagnostics allow one manual retry without reloading or moving focus",
   assert.equal(ui.apiStatus.title, "");
   finish({ status: "ready" });
   await turn();
-  assert.equal(ui.apiStatus.textContent, "ready");
+  assert.equal(ui.apiStatus.textContent, "Gotowe");
   assert.equal(ui.apiSummary.textContent, "API dostępne");
   assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
   assert.equal(ui.active(), "retryApiStatus");
@@ -1155,6 +1344,14 @@ test("API diagnostics show a visible explanation through errors and recovery", a
 });
 
 
+test("empty-state title and guidance can wrap inside the panel", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.empty-state h2\s*,\s*\.empty-state p\s*\{([^}]+)\}/);
+  assert.ok(rule, "the empty-state text needs to stay inside the panel");
+  assert.match(rule[1], /max-inline-size:\s*min\(100%,480px\)/);
+  assert.match(rule[1], /overflow-wrap:\s*anywhere\b/);
+});
+
 test("patient and history refresh controls expose their targets before the results", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const fixtures = [
@@ -1179,6 +1376,16 @@ test("patient and history refresh controls expose their targets before the resul
   }
 });
 
+test("the device shortcut does not advertise hardware controls in WebUI", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const shortcut = html.match(/<a\b(?=[^>]*\bclass="module-link")(?=[^>]*\bdata-open="devices")[^>]*>[\s\S]*?<\/a>/)?.[0];
+  assert.ok(shortcut, "dashboard needs a device link");
+  assert.ok(shortcut.includes('href="#devices"'));
+  assert.ok(shortcut.includes("<small>Obsługa sprzętu w Desktop</small>"));
+  const section = html.split('id="page-devices"')[1].split("</section>")[0];
+  assert.ok(section.includes("WebUI nie odczytuje stanu sprzętu ani nie steruje portami."));
+});
+
 test("the patient records panel is named by its own visible heading", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const section = html.split('id="page-patients"')[1].split("</section>")[0];
@@ -1186,6 +1393,14 @@ test("the patient records panel is named by its own visible heading", () => {
   assert.ok(panel && panel.includes('<h2 id="patientRecordsTitle">Karty pacjentów</h2>'));
   assert.ok(panel.includes('id="patientRecords"'));
   assert.equal(section.split('id="patientRecordsTitle"').length, 2);
+});
+
+test("the focused destination heading uses a theme-aware visible outline", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/\.page\s+\.page-heading\s+h1\[tabindex="-1"\]:focus-visible\s*\{([^}]+)\}/);
+  assert.ok(rule, "the heading that receives keyboard focus needs a visible outline");
+  assert.match(rule[1], /\boutline:\s*2px solid var\(--text\)\s*;/);
+  assert.match(rule[1], /\boutline-offset:\s*2px\s*;/);
 });
 
 test("diagnostics retry identifies all outputs after the trigger", () => {
@@ -1213,6 +1428,33 @@ test("dashboard links preserve native modified click and keep focus", () => {
     assert.equal(view.dashboard.classList.contains("active"), true);
     assert.equal(view.active(), "module");
   }
+});
+
+test("native navigation links and scripted routes resolve to the same panel", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const panels = [...html.matchAll(/<section\b[^>]*\bid="page-([^"]+)"/g)].map(match => match[1]);
+  assert.ok(panels.length > 1);
+  assert.equal(new Set(panels).size, panels.length);
+  const regular = [];
+  for (const [tag] of html.matchAll(/<a\b[^>]*\bdata-(?:page|open)="[^"]+"[^>]*>/g)) {
+    const [, kind, route] = tag.match(/\bdata-(page|open)="([^"]+)"/);
+    assert.equal(tag.match(/\bhref="([^"]+)"/)?.[1], "#" + route);
+    assert.ok(panels.includes(route), "Link must name an existing panel: " + route);
+    if (kind === "page") regular.push(route);
+  }
+  assert.deepEqual(regular.sort(), panels.sort(), "One sidebar link per panel");
+});
+
+test("sidebar workspace links share a group named by the visible label", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const sidebar = html.split('id="sidebar"')[1].split("</nav>")[0];
+  assert.equal(sidebar.split('id="workspaceNavigationLabel"').length, 2);
+  assert.match(sidebar, /id="workspaceNavigationLabel">PRZESTRZEŃ ROBOCZA<\/div>/);
+  const group = sidebar.match(/<div class="navigation" role="group" aria-labelledby="workspaceNavigationLabel">([\s\S]*?)<\/div>/);
+  assert.ok(group, "workspace links need the visible group label");
+  const pages = [...group[1].matchAll(/data-page="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(pages, ["dashboard", "measurements", "patients", "training", "devices", "diagnostics"]);
+  assert.match(sidebar.slice(group.index + group[0].length), /data-page="settings"/);
 });
 
 test("cached WebUI reconciles a changed fragment before the next hash notification", () => {
@@ -1484,7 +1726,7 @@ test("API readiness timeout is not labelled unreachable and manual retry still s
   assert.equal(ui.loginMessage.textContent, ui.apiDiagnosticDetail.textContent);
   await ui.reopenApi.activate();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(ui.apiStatus.textContent, "ready");
+  assert.equal(ui.apiStatus.textContent, "Gotowe");
   assert.equal(ui.loginMessage.textContent, "");
   assert.equal(calls, 2);
 });
@@ -1631,6 +1873,12 @@ test("disabled destructive actions use neutral controls and retain keyboard focu
   assert.match(css, /button:focus-visible/);
 });
 
+test("the devices page heading tells visitors where hardware is managed", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const devices = html.split('id="page-devices"')[1].split("</section>")[0];
+  assert.match(devices, /<h1 id="devicesTitle" tabindex="-1">Urządzenia<\/h1><p class="muted">Porty, czujniki i kalibrację obsługuje aplikacja Desktop\.<\/p>/);
+});
+
 test("widening relocates focus from the compact dashboard shortcuts", () => {
   const view = loadMenu();
   view.module.focus();
@@ -1649,6 +1897,12 @@ test("dashboard shortcuts appear only where the permanent sidebar is unavailable
   assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.activity-panel\s*\{display:block\}\s*\}/);
 });
 
+test("compact navigation does not exceed the viewport at high zoom", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.sidebar\s*\{\s*max-inline-size:\s*100%\s*\}/,
+    "The fixed-width overlay must be capped by the available viewport");
+});
+
 test("compact resource forms have readable full-width touch controls", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   assert.match(css, /\.resource-form select\s*\{margin:0\}/);
@@ -1659,4 +1913,19 @@ test("compact resource forms have readable full-width touch controls", () => {
   assert.match(mobile, /\.resource-actions button\s*\{[^}]*flex:1 1 auto/);
   assert.match(mobile, /\.logout-button\s*\{[^}]*min-height:44px/);
   assert.match(mobile, /\.resource-form textarea:disabled\s*\{[^}]*cursor:not-allowed/);
+});
+
+
+test("a dashboard shortcut with an unknown destination leaves route and focus unchanged", () => {
+  const view = loadMenu();
+  view.module.focus();
+  const originalFocusCalls = [...view.focusCalls];
+  const originalHash = view.window.location.hash;
+  view.module.dataset.open = "missing-view";
+  assert.equal(view.module.click().defaultPrevented, false);
+  assert.equal(view.window.location.hash, originalHash);
+  assert.equal(view.dashboard.classList.contains("active"), true);
+  assert.equal(view.measurements.classList.contains("active"), false);
+  assert.equal(view.active(), "module");
+  assert.deepEqual(view.focusCalls, originalFocusCalls);
 });
