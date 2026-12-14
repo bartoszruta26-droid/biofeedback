@@ -146,6 +146,19 @@ int main(int argc, char** argv)
     const auto contents = file.readAll();
     assert(contents.contains("FOURTH") && !contents.contains("FIFTH") && !contents.contains("SECOND"));
     assert(contents.contains("Visible messages: 1"));
+    // With retained entries but no filter matches, export must not
+    // replace the last successful file or create a new empty log.
+    file.close();
+    textFilter->setText(QStringLiteral("NO-SYNTHETIC-MATCH"));
+    assert(tab.getMessageCount() == 3 && !exportButton->isEnabled());
+    assert(!tab.exportLogsToFile(path));
+    const auto newPath = directory.filePath(QStringLiteral("no-visible.txt"));
+    assert(!tab.exportLogsToFile(newPath) && !QFile::exists(newPath));
+    assert(file.open(QIODevice::ReadOnly));
+    assert(file.readAll() == contents);
+    file.close();
+    textFilter->clear();
+    assert(exportButton->isEnabled());
     const int received = tab.getMessageCount();
     scroll->click();
     assert(tab.getMessageCount() == received); // changing presentation is not a log event
