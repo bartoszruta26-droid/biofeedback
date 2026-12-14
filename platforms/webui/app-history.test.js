@@ -39,7 +39,7 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
     documentElement: element(),
     getElementById(id) {
       if (id === "trainingPatient" || id === "gamePatient") {
-        if (!withSelectors) return null;
+        if (Array.isArray(withSelectors) ? !withSelectors.includes(id) : !withSelectors) return null;
         if (!elements.has(id)) {
           elements.set(id, {
             children: [], value: "",
@@ -991,6 +991,39 @@ test("refreshing shared selector labels preserves separate selections and option
   await view.refreshPatients();
   assert.equal(training.value, "");
   assert.equal(game.value, "fixture-b");
+});
+
+test("shared patient labels support either selector on its own and no selectors", async () => {
+  for (const available of [[], ["trainingPatient"], ["gamePatient"]]) {
+    let items = [{id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+                 {id: "other", firstName: "Fixture"}];
+    const view = page({getPatients: async () => ({items})}, {withSelectors: available});
+    await view.refreshPatients();
+    assert.match(view.text("patientRecords"), /Synthetic Alpha/);
+    for (const id of ["trainingPatient", "gamePatient"]) {
+      const selector = view.select(id);
+      if (!available.includes(id)) {
+        assert.equal(selector, null);
+        continue;
+      }
+      assert.deepEqual(selector.children.map(option => option.value), ["", "42", "other"]);
+      assert.equal(selector.children[1].text, "Synthetic Alpha · 42");
+      selector.value = "42";
+    }
+    items = [items[1], items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      const selector = view.select(id);
+      assert.equal(selector.value, "42");
+      assert.deepEqual(selector.children.map(option => option.value), ["", "other", "42"]);
+    }
+    items = [items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      assert.equal(view.select(id).value, "");
+      assert.deepEqual(view.select(id).children.map(option => option.value), ["", "other"]);
+    }
+  }
 });
 
 test("ambiguous patient identifiers clear cards and selectors until a valid refresh", async () => {
