@@ -724,6 +724,9 @@ assert 'connect(jsonLoad, &QAction::triggered, this, &MeasurementTab::onLoadMeas
 assert 'csvExport->setShortcutContext(Qt::WidgetWithChildrenShortcut);' in measurement
 assert 'm_btnFileLoad->setEnabled(false);' in measurement
 assert 'm_btnFileLoad->setEnabled(true);' in measurement
+# The unit label gives keyboard access to the existing combo, not a second control.
+assert 'auto* unitLabel = new QLabel(tr("&Jednostka:"), viewSettings);' in measurement
+assert 'unitLabel->setBuddy(m_unitSelector);' in measurement
 unit_choices = measurement[measurement.index("void MeasurementTab::updateUnitSelection()"):
                            measurement.index("void MeasurementTab::setCurrentUnit(")]
 unit_description = "m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());"
