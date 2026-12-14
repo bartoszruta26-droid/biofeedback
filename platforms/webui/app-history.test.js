@@ -193,6 +193,24 @@ test("training history distinguishes missing force from a measured zero", async 
   }
 });
 
+test("a stale measurement failure cannot discard the current successful list", async () => {
+  let rejectOld, calls = 0;
+  const old = new Promise((_resolve, reject) => { rejectOld = reject; });
+  const view = page({
+    listResources: () => (++calls === 1 ? old : withId("current-synthetic-session")())
+  });
+  const first = view.refreshMeasurements();
+  await view.internalRefresh.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /current-synthetic-session/);
+  rejectOld(new Error("synthetic transport failure"));
+  await first;
+  assert.equal(calls, 2);
+  assert.match(view.text("measurementRecords"), /current-synthetic-session/);
+  assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
+  assert.equal(view.select("measurementSearch").disabled, false);
+  assert.equal(view.attr("measurementRecords", "aria-busy"), "false");
+});
+
 test("late measurement response cannot replace the latest measurement list", async () => {
   let calls = 0, releaseOld;
   const old = new Promise((resolve) => { releaseOld = resolve; });
