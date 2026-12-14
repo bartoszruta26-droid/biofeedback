@@ -214,9 +214,9 @@ private:
     void drawGrid(QPainter& painter);
     void drawAxes(QPainter& painter);
     void drawDataLine(QPainter& painter);
-    void drawDataPoints(QPainter& painter);
+    void drawDataPoints(QPainter& painter, const QPointF& lastPoint);
     void drawLabels(QPainter& painter);
-    void drawCurrentValue(QPainter& painter);
+    void drawCurrentValue(QPainter& painter, const QPointF& pos);
     
     QPointF dataToScreen(const DataPoint& point) const;
     QPointF screenToData(const QPointF& screenPos) const;

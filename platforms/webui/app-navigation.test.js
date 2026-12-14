@@ -1968,3 +1968,14 @@ test("compact menu opener has a spoken label and remains outside the collapsible
   assert.match(toggle, /\baria-label="Menu nawigacji"/);
   assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
 });
+
+
+test("compact action buttons can wrap labels without exceeding the row", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.split("/* Compact form ergonomics */")[1]?.split("/*")[0] ?? "";
+  const rules = compact.match(/\.resource-actions button\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(rules, /min-inline-size:\s*0/);
+  assert.match(rules, /max-inline-size:\s*100%/);
+  assert.match(rules, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /\.resource-actions button\s*\{\s*min-height:\s*44px/);
+});

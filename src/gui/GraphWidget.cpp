@@ -420,8 +420,10 @@ void GraphWidget::paintEvent(QPaintEvent *event)
 
         }
         
+        // The last marker and its label use the same position in this frame.
+        const QPointF lastPoint = dataToScreen(m_dataPoints.constLast());
         try {
-            drawDataPoints(painter);
+            drawDataPoints(painter, lastPoint);
 
         } catch (const std::exception& e) {
 
@@ -436,7 +438,7 @@ void GraphWidget::paintEvent(QPaintEvent *event)
         
         if (m_showCurrent && !m_dataPoints.isEmpty()) {
             try {
-                drawCurrentValue(painter);
+                drawCurrentValue(painter, lastPoint);
 
             } catch (const std::exception& e) {
 
@@ -747,7 +749,7 @@ void GraphWidget::drawDataLine(QPainter& painter)
     painter.drawPath(fillPath);
 }
 
-void GraphWidget::drawDataPoints(QPainter& painter)
+void GraphWidget::drawDataPoints(QPainter& painter, const QPointF& lastPoint)
 {
     try {
 
@@ -761,8 +763,6 @@ void GraphWidget::drawDataPoints(QPainter& painter)
         
         // Rysuj tylko ostatni punkt lub punkty w pobliżu kursora
         if (!m_dataPoints.isEmpty()) {
-            QPointF lastPoint = dataToScreen(m_dataPoints.constLast());
-            
             // Validate point coordinates
             if (std::isnan(lastPoint.x()) || std::isnan(lastPoint.y()) ||
                 std::isinf(lastPoint.x()) || std::isinf(lastPoint.y())) {
@@ -879,7 +879,7 @@ void GraphWidget::drawLabels(QPainter& painter)
     }
 }
 
-void GraphWidget::drawCurrentValue(QPainter& painter)
+void GraphWidget::drawCurrentValue(QPainter& painter, const QPointF& pos)
 {
     try {
 
@@ -890,8 +890,6 @@ void GraphWidget::drawCurrentValue(QPainter& painter)
         
         const DataPoint& last = m_dataPoints.constLast();
 
-        QPointF pos = dataToScreen(last);
-        
         // Validate position
         if (std::isnan(pos.x()) || std::isnan(pos.y()) ||
             std::isinf(pos.x()) || std::isinf(pos.y())) {
