@@ -236,6 +236,30 @@ test("validation details stay intact without retrying a rejected draft", async (
   assert.equal(calls.length, 2);
 });
 
+test("a malformed success envelope does not confirm or repeat an update", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method ?? "GET"]);
+      if (url === "/api/v1/status") return response(200, { ready: true });
+      return { ok: true, status: 200, text: async () => '{"saved":' };
+    },
+  });
+  const result = await Promise.allSettled([
+    api.updateResource("training-sessions", "fictional-update", 2, { label: "Fixture" }),
+    api.getStatus(),
+  ]);
+  assert.equal(result[0].status, "rejected");
+  assert.ok(result[0].reason instanceof ApiError);
+  assert.equal(result[0].reason.message, "API returned invalid JSON");
+  assert.equal(result[0].reason.status, 200);
+  assert.deepEqual(result[1], { status: "fulfilled", value: { ready: true } });
+  assert.deepEqual(calls, [
+    ["/api/v1/training-sessions/fictional-update", "PUT"],
+    ["/api/v1/status", "GET"],
+  ]);
+});
+
 test("invalid JSON is reported as an API error", async () => {
   const api = createApiClient({
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => "not-json" })
