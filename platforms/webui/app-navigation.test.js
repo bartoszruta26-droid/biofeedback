@@ -1905,3 +1905,20 @@ test("a dashboard shortcut with an unknown destination leaves route and focus un
   assert.equal(view.active(), "module");
   assert.deepEqual(view.focusCalls, originalFocusCalls);
 });
+
+test("a canceled menu toggle preserves compact navigation state and focus", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  const closedFocus = [...view.focusCalls];
+  view.menu.click({ defaultPrevented: true });
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.deepEqual(view.focusCalls, closedFocus);
+
+  view.menu.click();
+  const openFocus = [...view.focusCalls];
+  view.menu.click({ defaultPrevented: true });
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.sidebar.classList.contains("open"), true);
+  assert.deepEqual(view.focusCalls, openFocus);
+});
