@@ -786,6 +786,45 @@ test("a status read still works when AbortController is not available", async ()
   assert.deepEqual(calls, ["/api/v1/status"]);
 });
 
+test("a caller can still cancel a read without a client-side AbortController", async () => {
+  const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
+  const sandbox = {
+    module: { exports: {} },
+    setTimeout() { assert.fail("no deadline without AbortController"); },
+    clearTimeout() { assert.fail("no deadline handle to clear"); }
+  };
+  require("node:vm").runInNewContext(source, sandbox);
+  const { createApiClient, ApiError } = sandbox.module.exports;
+  // The host transport can supply a signal even when the adapter cannot create one.
+  const caller = new AbortController();
+  const signals = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      assert.equal(url, "/api/v1/status");
+      signals.push(init.signal);
+      if (signals.length > 1) return response(200, { ready: true });
+      assert.equal(init.signal, caller.signal);
+      return new Promise((resolve, reject) => {
+        init.signal.addEventListener("abort", () =>
+          reject(Object.assign(new Error("synthetic transport abort"), { name: "AbortError" })),
+          { once: true });
+      });
+    }
+  });
+  const result = api.request("/api/v1/status", { signal: caller.signal });
+  const cancelled = assert.rejects(result, (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0);
+    assert.equal(error.code, undefined);
+    assert.equal(error.payload.cause, "synthetic transport abort");
+    return true;
+  });
+  caller.abort();
+  await cancelled;
+  assert.equal((await api.getStatus()).ready, true);
+  assert.deepEqual(signals, [caller.signal, undefined]);
+});
+
 test("a stale training session write reports conflict without retrying or blocking a fresh read", async () => {
   const endpoint = "/api/v1/training-sessions/fixture";
   const conflict = { message: "synthetic version conflict", current_version: 3 };
