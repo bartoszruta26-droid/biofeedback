@@ -1907,6 +1907,15 @@ test("a dashboard shortcut with an unknown destination leaves route and focus un
 });
 
 
+
+test("training history ordering describes the exception for highest scores", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const order = html.match(/<select\b[^>]*\bid="trainingHistoryOrder"[^>]*>/)?.[0];
+  assert.ok(order);
+  assert.match(order, /\baria-describedby="trainingHistoryOrderHint"/);
+  assert.match(html, /<p\b[^>]*\bid="trainingHistoryOrderHint"[^>]*>Opcja „Najwyższy wynik” nie zmienia kolejności sesji treningowych\.<\/p>/);
+});
+
 test("WebUI accessibility references identify exactly one element", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const counts = new Map();
