@@ -864,11 +864,16 @@
       return [...rows].sort((a, b) => trainingTitleCollator.compare(a.title, b.title));
     }
     if (order === "result-desc" && id !== "trainingSessions") {
-      return [...rows].sort((a, b) => {
+      const compareResults = (a, b) => {
         if (a.result === null) return b.result === null ? 0 : 1;
         if (b.result === null) return -1;
         return b.result - a.result;
-      });
+      };
+      // Filtering preserves row order. Avoid copying and sorting when the
+      // visible sequence already has the desired stable result order.
+      for (let i = 1; i < rows.length; i++) {
+        if (compareResults(rows[i - 1], rows[i]) > 0) return [...rows].sort(compareResults);
+      }
     }
     return rows;
   }
