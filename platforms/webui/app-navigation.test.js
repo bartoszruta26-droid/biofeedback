@@ -1968,3 +1968,12 @@ test("compact menu opener has a spoken label and remains outside the collapsible
   assert.match(toggle, /\baria-label="Menu nawigacji"/);
   assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
 });
+
+
+test("the API retry button uses a system focus color in forced-colors mode", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(html, /<button\b[^>]*\bid="retryApiStatus"[^>]*>/);
+  assert.match(css, /#retryApiStatus:focus-visible\s*\{\s*outline:\s*2px solid currentColor;/);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{\s*#retryApiStatus:focus-visible\s*\{\s*outline-color:\s*Highlight;/);
+});
