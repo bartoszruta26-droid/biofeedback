@@ -688,3 +688,26 @@ test("HTTP reads preserve a configured mount path with or without a final slash"
     assert.deepEqual(urls, ["https://service.example.test/demo/api/v1/status"]);
   }
 });
+
+test("closed event subscriptions ignore stale connection and transport status", async (t) => {
+  for (const localClose of [true, false]) {
+    await t.test(localClose ? "local close requested" : "remote close received", () => {
+      const callbacks = {};
+      class FixtureSocket {
+        addEventListener(name, callback) { callbacks[name] = callback; }
+        close() {}
+      }
+      const api = createApiClient({ WebSocketImpl: FixtureSocket });
+      const states = [];
+      const subscription = api.subscribeEvents(() => {}, ({ state }) => states.push(state));
+      callbacks.open();
+      callbacks.error();
+      if (localClose) subscription.close();
+      else callbacks.close({ code: 1000 });
+      callbacks.open();
+      callbacks.error();
+      if (localClose) callbacks.close({ code: 1000 });
+      assert.deepEqual(states, ["connected", "error", "disconnected"]);
+    });
+  }
+});
