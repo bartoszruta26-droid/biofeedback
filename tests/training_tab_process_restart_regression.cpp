@@ -100,9 +100,15 @@ private:
             assert(counter.paints == changed);
         };
         verify([&] { progress.setCurrentExercise(1, 3); });
+        assert(progress.m_exerciseLabel == QStringLiteral("Ćwiczenie 2/3"));
+        assert(progress.m_seriesLabel == QStringLiteral("Seria —/0"));
+        assert(progress.m_repLabel == QStringLiteral("Powtórzenie —/0"));
         verify([&] { progress.setCurrentExercise(1, 4); });
+        assert(progress.m_exerciseLabel == QStringLiteral("Ćwiczenie 2/4"));
         verify([&] { progress.setCurrentSeries(1, 2); });
+        assert(progress.m_seriesLabel == QStringLiteral("Seria 2/2"));
         verify([&] { progress.setCurrentRep(2, 8); });
+        assert(progress.m_repLabel == QStringLiteral("Powtórzenie 3/8"));
         verify([&] { progress.setTargetForce(25.0); });
         verify([&] { progress.setSessionTime(12); });
         // Equal force at a new timestamp is still a new trace point.
