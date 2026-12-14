@@ -1310,6 +1310,10 @@ void MeasurementTab::setupUI()
     m_biomechSeriesSelector = new QComboBox(this);
     seriesLabel->setBuddy(m_biomechSeriesSelector);
     m_biomechSeriesSelector->setAccessibleName(tr("Wyniki serii"));
+    const auto seriesViewHelp = tr("Wybiera wyniki całej sesji lub jednej serii w tej tabeli. "
+                                   "Nie zmienia pomiaru ani zapisanych danych.");
+    m_biomechSeriesSelector->setToolTip(seriesViewHelp);
+    m_biomechSeriesSelector->setAccessibleDescription(seriesViewHelp);
     calibrationLayout->addWidget(seriesLabel);
     m_biomechSeriesSelector->setMinimumWidth(110);
     calibrationLayout->addWidget(m_biomechSeriesSelector);
