@@ -159,6 +159,11 @@
   outline-offset: 2px;
 }
 
+/* The ID selector would otherwise override generic forced-color focus rules. */
+@media (forced-colors: active) {
+  #retryApiStatus:focus-visible { outline-color: Highlight; }
+}
+
 /* Keep the retry control readable and reachable in compact diagnostics. */
 @media(max-width:700px){
   #retryApiStatus{min-height:44px;min-width:0;max-width:100%;overflow-wrap:anywhere}
