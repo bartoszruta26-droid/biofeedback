@@ -736,9 +736,11 @@ void OutlineTab::setupUI()
     auto* gridCheck = new QCheckBox(tr("Siatka"), graphSettings);
     gridCheck->setObjectName(QStringLiteral("outlineGraphGrid"));
     gridCheck->setAccessibleDescription(tr("Włącza lub wyłącza linie pomocnicze wykresu. Nie zmienia próbek."));
+    gridCheck->setToolTip(gridCheck->accessibleDescription());
     auto* valuesCheck = new QCheckBox(tr("Etykiety wartości"), graphSettings);
     valuesCheck->setObjectName(QStringLiteral("outlineGraphValues"));
     valuesCheck->setAccessibleDescription(tr("Włącza lub wyłącza etykiety liczbowe na wykresie. Nie zmienia próbek."));
+    valuesCheck->setToolTip(valuesCheck->accessibleDescription());
     // Store only non-destructive presentation choices, never samples,
     // manual clinical scale or buffer retention.
     QSettings viewPreferences(QSettings::IniFormat, QSettings::UserScope,
