@@ -611,6 +611,26 @@ test("each history collection exposes only its own pending state", async () => {
   assert.equal(view.attr("gameResults", "aria-busy"), "false");
 });
 
+test("measurement date ordering validates each new day and preserves offsets within the same day", async () => {
+  const view = page({ listResources: async () => ({ items: [
+    { id: "fixture-valid", started_at: "2026-02-28T00:00:00Z" },
+    { id: "fixture-invalid-first", started_at: "2026-02-29T04:00:00Z" },
+    { id: "fixture-invalid-second", started_at: "2026-02-29T10:00:00Z" },
+    { id: "fixture-offset", started_at: "2026-02-28T02:00:00+04:00" },
+    { id: "fixture-date-only", started_at: "2026-02-28" },
+    { id: "fixture-later", started_at: "2026-03-02T00:00:00Z" }
+  ] }) });
+  await view.refreshMeasurements();
+  const sort = view.select("measurementSort");
+  sort.value = "oldest";
+  sort.invoke("change");
+  const titles = view.select("measurementRecords").children.map(card => card.children[0].children[0].textContent);
+  assert.deepEqual(titles, [
+    "2026-02-28T02:00:00+04:00", "2026-02-28T00:00:00Z", "2026-02-28",
+    "2026-03-02T00:00:00Z", "2026-02-29T04:00:00Z", "2026-02-29T10:00:00Z"
+  ]);
+});
+
 test("measurement history busy state follows the current request, not a stale one", async () => {
   let load, finishOld, finishCurrent;
   const old = new Promise((resolve) => { finishOld = resolve; });
