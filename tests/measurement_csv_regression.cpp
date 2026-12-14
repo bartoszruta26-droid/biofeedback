@@ -21,6 +21,18 @@ int main()
     windowsCsv.prepend(QChar(0xfeff));
     assert(parse(windowsCsv, patient, parsed));
     assert(parsed.size() == 1 && parsed.first().metrics[12] == 13);
+    // Exported or edited files need not end in a newline. In either
+    // supported format the final complete data row is still a record.
+    QString lastWithoutNewline = row;
+    lastWithoutNewline.chop(1);
+    assert(parse(prefix + lastWithoutNewline, patient, parsed));
+    assert(parsed.size() == 1 && parsed.first().metrics[12] == 13);
+    const QString legacyWithoutNewline = header(false) + '\n' + patient +
+        QStringLiteral(",1,1,1,2,3,4,5,8,9,10,11,12,13");
+    assert(parse(legacyWithoutNewline, patient, parsed));
+    assert(parsed.size() == 1 && parsed.first().metrics[5] == 0 &&
+           parsed.first().metrics[6] == 0 && parsed.first().metrics[12] == 13);
+    assert(parse(prefix + row, patient, parsed));
     const auto before = parsed.first().metrics;
     assert(!parse(QString(MaximumBytes + 1, QChar('x')), patient, parsed));
     assert(parsed.size() == 1 && parsed.first().metrics == before);
