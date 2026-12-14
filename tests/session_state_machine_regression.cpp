@@ -107,5 +107,20 @@ int main() {
     assert(checkpoint.resume() && checkpoint.state() == SessionState::Resting);
     assert(checkpoint.restTarget() == RestTarget::NextExercise);
 
+    // Older terminal checkpoints can still carry pause/rest continuation fields.
+    // They must not be inherited by a new synthetic session after recovery.
+    for (const auto former : {SessionState::Completed, SessionState::Interrupted}) {
+        SessionStateMachine archived;
+        assert(archived.restore(former, SessionState::Resting, RestTarget::NextExercise));
+        assert(archived.state() == former);
+        assert(!archived.resume() && !archived.endRest());
+        assert(archived.canStart() && archived.start());
+        assert(archived.state() == SessionState::Active);
+        assert(archived.resumeState() == SessionState::Active);
+        assert(archived.restTarget() == RestTarget::NextSeries);
+        assert(!archived.resting() && !archived.paused());
+        assert(archived.pause() && archived.resume());
+        assert(archived.state() == SessionState::Active);
+    }
     return 0;
 }
