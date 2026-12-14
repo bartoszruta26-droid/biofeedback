@@ -10,6 +10,7 @@
 #include <QVector>
 #include <QPointF>
 #include <QRectF>
+#include <QLine>
 #include <QString>
 #include <QColor>
 #include <QPen>
@@ -23,6 +24,7 @@
 #include <algorithm>
 #include <limits>
 #include <memory>
+#include <optional>
 #include "core/DebugManager.hpp"
 
 namespace gui {
@@ -266,6 +268,10 @@ private:
     DataPoint m_hoveredPoint;
     
     // Cache obliczeń
+    static constexpr int gridRows = 5;
+    static constexpr int gridColumns = 6;
+    std::optional<QRectF> m_gridArea;
+    QLine m_gridLines[gridRows + gridColumns + 2];
     mutable QRectF m_plotAreaCache;
     mutable bool m_cacheValid;
     
