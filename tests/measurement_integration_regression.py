@@ -132,6 +132,14 @@ if "exitPending = !live.measurementSamples.isEmpty()" not in quit_path or "live.
 if "if (discardArmed)" not in tui or "return forcedExit ? EXIT_FAILURE : EXIT_SUCCESS;" not in tui:
     raise SystemExit("Explicit discard must be deliberate and return a non-success status")
 
+# A runtime resize must block hidden navigation before dispatch, on either boundary.
+input_dispatch = tui[tui.index("int key = getch();"):tui.index("switch (key)")]
+assert "constexpr int kMinimumColumns = 72;" in tui
+assert ("if (LINES < kMinimumRows || COLS < kMinimumColumns)" in input_dispatch
+        and "if (key != 'q' && key != 'Q' && key != 27) key = ERR;" in input_dispatch), (
+    "undersized terminal input must be guarded at dispatch for either dimension"
+)
+
 print("Patient routing and device timestamp integration regression passed")
 
 # Reconnect must clear previous session's presentation before the new reader starts.
