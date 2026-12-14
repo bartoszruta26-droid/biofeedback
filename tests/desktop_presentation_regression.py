@@ -724,6 +724,21 @@ assert 'connect(jsonLoad, &QAction::triggered, this, &MeasurementTab::onLoadMeas
 assert 'csvExport->setShortcutContext(Qt::WidgetWithChildrenShortcut);' in measurement
 assert 'm_btnFileLoad->setEnabled(false);' in measurement
 assert 'm_btnFileLoad->setEnabled(true);' in measurement
+
+# The chooser must offer the same format as the associated importer.
+for handler, end, choice_filter, importer in (
+    ("onLoadData", "void MeasurementTab::onSaveMeasurementJSON", "Pliki CSV (*.csv)", "importFromCSV"),
+    ("onLoadMeasurementJSON", "bool MeasurementTab::exportToCSV", "Pliki JSON (*.json)", "importFromJSON"),
+):
+    body = measurement[measurement.index(f"void MeasurementTab::{handler}()"):
+                       measurement.index(end)]
+    picker = body.index("QFileDialog::getOpenFileName")
+    cancel = body.index("if (filename.isEmpty()")
+    run_import = body.index(f"{importer}(filename)")
+    assert picker < cancel < run_import and f'tr("{choice_filter}")' in body[picker:cancel], (
+        f"{handler}: dialog format and importer must agree, with cancellation checked first"
+    )
+
 unit_choices = measurement[measurement.index("void MeasurementTab::updateUnitSelection()"):
                            measurement.index("void MeasurementTab::setCurrentUnit(")]
 unit_description = "m_unitSelector->setAccessibleDescription(m_unitSelector->toolTip());"
