@@ -722,10 +722,12 @@
   // Retain display summaries only, not raw measurement samples.
   let measurementHistoryRows = null;
   let measurementOrderCache = null;
+  let measurementRendered = null;
 
   function discardMeasurementHistory(clearQuery = false) {
     measurementHistoryRows = null;
     measurementOrderCache = null;
+    measurementRendered = null;
     const search = document.getElementById("measurementSearch");
     if (search) {
       search.disabled = true;
@@ -750,9 +752,11 @@
 
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
-    const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "");
-    const terms = query ? query.split(/\s+/) : [];
+    const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "").replace(/\s+/g, " ");
     const order = document.getElementById("measurementSort")?.value;
+    // Equivalent input (e.g. case or repeated spaces) need not replace rows.
+    if (measurementRendered?.query === query && measurementRendered.order === order) return;
+    const terms = query ? query.split(" ") : [];
     const sorted = order === "newest" || order === "oldest";
     // Reuse an unfiltered sort for later searches with the same ordering.
     // Keep at most one sorted copy; a first narrow search still only sorts its matches.
@@ -772,6 +776,7 @@
     const emptyText = total && terms.length
       ? "Nie znaleziono pasujących sesji pomiarowych." : "Brak zapisanych sesji pomiarowych.";
     renderSimpleCollection("measurementRecords", rows, row => row.title, row => row.detail, emptyText);
+    measurementRendered = { query, order };
     const message = total ? "Pobrano sesji: " + total : emptyText;
     setMessage("measurementMessage", message + (total && terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
   }
