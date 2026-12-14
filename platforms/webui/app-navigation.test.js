@@ -1267,6 +1267,16 @@ test("the API retry keeps a visible keyboard outline even while aria-disabled", 
 });
 
 
+test("compact retry button can wrap without widening diagnostics and stays easy to target", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = css.match(/@media\s*\(\s*max-width:\s*700px\s*\)\s*\{\s*#retryApiStatus\s*\{([^}]+)\}/);
+  assert.ok(rule, "the retry button needs its own compact layout rule");
+  assert.match(rule[1], /min-height:\s*44px(?=\s*[;}]|\s*$)/, "keep a 44px minimum target height");
+  assert.match(rule[1], /min-width:\s*0(?=\s*[;}]|\s*$)/, "allow the button to shrink");
+  assert.match(rule[1], /max-width:\s*100%(?=\s*[;}]|\s*$)/, "keep it within the panel");
+  assert.match(rule[1], /overflow-wrap:\s*anywhere(?=\s*[;}]|\s*$)/, "allow its label to wrap");
+});
+
 test("failed API client initialization reports unavailable without breaking navigation", async () => {
   for (const bridge of [{}, { createApiClient() { throw new Error("fictional adapter failure"); } }]) {
     const view = loadMenu(undefined, "", undefined, bridge);
