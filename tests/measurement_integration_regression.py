@@ -159,6 +159,17 @@ draw_path = tui[tui.index("void draw(std::size_t selected,"):tui.index("int main
 assert draw_path.index("if (LINES < kMinimumRows || COLS < kMinimumColumns)") < draw_path.index("drawModule(")
 assert "if (key != 'q' && key != 'Q' && key != 27) key = ERR;" in tui
 assert "constexpr int kMinimumRows = 25;" in tui
+# Navigation changes the highlighted row, never the active module.
+dispatch = tui[tui.index("switch (key)"):tui.index("case KEY_ENTER:")]
+for key_name, offset in (("KEY_UP", -1), ("KEY_DOWN", 1)):
+    branch = dispatch.split(f"case {key_name}:", 1)[1].split("case ", 1)[0]
+    op = "+" if offset > 0 else "-"
+    assert " ".join(branch.split()) == (
+        f"selected = tui::TuiModel::clampSelection(static_cast<int>(selected) {op} 1); break;"
+    ), "TUI vertical arrows must only move the highlight by one bounded row"
+assert "case KEY_HOME: selected = 0; break;" in dispatch
+assert "case KEY_END: selected = tui::TuiModel::screenCount() - 1; break;" in dispatch
+
 
 start_path = tui[tui.index("case 's':"):tui.index("case 'p':")]
 assert start_path.index("else if (!currentForce(live, true))") < start_path.index("live.trainingActive = true;")
