@@ -33,6 +33,22 @@
 - API: testy kontraktowe i negatywne testy autoryzacji.
 - Pull request: wymagane zielone workflow dotkniętych platform.
 
+## Szybka kontrola bez urządzeń i kartotek
+
+Uruchamiaj polecenia z katalogu głównego repozytorium i zapisz SHA
+sprawdzanej wersji. Każde polecenie daje inny rodzaj dowodu:
+
+| Kontrola | Polecenie | Czego zaliczenie nie potwierdza |
+|---|---|---|
+| Desktop Qt: odczyt deklaracji kontrolek i połączeń w źródle | `python3 tests/desktop_presentation_regression.py` | Uruchomienia Qt, działania klawiatury, renderowania ani odczytu przez czytnik. |
+| WebUI: odpowiedzi HTTP, historia i fokus w symulacji | `node --test platforms/webui/api-client.test.js platforms/webui/app-history.test.js platforms/webui/app-navigation.test.js` | Działania przeglądarki z rzeczywistym DOM, połączenia z backendem ani sprzętem. |
+| TUI: sam model, bez curses i sprzętu | `g++ -std=c++17 -Iinclude src/tui/TuiModel.cpp tests/tui_model_regression.cpp -o /tmp/biofeedback-tui-model && /tmp/biofeedback-tui-model` | Zachowania rzeczywistego terminala, pseudoterminala ani połączenia z urządzeniem. |
+
+W raporcie rozdziel **test wykonany**, **kontrolę źródła** i **próbę ręczną
+do wykonania**. Np. zaliczenie testu źródłowego Desktop nadal pozostawia
+otwartą [próbę menu w Qt](DESKTOP_ABOUT_MENU_ACCEPTANCE.md). Zaliczenie
+testów Node pozostawia otwartą [próbę zmiany szerokości w przeglądarce](WEBUI_MOBILE_TOGGLE_RESIZE_ACCEPTANCE.md).
+
 ## Ograniczenia
 
 Symulator nie zastępuje walidacji sprzętowej. Testy kliniczne, użyteczności i zgodności regulacyjnej wymagają odrębnych protokołów i zatwierdzeń.
