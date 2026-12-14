@@ -280,3 +280,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:700px){
   .sidebar.open{overscroll-behavior-y:contain}
 }
+
+/* Move the empty-chart badge below the heading when compact space runs out. */
+@media (max-width: 700px) {
+  .chart-panel > .panel-heading { flex-wrap: wrap; }
+  .chart-panel > .panel-heading > div { min-inline-size: 0; overflow-wrap: anywhere; }
+  .chart-panel > .panel-heading > .live-tag { max-inline-size: 100%; overflow-wrap: anywhere; }
+}
