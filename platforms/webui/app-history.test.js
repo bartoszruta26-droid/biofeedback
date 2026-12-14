@@ -611,6 +611,29 @@ test("each history collection exposes only its own pending state", async () => {
   assert.equal(view.attr("gameResults", "aria-busy"), "false");
 });
 
+test("impossible calendar days never sort as normalized measurement dates", async () => {
+  const validLeap = "2024-02-29T12:00:00Z";
+  const validMarch = "2024-03-01T10:00:00Z";
+  const invalidLeap = "2026-02-29T10:00:00Z";
+  const invalidDay = "2024-04-31T12:00:00Z";
+  let calls = 0;
+  const view = page({ listResources: async () => {
+    calls += 1;
+    return { items: [invalidLeap, validMarch, invalidDay, validLeap]
+      .map((started_at, i) => ({ id: "fixture-" + i, started_at })) };
+  } });
+  await view.refreshMeasurements();
+  const sort = view.select("measurementSort");
+  const order = value => {
+    sort.value = value;
+    sort.invoke("change");
+    return view.select("measurementRecords").children.map(card => card.children[0].children[0].textContent);
+  };
+  assert.deepEqual(order("newest"), [validMarch, validLeap, invalidLeap, invalidDay]);
+  assert.deepEqual(order("oldest"), [validLeap, validMarch, invalidLeap, invalidDay]);
+  assert.equal(calls, 1);
+});
+
 test("measurement history busy state follows the current request, not a stale one", async () => {
   let load, finishOld, finishCurrent;
   const old = new Promise((resolve) => { finishOld = resolve; });
