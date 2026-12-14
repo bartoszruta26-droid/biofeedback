@@ -751,7 +751,9 @@
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
     const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "");
-    const terms = query ? query.split(/\s+/) : [];
+    let terms = query ? query.split(/\s+/) : [];
+    // Repeated terms cannot change an AND search result.
+    if (terms.length > 1) terms = [...new Set(terms)];
     const order = document.getElementById("measurementSort")?.value;
     const sorted = order === "newest" || order === "oldest";
     // Reuse an unfiltered sort for later searches with the same ordering.
