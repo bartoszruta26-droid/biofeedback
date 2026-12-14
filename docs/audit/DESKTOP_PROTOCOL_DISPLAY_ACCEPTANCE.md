@@ -7,7 +7,7 @@ pomiaru. Nie trzeba zmieniać ani zapisywać ustawień.
 | Element | Próba i oczekiwany wynik |
 | --- | --- |
 | **Automatycznie odświeżaj porty USB** | Sprawdź, że klawisz Tab pozwala osiągnąć pole wyboru. To ustawienie sposobu odświeżania listy, nie konfiguracja transmisji ani polecenie połączenia. |
-| **Szybkość protokołu urządzenia: … baud (stała)** | Odczytaj informację o stałej wartości. Zwykły Tab nie powinien zatrzymywać się na tej etykiecie jak na polu edycyjnym. Jeśli używasz czytnika, wyszukaj etykietę w odczycie treści okna, nie na liście pól formularza. |
+| **Szybkość protokołu urządzenia: … baud (stała)** | Odczytaj informację o stałej wartości. Etykieta może przyjąć fokus przez Tab, by można było zaznaczyć i skopiować tekst klawiaturą. Zatrzymanie fokusu nie oznacza, że pole jest edytowalne. Jeśli używasz czytnika, zanotuj ogłoszoną rolę i treść zamiast zakładać, że kontrolka pojawi się na liście pól edycyjnych. |
 
 Zakończ przez **Anuluj**. Zanotuj oddzielnie widoczność etykiety, kolejność
 fokusu i ewentualny odczyt czytnika. Wyświetlona liczba pochodzi ze stałej
