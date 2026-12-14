@@ -27,6 +27,20 @@ Następnie otwórz `http://localhost:8080`. Jest to wyłącznie serwer plików s
 
 Ręczny wpis treningu lub wyniku gry jest archiwizacją danych wprowadzonych przez operatora. Nie uruchamia rzeczywistego treningu z czujnikiem ani silnika gry biofeedback.
 
+## Jak czytać stan API w Diagnostyce
+
+W menu **Diagnostyka** wybierz **Sprawdź API ponownie**. To sprawdza odpowiedź usługi, nie odczytuje stanu czujnika i nie uruchamia pomiaru.
+
+| Wynik | Co oznacza |
+|---|---|
+| `ready` lub `ok` | Usługa zgłosiła gotowość. To nie potwierdza połączenia z czujnikiem ani dostępu do wszystkich danych. |
+| **Gotowość niepotwierdzona** | Usługa odpowiedziała, ale nie zgłosiła gotowości. Nie jest to to samo co brak połączenia. |
+| **Błąd HTTP**, np. **503**, lub **Odpowiedź API nieczytelna** | Serwer odpowiedział, ale kontrola nie potwierdziła stanu usługi. Przeczytaj komunikat pod wynikiem. |
+| **Przekroczono czas oczekiwania na API** albo **API nieosiągalne** | W pierwszym wypadku upłynął limit oczekiwania; w drugim nie udało się potwierdzić połączenia. Możesz ponowić próbę po jej zakończeniu. |
+| **Klient API niedostępny** | Nie udało się załadować klienta w przeglądarce. Przycisk nie ponowi kontroli, dopóki klient nie jest dostępny. |
+
+**Ostatnia zakończona próba** pokazuje czas z przeglądarki, także po nieudanej kontroli. Podczas nowej próby może nadal pokazywać czas poprzedniej, a gdy klient się nie załadował, czas nie jest wyświetlany. Nie jest to czas ostatniego pomiaru ani ostatniego poprawnego połączenia.
+
 ## Ograniczenia integracji
 
 - WebUI nie otwiera portu szeregowego i nie prowadzi akwizycji czujnika.
@@ -38,10 +52,22 @@ Ręczny wpis treningu lub wyniku gry jest archiwizacją danych wprowadzonych prz
 
 ## Testy
 
-Test klienta JavaScript:
+Test klienta JavaScript i test nawigacji z zastępczym DOM nie wymagają
+uruchamiania przeglądarki ani usługi. Z katalogu głównego repozytorium:
 
 ```bash
 node --test platforms/webui/api-client.test.js
+node --test platforms/webui/app-navigation.test.js
 ```
 
 Testy te weryfikują zachowanie klienta z kontrolowanymi odpowiedziami HTTP; nie zastępują testów integracyjnych z uruchomionym backendem.
+
+## Próba klawiatury: przejście do treści i zwijane menu
+
+Użyj lokalnego środowiska testowego bez prawdziwych rekordów. Otwórz moduł **Diagnostyka**. Nie zmieniaj ustawień dostępu ani danych w aplikacji.
+
+1. W wąskim oknie znajdź klawiszem Tab przycisk **Przejdź do treści** i aktywuj go klawiszem Enter. Fokus ma przejść na nagłówek bieżącego modułu bez zmiany adresu ani modułu.
+2. Otwórz zwijane menu i przenieś fokus na jedną z pozycji. Naciśnij Esc: menu ma się zamknąć, a fokus wrócić na widoczny przycisk menu. Ponownie otwórz menu i zmień szerokość okna na układ z widocznym paskiem bocznym. Fokus nie powinien zostać na ukrytym przycisku.
+3. Przejdź między dwoma modułami i użyj przycisków Wstecz i Dalej przeglądarki. Sprawdź zgodność modułu z adresem, widoczność fokusu oraz to, czy następny Tab trafia do widocznej kontrolki. Zapisz przeglądarkę, szerokość okna i wynik każdego punktu.
+
+Regresje w `app-navigation.test.js` można uruchomić poleceniem `node --test platforms/webui/app-navigation.test.js`. Symulują nawigację i fokus, ale nie zastępują powyższej próby w przeglądarce.

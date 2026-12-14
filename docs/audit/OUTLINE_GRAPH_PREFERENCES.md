@@ -16,3 +16,12 @@ W testowym profilu otwórz kartę **Konspekty → Wykres**. Użyj pustego wykres
 3. Gdy nie ma aktywnej sesji i wykres jest pusty, ustaw **Okno bufora** na **60 s**. Przewiń kółkiem w obu kierunkach nad wykresem: okno ma pozostać na **60 s**. W karcie **Konspekty** kółko nie zmienia okna bufora. Do zmiany służy wyłącznie pole **Okno bufora** w ustawieniach wykresu; jest zablokowane podczas sesji lub dopóki wykres zawiera próbki.
 
 To instrukcja kontroli, nie wynik próby na pulpicie. [Kod ustawień](../../src/tab/OutlineTab.cpp) określa zakres zapisu; [test regresji](../../tests/outline_session_regression.cpp) sprawdza m.in. odczyt i przywrócenie zapisanych preferencji oraz zachowanie próbek podczas resetu.
+
+## Anulowanie eksportu i czyszczenia przebiegu
+
+Do próby użyj wykresu z fikcyjnymi próbkami w środowisku testowym, bez czujnika i bez kartoteki. Użyj świeżych znaczników czasu i ukończ kontrolę przed naturalnym wygaśnięciem próbek z bufora.
+
+1. Otwórz **Wyczyść przebieg…** i wybierz **Nie** (opcja domyślna). Bez upływu czasu w buforze próbki mają zostać na wykresie. Dopiero **Tak** czyści bufor; operacja nie usuwa zapisanych sesji. Przycisk czyszczenia ma być nieaktywny podczas sesji i przy pustym wykresie.
+2. Otwórz **Eksport przebiegu CSV…** i zamknij okno wyboru pliku bez zapisu. W testowym katalogu nie powinien powstać plik. Przy ponownym eksporcie zapisz plik CSV i sprawdź nagłówek `timestamp_iso8601;force_n` oraz liczbę wierszy danych. Eksport korzysta z kopii próbek z chwili otwarcia okna, nie z zawartości wykresu w chwili zatwierdzenia pliku.
+
+To scenariusz wynikający z [procedur obsługi karty](../../src/tab/OutlineTab.cpp), a nie wynik próby w uruchomionej aplikacji.
