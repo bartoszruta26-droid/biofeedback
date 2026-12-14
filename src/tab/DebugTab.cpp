@@ -214,6 +214,9 @@ void DebugTab::setupUI()
     m_lblBaudRate = new QLabel(tr("Szybkość portu: ---"), this);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
     m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
+    m_lblLastDataTime->setToolTip(tr("Czas odebrania ostatniej poprawnej próbki pokazanej w tym widoku. "
+                                    "To nie jest zegar ani potwierdzenie bieżącej łączności."));
+    m_lblLastDataTime->setAccessibleDescription(m_lblLastDataTime->toolTip());
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
     m_lblCalibratedValue = new QLabel(tr("Wartość skalibrowana: ---"), this);
 
