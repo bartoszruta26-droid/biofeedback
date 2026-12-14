@@ -577,7 +577,16 @@
       container.replaceChildren();
       container.setAttribute("role", "list");
       container.setAttribute("aria-labelledby", "patientRecordsTitle");
-      shown.forEach(row => container.append(row.card));
+      // Bound the variadic append while reattaching the existing card nodes.
+      const batch = [];
+      for (const row of shown) {
+        batch.push(row.card);
+        if (batch.length === 128) {
+          container.append(...batch);
+          batch.length = 0;
+        }
+      }
+      if (batch.length) container.append(...batch);
     }
     setMessage("patientSearchMessage", terms.length
       ? "Widoczne: " + shown.length + "/" + patientSearchRows.length + " pobranych kart." : "");
