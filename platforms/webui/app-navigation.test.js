@@ -1080,12 +1080,12 @@ test("dashboard availability announces label and result without needing diagnost
   assert.equal(cards.filter(([, attrs]) => /aria-live/.test(attrs)).length, 1);
 });
 
-test("dashboard chart placeholder hides empty axis and glyph but keeps its explanation", () => {
+test("dashboard chart placeholder hides decorative axis, glyph and duplicate badge", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const chart = html.split('<section class="panel chart-panel" aria-labelledby="measurementChartTitle">', 2)[1].split("</section>", 1)[0];
   assert.match(chart, /<div class="chart-axis" aria-hidden="true">/);
   assert.match(chart, /<div class="chart-placeholder"><span aria-hidden="true">⌁<\/span>/);
-  assert.match(chart, /<span class="live-tag">BRAK DANYCH<\/span>/);
+  assert.match(chart, /<span class="live-tag" aria-hidden="true">BRAK DANYCH<\/span>/);
   assert.match(chart, /<strong>Brak strumienia na żywo<\/strong>/);
   assert.match(chart, /<small>Nie wyświetlamy danych symulowanych jako rzeczywistych\.<\/small>/);
 });
