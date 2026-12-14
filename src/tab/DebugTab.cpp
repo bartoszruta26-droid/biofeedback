@@ -438,6 +438,10 @@ bool DebugTab::exportLogsToFile(const QString& filename)
         return false;
     }
     QTextStream out(&file);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    // Qt 5 otherwise uses the local codec; Qt 6 already defaults to UTF-8.
+    out.setCodec("UTF-8");
+#endif
     out << "=== Debug Log Export ===\n";
     out << "Date: " << QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss") << "\n";
     out << "Filter: " << m_filterCombo->currentData().toString() << "\n";
