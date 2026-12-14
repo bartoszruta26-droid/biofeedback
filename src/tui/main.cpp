@@ -796,6 +796,8 @@ int main(int argc, char** argv)
         if (option == "--help") {
             std::puts("Biofeedback TUI " BIOFEEDBACK_BUILD_VERSION);
             std::puts("Usage: biofeedback_tui [--help|--version|--status|--list-ports]");
+            std::puts("Without options: open the interactive terminal interface.");
+            std::puts("Up/Down or Home/End select a module; Enter opens it.");
             return EXIT_SUCCESS;
         }
         if (option == "--status") {
