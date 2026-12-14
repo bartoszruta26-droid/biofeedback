@@ -674,8 +674,8 @@ void GraphWidget::drawDataLine(QPainter& painter)
     const QRectF area = plotArea();
     const int bucketCount = qMax(1, static_cast<int>(std::ceil(area.width())));
     struct PixelBucket {
-        bool valid{false};
-        int minIndex{0};
+        // Sample indices are nonnegative; -1 marks an empty column.
+        int minIndex{-1};
         int maxIndex{0};
         QPointF minPoint;
         QPointF maxPoint;
@@ -703,8 +703,7 @@ void GraphWidget::drawDataLine(QPainter& painter)
         const int column = qBound(
             0, static_cast<int>(point.x() - area.left()), bucketCount - 1);
         PixelBucket& bucket = buckets[column];
-        if (!bucket.valid) {
-            bucket.valid = true;
+        if (bucket.minIndex < 0) {
             bucket.minIndex = bucket.maxIndex = i;
             bucket.minPoint = bucket.maxPoint = point;
             continue;
@@ -722,7 +721,7 @@ void GraphWidget::drawDataLine(QPainter& painter)
     QPainterPath path;
     bool started = false;
     for (const PixelBucket& bucket : buckets) {
-        if (!bucket.valid) {
+        if (bucket.minIndex < 0) {
             continue;
         }
         const bool minFirst = bucket.minIndex <= bucket.maxIndex;
