@@ -643,6 +643,14 @@ test("navigation focus uses a system outline color in forced-colors mode", () =>
   }
 });
 
+
+test("skip navigation and its heading use the system focus color in forced-colors mode", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = /@media\s*\(forced-colors:\s*active\)\s*\{\s*\.skip-to-page:focus,\s*\.page h1\[tabindex="-1"\]:focus,\s*\.page \.page-heading h1\[tabindex="-1"\]:focus-visible\s*\{[^}]*outline-color:\s*Highlight\s*;/.exec(css);
+  assert.ok(rule, "skip control and destination heading should use the system focus color");
+  assert.doesNotMatch(rule[0], /forced-color-adjust\s*:\s*none/);
+});
+
 test("page breadcrumb has a visible keyboard focus after navigation", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
