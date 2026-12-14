@@ -875,6 +875,16 @@
     return rows;
   }
 
+  // A refresh replaces these arrays; do not retain discarded history snapshots.
+  const sortedTrainingTitles = new WeakMap();
+  function orderTrainingSnapshot(id, rows, order, fullSnapshot) {
+    if (!fullSnapshot || order !== "title-asc") return orderTrainingRows(id, rows, order);
+    if (!sortedTrainingTitles.has(rows)) {
+      sortedTrainingTitles.set(rows, orderTrainingRows(id, rows, order));
+    }
+    return sortedTrainingTitles.get(rows);
+  }
+
   function renderTrainingHistory(onlyId = null) {
     if (!trainingHistoryRows.size) return;
     const query = resourceSearchKey(document.getElementById("trainingHistorySearch")?.value || "");
@@ -887,7 +897,7 @@
       total += rows.length;
       visible += filtered.length;
       if (onlyId === null || id === onlyId) {
-        const shown = orderTrainingRows(id, filtered, order);
+        const shown = orderTrainingSnapshot(id, filtered, order, terms.length === 0);
         renderSimpleCollection(id, shown, row => row.title, row => row.detail,
           rows.length && terms.length ? "Nie znaleziono pasujących rekordów." : emptyText);
       }
