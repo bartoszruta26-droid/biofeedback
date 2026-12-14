@@ -17,7 +17,7 @@ public:
     static Screen previous(Screen current);
     // ASCII hints fit the minimum 72-column terminal, starting in column 2.
     static constexpr const char* navigationHint() noexcept {
-        return "GORA/DOL: wybor ENTER: otworz HOME/END: skrajne Q/Esc: wyjscie";
+        return "GORA/DOL: wybor ENTER: otworz HOME/END: skrajne Q/Esc: zapis i wyjscie";
     }
     static constexpr const char* moduleHint(Screen screen) noexcept {
         switch (screen) {
