@@ -189,3 +189,10 @@ assert frame_handler.index("arrivalNs < m_patientSensorAdmissionNs") < frame_han
 assert "arrivalNs <= m_lastSensorArrivalNs" in frame_handler
 manual = measurement_source.split("void MeasurementTab::onReadSingleSample()", 1)[1].split("void MeasurementTab::onSelectionChanged()", 1)[0]
 assert manual.index("m_lastSensorArrivalNs <= m_lastManualCaptureArrivalNs") < manual.index("readSingleSample(value,") < manual.index("m_lastManualCaptureArrivalNs = m_lastSensorArrivalNs;")
+
+# Reserve two columns for each independent marker, including inactive rows.
+menu_rows = tui[tui.index("const bool highlighted = i == selected;"):]
+menu_rows = menu_rows[:menu_rows.index("drawModule(screens[active].id")]
+assert 'const std::string selection = highlighted ? "> " : "  ";' in menu_rows
+assert 'const std::string marker = i == active ? "* " : "  ";' in menu_rows
+assert 'drawText(y, 3, selection + marker + screens[i].title, 18);' in menu_rows
