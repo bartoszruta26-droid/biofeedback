@@ -481,6 +481,41 @@ test("shared resource CRUD methods use versioned collection routes", async () =>
   assert.equal(calls[7].url, "/api/v1/game-results");
 });
 
+test("a rejected synthetic update does not cancel an independent pending save", async () => {
+  const calls = [];
+  let releaseSave;
+  const waiting = new Promise(resolve => { releaseSave = resolve; });
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init.method, signal: init.signal });
+      if (init.method === "POST") return waiting;
+      return response(422, { message: "Synthetic rejected update", details: ["fixture"] });
+    }
+  });
+  const pending = api.createTrainingResult({ fixtureLabel: "independent" });
+  try {
+    await assert.rejects(api.updateResource("training-results", "fixture-other", 1, { fixtureLabel: "" }), error => {
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.status, 422);
+      assert.equal(error.message, "Synthetic rejected update");
+      assert.deepEqual(error.payload.details, ["fixture"]);
+      return true;
+    });
+    assert.deepEqual(calls.map(({ url, method }) => [url, method]), [
+      ["/api/v1/training-results", "POST"],
+      ["/api/v1/training-results/fixture-other", "PUT"]
+    ]);
+    assert.ok(calls[0].signal && calls[1].signal);
+    assert.notEqual(calls[0].signal, calls[1].signal);
+    assert.equal(calls[0].signal.aborted, false);
+  } finally {
+    releaseSave(response(201, { saved: "independent" }));
+    await pending;
+  }
+  assert.deepEqual(await pending, { saved: "independent" });
+  assert.equal(calls.length, 2);
+});
+
 test("an explicit zero resource identifier does not become a collection read", async () => {
   const paths = [];
   const api = createApiClient({
