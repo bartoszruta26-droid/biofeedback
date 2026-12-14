@@ -428,6 +428,25 @@ test("modified brand link clicks leave native browser navigation and focus alone
   }
 });
 
+test("modified sidebar and dashboard links do not hijack browser actions or move focus", () => {
+  for (const key of ["nav", "module"]) {
+    for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }]) {
+      const view = loadMenu(null, "#dashboard");
+      if (key === "nav") view.menu.click();
+      const link = view[key];
+      link.focus();
+      const before = view.active();
+      const expanded = view.menu.getAttribute("aria-expanded");
+      const event = link.click(modifiers);
+      assert.equal(event.defaultPrevented, false, key);
+      assert.equal(view.active(), before, key);
+      assert.equal(view.menu.getAttribute("aria-expanded"), expanded, key);
+      assert.equal(view.window.location.hash, "#dashboard", key);
+      assert.equal(view.dashboard.classList.contains("active"), true, key);
+    }
+  }
+});
+
 test("cancelled route clicks preserve the current page and keyboard focus", () => {
   const view = loadMenu();
   view.menu.focus();
