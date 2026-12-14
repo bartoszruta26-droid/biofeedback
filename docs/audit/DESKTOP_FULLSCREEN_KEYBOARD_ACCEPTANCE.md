@@ -13,6 +13,12 @@ Zapisz system, wersję Qt i sposób przełączania okien, jeśli ma znaczenie.
 
 Jeżeli wynik nie pasuje, zapisz oddzielnie stan okna i stan znacznika menu,
 przed i po naciśnięciu klawisza. Maksymalizacja nie jest pełnym ekranem.
+
+**Próba kontrolna z maksymalizacją:** przed F11 zmaksymalizuj okno
+standardowym poleceniem pulpitu. Otwórz **Widok** i sprawdź, że **Pełny
+ekran** nadal nie jest zaznaczony. Zamknij menu bez wyboru, użyj **F11**
+i sprawdź, czy pozycja jest teraz zaznaczona. Po ponownym **F11** sprawdź
+odznaczenie osobno od tego, czy pulpit przywrócił zmaksymalizowany rozmiar.
 Nie zaliczaj tej próby na podstawie samego odczytu kodu.
 
 Podstawa: [MainWindow.cpp](../../src/gui/MainWindow.cpp), metody
