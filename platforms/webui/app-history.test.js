@@ -966,6 +966,33 @@ test("patient cards and both selectors use the same validated request", async ()
 });
 
 
+test("refreshing shared selector labels preserves separate selections and option nodes", async () => {
+  let items = [
+    {id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+    {id: "fixture-b", firstName: "Fikcyjna", lastName: "Beta"}
+  ];
+  const view = page({getPatients: async () => ({items})}, {withSelectors: true});
+  await view.refreshPatients();
+  const training = view.select("trainingPatient");
+  const game = view.select("gamePatient");
+  assert.notEqual(training.children[1], game.children[1], "options belong to one selector each");
+  assert.deepEqual(training.children.map(item => item.text),
+    ["Wybierz pacjenta", "Synthetic Alpha · 42", "Fikcyjna Beta · fixture-b"]);
+  assert.deepEqual(game.children.map(item => item.text), training.children.map(item => item.text));
+  training.value = "42";
+  game.value = "fixture-b";
+  items = [items[1], items[0]];
+  await view.refreshPatients();
+  assert.deepEqual(training.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.deepEqual(game.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.equal(training.value, "42");
+  assert.equal(game.value, "fixture-b");
+  items = [items[0]];
+  await view.refreshPatients();
+  assert.equal(training.value, "");
+  assert.equal(game.value, "fixture-b");
+});
+
 test("ambiguous patient identifiers clear cards and selectors until a valid refresh", async () => {
   let response = {items: [{id: 42, firstName: "Synthetic previous fixture"}]};
   const view = page({getPatients: async () => response}, {withSelectors: true});
