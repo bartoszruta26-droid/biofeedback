@@ -1968,3 +1968,14 @@ test("compact menu opener has a spoken label and remains outside the collapsible
   assert.match(toggle, /\baria-label="Menu nawigacji"/);
   assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
 });
+
+
+test("the patient search names its Escape shortcut without making the hint a live announcement", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const input = html.match(/<input\b[^>]*\bid="patientSearch"[^>]*>/)?.[0];
+  const hint = html.match(/(<p\b[^>]*\bid="patientSearchKeyboardHelp"[^>]*>)([^<]+)<\/p>/);
+  assert.match(input ?? "", /\baria-describedby="patientSearchKeyboardHelp"/);
+  assert.match(input ?? "", /\baria-controls="patientRecords"/);
+  assert.match(hint?.[2] ?? "", /Esc czyści filtr bez ponownego pobierania danych/);
+  assert.doesNotMatch(hint?.[1] ?? "", /\b(?:aria-live|role)=/);
+});
