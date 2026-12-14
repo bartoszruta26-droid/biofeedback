@@ -1089,6 +1089,7 @@
           completed_repetitions: repetitions, target_force_n: targetForce }]
       });
       if (!isCurrentEntry()) return;
+      if (historyLabel(session?.id) === undefined) throw new Error("Brak potwierdzonego identyfikatora sesji.");
       writeStage = "result";
       await api.createTrainingResult({
         training_session_id: session.id, patient_id: patientId,
@@ -1149,6 +1150,7 @@
         source_client: "webui", source_mode: "manual_entry"
       });
       if (!isCurrentEntry()) return;
+      if (historyLabel(session?.id) === undefined) throw new Error("Brak potwierdzonego identyfikatora sesji.");
       writeStage = "result";
       await api.createGameResult({
         game_id: gameId, patient_id: patientId,
