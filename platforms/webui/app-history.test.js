@@ -731,6 +731,31 @@ test("history labels trim outside whitespace without changing internal spacing o
 });
 
 
+test("measurement history appends bounded batches without changing row order or semantics", async () => {
+  const items = Array.from({ length: 257 }, (_, i) => ({ id: "batch-fixture-" + i }));
+  const view = page({ listResources: async () => ({ items }) });
+  const list = view.select("measurementRecords");
+  const calls = [];
+  const append = list.append;
+  list.append = function (...nodes) {
+    calls.push(nodes.length);
+    append.apply(this, nodes);
+  };
+  await view.refreshMeasurements();
+  assert.deepEqual(calls, [128, 128, 1]);
+  assert.deepEqual(list.children.map(card => card.children[0].children[0].textContent),
+    items.map(row => row.id));
+  assert.equal(view.attr("measurementRecords", "role"), "list");
+  assert.equal(view.attr("measurementRecords", "aria-labelledby"), "measurementRecordsTitle");
+  assert.ok(list.children.every(card => card.getAttribute("role") === "listitem"));
+  const search = view.select("measurementSearch");
+  search.value = "not-in-the-fixture";
+  search.invoke("input");
+  assert.equal(view.attr("measurementRecords", "role"), undefined);
+  assert.equal(view.attr("measurementRecords", "aria-labelledby"), undefined);
+  assert.match(view.text("measurementRecords"), /Nie znaleziono pasujących sesji/);
+});
+
 test("measurement and training records use list semantics only when records are available", async () => {
   let records = { items: [{ id: "fixture-0" }, { id: "fixture-1" }] };
   const load = async () => {
