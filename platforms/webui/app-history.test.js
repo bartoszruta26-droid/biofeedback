@@ -370,6 +370,41 @@ test("failed measurement refresh marks old rows unavailable until recovery", asy
   assert.equal(view.text("measurementMessage"), "Brak zapisanych sesji pomiarowych.");
 });
 
+test("measurement recovery reapplies the existing query and ordering to fresh rows", async () => {
+  const old = "2026-01-02T12:00:00Z", recent = "2026-01-03T12:00:00Z";
+  let load = withId("fixture-older-cache");
+  let calls = 0;
+  const view = page({ listResources: () => { calls += 1; return load(); } });
+  const search = view.select("measurementSearch"), sort = view.select("measurementSort");
+  await view.refreshMeasurements();
+  search.value = "fixture";
+  search.invoke("input");
+  sort.value = "newest";
+  sort.invoke("change");
+
+  load = failure;
+  await view.refreshMeasurements();
+  assert.equal(search.disabled, true);
+  assert.equal(sort.disabled, true);
+  assert.equal(view.text("measurementMessage"), "Nie można pobrać pomiarów.");
+  assert.doesNotMatch(view.text("measurementRecords"), /fixture-older-cache/);
+
+  load = async () => ({ items: [
+    { id: "fresh-first", started_at: old, status: "fixture" },
+    { id: "hidden-newer", started_at: "2026-01-04T12:00:00Z", status: "other" },
+    { id: "fresh-last", started_at: recent, status: "fixture" }
+  ] });
+  await view.refreshMeasurements();
+  assert.equal(search.disabled, false);
+  assert.equal(sort.disabled, false);
+  assert.equal(search.value, "fixture");
+  assert.equal(sort.value, "newest");
+  const labels = view.select("measurementRecords").children.map(card => card.children[0].children[0].textContent);
+  assert.deepEqual(labels, [recent, old]);
+  assert.match(view.text("measurementMessage"), /Widoczne: 2\/3/);
+  assert.equal(calls, 3);
+});
+
 test("training history search filters available summaries without hiding failures or restoring data after logout", async () => {
   let finishGames;
   let calls = 0;
