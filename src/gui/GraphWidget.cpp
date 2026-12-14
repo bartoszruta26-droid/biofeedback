@@ -915,8 +915,9 @@ void GraphWidget::drawCurrentValue(QPainter& painter)
                                           : QString::number(last.value, 'f', 2);
         const QString valueText = m_unit.isEmpty() ? number : number + QStringLiteral(" ") + m_unit;
         const QRectF area = plotArea();
-        const double labelWidth = painter.fontMetrics().horizontalAdvance(valueText) + 12.0;
-        const double labelHeight = painter.fontMetrics().height() + 8.0;
+        const auto labelMetrics = painter.fontMetrics();
+        const double labelWidth = labelMetrics.horizontalAdvance(valueText) + 12.0;
+        const double labelHeight = labelMetrics.height() + 8.0;
         if (labelWidth > area.width() || labelHeight > area.height()) return;
 
         // Prefer the right of the sample, but flip near the right edge.
