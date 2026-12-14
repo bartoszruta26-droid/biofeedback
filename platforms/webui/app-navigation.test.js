@@ -1905,3 +1905,17 @@ test("a dashboard shortcut with an unknown destination leaves route and focus un
   assert.equal(view.active(), "module");
   assert.deepEqual(view.focusCalls, originalFocusCalls);
 });
+
+test("training history filters have a unique visible group label", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const section = html.slice(html.indexOf('id="page-training"'), html.indexOf('id="page-devices"'));
+  const group = section.match(/<div class="panel" role="group" aria-labelledby="trainingHistoryFiltersTitle">([\s\S]*?)<\/div>/);
+  assert.ok(group, "history filter controls need a named group");
+  assert.match(group[1], /^<h2 id="trainingHistoryFiltersTitle">Filtry historii treningów i gier<\/h2>/);
+  assert.equal((html.match(/\bid="trainingHistoryFiltersTitle"/g) || []).length, 1);
+  for (const id of ["trainingHistorySearch", "trainingHistoryOrder"]) {
+    assert.ok(group[1].includes('for="' + id + '"'));
+    assert.ok(group[1].includes('id="' + id + '"'));
+  }
+  assert.match(group[1], /id="trainingSearchMessage"[^>]+role="status"/);
+});
