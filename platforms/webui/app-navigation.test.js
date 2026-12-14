@@ -1379,6 +1379,19 @@ test("the focused destination heading uses a theme-aware visible outline", () =>
   assert.match(rule[1], /\boutline-offset:\s*2px\s*;/);
 });
 
+test("diagnostic detail and time stay in wrapping paragraphs of the diagnostics grid", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const panel = html.match(/<article\b[^>]*class="[^"]*\bdiagnostics\b[^"]*"[^>]*>([\s\S]*?)<\/article>/)?.[1];
+  assert.ok(panel, "diagnostics panel must be present");
+  assert.match(panel, /<p\b[^>]*id="apiDiagnosticDetail"[^>]*>/, "detail uses a wrapping paragraph");
+  assert.match(panel, /<p\b[^>]*>\s*<time\b[^>]*id="apiLastCheckTime"[^>]*>[\s\S]*?<\/time>\s*<\/p>/,
+    "the last-check element stays inside its paragraph");
+  const rule = css.match(/\.diagnostics\s*>\s*p\s*\{([^}]+)\}/);
+  assert.match(rule?.[1] ?? "", /min-width:\s*0(?=\s*[;}]|\s*$)/, "allow details to shrink in the grid");
+  assert.match(rule?.[1] ?? "", /overflow-wrap:\s*anywhere(?=\s*[;}]|\s*$)/, "allow a long status token to wrap");
+});
+
 test("diagnostics retry identifies all outputs after the trigger", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const section = html.split('id="page-diagnostics"')[1].split("</section>")[0];
