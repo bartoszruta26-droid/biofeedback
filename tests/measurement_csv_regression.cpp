@@ -35,6 +35,19 @@ int main()
     rejects(prefix + row + patient + QStringLiteral(",2,1,invalid,2,3,4,5,6,7,8,9,10,11,12,13\n"));
     rejects(prefix + patient + QStringLiteral(",4,1,1,2,3,4,5,6,7,8,9,10,11,12,13\n"));
     rejects(prefix + patient + QStringLiteral(",1,9,1,2,3,4,5,6,7,8,9,10,11,12,13\n"));
+    // A missing or non-finite statistic is not zero. Reject the whole
+    // replacement even when a valid first row has already been staged.
+    const QString secondPrefix = patient + QStringLiteral(",2,1,");
+    const QString secondSuffix = QStringLiteral(",2,3,4,5,6,7,8,9,10,11,12,13\n");
+    for (const QString& invalid : {QString{}, QStringLiteral("NaN"),
+                                  QStringLiteral("inf"), QStringLiteral("-inf"),
+                                  QStringLiteral("1e999")}) {
+        rejects(prefix + row + secondPrefix + invalid + secondSuffix);
+    }
+    assert(parse(prefix + row + secondPrefix + QStringLiteral("0") + secondSuffix,
+                 patient, parsed));
+    assert(parsed.size() == 2 && parsed.at(1).series == 2);
+    assert(parsed.at(1).metrics[0] == 0.0 && parsed.at(1).metrics[1] == 2.0);
     const QString old = header(false) + '\n' + patient +
         QStringLiteral(",1,1,1,2,3,4,5,8,9,10,11,12,13\n");
     assert(parse(old, patient, parsed));

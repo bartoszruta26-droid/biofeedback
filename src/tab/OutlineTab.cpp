@@ -713,9 +713,13 @@ void OutlineTab::setupUI()
     timeRangeCombo->addItem(tr("300 s"), 300);
     timeRangeCombo->setCurrentIndex(1);
     timeRangeCombo->setToolTip(tr("Zmiana okna bufora jest dostępna tylko poza sesją, gdy wykres nie zawiera próbek."));
+    timeRangeCombo->setAccessibleDescription(timeRangeCombo->toolTip());
     auto* autoScaleCheck = new QCheckBox(tr("Autoskalowanie Y"), graphSettings);
     autoScaleCheck->setObjectName(QStringLiteral("outlineGraphAutoScale"));
     autoScaleCheck->setChecked(true);
+    const auto autoScaleHint = tr("Zmienia tylko skalę pionową. Wyłącz, aby ręcznie ustawić minimum i maksimum osi Y.");
+    autoScaleCheck->setToolTip(autoScaleHint);
+    autoScaleCheck->setAccessibleDescription(autoScaleHint);
     auto* yMinSpin = new QDoubleSpinBox(graphSettings);
     auto* yMaxSpin = new QDoubleSpinBox(graphSettings);
     yMinSpin->setObjectName(QStringLiteral("outlineGraphYMin"));
@@ -731,8 +735,10 @@ void OutlineTab::setupUI()
     yMaxSpin->setValue(100.0);
     auto* gridCheck = new QCheckBox(tr("Siatka"), graphSettings);
     gridCheck->setObjectName(QStringLiteral("outlineGraphGrid"));
+    gridCheck->setAccessibleDescription(tr("Włącza lub wyłącza linie pomocnicze wykresu. Nie zmienia próbek."));
     auto* valuesCheck = new QCheckBox(tr("Etykiety wartości"), graphSettings);
     valuesCheck->setObjectName(QStringLiteral("outlineGraphValues"));
+    valuesCheck->setAccessibleDescription(tr("Włącza lub wyłącza etykiety liczbowe na wykresie. Nie zmienia próbek."));
     // Store only non-destructive presentation choices, never samples,
     // manual clinical scale or buffer retention.
     QSettings viewPreferences(QSettings::IniFormat, QSettings::UserScope,
@@ -747,6 +753,7 @@ void OutlineTab::setupUI()
     gui::navigation::configureButton(*resetView, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("edit-undo"), QStyle::SP_DialogResetButton);
     resetView->setToolTip(tr("Przywróć siatkę, etykiety i autoskalowanie. Nie zmienia okna bufora i nie usuwa próbek."));
+    resetView->setAccessibleDescription(resetView->toolTip());
     graphSettingsLayout->addRow(tr("Okno bufora:"), timeRangeCombo);
     graphSettingsLayout->addRow(autoScaleCheck);
     graphSettingsLayout->addRow(tr("Y min [N]:"), yMinSpin);
@@ -761,11 +768,13 @@ void OutlineTab::setupUI()
     gui::navigation::configureButton(*exportGraphButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("document-save"), QStyle::SP_DialogSaveButton);
     exportGraphButton->setToolTip(tr("Zapisz próbki znajdujące się w buforze wykresu, nie całą sesję"));
+    exportGraphButton->setAccessibleDescription(exportGraphButton->toolTip());
     auto* clearGraphButton = new QPushButton(tr("Wyczyść przebieg…"), graphGroup);
     clearGraphButton->setObjectName(QStringLiteral("outlineGraphClear"));
     gui::navigation::configureButton(*clearGraphButton, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     clearGraphButton->setToolTip(tr("Usuń niezapisane próbki z bufora wykresu; nie usuwa zapisanych sesji"));
+    clearGraphButton->setAccessibleDescription(clearGraphButton->toolTip());
     exportGraphButton->setEnabled(false);
     clearGraphButton->setEnabled(false);
     graphToolbar->addWidget(exportGraphButton);
@@ -1148,6 +1157,8 @@ void OutlineTab::setupOutlineSelector()
     m_outlineLabel = new QLabel(tr("Konspekt:"), this);
     m_outlineLabel->setFont(QFont("Arial", 7, QFont::Bold));
     m_outlineCombo = new QComboBox(this);
+    m_outlineLabel->setBuddy(m_outlineCombo);
+    m_outlineCombo->setAccessibleName(tr("Konspekt"));
     m_outlineCombo->setMinimumWidth(300);
     m_outlineCombo->setMinimumHeight(35);
     m_outlineCombo->setFont(QFont("Arial", 7));
@@ -1155,6 +1166,8 @@ void OutlineTab::setupOutlineSelector()
     
     m_loadOutlineButton = new QPushButton(tr("Wczytaj..."), this);
     m_loadOutlineButton->setToolTip(tr("Wczytaj plik JSON konspektu"));
+    m_loadOutlineButton->setAccessibleName(tr("Wczytaj konspekt"));
+    m_loadOutlineButton->setAccessibleDescription(m_loadOutlineButton->toolTip());
     m_loadOutlineButton->setMinimumHeight(35);
     m_loadOutlineButton->setFont(QFont("Arial", 7));
     
@@ -1236,6 +1249,7 @@ void OutlineTab::setupExerciseView()
     QVBoxLayout* videoLayout = new QVBoxLayout(m_videoWidget);
     m_playVideoButton = new QPushButton(tr("Otwórz film…"), this);
     m_playVideoButton->setObjectName(QStringLiteral("outlineVideo"));
+    m_playVideoButton->setAccessibleDescription(tr("Otwiera dostępny film dla wybranego ćwiczenia w systemowym odtwarzaczu."));
     gui::navigation::configureButton(*m_playVideoButton, gui::navigation::ButtonRole::Secondary,
         QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
     m_playVideoButton->setMinimumHeight(40);
@@ -1254,10 +1268,15 @@ void OutlineTab::setupExerciseView()
     
     m_gameLabel = new QLabel(tr("Gra:"), this);
     m_gameCombo = new QComboBox(this);
+    m_gameLabel->setBuddy(m_gameCombo);
+    m_gameCombo->setAccessibleName(tr("Gra ćwiczenia"));
     m_gameCombo->setMinimumWidth(200);
     populateGameCombo();
     
     
+    const auto gameSelectionHelp = tr("Ustawienie dotyczy bieżącego ćwiczenia. Grę można zmienić przed rozpoczęciem sesji.");
+    m_gameCombo->setToolTip(gameSelectionHelp);
+    m_gameCombo->setAccessibleDescription(gameSelectionHelp);
     m_gameSelectionLayout->addWidget(m_gameLabel);
     m_gameSelectionLayout->addWidget(m_gameCombo, 1);
     
@@ -1293,10 +1312,8 @@ void OutlineTab::setupControlPanel()
     
     m_pauseResumeButton = new QPushButton(tr("Pauza"), this);
     m_pauseResumeButton->setObjectName(QStringLiteral("outlinePause"));
-    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
+    updatePauseResumePresentation();
     m_pauseResumeButton->setMinimumHeight(36);
-    m_pauseResumeButton->setToolTip(tr("Pauzuj/Wznów sesję"));
     m_pauseResumeButton->setEnabled(false);
     
     m_prevButton = new QPushButton(tr("Wstecz"), this);
@@ -1305,6 +1322,7 @@ void OutlineTab::setupControlPanel()
         QStringLiteral("go-previous"), QStyle::SP_ArrowBack);
     m_prevButton->setMinimumHeight(36);
     m_prevButton->setToolTip(tr("Poprzednie ćwiczenie"));
+    m_prevButton->setAccessibleDescription(tr("Przechodzi do poprzedniego ćwiczenia w tym samym konspekcie."));
     m_prevButton->setEnabled(false);
     
     m_nextButton = new QPushButton(tr("Dalej"), this);
@@ -1313,6 +1331,7 @@ void OutlineTab::setupControlPanel()
         QStringLiteral("go-next"), QStyle::SP_ArrowForward);
     m_nextButton->setMinimumHeight(36);
     m_nextButton->setToolTip(tr("Następne ćwiczenie"));
+    m_nextButton->setAccessibleDescription(m_nextButton->toolTip());
     m_nextButton->setEnabled(false);
     
     m_controlLayout->addWidget(m_startButton);
@@ -1722,12 +1741,19 @@ void OutlineTab::updateExerciseDisplay()
 
 void OutlineTab::updateProgressIndicators()
 {
+    const auto updateNextAction = [this](bool finishesLastExercise) {
+        m_nextButton->setText(finishesLastExercise ? tr("Zakończ ćwiczenie") : tr("Dalej"));
+        const auto hint = finishesLastExercise
+            ? tr("Kończy ostatnie ćwiczenie i sesję konspektu.") : tr("Następne ćwiczenie");
+        m_nextButton->setToolTip(hint);
+        m_nextButton->setAccessibleDescription(hint);
+    };
     if (m_currentOutline.exercises.isEmpty()) {
         m_sessionProgress->setValue(0);
         m_currentExerciseLabel->setText(tr("Ćwiczenie: - / -"));
         m_prevButton->setEnabled(false);
         m_nextButton->setEnabled(false);
-        m_nextButton->setText(tr("Dalej"));
+        updateNextAction(false);
         return;
     }
     
@@ -1744,8 +1770,7 @@ void OutlineTab::updateProgressIndicators()
     const int nextLimit = m_isSessionActive ? total : total - 1;
     m_prevButton->setEnabled(canNavigate && m_currentExerciseIndex > 0);
     m_nextButton->setEnabled(canNavigate && m_currentExerciseIndex >= 0 && m_currentExerciseIndex < nextLimit);
-    m_nextButton->setText(m_isSessionActive && m_currentExerciseIndex == total - 1
-        ? tr("Zakończ ćwiczenie") : tr("Dalej"));
+    updateNextAction(m_isSessionActive && m_currentExerciseIndex == total - 1);
 }
 
 void OutlineTab::onStartSessionClicked()
@@ -1773,9 +1798,7 @@ void OutlineTab::onStartSessionClicked()
     m_startButton->setEnabled(false);
     m_stopButton->setEnabled(true);
     m_pauseResumeButton->setEnabled(true);
-    m_pauseResumeButton->setText(tr("Pauza"));
-    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-        QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
+    updatePauseResumePresentation();
     
     // Rozpocznij pierwsze ćwiczenie
     setCurrentExerciseIndex(0);
@@ -1794,6 +1817,18 @@ void OutlineTab::onStopSessionClicked()
     endSession();
 }
 
+void OutlineTab::updatePauseResumePresentation()
+{
+    m_pauseResumeButton->setText(m_isPaused ? tr("Wznów") : tr("Pauza"));
+    const auto hint = m_isPaused ? tr("Wznów wstrzymaną sesję konspektu.")
+                                : tr("Wstrzymaj sesję konspektu bez jej kończenia.");
+    m_pauseResumeButton->setToolTip(hint);
+    m_pauseResumeButton->setAccessibleDescription(hint);
+    gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
+        m_isPaused ? QStringLiteral("media-playback-start") : QStringLiteral("media-playback-pause"),
+        m_isPaused ? QStyle::SP_MediaPlay : QStyle::SP_MediaPause);
+}
+
 void OutlineTab::onPauseResumeClicked()
 {
     if (!m_isSessionActive) {
@@ -1802,15 +1837,7 @@ void OutlineTab::onPauseResumeClicked()
     
     m_isPaused = !m_isPaused;
     
-    if (m_isPaused) {
-        m_pauseResumeButton->setText(tr("Wznów"));
-        gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-            QStringLiteral("media-playback-start"), QStyle::SP_MediaPlay);
-    } else {
-        m_pauseResumeButton->setText(tr("Pauza"));
-        gui::navigation::configureButton(*m_pauseResumeButton, gui::navigation::ButtonRole::Secondary,
-            QStringLiteral("media-playback-pause"), QStyle::SP_MediaPause);
-    }
+    updatePauseResumePresentation();
     updateProgressIndicators();
     emit requestGamePause(m_isPaused);
 }
@@ -2014,6 +2041,7 @@ void OutlineTab::endSession()
     m_startButton->setEnabled(true);
     m_stopButton->setEnabled(false);
     m_pauseResumeButton->setEnabled(false);
+    updatePauseResumePresentation();
     updateProgressIndicators();
     
     emit sessionEnded(m_completedExercises);
