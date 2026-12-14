@@ -65,7 +65,7 @@ int main() {
             expect(hint.empty() != hasActions, "only modules with special actions have a second hint");
         }
         const std::string trainingHint = TuiModel::moduleHint(Screen::Training);
-        for (const char* token : {"S start/stop", "P pauza", "R ponow", "E cw.", "+/-", "[]", ",.", ";'"})
+        for (const char* token : {"S start/stop", "P pauza/wznow", "R ponow", "E cw.", "+/-", "[]", ",.", ";'"})
             expect(trainingHint.find(token) != std::string::npos, "training shortcut is visible");
         // Two independent rests must not share the paused remainder or reset state.
         {
