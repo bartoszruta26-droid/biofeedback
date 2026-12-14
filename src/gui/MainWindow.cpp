@@ -572,6 +572,7 @@ void MainWindow::setupMenuBar()
     m_actionExit->setObjectName(QStringLiteral("applicationQuit"));
     m_actionExit->setIcon(navigation::icon(*this, QStringLiteral("application-exit"), QStyle::SP_DialogCloseButton));
     m_actionExit->setShortcut(QKeySequence::Quit);
+    m_actionExit->setStatusTip(tr("Zamknij program. Jeśli trwa sesja, program poprosi o potwierdzenie."));
 
     QMenu* viewMenu = bar->addMenu(tr("&Widok"));
     m_actionFullscreen = viewMenu->addAction(tr("&Pełny ekran"));
