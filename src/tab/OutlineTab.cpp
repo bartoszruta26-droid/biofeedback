@@ -731,6 +731,12 @@ void OutlineTab::setupUI()
         spin->setMaximumWidth(105);
         spin->setEnabled(false);
     }
+    const auto yMinHint = tr("Dolna granica widoku wykresu w niutonach. Nie zmienia próbek ani progów pomiaru.");
+    const auto yMaxHint = tr("Górna granica widoku wykresu w niutonach. Nie zmienia próbek ani progów pomiaru.");
+    yMinSpin->setToolTip(yMinHint);
+    yMinSpin->setAccessibleDescription(yMinHint);
+    yMaxSpin->setToolTip(yMaxHint);
+    yMaxSpin->setAccessibleDescription(yMaxHint);
     yMinSpin->setValue(0.0);
     yMaxSpin->setValue(100.0);
     auto* gridCheck = new QCheckBox(tr("Siatka"), graphSettings);
