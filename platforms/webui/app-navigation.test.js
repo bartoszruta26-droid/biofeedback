@@ -1873,6 +1873,15 @@ test("dashboard shortcuts appear only where the permanent sidebar is unavailable
   assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.activity-panel\s*\{display:block\}\s*\}/);
 });
 
+
+test("compact header can grow beyond its usual height when labels wrap", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.match(/@media\s*\(max-width:\s*700px\)\s*\{(?:[^{}]|\{[^{}]*\})*?\.topbar\s*\{([^}]+)\}/);
+  assert.ok(compact, "find the compact header rule");
+  assert.match(compact[1], /(?:^|;)\s*height:\s*auto\s*;/);
+  assert.match(compact[1], /(?:^|;)\s*min-height:\s*64px\s*;/);
+});
+
 test("compact navigation does not exceed the viewport at high zoom", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.sidebar\s*\{\s*max-inline-size:\s*100%\s*\}/,
