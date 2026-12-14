@@ -126,7 +126,8 @@ struct LoggerStatistics {
     std::string getSummary() const;
     
     /**
-     * @brief Reset all counters to zero
+     * @brief Reset the per-message counters to zero.
+     * Rotation count, write errors and flush operations are cumulative and stay unchanged.
      */
     void reset();
 };
@@ -310,7 +311,7 @@ public:
     std::string getStatisticsSummary() const;
     
     /**
-     * @brief Reset logging statistics to zero
+     * @brief Reset message counts without clearing cumulative I/O statistics.
      * 
      * Thread-safe operation. Useful for periodic reporting.
      */
