@@ -897,3 +897,29 @@ test("a 429 during a write preserves the rate-limit details without replaying th
   assert.deepEqual(await api.getStatus(), {ready: true});
   assert.deepEqual(calls, [write, ["/api/v1/status", "GET", null]]);
 });
+
+test("a rate-limited update or deletion is not replayed", async () => {
+  const limited = {message: "Synthetic rate limit", retry_after_seconds: 15};
+  const record = {label: "Synthetic update"};
+  for (const [method, write, body] of [
+    ["PUT", api => api.updateResource("training-sessions", "fixture", 2, record),
+      {expected_version: 2, record}],
+    ["DELETE", api => api.deleteResource("training-sessions", "fixture", 2),
+      {expected_version: 2}]
+  ]) {
+    const calls = [];
+    const api = createApiClient({
+      fetchImpl: async (url, init) => {
+        calls.push([url, init.method ?? "GET", init.body ? JSON.parse(init.body) : null]);
+        if (calls.length === 1) return response(429, limited);
+        return response(200, {ready: true});
+      }
+    });
+    await assert.rejects(write(api), error => error instanceof ApiError &&
+      error.status === 429 && error.payload.retry_after_seconds === 15);
+    const expected = ["/api/v1/training-sessions/fixture", method, body];
+    assert.deepEqual(calls, [expected]);
+    assert.deepEqual(await api.getStatus(), {ready: true});
+    assert.deepEqual(calls, [expected, ["/api/v1/status", "GET", null]]);
+  }
+});
