@@ -490,5 +490,32 @@ int main(int argc, char** argv)
                 || labels.getData().constLast().value != value) return 69;
         }
     }
+    // An empty graph still identifies the quantity and unit being observed.
+    // Compare the actual painted header regions, independently of font rasterization.
+    {
+        gui::GraphWidget empty;
+        empty.resize(400, 300);
+        empty.setTitle(QString());
+        empty.setYLabel(QString());
+        empty.setUnit(QString());
+        const auto snapshot = [&]() {
+            QImage frame(empty.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            empty.render(&frame);
+            return frame;
+        };
+        const auto blank = snapshot();
+        const auto revision = empty.dataRevision();
+        empty.setTitle(QStringLiteral("Synthetic signal"));
+        empty.setYLabel(QStringLiteral("Force"));
+        empty.setUnit(QStringLiteral("N"));
+        const auto labelled = snapshot();
+        if (blank.copy(60, 2, 320, 18) == labelled.copy(60, 2, 320, 18)) return 70;
+        if (blank.copy(60, 20, 320, 16) == labelled.copy(60, 20, 320, 16)) return 71;
+        empty.setUnit(QStringLiteral("kgf"));
+        const auto changedUnit = snapshot();
+        if (changedUnit.copy(60, 20, 320, 16) == labelled.copy(60, 20, 320, 16)) return 72;
+        if (empty.dataPointCount() != 0 || empty.dataRevision() != revision) return 73;
+    }
     return 0;
 }
