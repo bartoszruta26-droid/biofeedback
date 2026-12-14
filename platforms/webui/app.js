@@ -987,6 +987,7 @@
       setMessage("trainingMessage", message + " Pobrane listy: " +
         (collections.length - unavailable) + "/" + collections.length +
         ". Niepobrane: " + unavailable + ". Pobrane rekordy — " + describeCounts() + ".");
+      return unavailable === 0;
     } finally {
       if (refreshId === trainingRefreshId) setRefreshPending("refreshTraining", false);
     }
@@ -1097,8 +1098,10 @@
       if (!isCurrentEntry()) return;
       writeStage = "complete";
       trainingEntryForm.reset();
-      await refreshTraining();
-      if (isCurrentEntry()) setMessage("trainingMessage", "Sesja i wynik treningu zostały zapisane na serwerze.");
+      const historyComplete = await refreshTraining();
+      if (isCurrentEntry()) setMessage("trainingMessage",
+        "Sesja i wynik treningu zostały zapisane na serwerze." +
+        (historyComplete === false ? " Nie udało się odświeżyć wszystkich list historii." : ""));
     } catch (error) {
       if (isCurrentEntry()) {
         if (writeStage === "session" || writeStage === "result") {
@@ -1157,8 +1160,10 @@
       if (!isCurrentEntry()) return;
       writeStage = "complete";
       gameEntryForm.reset();
-      await refreshTraining();
-      if (isCurrentEntry()) setMessage("trainingMessage", "Sesja i wynik gry zostały zapisane na serwerze.");
+      const historyComplete = await refreshTraining();
+      if (isCurrentEntry()) setMessage("trainingMessage",
+        "Sesja i wynik gry zostały zapisane na serwerze." +
+        (historyComplete === false ? " Nie udało się odświeżyć wszystkich list historii." : ""));
     } catch (error) {
       if (isCurrentEntry()) {
         if (writeStage === "session" || writeStage === "result") {
