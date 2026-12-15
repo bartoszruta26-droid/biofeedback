@@ -1,0 +1,38 @@
+"""A failed local launch must not look like the application ran."""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+SOURCE=Path(__file__).resolve().parents[1]/"packaging/linux/run.sh"
+
+
+class LocalLaunchFailure(unittest.TestCase):
+    def test_missing_and_nonexecutable_program_do_not_report_success(self):
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            bundle=root/"fixture bundle"
+            bundle.mkdir()
+            wrapper=bundle/"run.sh"
+            shutil.copyfile(SOURCE,wrapper)
+            program=bundle/"biofeedback"
+            env=dict(os.environ,HOME=str(root),LANG="C",LC_ALL="C")
+            def run():
+                return subprocess.run(["bash",str(wrapper)],cwd=root,env=env,
+                                      capture_output=True,text=True,timeout=5)
+            missing=run()
+            self.assertEqual(missing.returncode,127,missing)
+            self.assertEqual(missing.stdout,"")
+            self.assertIn("biofeedback: No such file or directory",missing.stderr)
+            program.write_text("#!/bin/sh\nprintf 'FIXTURE STARTED\\n'\n",encoding="utf-8")
+            program.chmod(0o600)
+            denied=run()
+            self.assertEqual(denied.returncode,126,denied)
+            self.assertEqual(denied.stdout,"")
+            self.assertIn("biofeedback: Permission denied",denied.stderr)
+            program.chmod(0o700)
+            ready=run()
+            self.assertEqual((ready.returncode,ready.stdout,ready.stderr),
+                             (0,"FIXTURE STARTED\n",""))
