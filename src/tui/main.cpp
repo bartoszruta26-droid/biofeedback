@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <unistd.h>
 #include <iomanip>
 #include <iostream>
@@ -454,13 +455,37 @@ void saveTrainingSession(LiveData& live, biofeedback::api::HttpApiClient& apiCli
     live.trainingMessage = "Sesja i wynik zapisane: " + serverSessionId.toStdString();
 }
 
+// ncurses' narrow addnstr length counts bytes, not terminal cells.
+std::size_t prefixBytesForColumns(const std::string& text, int columns)
+{
+    std::mbstate_t state{};
+    std::size_t offset = 0;
+    int used = 0;
+    while (offset < text.size()) {
+        wchar_t value{};
+        const auto bytes = std::mbrtowc(&value, text.data() + offset,
+                                        text.size() - offset, &state);
+        if (bytes == static_cast<std::size_t>(-1) || bytes == static_cast<std::size_t>(-2)) {
+            // Keep byte-based behavior on terminals without the text's encoding.
+            return std::min(text.size(), static_cast<std::size_t>(columns));
+        }
+        if (bytes == 0) break;
+        const int width = ::wcwidth(value);
+        if (width < 0 || width > columns - used) break;
+        offset += bytes;
+        used += width;
+    }
+    return offset;
+}
+
 void drawText(int y, int x, const std::string& value, int maxWidth = -1)
 {
     if (y < 0 || y >= LINES || x < 0 || x >= COLS) return;
     const int available = maxWidth < 0 ? COLS - x : std::min(maxWidth, COLS - x);
     if (available > 0) {
         const auto safe = tui::singleLineText(value);
-        mvaddnstr(y, x, safe.c_str(), available);
+        const auto bytes = prefixBytesForColumns(safe, available);
+        if (bytes > 0) mvaddnstr(y, x, safe.c_str(), static_cast<int>(bytes));
     }
 }
 
