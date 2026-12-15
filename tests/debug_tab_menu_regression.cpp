@@ -334,6 +334,11 @@ int main(int argc, char** argv)
     }
     const auto* portLabel = tab.findChild<QLabel*>("diagnosticPortName");
     const auto* baudLabel = tab.findChild<QLabel*>("diagnosticBaudRate");
+    assert(baudLabel);
+    const auto baudDescription = baudLabel->accessibleDescription();
+    assert(baudDescription.contains(QStringLiteral("bodach")));
+    assert(baudDescription.contains(QStringLiteral("nie częstotliwość próbkowania")));
+    assert(baudLabel->toolTip() == baudDescription);
     assert(portLabel->text() == QStringLiteral("Port: ---"));
     assert(baudLabel->text() == QStringLiteral("Szybkość portu: ---"));
     assert(!sampleTimer->isActive());

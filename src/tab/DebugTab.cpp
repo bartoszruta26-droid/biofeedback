@@ -218,6 +218,9 @@ void DebugTab::setupUI()
     m_lblBaudRate->setObjectName(QStringLiteral("diagnosticBaudRate"));
     m_lblBaudRate->setWordWrap(true);
     m_lblBaudRate->setTextFormat(Qt::PlainText);
+    const auto baudHint = tr("Prędkość transmisji portu szeregowego w bodach, nie częstotliwość próbkowania.");
+    m_lblBaudRate->setToolTip(baudHint);
+    m_lblBaudRate->setAccessibleDescription(baudHint);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
     m_lblLastDataTime->setWordWrap(true);
     m_lblLastDataTime->setTextFormat(Qt::PlainText);
