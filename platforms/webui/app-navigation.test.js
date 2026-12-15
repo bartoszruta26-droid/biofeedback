@@ -2034,3 +2034,18 @@ test("compact dashboard shortcuts reserve the icon and allow long labels to wrap
   assert.match(layout?.[1] ?? "", /overflow-wrap:\s*anywhere;/);
   assert.match(css, /\.activity-panel \.module-icon\s*\{\s*flex-shrink:\s*0;/);
 });
+
+test("compact dashboard shortcuts preserve the same route for native and scripted activation", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const quick = html.match(/<nav\b[^>]*\bid="quickModules"[^>]*>([\s\S]*?)<\/nav>/);
+  assert.ok(quick, "dashboard navigation region must exist");
+  const links = [...quick[1].matchAll(/<a\b[^>]*>/g)].map(([tag]) => tag);
+  assert.equal(links.length, 4);
+  for (const tag of links) {
+    const route = tag.match(/\bdata-open="([^"]+)"/)?.[1];
+    const href = tag.match(/\bhref="([^"]+)"/)?.[1];
+    assert.ok(route, "a shortcut must have a script route");
+    assert.equal(href, "#" + route, "keyboard, modified click and copy link share a destination");
+    assert.ok(html.includes('id="page-' + route + '"'), "the target panel must exist");
+  }
+});
