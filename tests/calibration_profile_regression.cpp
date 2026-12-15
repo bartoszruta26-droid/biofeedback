@@ -82,6 +82,19 @@ int main()
 
     std::string error;
     assert(profile.isValidFor("device-123"));
+    // Finite inputs can still produce an infinite implied scale. In that
+    // case an infinite tolerance must not make an invalid profile acceptable.
+    auto overflowing = profile;
+    overflowing.zeroOffsetRaw = 0.00000001;
+    overflowing.referenceRaw = 0;
+    overflowing.referenceValue = std::numeric_limits<double>::max();
+    overflowing.scaleFactor = 1.0;
+    assert(!sensor::CalibrationMath::scaleFromReference(
+        overflowing.zeroOffsetRaw, overflowing.referenceRaw, overflowing.referenceValue));
+    assert(!overflowing.isValidFor("device-123"));
+    assert(!sensor::CalibrationProfileStore::save(path, overflowing, &error));
+    assert(!error.empty());
+
     const auto oddMedian = sensor::CalibrationMath::medianRaw({10, 100, 20});
     const auto evenMedian = sensor::CalibrationMath::medianRaw({10, 20, 30, 40});
     assert(oddMedian && *oddMedian == 20.0);

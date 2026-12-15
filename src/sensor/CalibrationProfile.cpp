@@ -127,6 +127,7 @@ bool CalibrationProfile::isValidFor(const std::string& expectedDeviceId) const n
     const double rawDelta = static_cast<double>(referenceRaw) - zeroOffsetRaw;
     if (std::abs(rawDelta) < 1e-9) return false;
     const double expectedScale = referenceValue / rawDelta;
+    if (!std::isfinite(expectedScale)) return false;
     const double scaleTolerance = std::max(1e-12, std::abs(expectedScale) * 1e-6);
     return std::abs(scaleFactor - expectedScale) <= scaleTolerance;
 }
