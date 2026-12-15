@@ -447,6 +447,76 @@ int main() {
     }
     assert(invalidInitialSequenceRejected);
 
+    // Stateful writers must keep their retry state across rejection and
+    // exceptions. A failed attempt may not consume the candidate sequence.
+    {
+        MeasurementEngine retries;
+        std::vector<std::uint64_t> delivered;
+        retries.subscribe([&](const MeasurementSample& item) { delivered.push_back(item.sequence); });
+        retries.setCommitHook([attempt = 0](const MeasurementSample& item) mutable {
+            ++attempt;
+            if (attempt == 1) return false;
+            if (attempt == 2) throw std::runtime_error("synthetic retry");
+            return item.sequence == static_cast<std::uint64_t>(attempt - 2);
+        });
+        MeasurementSample result;
+        for (int i = 0; i < 2; ++i) {
+            assert(!retries.ingest(concurrentInput, result));
+            assert(result.sequence == 0 && !result.isValid());
+            assert(retries.history().empty() && delivered.empty());
+        }
+        assert(retries.ingest(concurrentInput, result) && result.sequence == 1);
+        assert(retries.ingest(concurrentInput, result) && result.sequence == 2);
+        assert(retries.ingressRejectionCounts().commitRejected == 2);
+        assert((delivered == std::vector<std::uint64_t>{1, 2}));
+        assert(retries.history().size() == 2);
+    }
+
+    // Copying the registered writer can allocate or throw before the
+    // persistence call. Only registration may copy the target.
+    {
+        struct Writer {
+            bool& registered;
+            explicit Writer(bool& ready) : registered(ready) {}
+            Writer(const Writer& other) : registered(other.registered) {
+                if (registered) throw std::runtime_error("writer copied during ingest");
+            }
+            bool operator()(const MeasurementSample&) const { return true; }
+        };
+        bool registered = false;
+        MeasurementEngine direct;
+        direct.setCommitHook(Writer{registered});
+        registered = true;
+        for (std::uint64_t sequence = 1; sequence <= 64; ++sequence)
+            assert(direct.ingest(concurrentInput).sequence == sequence);
+        direct.setCommitHook({});
+        assert(direct.history().size() == 64);
+    }
+
+    // A retired writer may own resources whose finalizer reads the engine.
+    // Destroy the previous target outside both engine locks.
+    {
+        MeasurementEngine retirement;
+        bool released = false;
+        auto resource = std::shared_ptr<int>(new int(0), [&](int* value) {
+            delete value;
+            released = retirement.history().size() == 1;
+        });
+        retirement.setCommitHook([resource](const MeasurementSample&) { return true; });
+        resource.reset();
+        assert(retirement.ingest(concurrentInput).sequence == 1);
+        assert(!released);
+        auto replace = std::async(std::launch::async, [&] {
+            retirement.setCommitHook([](const MeasurementSample&) { return false; });
+        });
+        if (replace.wait_for(std::chrono::seconds(3)) != std::future_status::ready) std::abort();
+        replace.get();
+        assert(released);
+        assert(retirement.ingest(concurrentInput).sequence == 0);
+        retirement.setCommitHook({});
+        assert(retirement.ingest(concurrentInput).sequence == 2);
+    }
+
     // Persistence is a pre-publication gate: failed commits consume no sequence,
     // enter no in-memory history and are never delivered to subscribers.
     MeasurementEngine commitEngine;

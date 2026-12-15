@@ -83,11 +83,11 @@ MeasurementSample MeasurementEngine::ingest(const MeasurementInput& input) {
 }
 
 void MeasurementEngine::setCommitHook(CommitHook hook) {
-    // Also wait for any previously captured hook to finish. This is a lifecycle
-    // barrier used when a MeasurementTab closes or switches patient journals.
+    // The ingest gate serializes invocation and replacement. Keep the
+    // retired target in the parameter until after the gate is released:
+    // captured resources may call back into the engine on destruction.
     std::lock_guard<std::mutex> ingestLock(m_ingestMutex);
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_commitHook = std::move(hook);
+    m_commitHook.swap(hook);
 }
 
 namespace {
@@ -142,7 +142,6 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
         output = MeasurementSample{};
         return false;
     }
-    CommitHook commitHook;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         if (m_nextSequence == 0 ||
@@ -152,13 +151,12 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
             return false;
         }
         sample.sequence = m_nextSequence;
-        commitHook = m_commitHook;
     }
 
-    if (commitHook) {
+    if (m_commitHook) {
         bool committed = false;
         try {
-            committed = commitHook(sample);
+            committed = m_commitHook(sample);
         } catch (...) {
             committed = false;
         }
