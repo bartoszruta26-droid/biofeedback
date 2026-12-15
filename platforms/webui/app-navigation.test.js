@@ -2007,3 +2007,12 @@ test("toolbar heights are minima so wrapped navigation text can grow", () => {
   assert.match(compact ?? "", /(?:^|;)\s*min-height:\s*64px(?:;|$)/);
   for (const rule of rules) assert.doesNotMatch(rule, /(?:^|;)\s*(?:max-)?height:/);
 });
+
+
+test("the API retry button uses a system focus color in forced-colors mode", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(html, /<button\b[^>]*\bid="retryApiStatus"[^>]*>/);
+  assert.match(css, /#retryApiStatus:focus-visible\s*\{\s*outline:\s*2px solid currentColor;/);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{\s*#retryApiStatus:focus-visible\s*\{\s*outline-color:\s*Highlight;/);
+});
