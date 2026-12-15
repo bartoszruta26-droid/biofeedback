@@ -33,10 +33,10 @@ inline biofeedback::measurement::MeasurementInput makeHx711Input(
         input.sensorValid = data.isValid;
     } else if (canonicalUnit == "kg" || canonicalUnit == "N") {
         // SensorData::calibratedValue is always grams, not the configured unit.
-        // Divide before multiplying to avoid unnecessary intermediate overflow.
-        input.value = data.calibratedValue / 1000.0;
-        if (canonicalUnit == "N")
-            input.value *= biofeedback::measurement::standardGravityMetersPerSecondSquared;
+        // Use the common SI conversion to avoid divergent rounding paths.
+        input.value = canonicalUnit == "N"
+            ? biofeedback::measurement::gramsToNewtons(data.calibratedValue)
+            : data.calibratedValue / 1000.0;
         input.sensorValid = data.isValid && data.hasCalibratedValue;
     } else {
         input.sensorValid = false;
