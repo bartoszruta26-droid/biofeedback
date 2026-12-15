@@ -631,9 +631,16 @@ void DebugTab::onExportButtonClicked()
         tr("Pliki tekstowe (*.txt);;Wszystkie pliki (*)")
     );
     
-    if (!filename.isEmpty()) {
-        exportLogsToFile(filename);
+    if (filename.isEmpty()) {
+        return;
     }
+    // The modal picker can process events that change the visible log.
+    if (m_visibleCount == 0) {
+        QMessageBox::information(this, tr("Eksport logów"),
+                                 tr("Nie zapisano pliku. W widoku nie ma już wpisów diagnostycznych."));
+        return;
+    }
+    exportLogsToFile(filename);
 }
 
 void DebugTab::onAutoScrollToggled(bool checked)

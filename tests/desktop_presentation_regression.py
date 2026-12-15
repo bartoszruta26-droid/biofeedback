@@ -896,11 +896,20 @@ assert '🟢 Połączony' not in debug and '🔴 Rozłączony' not in debug
 # Closing the Diagnostic export dialog without a path is not a write request.
 diagnostic_export = debug[debug.index("void DebugTab::onExportButtonClicked("):
                           debug.index("void DebugTab::onAutoScrollToggled(")]
+# Ignore whole-line comments before checking the two early exits and final write.
+diagnostic_export = " ".join(line.strip() for line in diagnostic_export.splitlines()
+                             if not line.lstrip().startswith("//"))
 diagnostic_export = " ".join(diagnostic_export.split())
 assert "QFileDialog::getSaveFileName(this," in diagnostic_export.replace("( ", "("), "Diagnostic export needs its owning tab"
 assert diagnostic_export.count("exportLogsToFile(") == 1
-assert "if (!filename.isEmpty()) { exportLogsToFile(filename); }" in diagnostic_export, (
-    "cancelling Diagnostic export must not call the file writer"
+import re
+assert re.search(
+    r"if \(filename\.isEmpty\(\)\) \{ return; \} "
+    r"if \(m_visibleCount == 0\) \{ [^{}]*return; \} "
+    r"exportLogsToFile\(filename\); \}$", diagnostic_export
+), "cancelling Diagnostic export or an empty visible log must not call the file writer"
+assert "QMessageBox::information(" in diagnostic_export, (
+    "a log that becomes empty during the file picker needs an explanatory message"
 )
 
 
