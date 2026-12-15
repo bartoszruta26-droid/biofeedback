@@ -1998,3 +1998,12 @@ test("the patient search names its Escape shortcut without making the hint a liv
   assert.match(hint?.[2] ?? "", /Esc czyści filtr bez ponownego pobierania danych/);
   assert.doesNotMatch(hint?.[1] ?? "", /\b(?:aria-live|role)=/);
 });
+
+test("toolbar heights are minima so wrapped navigation text can grow", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rules = [...css.matchAll(/(?:^|[{}])\.topbar\s*\{([^}]+)\}/gm)].map(match => match[1]);
+  assert.ok(rules.some(rule => /(?:^|;)\s*min-height:\s*76px(?:;|$)/.test(rule)));
+  const compact = rules.find(rule => /margin-bottom:\s*24px/.test(rule));
+  assert.match(compact ?? "", /(?:^|;)\s*min-height:\s*64px(?:;|$)/);
+  for (const rule of rules) assert.doesNotMatch(rule, /(?:^|;)\s*(?:max-)?height:/);
+});
