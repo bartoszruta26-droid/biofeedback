@@ -40,7 +40,7 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
     documentElement: element(),
     getElementById(id) {
       if (id === "trainingPatient" || id === "gamePatient") {
-        if (!withSelectors) return null;
+        if (Array.isArray(withSelectors) ? !withSelectors.includes(id) : !withSelectors) return null;
         if (!elements.has(id)) {
           elements.set(id, {
             children: [], value: "",
@@ -1003,6 +1003,66 @@ test("patient cards and both selectors use the same validated request", async ()
   }
 });
 
+
+test("refreshing shared selector labels preserves separate selections and option nodes", async () => {
+  let items = [
+    {id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+    {id: "fixture-b", firstName: "Fikcyjna", lastName: "Beta"}
+  ];
+  const view = page({getPatients: async () => ({items})}, {withSelectors: true});
+  await view.refreshPatients();
+  const training = view.select("trainingPatient");
+  const game = view.select("gamePatient");
+  assert.notEqual(training.children[1], game.children[1], "options belong to one selector each");
+  assert.deepEqual(training.children.map(item => item.text),
+    ["Wybierz pacjenta", "Synthetic Alpha · 42", "Fikcyjna Beta · fixture-b"]);
+  assert.deepEqual(game.children.map(item => item.text), training.children.map(item => item.text));
+  training.value = "42";
+  game.value = "fixture-b";
+  items = [items[1], items[0]];
+  await view.refreshPatients();
+  assert.deepEqual(training.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.deepEqual(game.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.equal(training.value, "42");
+  assert.equal(game.value, "fixture-b");
+  items = [items[0]];
+  await view.refreshPatients();
+  assert.equal(training.value, "");
+  assert.equal(game.value, "fixture-b");
+});
+
+test("shared patient labels support either selector on its own and no selectors", async () => {
+  for (const available of [[], ["trainingPatient"], ["gamePatient"]]) {
+    let items = [{id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+                 {id: "other", firstName: "Fixture"}];
+    const view = page({getPatients: async () => ({items})}, {withSelectors: available});
+    await view.refreshPatients();
+    assert.match(view.text("patientRecords"), /Synthetic Alpha/);
+    for (const id of ["trainingPatient", "gamePatient"]) {
+      const selector = view.select(id);
+      if (!available.includes(id)) {
+        assert.equal(selector, null);
+        continue;
+      }
+      assert.deepEqual(selector.children.map(option => option.value), ["", "42", "other"]);
+      assert.equal(selector.children[1].text, "Synthetic Alpha · 42");
+      selector.value = "42";
+    }
+    items = [items[1], items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      const selector = view.select(id);
+      assert.equal(selector.value, "42");
+      assert.deepEqual(selector.children.map(option => option.value), ["", "other", "42"]);
+    }
+    items = [items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      assert.equal(view.select(id).value, "");
+      assert.deepEqual(view.select(id).children.map(option => option.value), ["", "other"]);
+    }
+  }
+});
 
 test("ambiguous patient identifiers clear cards and selectors until a valid refresh", async () => {
   let response = {items: [{id: 42, firstName: "Synthetic previous fixture"}]};

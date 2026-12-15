@@ -1040,13 +1040,16 @@
   function populatePatientSelectors(patients) {
     const selectors = ["trainingPatient", "gamePatient"]
       .map((id) => document.getElementById(id)).filter(Boolean);
-    selectors.forEach((select) => {
-      const selected = select.value;
-      select.replaceChildren(new Option("Wybierz pacjenta", ""));
-      patients.forEach((patient) => {
-        const label = patientDisplayName(patient);
-        select.add(new Option(label + " · " + patient.id, patient.id));
-      });
+    if (!selectors.length) return;
+    const savedSelections = selectors.map(select => select.value);
+    for (const select of selectors) select.replaceChildren(new Option("Wybierz pacjenta", ""));
+    // Share the formatted label, not the DOM option, between selectors.
+    patients.forEach((patient) => {
+      const label = patientDisplayName(patient) + " · " + patient.id;
+      for (const select of selectors) select.add(new Option(label, patient.id));
+    });
+    selectors.forEach((select, index) => {
+      const selected = savedSelections[index];
       if (patients.some((patient) => String(patient.id) === selected)) select.value = selected;
     });
   }
