@@ -36,6 +36,11 @@ public:
     void award(int points) { addScore(points); }
     void restartOnUpdate() { m_restartOnUpdate = true; }
     double accumulator() const { return m_simulationAccumulator; }
+    double interpolation() const { return renderInterpolationAlpha(); }
+    void seedInterpolation() {
+        m_simulationAccumulator = kFixedSimulationStepSeconds * 0.5;
+        m_renderInterpolationAlpha = 0.5;
+    }
 protected:
     void initialize() override { m_lastDelta = 0.0; ++m_initializeCount; }
     void update(double deltaTime) override {
@@ -94,6 +99,16 @@ int main(int argc, char **argv)
     std::fprintf(stderr, "BF-082: deterministic standalone signal watchdog unavailable\n");
     return 1;
 #endif
+
+    // No wall-clock timing is required to exercise the accumulator reset.
+    TestGame statsResetGame;
+    statsResetGame.start();
+    statsResetGame.seedInterpolation();
+    REQUIRE(statsResetGame.accumulator() > 0.0 && statsResetGame.interpolation() == 0.5);
+    statsResetGame.resetGameStats();
+    REQUIRE(statsResetGame.isRunning() && !statsResetGame.isPaused());
+    REQUIRE(statsResetGame.accumulator() == 0.0 && statsResetGame.interpolation() == 0.0);
+    statsResetGame.stop();
 
     TestGame game;
     game.resize(320, 240);
