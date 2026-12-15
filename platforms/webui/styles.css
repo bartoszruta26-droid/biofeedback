@@ -260,6 +260,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .activity-panel{display:none}
 @media(max-width:700px){.activity-panel{display:block}}
 
+.brand-mark { background: linear-gradient(145deg, #117779, #1d5b75); }
+
 /* Keep sidebar labels readable at narrow widths without shrinking the glyphs. */
 .sidebar .nav-item { overflow-wrap: anywhere; }
 .sidebar .nav-item > span[aria-hidden="true"] { flex-shrink: 0; }
