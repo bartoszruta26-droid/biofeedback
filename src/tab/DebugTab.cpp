@@ -629,12 +629,12 @@ void DebugTab::onConnectionStatusChanged(bool connected, const QString& message)
         m_lblPortName->setText(tr("Port: %1").arg(m_currentPort));
         m_lblBaudRate->setText(tr("Szybkość portu: %1 baud").arg(m_baudRate));
         
-        addDebugMessage(QString("Połączono z Arduino: %1 @ %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
+        addDebugMessage(tr("Połączono z portem szeregowym: %1, %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
         addDebugMessage(message, "INFO");
     } else {
         resetSensorSnapshot();
         
-        addDebugMessage(QString("Rozłączono z Arduino: %1").arg(message), "WARNING");
+        addDebugMessage(tr("Rozłączono port szeregowy: %1").arg(message), "WARNING");
     }
     
     updateConnectionStatus(connected);
