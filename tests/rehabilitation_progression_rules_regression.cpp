@@ -171,5 +171,20 @@ int main() {
     limits.minimumCompletedDoseRatio = std::numeric_limits<double>::infinity();
     REQUIRE(ProgressionRules::evaluate(boundary, 0, limits).reason ==
             "INVALID_POLICY_OR_HISTORY");
+    // Every combination of explicit review flags takes precedence over
+    // incomplete evidence and invalid policy/history.
+    for (unsigned mask = 1; mask < 8; ++mask) {
+        SessionEvidence incomplete;
+        incomplete.redFlag = (mask & 1u) != 0;
+        incomplete.adverseEvent = (mask & 2u) != 0;
+        incomplete.postOperativeRestrictionConflict = (mask & 4u) != 0;
+        const auto result = ProgressionRules::evaluate(incomplete, -1, limits);
+        REQUIRE(result.decision == ProgressionDecision::Review);
+        REQUIRE(result.requiresClinicianApproval);
+        REQUIRE(!ProgressionRules::clinicianMayApprove(result, true, true));
+        REQUIRE(result.reason == (incomplete.redFlag ? "RED_FLAG_REQUIRES_CLINICAL_REVIEW" :
+            incomplete.adverseEvent ? "ADVERSE_EVENT_REQUIRES_REVIEW" :
+            "POST_OPERATIVE_RESTRICTION_CONFLICT"));
+    }
     return 0;
 }
