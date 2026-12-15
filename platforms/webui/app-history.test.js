@@ -2049,6 +2049,36 @@ test("partial manual saves distinguish confirmed sessions from unconfirmed resul
   }
 });
 
+test("a confirmed manual save reports a subsequent partial history refresh separately", async () => {
+  for (const fixture of [
+    {form: "trainingEntryForm", session: "createTrainingSession", result: "createTrainingResult",
+      fields: {trainingPatient: "demo", trainingExercise: "Exercise", trainingSeries: "1",
+        trainingRepetitions: "2", trainingTargetForce: ""}},
+    {form: "gameEntryForm", session: "createGameSession", result: "createGameResult",
+      fields: {gamePatient: "demo", gameIdentifier: "game", gameExerciseName: "", gameScore: "0"}}
+  ]) {
+    for (const partial of [false, true]) {
+      const writes = [];
+      let resets = 0;
+      const view = page({
+        [fixture.session]: async () => { writes.push("session"); return {id: "synthetic-session"}; },
+        [fixture.result]: async () => { writes.push("result"); return {id: "synthetic-result"}; },
+        getTrainingSessions: empty, getTrainingResults: empty, getGameSessions: empty,
+        getGameResults: partial ? failure : empty,
+      }, {withSelectors: true});
+      for (const [field, value] of Object.entries(fixture.fields)) view.select(field).value = value;
+      const form = view.select(fixture.form);
+      form.reset = () => { resets++; };
+      await form.invoke("submit", {preventDefault() {}});
+      assert.deepEqual(writes, ["session", "result"]);
+      assert.equal(resets, 1, "the submitted draft is not left ready to repeat");
+      assert.match(view.text("trainingMessage"), /zostały zapisane na serwerze/);
+      assert.equal(view.text("trainingMessage").includes("Nie udało się odświeżyć wszystkich list historii."), partial);
+      if (partial) assert.match(view.text("gameResults"), /Nie udało się odświeżyć tej listy/);
+    }
+  }
+});
+
 test("browser history navigation retires the patient editor and clears drafts", async () => {
   let writes = 0;
   const view = page({getPatients: async () => ({items:[{id:"fixture-route",version:1,
