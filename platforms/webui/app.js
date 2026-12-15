@@ -577,7 +577,16 @@
       container.replaceChildren();
       container.setAttribute("role", "list");
       container.setAttribute("aria-labelledby", "patientRecordsTitle");
-      shown.forEach(row => container.append(row.card));
+      // Bound the variadic append while reattaching the existing card nodes.
+      const batch = [];
+      for (const row of shown) {
+        batch.push(row.card);
+        if (batch.length === 128) {
+          container.append(...batch);
+          batch.length = 0;
+        }
+      }
+      if (batch.length) container.append(...batch);
     }
     setMessage("patientSearchMessage", terms.length
       ? "Widoczne: " + shown.length + "/" + patientSearchRows.length + " pobranych kart." : "");
@@ -721,11 +730,11 @@
   let measurementRefreshId = 0;
   // Retain display summaries only, not raw measurement samples.
   let measurementHistoryRows = null;
-  let measurementOrderCache = null;
+  const measurementOrderCache = new Map();
 
   function discardMeasurementHistory(clearQuery = false) {
     measurementHistoryRows = null;
-    measurementOrderCache = null;
+    measurementOrderCache.clear();
     const search = document.getElementById("measurementSearch");
     if (search) {
       search.disabled = true;
@@ -757,9 +766,9 @@
     const order = document.getElementById("measurementSort")?.value;
     const sorted = order === "newest" || order === "oldest";
     // Reuse an unfiltered sort for later searches with the same ordering.
-    // Keep at most one sorted copy; a first narrow search still only sorts its matches.
-    const cached = sorted && measurementOrderCache?.order === order;
-    const source = cached ? measurementOrderCache.rows : measurementHistoryRows;
+    // Cache at most the two validated orders; a first narrow search still only sorts its matches.
+    const cached = sorted ? measurementOrderCache.get(order) : undefined;
+    const source = cached ?? measurementHistoryRows;
     let rows = terms.length ? source.filter(row =>
       terms.every(term => row.searchText.includes(term))) : source;
     if (sorted && !cached) {
@@ -768,7 +777,7 @@
         if (b.startTime === null) return -1;
         return order === "newest" ? b.startTime - a.startTime : a.startTime - b.startTime;
       });
-      if (!terms.length) measurementOrderCache = { order, rows };
+      if (!terms.length) measurementOrderCache.set(order, rows);
     }
     const total = measurementHistoryRows.length;
     const emptyText = total && terms.length
@@ -1031,13 +1040,16 @@
   function populatePatientSelectors(patients) {
     const selectors = ["trainingPatient", "gamePatient"]
       .map((id) => document.getElementById(id)).filter(Boolean);
-    selectors.forEach((select) => {
-      const selected = select.value;
-      select.replaceChildren(new Option("Wybierz pacjenta", ""));
-      patients.forEach((patient) => {
-        const label = patientDisplayName(patient);
-        select.add(new Option(label + " · " + patient.id, patient.id));
-      });
+    if (!selectors.length) return;
+    const savedSelections = selectors.map(select => select.value);
+    for (const select of selectors) select.replaceChildren(new Option("Wybierz pacjenta", ""));
+    // Share the formatted label, not the DOM option, between selectors.
+    patients.forEach((patient) => {
+      const label = patientDisplayName(patient) + " · " + patient.id;
+      for (const select of selectors) select.add(new Option(label, patient.id));
+    });
+    selectors.forEach((select, index) => {
+      const selected = savedSelections[index];
       if (patients.some((patient) => String(patient.id) === selected)) select.value = selected;
     });
   }

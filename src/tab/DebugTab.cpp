@@ -211,11 +211,25 @@ void DebugTab::setupUI()
     m_arduinoStatusLayout = new QVBoxLayout();
     
     m_lblPortName = new QLabel(tr("Port: ---"), this);
+    m_lblPortName->setObjectName(QStringLiteral("diagnosticPortName"));
+    m_lblPortName->setWordWrap(true);
+    m_lblPortName->setTextFormat(Qt::PlainText);
     m_lblBaudRate = new QLabel(tr("Szybkość portu: ---"), this);
+    m_lblBaudRate->setObjectName(QStringLiteral("diagnosticBaudRate"));
+    m_lblBaudRate->setWordWrap(true);
+    m_lblBaudRate->setTextFormat(Qt::PlainText);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
+    m_lblLastDataTime->setWordWrap(true);
+    m_lblLastDataTime->setTextFormat(Qt::PlainText);
     m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
+    m_lblRawValue->setObjectName(QStringLiteral("diagnosticRawValue"));
+    m_lblRawValue->setWordWrap(true);
+    m_lblRawValue->setTextFormat(Qt::PlainText);
     m_lblCalibratedValue = new QLabel(tr("Wartość skalibrowana: ---"), this);
+    m_lblCalibratedValue->setObjectName(QStringLiteral("diagnosticCalibratedValue"));
+    m_lblCalibratedValue->setWordWrap(true);
+    m_lblCalibratedValue->setTextFormat(Qt::PlainText);
 
     // Live sensor values are snapshots, not diagnostic log events. Refresh
     // their labels at 10 Hz without posting one Qt event per sample.
@@ -631,9 +645,16 @@ void DebugTab::onExportButtonClicked()
         tr("Pliki tekstowe (*.txt);;Wszystkie pliki (*)")
     );
     
-    if (!filename.isEmpty()) {
-        exportLogsToFile(filename);
+    if (filename.isEmpty()) {
+        return;
     }
+    // The modal picker can process events that change the visible log.
+    if (m_visibleCount == 0) {
+        QMessageBox::information(this, tr("Eksport logów"),
+                                 tr("Nie zapisano pliku. W widoku nie ma już wpisów diagnostycznych."));
+        return;
+    }
+    exportLogsToFile(filename);
 }
 
 void DebugTab::onAutoScrollToggled(bool checked)
