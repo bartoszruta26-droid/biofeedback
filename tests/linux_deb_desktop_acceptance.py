@@ -51,6 +51,9 @@ def inspect(package, expected_arch):
                                "Icon": "biofeedback", "Terminal": "false"}.items():
                 if entry.get(key) != value:
                     raise ValueError(f"desktop entry {key} must be {value!r}")
+            for key in ("NoDisplay", "Hidden"):
+                if entry.get(key, "false") != "false":
+                    raise ValueError(f"desktop entry {key} must not hide the menu item")
 
 
 def main():
