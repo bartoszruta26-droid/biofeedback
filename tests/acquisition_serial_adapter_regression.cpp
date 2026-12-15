@@ -78,6 +78,52 @@ int main() {
     assert(output.source == "hx711");
     assert(measurements->history().size() == 1);
 
+    // Reuse a real successful result to catch stale values on early return.
+    const auto previous = output;
+    int notifications = 0;
+    const auto subscription = measurements->subscribe(
+        [&](const auto&) { ++notifications; });
+    const auto reject = [&](sensor::AcquisitionSerialDeviceAdapter& candidate,
+                            const sensor::SensorData& sample) {
+        output = previous;
+        assert(!candidate.processSample(sample, output));
+        assert(!output.isValid() && output.sequence == 0);
+        assert(output.source.empty() && output.unit.empty());
+        assert(output.deviceTimestampMs == 0 && output.timestampUnixMs == 0);
+        assert(output.ingestMonotonicNs == 0 && output.rawValue == 0 && output.value == 0);
+        assert(measurements->history().size() == 1 && notifications == 0);
+    };
+    auto missing = data;
+    missing.hasFrame = false;
+    reject(*adapter, missing);
+    const auto invalid = [&](std::shared_ptr<biofeedback::application::AcquisitionService> service,
+                             const std::string& id, const std::string& source, const std::string& unit) {
+        sensor::AcquisitionSerialDeviceAdapter candidate(service, id, config, source, unit);
+        std::string reason = "prior error";
+        assert(!candidate.connect(reason));
+        assert(reason == "INVALID_SERIAL_ACQUISITION_ADAPTER");
+        reject(candidate, data);
+    };
+    invalid(nullptr, "nano-hx711-1", "hx711", "g");
+    invalid(acquisition, "", "hx711", "g");
+    invalid(acquisition, "nano-hx711-1", "", "g");
+    invalid(acquisition, "nano-hx711-1", "hx711", "m");
+
+    // A present frame with a quality issue is still an admitted observation.
+    auto uncalibrated = data;
+    uncalibrated.hasCalibratedValue = false;
+    assert(adapter->processSample(uncalibrated, output));
+    assert(output.sequence == 2 && output.quality == biofeedback::measurement::Quality::SensorRejected);
+    auto untimed = data;
+    untimed.hasTimestamp = false;
+    assert(adapter->processSample(untimed, output));
+    assert(output.sequence == 3 && output.quality == biofeedback::measurement::Quality::MissingTimestamp);
+    assert(output.deviceTimestampMs == 0);
+    assert(adapter->processSample(data, output));
+    assert(output.sequence == 4 && output.isValid() && output.rawValue == data.value);
+    assert(measurements->history().size() == 4 && notifications == 3);
+    measurements->unsubscribe(subscription);
+
     // BF-035: the server adapter shares the same grams-to-SI contract.
     const auto verifyUnit = [&](const std::string& requested, const std::string& canonical,
                                 double expected, bool calibrated) {
