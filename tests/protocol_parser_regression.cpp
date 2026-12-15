@@ -252,5 +252,22 @@ int main() {
     const auto recovered = parser.takeFrame();
     if (!recovered || recovered->timestampMs != 0x12345678u || parser.droppedFrameCount() != 0) std::abort();
 
+    // Reset must discard both queued complete frames and a pending partial
+    // frame, not merely clear error counters.
+    for (std::size_t split = 1; split < good.size(); ++split) {
+        ProtocolParser restarted;
+        restarted.feed(good.data(), good.size());
+        restarted.feed(good.data(), split);
+        restarted.reset();
+        assert(!restarted.takeFrame());
+        assert(restarted.crcErrorCount() == 0 && restarted.discardedByteCount() == 0);
+        restarted.feed(second.data(), second.size());
+        const auto fresh = restarted.takeFrame();
+        assert(fresh && fresh->timestampMs == 42 && fresh->rawValue == 987);
+        assert(!restarted.takeFrame());
+        assert(restarted.crcErrorCount() == 0 && restarted.discardedByteCount() == 0);
+        assert(restarted.droppedFrameCount() == 0);
+    }
+
     std::cout << "protocol_parser_regression: PASS\n";
 }
