@@ -118,6 +118,11 @@ assert 'extent != -99' in patient
 
 
 outline = read("src/tab/OutlineTab.cpp")
+# Manual Y bounds describe view-only changes, not clinical thresholds.
+for spin, hint, boundary in (("yMinSpin", "yMinHint", "Dolna"), ("yMaxSpin", "yMaxHint", "Górna")):
+    assert f'const auto {hint} = tr("{boundary} granica widoku wykresu w niutonach. Nie zmienia próbek ani progów pomiaru.");' in outline
+    assert f"{spin}->setToolTip({hint});" in outline
+    assert f"{spin}->setAccessibleDescription({hint});" in outline
 assert 'm_outlineCombo->setAccessibleName(tr("Konspekt"));' in outline, (
     "missing accessible name for the outline selector"
 )
