@@ -37,7 +37,10 @@ bool AcquisitionSerialDeviceAdapter::connect(std::string& error) {
         error = "INVALID_SERIAL_ACQUISITION_ADAPTER";
         return false;
     }
-    if (m_serial.isConnected()) return true;
+    if (m_serial.isConnected()) {
+        error.clear();
+        return true;
+    }
     if (!m_serial.connect(m_config)) {
         error = m_serial.getLastError();
         if (error.empty()) error = "SERIAL_CONNECTION_FAILED";
@@ -61,7 +64,10 @@ bool AcquisitionSerialDeviceAdapter::processSample(
     const SensorData& data,
     biofeedback::measurement::MeasurementSample& output) {
     if (!m_acquisition || !m_active || !m_active->load(std::memory_order_acquire) ||
-        !data.hasFrame) return false;
+        !data.hasFrame) {
+        output = biofeedback::measurement::MeasurementSample{};
+        return false;
+    }
 
     return m_acquisition->ingest(m_deviceId,
         detail::makeHx711Input(data, m_source, m_unit), output);

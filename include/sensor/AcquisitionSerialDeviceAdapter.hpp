@@ -24,10 +24,13 @@ public:
     AcquisitionSerialDeviceAdapter(const AcquisitionSerialDeviceAdapter&) = delete;
     AcquisitionSerialDeviceAdapter& operator=(const AcquisitionSerialDeviceAdapter&) = delete;
 
+    // Success clears error, including an already open connection.
     bool connect(std::string& error) override;
     void disconnect() noexcept override;
     bool isConnected() const noexcept override;
 
+    // False clears output. True indicates admission, including frames with
+    // invalid measurement quality. Check output.isValid() before use.
     bool processSample(const SensorData& data,
                        biofeedback::measurement::MeasurementSample& output);
 
