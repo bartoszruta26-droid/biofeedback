@@ -136,5 +136,35 @@ int main()
         restarted.update(225, true);
         assert(restarted.sessionMilliseconds() == 225 && restarted.activeMilliseconds() == 125);
     }
+    // Mixed active/idle intervals with deterministic restart and stale observations.
+    for (std::uint32_t seed = 1; seed <= 10; ++seed) {
+        std::uint32_t rng = seed;
+        TrainingSessionClock live, resumed;
+        live.restore(0, 0);
+        resumed.restore(0, 0);
+        std::int64_t elapsed = 0, active = 0;
+        for (int i = 0; i < 250; ++i) {
+            rng = rng * 1664525u + 1013904223u;
+            const std::int64_t delta = 1 + (rng % 997u);
+            const bool running = (rng & 0x10000u) != 0;
+            elapsed += delta;
+            if (running) active += delta;
+            live.update(elapsed, running);
+            resumed.update(elapsed, running);
+            resumed.update(elapsed, !running);
+            resumed.update(elapsed - delta, !running);
+            if (i % 7 == 0) {
+                TrainingSessionClock fresh;
+                fresh.restore(resumed.sessionMilliseconds(), resumed.activeMilliseconds());
+                resumed = fresh;
+            }
+            assert(live.sessionMilliseconds() == elapsed);
+            assert(live.activeMilliseconds() == active);
+            assert(resumed.sessionMilliseconds() == elapsed);
+            assert(resumed.activeMilliseconds() == active);
+            assert(resumed.sessionSeconds() == elapsed / 1000);
+            assert(resumed.activeSeconds() == active / 1000);
+        }
+    }
     return 0;
 }
