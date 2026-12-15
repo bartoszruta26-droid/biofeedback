@@ -2,6 +2,7 @@
 #include "sensor/SerialProtocolConfig.hpp"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 
 namespace sensor {
@@ -9,6 +10,24 @@ namespace {
 constexpr std::size_t kPayloadSize = protocol::MeasurementPayloadSize;
 constexpr std::size_t kFrameSize = protocol::MeasurementFrameSize;
 constexpr std::size_t kMaximumBufferedBytes = 4096;
+
+constexpr auto makeCrcTable() {
+    std::array<uint8_t, 256> table{};
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        auto crc = static_cast<uint8_t>(i);
+        for (unsigned bit = 0; bit < 8; ++bit) {
+            crc = (crc & 0x80) ? static_cast<uint8_t>((crc << 1) ^ protocol::Crc8Polynomial)
+                              : static_cast<uint8_t>(crc << 1);
+        }
+        table[i] = crc;
+    }
+    return table;
+}
+constexpr auto kCrcTable = makeCrcTable();
+
+void addSaturating(std::size_t& counter, std::size_t count) noexcept {
+    counter += std::min(count, std::numeric_limits<std::size_t>::max() - counter);
+}
 
 uint32_t readU32Le(const uint8_t* p) noexcept {
     return static_cast<uint32_t>(p[0]) |
@@ -22,62 +41,51 @@ uint8_t ProtocolParser::calculateCrc8(const uint8_t* data, std::size_t length) n
     if (data == nullptr && length != 0) return 0xFF;
     uint8_t crc = protocol::Crc8InitialValue;
     for (std::size_t i = 0; i < length; ++i) {
-        crc ^= data[i];
-        for (unsigned bit = 0; bit < 8; ++bit) {
-            crc = (crc & 0x80) ? static_cast<uint8_t>((crc << 1) ^ protocol::Crc8Polynomial)
-                              : static_cast<uint8_t>(crc << 1);
-        }
+        crc = kCrcTable[crc ^ data[i]];
     }
     return crc;
 }
 
 void ProtocolParser::feed(const uint8_t* data, std::size_t length) {
     if (data == nullptr || length == 0) return;
-    if (length > kMaximumBufferedBytes) {
-        data += length - kMaximumBufferedBytes;
-        m_discardedBytes += length - kMaximumBufferedBytes;
-        length = kMaximumBufferedBytes;
-    }
-    m_buffer.insert(m_buffer.end(), data, data + length);
-    if (m_buffer.size() > kMaximumBufferedBytes) {
-        const auto excess = m_buffer.size() - kMaximumBufferedBytes;
-        m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(excess));
-        m_discardedBytes += excess;
-    }
-
-    while (m_buffer.size() >= kFrameSize) {
-        auto marker = m_buffer.end();
-        for (auto it = m_buffer.begin() + static_cast<std::ptrdiff_t>(kPayloadSize); it + 1 < m_buffer.end(); ++it) {
-            if (*it == protocol::FrameTrailerFirst && *(it + 1) == protocol::FrameTrailerSecond) {
-                marker = it;
-                break;
+    // A block is compacted only once, keeping at most one incomplete frame.
+    static_assert(kMaximumBufferedBytes >= kFrameSize);
+    static_assert(kPayloadSize + 2 == kFrameSize);
+    std::size_t cursor = 0;
+    while (true) {
+        if (m_buffer.size() - cursor < kFrameSize) {
+            if (cursor != 0) {
+                m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(cursor));
+                cursor = 0;
             }
-        }
-        if (marker == m_buffer.end()) {
-            // Keep the final ten bytes: a frame may be split across feed calls.
-            const auto discard = m_buffer.size() - (kFrameSize - 1);
-            m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(discard));
-            m_discardedBytes += discard;
-            break;
+            if (length == 0) return;
+            const auto count = std::min(length, kMaximumBufferedBytes - m_buffer.size());
+            m_buffer.insert(m_buffer.end(), data, data + count);
+            data += count;
+            length -= count;
+            if (m_buffer.size() < kFrameSize) return;
         }
 
-        const auto markerIndex = static_cast<std::size_t>(marker - m_buffer.begin());
-        if (markerIndex < kPayloadSize) {
-            m_buffer.erase(m_buffer.begin());
-            ++m_discardedBytes;
-            continue;
+        // Skip candidates until the trailer matches. On a bad CRC advance
+        // only one byte, as another candidate may overlap the rejected one.
+        const auto start = cursor;
+        const auto last = m_buffer.size() - kFrameSize;
+        while (cursor <= last &&
+               (m_buffer[cursor + kPayloadSize] != protocol::FrameTrailerFirst ||
+                m_buffer[cursor + kPayloadSize + 1] != protocol::FrameTrailerSecond)) {
+            ++cursor;
         }
-        const auto packetStart = markerIndex - kPayloadSize;
-        const auto* packet = m_buffer.data() + packetStart;
+        addSaturating(m_discardedBytes, cursor - start);
+        if (cursor > last) continue;
+
+        const auto* packet = m_buffer.data() + cursor;
         if (calculateCrc8(packet, kPayloadSize - 1) != packet[kPayloadSize - 1]) {
-            m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(packetStart + 1));
-            ++m_crcErrors;
-            m_discardedBytes += packetStart + 1;
+            ++cursor;
+            addSaturating(m_crcErrors, 1);
+            addSaturating(m_discardedBytes, 1);
             continue;
         }
 
-        // Bytes preceding a CRC-valid frame are synchronization noise.
-        m_discardedBytes += packetStart;
         ProtocolFrame frame;
         frame.timestampMs = readU32Le(packet);
         const uint32_t rawBits = readU32Le(packet + 4);
@@ -87,15 +95,19 @@ void ProtocolParser::feed(const uint8_t* data, std::size_t length) {
             frame.rawValue = static_cast<int32_t>(static_cast<int64_t>(rawBits) - 0x100000000LL);
         }
         frame.crc = packet[kPayloadSize - 1];
-        // A single bounded input feed cannot exceed this queue capacity;
-        // the normal serial consumers drain after each feed. If a consumer
-        // falls behind, retain the newest window and expose the discontinuity.
-        if (m_frames.size() == MaximumQueuedFrames) {
-            m_frames.pop_front();
-            if (m_droppedFrames < std::numeric_limits<std::size_t>::max()) ++m_droppedFrames;
+        // A large feed may itself exceed the queue. Retain the newest window.
+        try {
+            m_frames.push_back(frame);
+        } catch (...) {
+            // A retry must not replay samples already delivered to the queue.
+            m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(cursor));
+            throw;
         }
-        m_frames.push_back(frame);
-        m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(markerIndex + 2));
+        if (m_frames.size() > MaximumQueuedFrames) {
+            m_frames.pop_front();
+            addSaturating(m_droppedFrames, 1);
+        }
+        cursor += kFrameSize;
     }
 }
 

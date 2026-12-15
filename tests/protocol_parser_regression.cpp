@@ -1,5 +1,6 @@
 #include "sensor/ProtocolParser.hpp"
 
+#include <algorithm>
 #include <limits>
 #ifdef NDEBUG
 #undef NDEBUG
@@ -23,9 +24,138 @@ static std::vector<uint8_t> frame(uint32_t timestamp, int32_t raw) {
 }
 
 int main() {
-    // BF-RPI-C03: ordinary synthetic frames split at every byte boundary.
+    // Verify every lookup transition against an independent bitwise CRC-8.
+    assert(ProtocolParser::calculateCrc8(nullptr, 0) == 0xFF);
+    for (unsigned byte = 0; byte <= 255; ++byte) {
+        const auto input = static_cast<uint8_t>(byte);
+        unsigned reference = 0xFF ^ byte;
+        for (int bit = 0; bit < 8; ++bit) {
+            reference <<= 1;
+            if (reference & 0x100) reference ^= 0x107;
+        }
+        assert(ProtocolParser::calculateCrc8(&input, 1) == reference);
+    }
+    const uint8_t check[] = {'1','2','3','4','5','6','7','8','9'};
+    assert(ProtocolParser::calculateCrc8(check, sizeof(check)) == 0xFB);
+
+    // A false trailer inside an intact packet after five bytes of noise
+    // must not cause the parser to skip the overlapping real candidate.
+    {
+        const auto packet = frame(17, 0x55AA);
+        std::vector<uint8_t> bytes(5, 0);
+        bytes.insert(bytes.end(), packet.begin(), packet.end());
+        for (std::size_t split = 1; split < bytes.size(); ++split) {
+            ProtocolParser stream;
+            stream.feed(bytes.data(), split);
+            assert(!stream.takeFrame());
+            stream.feed(bytes.data() + split, bytes.size() - split);
+            const auto item = stream.takeFrame();
+            assert(item && item->timestampMs == 17 && item->rawValue == 0x55AA);
+            assert(!stream.takeFrame() && stream.crcErrorCount() == 1);
+            assert(stream.discardedByteCount() == 5);
+        }
+    }
+
+    // Exercise repeated compaction with an identical mixed stream, from
+    // bytewise delivery to a single read spanning several buffer fills.
+    {
+        std::vector<uint8_t> bytes;
+        constexpr uint32_t samples = 720;
+        for (uint32_t i = 0; i < samples; ++i) {
+            auto packet = frame(i, -1);
+            if (i % 3 == 0) {
+                packet[8] ^= 1;
+                bytes.insert(bytes.end(), packet.begin(), packet.end());
+                packet[8] ^= 1;
+            }
+            bytes.push_back(0);
+            bytes.insert(bytes.end(), packet.begin(), packet.end());
+        }
+        for (const std::size_t chunk : {1, 10, 11, 12, 4095, 4096, 4097, 16384}) {
+            ProtocolParser stream;
+            for (std::size_t i = 0; i < bytes.size(); i += chunk)
+                stream.feed(bytes.data() + i, std::min(chunk, bytes.size() - i));
+            for (uint32_t i = 0; i < samples; ++i) {
+                const auto item = stream.takeFrame();
+                assert(item && item->timestampMs == i && item->rawValue == -1);
+            }
+            assert(!stream.takeFrame() && stream.droppedFrameCount() == 0);
+            assert(stream.crcErrorCount() == samples / 3);
+            assert(stream.discardedByteCount() == samples + 11 * (samples / 3));
+        }
+    }
+
     const auto low = std::numeric_limits<int32_t>::min();
     const auto high = std::numeric_limits<int32_t>::max();
+    // BF-RPI-C03: a full read must still complete the previous partial frame.
+    constexpr std::size_t block = 4096;
+    for (std::size_t split = 1; split < 11; ++split) {
+        ProtocolParser stream;
+        std::vector<uint8_t> bytes;
+        for (uint32_t i = 0; i < 374; ++i) {
+            const auto packet = frame(i, i % 2 ? high : low);
+            bytes.insert(bytes.end(), packet.begin(), packet.end());
+        }
+        stream.feed(bytes.data(), split);
+        stream.feed(bytes.data() + split, block);
+        const auto complete = (split + block) / 11;
+        for (std::size_t i = 0; i < complete; ++i) {
+            const auto item = stream.takeFrame();
+            assert(item && item->timestampMs == i);
+            assert(item->rawValue == (i % 2 ? high : low));
+            assert(item->crc == bytes[i * 11 + 8]);
+        }
+        assert(!stream.takeFrame());
+        stream.feed(bytes.data() + split + block, bytes.size() - split - block);
+        for (std::size_t i = complete; i < 374; ++i) {
+            const auto item = stream.takeFrame();
+            assert(item && item->timestampMs == i);
+            assert(item->rawValue == (i % 2 ? high : low));
+        }
+        assert(!stream.takeFrame());
+        assert(stream.discardedByteCount() == 0 && stream.crcErrorCount() == 0);
+        assert(stream.droppedFrameCount() == 0);
+    }
+
+    // No marker in the first block. The next block ends with part of a bad CRC
+    // followed by a valid frame in the final block.
+    {
+        ProtocolParser stream;
+        std::vector<uint8_t> bytes(block * 2 - 5, 0);
+        auto bad = frame(17, 1);
+        bad[8] ^= 1;
+        bytes.insert(bytes.end(), bad.begin(), bad.end());
+        const auto valid = frame(0xFFFEu, -1);
+        bytes.insert(bytes.end(), valid.begin(), valid.end());
+        stream.feed(bytes.data(), bytes.size());
+        const auto recovered = stream.takeFrame();
+        assert(recovered && recovered->timestampMs == 0xFFFEu && recovered->rawValue == -1);
+        assert(!stream.takeFrame());
+        assert(stream.crcErrorCount() == 1);
+        assert(stream.discardedByteCount() == bytes.size() - valid.size());
+        assert(stream.droppedFrameCount() == 0);
+    }
+
+    // A single oversized read uses the same newest-window policy as
+    // repeated reads. Queue drops are not synchronization errors.
+    {
+        ProtocolParser stream;
+        std::vector<uint8_t> bytes;
+        constexpr auto total = ProtocolParser::MaximumQueuedFrames + 7;
+        for (uint32_t i = 0; i < total; ++i) {
+            const auto packet = frame(i, -1);
+            bytes.insert(bytes.end(), packet.begin(), packet.end());
+        }
+        stream.feed(bytes.data(), bytes.size());
+        assert(stream.droppedFrameCount() == 7);
+        assert(stream.discardedByteCount() == 0 && stream.crcErrorCount() == 0);
+        for (uint32_t i = 7; i < total; ++i) {
+            const auto item = stream.takeFrame();
+            assert(item && item->timestampMs == i && item->rawValue == -1);
+        }
+        assert(!stream.takeFrame());
+    }
+
     for (const int32_t raw : {low, high}) {
         const auto packet = frame(123u, raw);
         for (std::size_t split = 1; split < packet.size(); ++split) {
