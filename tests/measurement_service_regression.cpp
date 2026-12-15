@@ -93,7 +93,29 @@ int main() {
     assert(service.ingressRejectionCounts().commitRejected == 1);
 
     service.unsubscribe(token);
+    service.unsubscribe(token);
     service.clearHistory();
     assert(service.history().empty());
+
+    // Clearing retained history and removing a subscription are independent
+    // from starting the service again. Only the new subscriber receives data.
+    int freshCallbacks = 0;
+    const auto freshToken = service.subscribe([&](const measurement::MeasurementSample&) {
+        ++freshCallbacks;
+    });
+    assert(freshToken != 0 && freshToken != token);
+    service.start();
+    input.deviceTimestampMs = 45;
+    assert(service.ingest(input, output) && output.isValid());
+    assert(service.history().size() == 1);
+    assert(callbacks.load() == 4 && freshCallbacks == 1);
+    service.clearHistory();
+    assert(service.isRunning() && service.history().empty());
+    input.deviceTimestampMs = 46;
+    assert(service.ingest(input, output) && output.isValid());
+    assert(service.history().size() == 1);
+    assert(callbacks.load() == 4 && freshCallbacks == 2);
+    service.unsubscribe(freshToken);
+    service.stop();
     return 0;
 }
