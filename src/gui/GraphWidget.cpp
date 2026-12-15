@@ -579,40 +579,31 @@ void GraphWidget::leaveEvent(QEvent *event)
 
 void GraphWidget::drawGrid(QPainter& painter)
 {
-    try {
-
-        if (!m_showGrid) {
-
-            return;
-        }
-        
-        QRectF area = plotArea();
-        
-        painter.setPen(QPen(m_gridColor, 1, Qt::DashLine));
-        
-        // Linie poziome
-        int gridLines = 5;
-        for (int i = 0; i <= gridLines; ++i) {
-            double y = area.top() + (area.height() * i / gridLines);
-            painter.drawLine(area.left(), static_cast<int>(y), 
-                            static_cast<int>(area.right()), static_cast<int>(y));
-        }
-        
-        // Linie pionowe
-        int timeSteps = 6;
-        for (int i = 0; i <= timeSteps; ++i) {
-            double x = area.left() + (area.width() * i / timeSteps);
-            painter.drawLine(static_cast<int>(x), static_cast<int>(area.top()),
-                            static_cast<int>(x), static_cast<int>(area.bottom()));
-        }
-
-    } catch (const std::exception& e) {
-
-        throw;
-    } catch (...) {
-
-        throw;
+    if (!m_showGrid) {
+        return;
     }
+
+    const QRectF area = plotArea();
+    // Cache geometry only; the pen still follows the current theme.
+    if (!m_gridArea || *m_gridArea != area) {
+        const int left = static_cast<int>(area.left());
+        const int top = static_cast<int>(area.top());
+        const int right = static_cast<int>(area.right());
+        const int bottom = static_cast<int>(area.bottom());
+
+        for (int i = 0; i <= gridRows; ++i) {
+            const int y = static_cast<int>(area.top() + area.height() * i / gridRows);
+            m_gridLines[i] = QLine(left, y, right, y);
+        }
+        for (int i = 0; i <= gridColumns; ++i) {
+            const int x = static_cast<int>(area.left() + area.width() * i / gridColumns);
+            m_gridLines[gridRows + 1 + i] = QLine(x, top, x, bottom);
+        }
+        m_gridArea = area;
+    }
+
+    painter.setPen(QPen(m_gridColor, 1, Qt::DashLine));
+    painter.drawLines(m_gridLines, static_cast<int>(std::size(m_gridLines)));
 }
 
 void GraphWidget::drawAxes(QPainter& painter)
