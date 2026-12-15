@@ -804,6 +804,13 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/game_input_ownership_regression.py)
     set_tests_properties(game_input_ownership_regression PROPERTIES
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_test(NAME linux_launcher_dash_path_acceptance
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/linux_launcher_dash_path_acceptance.py)
+        set_tests_properties(linux_launcher_dash_path_acceptance PROPERTIES
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} TIMEOUT 25)
+    endif()
 endif()
 
 enable_testing()
