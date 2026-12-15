@@ -2016,3 +2016,21 @@ test("the API retry button uses a system focus color in forced-colors mode", () 
   assert.match(css, /#retryApiStatus:focus-visible\s*\{\s*outline:\s*2px solid currentColor;/);
   assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{\s*#retryApiStatus:focus-visible\s*\{\s*outline-color:\s*Highlight;/);
 });
+
+
+test("compact dashboard shortcuts reserve the icon and allow long labels to wrap", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const shortcuts = html.match(/<nav\b[^>]*id="quickModules"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(shortcuts);
+  const items = [...shortcuts.matchAll(/<a class="module-link"[^>]*>([\s\S]*?)<\/a>/g)];
+  assert.ok(items.length > 0);
+  for (const [, item] of items) {
+    assert.match(item, /^\s*<span class="module-icon[^"]*"[^>]*>[^<]+<\/span>\s*<span><b>/,
+      "shortcut label follows its decorative icon");
+  }
+  const layout = css.match(/\.activity-panel \.module-link > span:nth-child\(2\)\s*\{([^}]+)\}/);
+  assert.match(layout?.[1] ?? "", /min-width:\s*0;/);
+  assert.match(layout?.[1] ?? "", /overflow-wrap:\s*anywhere;/);
+  assert.match(css, /\.activity-panel \.module-icon\s*\{\s*flex-shrink:\s*0;/);
+});

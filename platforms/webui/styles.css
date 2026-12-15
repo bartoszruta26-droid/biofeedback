@@ -291,3 +291,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .chart-panel > .panel-heading > div { min-inline-size: 0; overflow-wrap: anywhere; }
   .chart-panel > .panel-heading > .live-tag { max-inline-size: 100%; overflow-wrap: anywhere; }
 }
+
+/* Keep compact dashboard shortcut text inside its flex row at high zoom. */
+.activity-panel .module-link > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity-panel .module-icon { flex-shrink: 0; }
