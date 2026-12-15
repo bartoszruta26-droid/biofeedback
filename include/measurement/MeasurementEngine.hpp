@@ -87,6 +87,12 @@ public:
     // before persistence (false / sequence zero), rather than losing a commit.
     MeasurementSample ingest(const MeasurementInput& input);
     bool ingest(const MeasurementInput& input, MeasurementSample& output);
+    // Reuses one writer instance across attempts, including failed commits.
+    // Replacement waits for any running writer. A writer must not replace
+    // itself or recursively call ingest on this engine. On the same thread,
+    // such replacement throws std::logic_error and nested ingest returns
+    // false with sequence zero and increments commitRejected. This includes
+    // indirect recursion through another engine. Avoid cross-thread cycles.
     void setCommitHook(CommitHook hook);
     CallbackToken subscribe(SampleCallback callback);
     // Stops future admission. Outside measurement callbacks this is also a
@@ -143,6 +149,7 @@ private:
     void drainPublications();
     void publish(const Publication& publication);
     std::map<CallbackToken, std::shared_ptr<CallbackEntry>> m_callbacks;
+    // Invoked and replaced exclusively under m_ingestMutex.
     CommitHook m_commitHook;
     std::uint64_t m_nextSequence{1};
     CallbackToken m_nextToken{1};
