@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-BUNDLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+BUNDLE_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 INSTALL_DIR="${BIOFEEDBACK_INSTALL_DIR:-$HOME/.local/opt/biofeedback}"
 APP_DIR="$HOME/.local/share/applications"
 DESKTOP_FILE="$APP_DIR/biofeedback.desktop"

@@ -16,13 +16,16 @@ with tempfile.TemporaryDirectory(prefix="biofeedback-desktop-entry-") as work:
         shutil.copyfile(packaging / name, bundle / name)
     # No compiled application is needed to validate a generated entry.
     (bundle / "biofeedback").write_text("not an executable\n", encoding="utf-8")
+    decoy = root / "decoy"
+    (decoy / bundle.name).mkdir(parents=True)
     for profile, suffix in (("plain-home", "standard"), ("synthetic home", "build test")):
         home = root / profile
         home.mkdir()
         target = home / ".local/opt/biofeedback" / suffix
-        subprocess.run(["bash", str(bundle / "install.sh")], cwd=root,
+        subprocess.run(["bash", str(Path(bundle.name) / "install.sh")], cwd=root,
                        env={"HOME": str(home), "PATH": "/usr/local/bin:/usr/bin:/bin",
-                            "LC_ALL": "C", "BIOFEEDBACK_INSTALL_DIR": str(target)},
+                            "LC_ALL": "C", "CDPATH": str(decoy),
+                            "BIOFEEDBACK_INSTALL_DIR": str(target)},
                        check=True, capture_output=True, text=True, timeout=15)
         entry = home / ".local/share/applications/biofeedback.desktop"
         parser = ConfigParser(interpolation=None)
