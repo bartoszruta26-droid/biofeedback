@@ -558,7 +558,7 @@ void TrainingTab::setupUI()
     m_exerciseSelector->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_exerciseSelector->setMinimumHeight(35);
     m_exerciseSelector->setFont(QFont("Arial", 7));
-    addTrainingField(tr("Ć&wiczenie:"), m_exerciseSelector, tr("Ćwiczenie"),
+    addTrainingField(tr("Ćwicze&nie:"), m_exerciseSelector, tr("Ćwiczenie"),
                      tr("Wybierz ćwiczenie z dostępnego planu."));
     
     m_targetForceSpin = new QDoubleSpinBox(this);
@@ -583,7 +583,7 @@ void TrainingTab::setupUI()
     m_repsSpin->setValue(8);
     m_repsSpin->setMinimumHeight(35);
     m_repsSpin->setFont(QFont("Arial", 7));
-    addTrainingField(tr("&Powtórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),
+    addTrainingField(tr("Pow&tórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),
                      tr("Liczba powtórzeń w każdej serii."));
     
     m_restTimeSpin = new QSpinBox(this);
@@ -1482,6 +1482,10 @@ void TrainingTab::refreshAnalytics()
 bool TrainingTab::exportResultsToCSV(const QString& filename)
 {
     if (m_stateMachine.running()) return false;
+    // Do not replace an existing result with a CSV containing only its header.
+    if (std::none_of(m_exerciseStats.cbegin(), m_exerciseStats.cend(),
+                     [](const auto& stats) { return !stats.repetitions.isEmpty(); })) return false;
+
     QSaveFile file(filename);
     file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
