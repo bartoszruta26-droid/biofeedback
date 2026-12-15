@@ -859,6 +859,15 @@
     setMessage("trainingSearchMessage", "");
   }
 
+  function trainingSearchKey(values) {
+    let text = "";
+    for (const value of values) {
+      const label = historyLabel(value);
+      if (label !== undefined) text += text ? " " + label : label;
+    }
+    return resourceSearchKey(text);
+  }
+
   const trainingTitleCollator = new Intl.Collator("pl", { numeric: true, sensitivity: "base" });
 
   function orderTrainingRows(id, rows, order) {
@@ -957,9 +966,8 @@
               : id === "trainingSessions" ? null : item.score;
             return {
               title, detail, result: Number.isFinite(value) ? value : null,
-              searchText: resourceSearchKey([title, detail, item.id, item.session_id, item.training_session_id,
-                item.game_id, item.exercise_name, item.started_at, item.status]
-                .map(historyLabel).filter(value => value !== undefined).join(" "))
+              searchText: trainingSearchKey([title, detail, item.id, item.session_id, item.training_session_id,
+                item.game_id, item.exercise_name, item.started_at, item.status])
             };
           });
           trainingHistoryRows.set(id, { rows, emptyText });
