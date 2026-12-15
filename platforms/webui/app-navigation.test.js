@@ -2034,3 +2034,21 @@ test("compact dashboard shortcuts reserve the icon and allow long labels to wrap
   assert.match(layout?.[1] ?? "", /overflow-wrap:\s*anywhere;/);
   assert.match(css, /\.activity-panel \.module-icon\s*\{\s*flex-shrink:\s*0;/);
 });
+
+test("login form keeps visible input labels and a single error announcement target", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const gate = html.match(/<section\b[^>]*\bid="authGate"[^>]*>[\s\S]*?<\/section>/i)?.[0];
+  assert.ok(gate, "login region is present");
+  assert.match(gate, /<section\b[^>]*\baria-labelledby="authTitle"/i);
+  assert.match(gate, /<h1\b[^>]*\bid="authTitle"[^>]*>\s*Zaloguj się\s*<\/h1>/i);
+  const form = gate.match(/<form\b[^>]*\bid="loginForm"[^>]*>[\s\S]*?<\/form>/i)?.[0];
+  assert.ok(form, "error and fields belong to the same form");
+  for (const [id, label] of [["loginUsername", "Użytkownik"], ["loginPassword", "Hasło"]]) {
+    const labels = [...form.matchAll(new RegExp('<label\\b[^>]*\\bfor="' + id + '"[^>]*>([^<]+)<\\/label>', "gi"))];
+    const fields = [...html.matchAll(new RegExp('<input\\b[^>]*\\bid="' + id + '"', "gi"))];
+    assert.deepEqual(labels.map(match => match[1].trim()), [label]);
+    assert.equal(fields.length, 1, id + " must remain a unique input");
+  }
+  assert.equal([...html.matchAll(/\bid="loginMessage"/g)].length, 1);
+  assert.match(form, /<p\b(?=[^>]*\bid="loginMessage")(?=[^>]*\brole="alert")[^>]*>/i);
+});
