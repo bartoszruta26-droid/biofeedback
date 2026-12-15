@@ -15,6 +15,28 @@ struct CallbackFrame {
 };
 thread_local CallbackFrame* activeCallback = nullptr;
 
+// Keep the full stack: writer A can enter engine B, whose writer may
+// otherwise block trying to reacquire A's gate on the same thread.
+class CommitScope final {
+public:
+    explicit CommitScope(const MeasurementEngine* engine) noexcept
+        : engine_(engine), previous_(current_) { current_ = this; }
+    ~CommitScope() { current_ = previous_; }
+    CommitScope(const CommitScope&) = delete;
+    CommitScope& operator=(const CommitScope&) = delete;
+
+    static bool contains(const MeasurementEngine* engine) noexcept {
+        for (auto scope = current_; scope; scope = scope->previous_)
+            if (scope->engine_ == engine) return true;
+        return false;
+    }
+
+private:
+    const MeasurementEngine* engine_;
+    const CommitScope* previous_;
+    inline static thread_local const CommitScope* current_ = nullptr;
+};
+
 std::int64_t nowUnixMilliseconds() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
@@ -83,6 +105,8 @@ MeasurementSample MeasurementEngine::ingest(const MeasurementInput& input) {
 }
 
 void MeasurementEngine::setCommitHook(CommitHook hook) {
+    if (CommitScope::contains(this))
+        throw std::logic_error("Cannot replace an active measurement writer from its own thread");
     // The ingest gate serializes invocation and replacement. Keep the
     // retired target in the parameter until after the gate is released:
     // captured resources may call back into the engine on destruction.
@@ -100,6 +124,12 @@ void countIngressRejection(std::atomic<std::uint64_t>& counter) noexcept {
 } // namespace
 
 bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample& output) {
+    if (CommitScope::contains(this)) {
+        // The outer writer already owns this engine's ingest gate.
+        countIngressRejection(m_commitRejectedCount);
+        output = MeasurementSample{};
+        return false;
+    }
     MeasurementSample sample;
     sample.ingestMonotonicNs = static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -156,6 +186,7 @@ bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample&
     if (m_commitHook) {
         bool committed = false;
         try {
+            CommitScope scope(this);
             committed = m_commitHook(sample);
         } catch (...) {
             committed = false;

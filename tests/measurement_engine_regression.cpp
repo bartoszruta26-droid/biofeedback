@@ -447,6 +447,64 @@ int main() {
     }
     assert(invalidInitialSequenceRejected);
 
+    // The writer holds the ingest gate. A recursive call must fail before
+    // locking, while an independent engine remains usable on this thread.
+    {
+        MeasurementEngine outer, inner;
+        int outerCalls = 0;
+        int innerCalls = 0;
+        int publications = 0;
+        outer.subscribe([&](const MeasurementSample&) { ++publications; });
+        inner.setCommitHook([&](const MeasurementSample&) {
+            ++innerCalls;
+            assert(outer.ingest(concurrentInput).sequence == 0);
+            bool refused = false;
+            try {
+                outer.setCommitHook({});
+            } catch (const std::logic_error&) {
+                refused = true;
+            }
+            assert(refused);
+            return true;
+        });
+        outer.setCommitHook([&](const MeasurementSample& item) {
+            ++outerCalls;
+            MeasurementSample stale = item;
+            assert(!outer.ingest(concurrentInput, stale));
+            assert(!stale.isValid() && stale.sequence == 0 && stale.source.empty());
+            assert(inner.ingest(concurrentInput).sequence == item.sequence);
+            // Returning from inner must restore the outer guard.
+            assert(outer.ingest(concurrentInput).sequence == 0);
+            return true;
+        });
+        auto exercise = std::async(std::launch::async, [&] {
+            assert(outer.ingest(concurrentInput).sequence == 1);
+            assert(outer.ingest(concurrentInput).sequence == 2);
+            assert(outerCalls == 2 && innerCalls == 2 && publications == 2);
+            assert(outer.history().size() == 2 && inner.history().size() == 2);
+            assert(outer.ingressRejectionCounts().commitRejected == 6);
+            assert(inner.ingressRejectionCounts().commitRejected == 0);
+
+            // Uncaught self-replacement rejects the commit. Unwinding
+            // restores the guard so normal replacement and retry work.
+            outer.setCommitHook([&](const MeasurementSample&) {
+                outer.setCommitHook({});
+                return true;
+            });
+            assert(outer.ingest(concurrentInput).sequence == 0);
+            assert(outer.ingressRejectionCounts().commitRejected == 7);
+            assert(outer.history().size() == 2 && publications == 2);
+            outer.setCommitHook({});
+            assert(outer.ingest(concurrentInput).sequence == 3);
+            assert(publications == 3);
+        });
+        if (exercise.wait_for(std::chrono::seconds(3)) != std::future_status::ready) {
+            std::cerr << "Recursive commit did not return within three seconds\n";
+            std::abort();
+        }
+        exercise.get();
+    }
+
     // Stateful writers must keep their retry state across rejection and
     // exceptions. A failed attempt may not consume the candidate sequence.
     {
