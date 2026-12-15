@@ -95,8 +95,16 @@ private:
     std::vector<ForceSample> m_samples;
 };
 
+enum class RepetitionRecordError {
+    None, InvalidForce, InvalidDuration, InvalidPeakTime, InvalidCount,
+    TraceBoundary, TraceForce, TraceOrder, PeakMismatch, MeanMismatch
+};
+
+// Returns the first inconsistency without allocating or modifying the record.
+RepetitionRecordError validateRepetitionRecord(const RepetitionRecord& repetition) noexcept;
+
 // Historical summary-only records may omit the trace; if present, its
-// count, timestamps and first peak must agree with the record metadata.
+// count, timestamps, first peak and time-weighted mean must agree with the record metadata.
 bool isValidRepetitionRecord(const RepetitionRecord& repetition) noexcept;
 
 SeriesSummary summarizeSeries(const std::vector<RepetitionRecord>& repetitions,

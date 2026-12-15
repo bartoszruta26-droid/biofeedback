@@ -241,37 +241,61 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
     return true;
 }
 
-bool isValidRepetitionRecord(const RepetitionRecord& rep) noexcept {
+RepetitionRecordError validateRepetitionRecord(const RepetitionRecord& rep) noexcept {
+    using Error = RepetitionRecordError;
     if (!std::isfinite(rep.peakForceN) || !std::isfinite(rep.meanForceN) ||
         rep.peakForceN < 0.0 || rep.meanForceN < 0.0 ||
-        rep.meanForceN - rep.peakForceN > 1e-9 * std::max(1.0, rep.peakForceN) ||
-        rep.durationMs == 0 || rep.durationMs != rep.endTimestampMs - rep.startTimestampMs ||
-        rep.timeToPeakMs > rep.durationMs || rep.sampleCount < 2)
-        return false;
+        rep.meanForceN - rep.peakForceN > 1e-9 * std::max(1.0, rep.peakForceN))
+        return Error::InvalidForce;
+    if (!rep.durationMs || rep.durationMs != rep.endTimestampMs - rep.startTimestampMs)
+        return Error::InvalidDuration;
+    if (rep.timeToPeakMs > rep.durationMs) return Error::InvalidPeakTime;
+    if (rep.sampleCount < 2) return Error::InvalidCount;
 
     // Legacy persisted summaries can omit the raw trace. Do not invent it.
-    if (rep.samples.empty()) return true;
-    if (rep.samples.size() != rep.sampleCount ||
-        rep.samples.front().timestampMs != rep.startTimestampMs ||
+    if (rep.samples.empty()) return Error::None;
+    if (rep.samples.size() != rep.sampleCount) return Error::InvalidCount;
+    if (rep.samples.front().timestampMs != rep.startTimestampMs ||
         rep.samples.back().timestampMs != rep.endTimestampMs)
-        return false;
+        return Error::TraceBoundary;
 
     std::uint32_t previousOffset = 0, peakOffset = 0;
-    double peak = 0.0;
+    double peak = 0.0, mean = 0.0;
     for (std::size_t index = 0; index < rep.samples.size(); ++index) {
         const auto& sample = rep.samples[index];
         const std::uint32_t offset = sample.timestampMs - rep.startTimestampMs;
-        if (!std::isfinite(sample.forceN) || sample.forceN < 0.0 ||
-            offset > rep.durationMs || (index != 0 && offset <= previousOffset))
-            return false;
+        if (!std::isfinite(sample.forceN) || sample.forceN < 0.0)
+            return Error::TraceForce;
+        if (offset > rep.durationMs || (index != 0 && offset <= previousOffset))
+            return Error::TraceOrder;
+        if (index != 0) {
+            // Online trapezoidal mean avoids forming force * duration, which
+            // may overflow even when the final mean is representable.
+            const double midpoint = intervalArea(rep.samples[index - 1].forceN, sample.forceN, 1);
+            // Start from the larger time share to avoid cancellation when
+            // a single long interval dominates a short, high-force prefix.
+            const auto delta = offset - previousOffset;
+            if (delta <= previousOffset)
+                mean += (midpoint - mean) * (static_cast<double>(delta) / offset);
+            else
+                mean = midpoint + (mean - midpoint) * (static_cast<double>(previousOffset) / offset);
+        }
         previousOffset = offset;
         if (index == 0 || sample.forceN > peak) {
             peak = sample.forceN;
             peakOffset = offset;
         }
     }
-    return std::abs(peak - rep.peakForceN) <= 1e-9 * std::max(1.0, peak) &&
-        peakOffset == rep.timeToPeakMs;
+    if (std::abs(peak - rep.peakForceN) > 1e-9 * std::max(1.0, peak) ||
+        peakOffset != rep.timeToPeakMs)
+        return Error::PeakMismatch;
+    if (!std::isfinite(mean) || std::abs(mean - rep.meanForceN) > 1e-9 * std::max(1.0, mean))
+        return Error::MeanMismatch;
+    return Error::None;
+}
+
+bool isValidRepetitionRecord(const RepetitionRecord& rep) noexcept {
+    return validateRepetitionRecord(rep) == RepetitionRecordError::None;
 }
 
 SeriesSummary summarizeSeries(const std::vector<RepetitionRecord>& repetitions,
