@@ -490,6 +490,38 @@ int main(int argc, char** argv)
                 || labels.getData().constLast().value != value) return 69;
         }
     }
+    // Cached grid geometry must be refreshed after a resize, even when
+    // the intervening paint happened with the grid hidden.
+    {
+        gui::GraphWidget cached;
+        gui::GraphWidget fresh;
+        const auto now = QDateTime::currentDateTime();
+        for (auto* graph : {&cached, &fresh}) {
+            graph->setTimeRange(300);
+            graph->setYRange(0.0, 100.0, false);
+            graph->addDataPoint(50.0, now);
+        }
+        const auto interior = [](gui::GraphWidget& graph) {
+            QImage frame(graph.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            graph.render(&frame);
+            // Exclude axis labels, borders and the right-edge sample.
+            return frame.copy(70, 50, graph.width() - 150, graph.height() - 120);
+        };
+        cached.resize(400, 300);
+        const auto initial = interior(cached);
+        cached.setShowGrid(false);
+        if (initial == interior(cached)) return 76;
+        for (const auto& size : {QSize(640, 420), QSize(480, 340), QSize(400, 300)}) {
+            cached.setShowGrid(false);
+            cached.resize(size);
+            const auto hidden = interior(cached);
+            cached.setShowGrid(true);
+            fresh.resize(size);
+            const auto shown = interior(cached);
+            if (shown == hidden || shown != interior(fresh)) return 77;
+        }
+    }
     // An empty graph still identifies the quantity and unit being observed.
     // Compare the actual painted header regions, independently of font rasterization.
     {

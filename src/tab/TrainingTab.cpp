@@ -1482,6 +1482,10 @@ void TrainingTab::refreshAnalytics()
 bool TrainingTab::exportResultsToCSV(const QString& filename)
 {
     if (m_stateMachine.running()) return false;
+    // Do not replace an existing result with a CSV containing only its header.
+    if (std::none_of(m_exerciseStats.cbegin(), m_exerciseStats.cend(),
+                     [](const auto& stats) { return !stats.repetitions.isEmpty(); })) return false;
+
     QSaveFile file(filename);
     file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return false;

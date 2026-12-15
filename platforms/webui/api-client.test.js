@@ -236,6 +236,30 @@ test("validation details stay intact without retrying a rejected draft", async (
   assert.equal(calls.length, 2);
 });
 
+test("a malformed success envelope does not confirm or repeat an update", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method ?? "GET"]);
+      if (url === "/api/v1/status") return response(200, { ready: true });
+      return { ok: true, status: 200, text: async () => '{"saved":' };
+    },
+  });
+  const result = await Promise.allSettled([
+    api.updateResource("training-sessions", "fictional-update", 2, { label: "Fixture" }),
+    api.getStatus(),
+  ]);
+  assert.equal(result[0].status, "rejected");
+  assert.ok(result[0].reason instanceof ApiError);
+  assert.equal(result[0].reason.message, "API returned invalid JSON");
+  assert.equal(result[0].reason.status, 200);
+  assert.deepEqual(result[1], { status: "fulfilled", value: { ready: true } });
+  assert.deepEqual(calls, [
+    ["/api/v1/training-sessions/fictional-update", "PUT"],
+    ["/api/v1/status", "GET"],
+  ]);
+});
+
 test("invalid JSON is reported as an API error", async () => {
   const api = createApiClient({
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => "not-json" })
@@ -901,5 +925,55 @@ test("response parsing failures cancel the request deadline without a late abort
       error.message === expected && error.code === undefined);
     assert.equal(pending.size, 0, "response failure must cancel its deadline");
     assert.equal(signal.aborted, false);
+  }
+});
+
+
+test("a 429 during a write preserves the rate-limit details without replaying the POST", async () => {
+  const calls = [];
+  const limited = {message: "Synthetic rate limit", retry_after_seconds: 15};
+  const data = {exercise_name: "Synthetic result", completed_repetitions: 0};
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push([url, init.method ?? "GET", init.body ? JSON.parse(init.body) : null]);
+      if (calls.length === 1) return response(429, limited);
+      return response(200, {ready: true});
+    }
+  });
+  await assert.rejects(api.createResource("training-results", data), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 429);
+    assert.deepEqual(error.payload, limited);
+    return true;
+  });
+  const write = ["/api/v1/training-results", "POST", data];
+  assert.deepEqual(calls, [write]);
+  assert.deepEqual(await api.getStatus(), {ready: true});
+  assert.deepEqual(calls, [write, ["/api/v1/status", "GET", null]]);
+});
+
+test("a rate-limited update or deletion is not replayed", async () => {
+  const limited = {message: "Synthetic rate limit", retry_after_seconds: 15};
+  const record = {label: "Synthetic update"};
+  for (const [method, write, body] of [
+    ["PUT", api => api.updateResource("training-sessions", "fixture", 2, record),
+      {expected_version: 2, record}],
+    ["DELETE", api => api.deleteResource("training-sessions", "fixture", 2),
+      {expected_version: 2}]
+  ]) {
+    const calls = [];
+    const api = createApiClient({
+      fetchImpl: async (url, init) => {
+        calls.push([url, init.method ?? "GET", init.body ? JSON.parse(init.body) : null]);
+        if (calls.length === 1) return response(429, limited);
+        return response(200, {ready: true});
+      }
+    });
+    await assert.rejects(write(api), error => error instanceof ApiError &&
+      error.status === 429 && error.payload.retry_after_seconds === 15);
+    const expected = ["/api/v1/training-sessions/fixture", method, body];
+    assert.deepEqual(calls, [expected]);
+    assert.deepEqual(await api.getStatus(), {ready: true});
+    assert.deepEqual(calls, [expected, ["/api/v1/status", "GET", null]]);
   }
 });

@@ -579,40 +579,31 @@ void GraphWidget::leaveEvent(QEvent *event)
 
 void GraphWidget::drawGrid(QPainter& painter)
 {
-    try {
-
-        if (!m_showGrid) {
-
-            return;
-        }
-        
-        QRectF area = plotArea();
-        
-        painter.setPen(QPen(m_gridColor, 1, Qt::DashLine));
-        
-        // Linie poziome
-        int gridLines = 5;
-        for (int i = 0; i <= gridLines; ++i) {
-            double y = area.top() + (area.height() * i / gridLines);
-            painter.drawLine(area.left(), static_cast<int>(y), 
-                            static_cast<int>(area.right()), static_cast<int>(y));
-        }
-        
-        // Linie pionowe
-        int timeSteps = 6;
-        for (int i = 0; i <= timeSteps; ++i) {
-            double x = area.left() + (area.width() * i / timeSteps);
-            painter.drawLine(static_cast<int>(x), static_cast<int>(area.top()),
-                            static_cast<int>(x), static_cast<int>(area.bottom()));
-        }
-
-    } catch (const std::exception& e) {
-
-        throw;
-    } catch (...) {
-
-        throw;
+    if (!m_showGrid) {
+        return;
     }
+
+    const QRectF area = plotArea();
+    // Cache geometry only; the pen still follows the current theme.
+    if (!m_gridArea || *m_gridArea != area) {
+        const int left = static_cast<int>(area.left());
+        const int top = static_cast<int>(area.top());
+        const int right = static_cast<int>(area.right());
+        const int bottom = static_cast<int>(area.bottom());
+
+        for (int i = 0; i <= gridRows; ++i) {
+            const int y = static_cast<int>(area.top() + area.height() * i / gridRows);
+            m_gridLines[i] = QLine(left, y, right, y);
+        }
+        for (int i = 0; i <= gridColumns; ++i) {
+            const int x = static_cast<int>(area.left() + area.width() * i / gridColumns);
+            m_gridLines[gridRows + 1 + i] = QLine(x, top, x, bottom);
+        }
+        m_gridArea = area;
+    }
+
+    painter.setPen(QPen(m_gridColor, 1, Qt::DashLine));
+    painter.drawLines(m_gridLines, static_cast<int>(std::size(m_gridLines)));
 }
 
 void GraphWidget::drawAxes(QPainter& painter)
@@ -676,8 +667,8 @@ void GraphWidget::drawDataLine(QPainter& painter)
     const QRectF area = plotArea();
     const int bucketCount = qMax(1, static_cast<int>(std::ceil(area.width())));
     struct PixelBucket {
-        bool valid{false};
-        int minIndex{0};
+        // Sample indices are nonnegative; -1 marks an empty column.
+        int minIndex{-1};
         int maxIndex{0};
         QPointF minPoint;
         QPointF maxPoint;
@@ -705,8 +696,7 @@ void GraphWidget::drawDataLine(QPainter& painter)
         const int column = qBound(
             0, static_cast<int>(point.x() - area.left()), bucketCount - 1);
         PixelBucket& bucket = buckets[column];
-        if (!bucket.valid) {
-            bucket.valid = true;
+        if (bucket.minIndex < 0) {
             bucket.minIndex = bucket.maxIndex = i;
             bucket.minPoint = bucket.maxPoint = point;
             continue;
@@ -724,7 +714,7 @@ void GraphWidget::drawDataLine(QPainter& painter)
     QPainterPath path;
     bool started = false;
     for (const PixelBucket& bucket : buckets) {
-        if (!bucket.valid) {
+        if (bucket.minIndex < 0) {
             continue;
         }
         const bool minFirst = bucket.minIndex <= bucket.maxIndex;
@@ -916,8 +906,9 @@ void GraphWidget::drawCurrentValue(QPainter& painter, const QPointF& pos)
                                           : QString::number(last.value, 'f', 2);
         const QString valueText = m_unit.isEmpty() ? number : number + QStringLiteral(" ") + m_unit;
         const QRectF area = plotArea();
-        const double labelWidth = painter.fontMetrics().horizontalAdvance(valueText) + 12.0;
-        const double labelHeight = painter.fontMetrics().height() + 8.0;
+        const auto labelMetrics = painter.fontMetrics();
+        const double labelWidth = labelMetrics.horizontalAdvance(valueText) + 12.0;
+        const double labelHeight = labelMetrics.height() + 8.0;
         if (labelWidth > area.width() || labelHeight > area.height()) return;
 
         // Prefer the right of the sample, but flip near the right edge.

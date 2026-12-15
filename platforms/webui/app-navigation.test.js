@@ -1113,6 +1113,15 @@ test("dashboard shortcuts form a distinct navigation landmark with a visible nam
 });
 
 
+test("the measurement archive has one named section with the visible archive heading", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const regions = [...html.matchAll(/<section\b[^>]*\baria-labelledby="measurementRecordsTitle"[^>]*>([\s\S]*?)<\/section>/g)];
+  assert.equal(regions.length, 1);
+  assert.match(regions[0][1], /<h2 id="measurementRecordsTitle">[^<]+<\/h2>/);
+  assert.match(regions[0][1], /<div id="measurementRecords"(?=\s|>)/);
+  assert.equal([...html.matchAll(/\bid="measurementRecordsTitle"/g)].length, 1);
+});
+
 test("dashboard chart offers a named shortcut to archived measurements", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");

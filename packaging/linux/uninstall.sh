@@ -73,6 +73,8 @@ if [[ "${BIOFEEDBACK_REMOVE_DATA:-0}" == "1" ]]; then
     exit 1
   fi
   rm -rf -- "$canonical_data"
+  printf '\nUsunięto pliki aplikacji i dane Biofeedback.\n'
+  exit 0
 fi
 
 printf 'Usunięto pliki aplikacji. Dane pacjentów pozostawiono bez zmian.\n'
