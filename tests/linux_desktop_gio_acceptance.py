@@ -8,10 +8,7 @@ import tempfile
 import time
 
 
-def main():
-    gio = shutil.which("gio")
-    if gio is None:
-        raise SystemExit("SKIP: this acceptance check requires GLib's gio executable")
+def verify_entry(gio, installation_name):
     scripts = Path(__file__).resolve().parents[1] / "packaging/linux"
     with tempfile.TemporaryDirectory(prefix="biofeedback-gio-") as work:
         root = Path(work)
@@ -19,7 +16,7 @@ def main():
         home = root / "synthetic home"
         bundle.mkdir()
         home.mkdir()
-        target = home / ".local/opt/biofeedback/spaced installation"
+        target = home / ".local/opt/biofeedback" / installation_name
         marker = home / "launch.json"
         for name in ("install.sh", "run.sh", "uninstall.sh", "biofeedback.desktop.in"):
             shutil.copyfile(scripts / name, bundle / name)
@@ -56,7 +53,15 @@ def main():
         assert json.loads(marker.read_text(encoding="utf-8")) == {
             "cwd": str(target.resolve()), "args": [],
         }, "the shortcut must invoke the installed binary in its own directory"
-    print("GLib launched the installed Desktop Entry in a disposable profile")
+
+
+def main():
+    gio = shutil.which("gio")
+    if gio is None:
+        raise SystemExit("SKIP: this acceptance check requires GLib's gio executable")
+    for name in ("spaced installation", "Łódź – zestaw próbny"):
+        verify_entry(gio, name)
+        print(f"GLib launched the installed Desktop Entry: {name}")
 
 
 if __name__ == "__main__":
