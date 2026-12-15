@@ -19,6 +19,9 @@ def main():
         bundle.mkdir()
         for name in ("install.sh", "run.sh", "uninstall.sh", "biofeedback.desktop.in"):
             shutil.copyfile(LINUX / name, bundle / name)
+        executable = bundle / "biofeedback"
+        executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        executable.chmod(0o755)
         utilities = root / "tools"
         utilities.mkdir()
         identity = utilities / "id"
@@ -37,8 +40,11 @@ def main():
 
         for version in (b"fixture v1\n", b"fixture v2\n"):
             payload.write_bytes(version)
-            subprocess.run(["bash", str(bundle / "install.sh")], cwd=root,
-                           env=env, capture_output=True, check=True, timeout=15)
+            result = subprocess.run(["bash", str(bundle / "install.sh")], cwd=root,
+                                    env=env, capture_output=True, timeout=15)
+            assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
+            assert (target / executable.name).read_bytes() == executable.read_bytes()
+            assert os.access(target / executable.name, os.X_OK)
             assert (target / payload.name).read_bytes() == version
             if version == b"fixture v1\n":
                 assert preferences.read_bytes() == b"initial synthetic preference\n"

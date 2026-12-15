@@ -821,6 +821,11 @@ if(Python3_Interpreter_FOUND)
         set_tests_properties(linux_launch_signal_acceptance PROPERTIES
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} TIMEOUT 20)
 
+        add_test(NAME linux_reinstall_preference_acceptance
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/linux_reinstall_preference_acceptance.py)
+        set_tests_properties(linux_reinstall_preference_acceptance PROPERTIES
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} TIMEOUT 45)
+
         foreach(installer_test IN ITEMS linux_installer_copy_failure linux_installer_shortcut_failure)
             add_test(NAME ${installer_test}
                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/${installer_test}.py)
