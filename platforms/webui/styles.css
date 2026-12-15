@@ -128,7 +128,8 @@
   .sidebar .brand:focus-visible,
   .sidebar .nav-item:focus-visible,
   .mobile-menu:focus-visible,
-  #breadcrumb:focus-visible { outline-color: Highlight; }
+  #breadcrumb:focus-visible,
+  .skip-to-page:focus { outline-color: Highlight; }
 }
 #themeToggle:focus-visible {
   outline: 2px solid var(--text);
