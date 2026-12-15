@@ -461,6 +461,7 @@ void MainWindow::showSettingsDialog()
         auto* label = new QLabel(tr("&Rozmiar menu i kart:"), group);
         m_navigationDensityCombo = new QComboBox(group);
         m_navigationDensityCombo->setObjectName(QStringLiteral("navigationDensity"));
+        m_navigationDensityCombo->setAccessibleDescription(tr("Zmienia tylko rozmiar elementów nawigacji, nie ustawienia pomiaru."));
         m_navigationDensityCombo->addItem(tr("Kompaktowy"), false);
         m_navigationDensityCombo->addItem(tr("Wygodny — większe pola nawigacji"), true);
         label->setBuddy(m_navigationDensityCombo);
@@ -469,14 +470,20 @@ void MainWindow::showSettingsDialog()
         auto* themeLabel = new QLabel(tr("&Motyw menu i pulpitu:"), group);
         m_navigationThemeCombo = new QComboBox(group);
         m_navigationThemeCombo->setObjectName(QStringLiteral("navigationTheme"));
+        m_navigationThemeCombo->setAccessibleDescription(tr("Zmienia motyw menu, głównych kart i pulpitu, nie kolory wykresów."));
         m_navigationThemeCombo->addItem(tr("Jasny"), QStringLiteral("light"));
         m_navigationThemeCombo->addItem(tr("Ciemny"), QStringLiteral("dark"));
         m_navigationThemeCombo->addItem(tr("Systemowy"), QStringLiteral("system"));
+        const int systemThemeIndex = m_navigationThemeCombo->findData(QStringLiteral("system"));
+        const auto systemThemeHint = tr("Używa bieżącego motywu systemowego i dostosowuje widok po jego zmianie.");
+        m_navigationThemeCombo->setItemData(systemThemeIndex, systemThemeHint, Qt::ToolTipRole);
+        m_navigationThemeCombo->setItemData(systemThemeIndex, systemThemeHint, Qt::AccessibleDescriptionRole);
         themeLabel->setBuddy(m_navigationThemeCombo);
         groupLayout->addWidget(themeLabel);
         groupLayout->addWidget(m_navigationThemeCombo);
         auto* scopeHint = new QLabel(tr("Motyw obejmuje menu, główne zakładki i pulpit. Wykresy i panele pomiarowe zachowują dotychczasowe kolory."), group);
         scopeHint->setWordWrap(true);
+        m_navigationThemeCombo->setAccessibleDescription(scopeHint->text());
         groupLayout->addWidget(scopeHint);
         auto* hint = new QLabel(tr("Ustawienia pomiaru, jednostek i protokołu znajdują się w odpowiednich kartach. "
                                    "Rozmiar nawigacji nie zmienia częstotliwości próbkowania ani danych pomiarowych."), group);

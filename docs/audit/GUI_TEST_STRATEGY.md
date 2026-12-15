@@ -24,14 +24,18 @@
 - eksport/odtworzenie danych;
 - responsywność Web i różne rozmiary ekranu Android.
 
-## Integracja ciągła (CI)
+## Integracja ciągła (CI): co faktycznie uruchamia się na GitHubie
 
-- C++: format/kompilacja, CTest, sanitizery dla wybranych celów.
-- TUI: test modelu, smoke test trybów CLI, test terminala pseudoterminalem.
-- Web: node --check, testy klienta, testy komponentów i E2E.
-- Android: Gradle assembleDebug, unit tests, instrumented tests na emulatorze.
-- API: testy kontraktowe i negatywne testy autoryzacji.
-- Pull request: wymagane zielone workflow dotkniętych platform.
+| Obszar | Sprawdzenie zdefiniowane w repozytorium | Oddzielna próba nadal potrzebna |
+|---|---|---|
+| Desktop C++/Qt | [Budowa Linux i CTest](../../.github/workflows/desktop-gui-build.yml) oraz [wybrane regresje z sanitizerami](../../.github/workflows/sanitizer-regression.yml). | Ręczny odbiór klawiatury, renderowania i czytnika w Qt. |
+| TUI | Model w CTest oraz [uruchomienie `--version`, `--status` i `--list-ports`](../../.github/workflows/security-regression.yml). | Klawisze, zmiana rozmiaru i fokus w interaktywnym terminalu. Test portu przez pseudoterminal nie jest próbą interfejsu TUI. |
+| WebUI | [Sprawdzenie składni i testy Node klienta, historii i nawigacji](../../.github/workflows/webui-api-client.yml). | Renderowanie i fokus w prawdziwej przeglądarce oraz pełny przebieg z testową usługą. |
+| Android | [Kompilacja `:app:assembleDebug`](../../.github/workflows/android-ui.yml). | Testy jednostkowe i uruchomienie na emulatorze nie wynikają z samej kompilacji. |
+| API | Regresje kontraktu i błędów autoryzacji w CTest. | Próba pełnego przebiegu na izolowanej usłudze testowej. |
+
+Tabela opisuje konfigurację, nie stan żadnego konkretnego przebiegu.
+Przed scaleniem sprawdź wyniki wymaganych kontroli dla dokładnego SHA PR-u.
 
 ## Szybka kontrola bez urządzeń i kartotek
 
@@ -48,6 +52,22 @@ W raporcie rozdziel **test wykonany**, **kontrolę źródła** i **próbę ręcz
 do wykonania**. Np. zaliczenie testu źródłowego Desktop nadal pozostawia
 otwartą [próbę menu w Qt](DESKTOP_ABOUT_MENU_ACCEPTANCE.md). Zaliczenie
 testów Node pozostawia otwartą [próbę zmiany szerokości w przeglądarce](WEBUI_MOBILE_TOGGLE_RESIZE_ACCEPTANCE.md).
+
+## Opcjonalne próby izolowane: Qt i TUI
+
+Te polecenia nie uruchamiają całej aplikacji ani urządzeń. Uruchom je
+osobno; zielony standardowy przebieg CI nie jest wynikiem tych prób.
+
+| Co sprawdza próba | Polecenie i wymagania |
+|---|---|
+| Esc, Enter i F1 w izolowanym oknie Pomocy (F1 tylko jeśli profil Qt je przypisuje) | `python3 tests/desktop_qt_menu_help_shortcut_regression.py`; PyQt5. |
+| Miejsce na menu i jego etykiety przy trzech wielkościach tekstu | `python3 tests/desktop_qt_menu_text_size_acceptance.py`; PyQt5. |
+| Komunikat i powrót menu po zmianie rozmiaru bufora terminala | `python3 tests/tui_curses_resize_regression.py`; C++17, nagłówki i biblioteka ncursesw, terminfo xterm. |
+| Sekwencje strzałek, Home/End i Enter w prywatnym pseudoterminalu | `python3 tests/tui_keypad_pty_regression.py`; C++17, ncursesw, terminfo xterm i obsługa PTY. |
+
+Bez odpowiedniej zależności oznacz próbę jako niewykonaną. Wynik
+izolowanego okna lub terminala nie zastępuje testu pełnego interfejsu
+i technologii asystujących.
 
 ## Ograniczenia
 
