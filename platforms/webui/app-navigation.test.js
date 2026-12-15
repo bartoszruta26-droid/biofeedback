@@ -1745,6 +1745,22 @@ test("dismissal after widening rescues focus from the now hidden menu button", (
   }
 });
 
+test("mobile viewport does not disable or limit zoom below 200 percent", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const viewport = html.match(/<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])(?=[^>]*\bcontent\s*=\s*(["'])([^>]*?)\1)[^>]*>/gi);
+  assert.equal(viewport?.length, 1, "there must be one viewport declaration");
+  const content = viewport[0].match(/\bcontent\s*=\s*(["'])([^>]*?)\1/i)[2];
+  for (const directive of content.split(/[,;]/)) {
+    const [name, value] = directive.trim().toLowerCase().split(/\s*=\s*/, 2);
+    if (name === "user-scalable") {
+      assert.ok(["yes", "1"].includes(value), "pinch zoom must remain enabled");
+    }
+    if (name === "maximum-scale") {
+      assert.ok(Number.isFinite(Number(value)) && Number(value) >= 2, "zoom must reach 200 percent");
+    }
+  }
+});
+
 test("browser Back after widening preserves focus in the still visible sidebar", () => {
   const view = loadMenu(undefined, "#measurements");
   view.menu.focus();
