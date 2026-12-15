@@ -150,6 +150,36 @@ int main() {
         std::cerr << "BF-035: HX711 server unit conversion or dimension validation failed\n";
         return 1;
     }
+    // Closing a transport must not stop another adapter's session. Manual
+    // input remains available without a physical serial connection.
+    const auto priorSize = measurements->history().size();
+    {
+        sensor::AcquisitionSerialDeviceAdapter transient(
+            acquisition, "nano-hx711-1", config, "secondary", "newtons");
+        transient.disconnect();
+        transient.disconnect();
+        assert(!transient.isConnected());
+        assert(transient.processSample(data, output));
+        assert(output.source == "secondary" && output.unit == "N");
+        assert(output.sequence == priorSize + 1);
+    }
+    assert(measurements->isRunning());
+    assert(adapter->processSample(data, output));
+    assert(output.sequence == priorSize + 2 && output.source == "hx711" && output.unit == "kg");
+    assert(measurements->history().size() == priorSize + 2);
+
+    // Registration ownership ends with the adapter, even without connect.
+    std::weak_ptr<biofeedback::application::AcquisitionService> lifetime;
+    {
+        auto isolated = std::make_shared<biofeedback::application::AcquisitionService>(measurements);
+        lifetime = isolated;
+        sensor::AcquisitionSerialDeviceAdapter temporary(
+            isolated, "standalone", config, "fixture", "count");
+        isolated.reset();
+        assert(!lifetime.expired());
+    }
+    assert(lifetime.expired());
+
     const auto beforeStop = measurements->history().size();
 
     // Closing the session closes the ingest gate.
