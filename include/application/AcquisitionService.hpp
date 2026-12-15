@@ -32,6 +32,7 @@ public:
     bool ingest(const std::string& deviceId,
                 const measurement::MeasurementInput& input,
                 measurement::MeasurementSample& output);
+    // When inactive (including while draining), returns false and clears output.
     bool activeSession(AcquisitionSession& output) const;
     std::shared_ptr<MeasurementService> measurementService() const noexcept;
 
