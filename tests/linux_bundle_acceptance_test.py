@@ -10,7 +10,7 @@ from linux_bundle_acceptance import ROOT, DIRECTORIES, REGULAR, EXECUTABLES, pro
 
 class BundleAcceptanceTest(unittest.TestCase):
     def make_archive(self, path, *, missing=None, empty=None, nonexec=None,
-                     wrong_type=None, duplicate=None):
+                     wrong_type=None, duplicate=None, launcher_mode=None):
         with tarfile.open(path, "w:gz") as archive:
             for name in sorted({ROOT} | {f"{ROOT}/{p}" for p in DIRECTORIES | REGULAR}):
                 leaf = name.rsplit("/", 1)[-1]
@@ -25,6 +25,8 @@ class BundleAcceptanceTest(unittest.TestCase):
                     payload = b"" if leaf == empty else b"fixture"
                     member.size = len(payload)
                     member.mode = 0o755 if leaf in EXECUTABLES and leaf != nonexec else 0o644
+                    if leaf == "run.sh" and launcher_mode is not None:
+                        member.mode = launcher_mode
                     archive.addfile(member, io.BytesIO(payload))
                     if leaf == duplicate:
                         archive.addfile(member, io.BytesIO(payload))
@@ -49,6 +51,15 @@ class BundleAcceptanceTest(unittest.TestCase):
                         self.assertEqual(errors, [])
                     else:
                         self.assertTrue(any(error.endswith(expected) for error in errors), errors)
+
+    def test_local_launcher_needs_owner_execute_not_group_or_other_execute(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "launcher.tar.gz"
+            for mode, accepted in ((0o700, True), (0o650, False), (0o641, False)):
+                with self.subTest(mode=oct(mode)):
+                    self.make_archive(archive, launcher_mode=mode)
+                    expected = [] if accepted else [f"{ROOT}/run.sh: owner execute bit missing"]
+                    self.assertEqual(list(problems(archive)), expected)
 
     def test_invalid_archive(self):
         with tempfile.TemporaryDirectory() as directory:
