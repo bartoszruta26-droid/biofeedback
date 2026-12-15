@@ -415,5 +415,83 @@ int main() {
         detector.process(3, high, true, output);
         assert(detector.snapshot().waitingForRelease && !detector.isActive());
     }
+    {
+        using Error = RepetitionRecordError;
+        assert(validateRepetitionRecord(valid) == Error::None);
+        assert(validateRepetitionRecord(nanPeak) == Error::InvalidForce);
+        assert(validateRepetitionRecord(wrongDuration) == Error::InvalidDuration);
+        assert(validateRepetitionRecord(wrongPeakTime) == Error::InvalidPeakTime);
+        assert(validateRepetitionRecord(inconsistentTrace) == Error::InvalidCount);
+
+        // Wrap at 2^32. Two intervals of 10 and 90 ms with means 15 and 10 N.
+        const RepetitionRecord trace{0xfffffff0u, 84, 100, 10, 20, 10.5, 3,
+            {{0xfffffff0u, 10}, {0xfffffffau, 20}, {84, 0}}};
+        assert(validateRepetitionRecord(trace) == Error::None);
+        auto bad = trace;
+        bad.samples.front().timestampMs++;
+        assert(validateRepetitionRecord(bad) == Error::TraceBoundary);
+        bad = trace;
+        bad.samples[1].forceN = -1;
+        assert(validateRepetitionRecord(bad) == Error::TraceForce);
+        bad = trace;
+        bad.samples[1].timestampMs = trace.startTimestampMs;
+        assert(validateRepetitionRecord(bad) == Error::TraceOrder);
+        bad = trace;
+        bad.timeToPeakMs++;
+        assert(validateRepetitionRecord(bad) == Error::PeakMismatch);
+        bad = trace;
+        bad.meanForceN += 1e-10;
+        assert(isValidRepetitionRecord(bad));
+        bad.meanForceN = 10;
+        assert(validateRepetitionRecord(bad) == Error::MeanMismatch);
+        const auto subset = summarizeSeries({trace, bad, valid}, 30);
+        assert(subset.repetitionCount == 2 && subset.excludedRepetitionCount == 1);
+        assert(subset.targetAchievementPercent == 50 && subset.averagePeakForceN == 30);
+
+        const double high = std::numeric_limits<double>::max();
+        RepetitionRecord flat{0, 100, 100, 0, high, high, 3, {{0, high}, {1, high}, {100, high}}};
+        assert(isValidRepetitionRecord(flat));
+        const auto span = std::numeric_limits<std::uint32_t>::max();
+        const RepetitionRecord pulse{0, span, span, 0, 2.0 * span, 1, 3,
+            {{0, 2.0 * span}, {1, 0}, {span, 0}}};
+        assert(isValidRepetitionRecord(pulse));
+        flat.timeToPeakMs = 1;
+        assert(validateRepetitionRecord(flat) == Error::PeakMismatch);
+    }
+    {
+        SeriesAccumulator running(40);
+        assert(running.hasTarget() && !running.summary().repetitionCount);
+        assert(running.add(nanPeak) == RepetitionRecordError::InvalidForce);
+        assert(running.summary().excludedRepetitionCount == 1 && running.totalDurationMs() == 0);
+        auto zero = valid;
+        zero.peakForceN = zero.meanForceN = 0;
+        zero.endTimestampMs += 200;
+        zero.durationMs += 200;
+        running.add(zero);
+        assert(running.summary().peakForceCoefficientOfVariationPercent == 0);
+        running.add(valid);
+        const auto first = running.summary();
+        assert(first.averagePeakForceN == 20 && first.peakForceCoefficientOfVariationPercent == 100);
+        assert(running.totalDurationMs() == 400 && running.durationWeightedMeanForceN() == 5);
+        assert(running.targetHits() == 1 && first.targetAchievementPercent == 50);
+        auto high = valid;
+        high.peakForceN = 80;
+        running.add(high);
+        assert(first.repetitionCount == 2 && running.summary().repetitionCount == 3);
+        assert(std::abs(running.summary().peakForceCoefficientOfVariationPercent -
+                        std::sqrt(2.0 / 3.0) * 100) < 1e-10);
+        const auto reversed = summarizeSeries({high, valid, zero}, 40);
+        assert(std::abs(reversed.averagePeakForceN - running.summary().averagePeakForceN) < 1e-10);
+        assert(std::abs(reversed.peakForceCoefficientOfVariationPercent -
+                        running.summary().peakForceCoefficientOfVariationPercent) < 1e-10);
+        running.reset();
+        assert(running.hasTarget() && !running.targetHits() && !running.totalDurationMs());
+        assert(!running.summary().excludedRepetitionCount && !running.summary().repetitionCount);
+        SeriesAccumulator noTarget(nanPeak.peakForceN);
+        noTarget.add(huge);
+        noTarget.add(huge);
+        assert(!noTarget.hasTarget() && !noTarget.targetHits());
+        assert(noTarget.durationWeightedMeanForceN() == huge.meanForceN);
+    }
     return 0;
 }
