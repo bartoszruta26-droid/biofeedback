@@ -56,10 +56,9 @@ bool AcquisitionService::stopSession(const std::string& sessionId, std::string& 
     // Close the ingest gate first, then drain callbacks already admitted. This
     // prevents a sample from being accepted after stopSession() has returned.
     m_stopping = true;
-    m_session.active = false;
+    m_session = AcquisitionSession{};
     m_ingestIdle.wait(lock, [this]() { return m_inFlightIngests == 0; });
     m_measurements->stop();
-    m_session.active = false;
     m_stopping = false;
     error.clear();
     return true;
@@ -99,7 +98,10 @@ void AcquisitionService::finishIngest() {
 
 bool AcquisitionService::activeSession(AcquisitionSession& output) const {
     std::lock_guard<std::mutex> lock(m_mutex);
-    if (!m_session.active) return false;
+    if (!m_session.active) {
+        output = AcquisitionSession{};
+        return false;
+    }
     output = m_session;
     return true;
 }

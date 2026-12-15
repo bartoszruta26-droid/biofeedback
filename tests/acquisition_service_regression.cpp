@@ -13,12 +13,19 @@
 #include <string>
 #include <future>
 #include <cstdlib>
+#include <stdexcept>
 
 int main() {
     using namespace biofeedback;
     auto engine = std::make_shared<measurement::MeasurementEngine>();
     auto measurementService = std::make_shared<application::MeasurementService>(engine);
     application::AcquisitionService acquisition(measurementService);
+
+    const auto assertInactive = [&](application::AcquisitionSession& snapshot) {
+        assert(!acquisition.activeSession(snapshot));
+        assert(!snapshot.active && snapshot.id.empty() && snapshot.patientId.empty());
+        assert(snapshot.deviceId.empty() && snapshot.protocolId.empty());
+    };
 
     // BF-RPI-C22: release two synthetic session starts from one barrier.
     {
@@ -56,7 +63,8 @@ int main() {
         assert(measurementService->isRunning());
         std::string stopError;
         assert(acquisition.stopSession(active.id, stopError));
-        assert(!acquisition.activeSession(active) && !measurementService->isRunning());
+        assertInactive(active);
+        assert(!measurementService->isRunning());
     }
 
     std::string error;
@@ -106,7 +114,7 @@ int main() {
     std::condition_variable callbackCondition;
     bool callbackEntered = false;
     bool releaseCallback = false;
-    measurementService->subscribe([&](const measurement::MeasurementSample&) {
+    const auto blockingToken = measurementService->subscribe([&](const measurement::MeasurementSample&) {
         std::unique_lock<std::mutex> lock(callbackMutex);
         callbackEntered = true;
         callbackCondition.notify_all();
@@ -118,7 +126,8 @@ int main() {
     });
     {
         std::unique_lock<std::mutex> lock(callbackMutex);
-        callbackCondition.wait(lock, [&]() { return callbackEntered; });
+        if (!callbackCondition.wait_for(lock, std::chrono::seconds(3),
+                                        [&]() { return callbackEntered; })) std::abort();
     }
     std::atomic<bool> stopReturned{false};
     std::thread stopThread([&]() {
@@ -126,7 +135,24 @@ int main() {
         assert(acquisition.stopSession("session-1", stopError));
         stopReturned.store(true, std::memory_order_release);
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    // Observe the closed gate rather than assuming the stop thread ran.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (acquisition.activeSession(active)) {
+        if (std::chrono::steady_clock::now() >= deadline) std::abort();
+        std::this_thread::yield();
+    }
+    assertInactive(active);
+    assert(measurementService->isRunning());
+    assert(!acquisition.startSession(competing, error));
+    assert(error == "ACQUISITION_ALREADY_ACTIVE");
+    assert(!acquisition.stopSession(session.id, error));
+    assert(error == "ACTIVE_SESSION_NOT_FOUND");
+    const auto retained = measurementService->history();
+    assert(retained.size() == 2);
+    sample = retained.back();
+    assert(!acquisition.ingest(session.deviceId, input, sample));
+    assert(sample.sequence == 0 && !sample.isValid() && sample.source.empty());
+    assert(measurementService->history().size() == retained.size());
     assert(!stopReturned.load(std::memory_order_acquire));
     {
         std::lock_guard<std::mutex> lock(callbackMutex);
@@ -135,9 +161,32 @@ int main() {
     callbackCondition.notify_all();
     ingestThread.join();
     stopThread.join();
+    measurementService->unsubscribe(blockingToken);
+    assertInactive(active);
+    assert(!measurementService->isRunning());
     assert(stopReturned.load(std::memory_order_acquire));
 
     assert(acquisition.startSession(competing, error)); // session can be restarted after stop
+
+    assert(measurementService->history().empty());
+    assert(acquisition.activeSession(active) && active.id == competing.id);
+    assert(!acquisition.stopSession(session.id, error));
+    assert(error == "ACTIVE_SESSION_NOT_FOUND");
+
+    // A failed persistence attempt must release the admission slot, leave
+    // history empty and allow retry without a gap in sequence numbers.
+    const auto before = measurementService->ingressRejectionCounts();
+    measurementService->setCommitHook([](const measurement::MeasurementSample&) -> bool {
+        throw std::runtime_error("synthetic write failure");
+    });
+    sample = retained.back();
+    assert(!acquisition.ingest(competing.deviceId, input, sample));
+    assert(sample.sequence == 0 && !sample.isValid());
+    assert(measurementService->history().empty());
+    assert(measurementService->ingressRejectionCounts().commitRejected == before.commitRejected + 1);
+    measurementService->setCommitHook({});
+    assert(acquisition.ingest(competing.deviceId, input, sample));
+    assert(sample.isValid() && sample.sequence == retained.back().sequence + 1);
 
     // A subscriber runs inside ingest on the dispatch owner. Attempting to
     // synchronously stop its own acquisition must fail, not wait on itself.
@@ -159,7 +208,7 @@ int main() {
     assert(acquisition.activeSession(active) && active.id == "session-2");
     assert(acquisition.stopSession("session-2", error));
     assert(!measurementService->isRunning());
-    assert(!acquisition.activeSession(active));
+    assertInactive(active);
     assert(!acquisition.ingest("hx711-1", input, sample));
     return 0;
 }
