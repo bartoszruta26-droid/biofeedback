@@ -764,6 +764,9 @@ void draw(std::size_t selected,
         drawText(y, 3, selection + marker + screens[i].title, 18);
         if (highlighted) attroff(A_REVERSE | A_BOLD);
     }
+    const int legendRow = 6 + static_cast<int>(screens.size());
+    drawText(legendRow, 3, "> Zaznaczony", 18);
+    drawText(legendRow + 1, 3, "* Otwarty", 18);
     drawModule(screens[active].id, serial, ports, selectedPort, live, patientSummaries, patientIds, patientListReady);
     attron(COLOR_PAIR(1));
     mvhline(LINES - 4, 0, ' ', COLS);
