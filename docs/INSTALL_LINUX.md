@@ -22,6 +22,24 @@ Uruchomienie aplikacji graficznej:
 
 W menu środowiska graficznego pojawi się pozycja Biofeedback. Pakiet instaluje również ikonę SVG i program terminalowy biofeedback_tui, jeżeli został zbudowany z obsługą ncurses.
 
+## Sprawdzenie przenośnego archiwum z CI
+
+Archiwum `.tar.gz` z przebiegu **Linux desktop GUI build** to osobny
+wariant, nie plik DEB. Pobierz artefakt z zaufanego przebiegu dla
+wybranego commitu. Jeśli pobrany artefakt jest opakowany w ZIP, wypakuj
+zewnętrzny ZIP do pustego katalogu, ale nie rozpakowuj samego `.tar.gz`.
+
+Z lokalnej kopii repozytorium dla tego commitu uruchom, podając faktyczną
+ścieżkę do pobranego archiwum:
+
+    python3 tests/linux_bundle_acceptance.py "/ścieżka/do/biofeedback-linux-x86_64-ubuntu22.04.tar.gz"
+
+Kod 0 potwierdza wymagane pliki, katalogi i uprawnienia uruchamiania.
+Kod 1 oznacza, że archiwum jest nieczytelne lub nie spełnia tych wymagań.
+Narzędzie niczego nie wypakowuje ani nie uruchamia. Nie potwierdza
+pochodzenia samych bajtów, bibliotek systemowych, instalacji ani pomiarów.
+Pakiet DEB nie jest wejściem tego narzędzia.
+
 ## Budowanie ze źródeł
 
 Zależności kompilacyjne:
