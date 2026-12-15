@@ -596,6 +596,55 @@ test("request deadline covers the response body and a fresh read still succeeds"
   assert.equal(signals[1].aborted, false);
 });
 
+test("a write whose 201 body times out is not replayed or mistaken for a confirmed save", { timeout: 2000 }, async () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const source = fs.readFileSync(require.resolve("./api-client.js"), "utf8");
+  const timers = new Map(), calls = [];
+  let nextTimer = 0, finishRead;
+  const sandbox = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout(callback) { timers.set(++nextTimer, callback); return nextTimer; },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  vm.runInNewContext(source, sandbox);
+  const api = sandbox.module.exports.createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push({url, method: init.method || "GET", signal: init.signal});
+      if (url === "/api/v1/status") {
+        return {ok: true, status: 200, text: () => new Promise(resolve => { finishRead = resolve; })};
+      }
+      if (calls.filter(call => call.method === "POST").length > 1) {
+        return response(201, {id: "unexpected-replay"});
+      }
+      return {ok: true, status: 201, text: () => new Promise((resolve, reject) => {
+        init.signal.addEventListener("abort", () => {
+          reject(Object.assign(new Error("synthetic interrupted write body"), {name: "AbortError"}));
+        }, {once: true});
+      })};
+    }
+  });
+  const writing = api.createResource("training-results", {exercise_name: "Synthetic only"});
+  const reading = api.getStatus();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([...timers.keys()], [1, 2]);
+  assert.deepEqual(calls.map(({url, method}) => [url, method]), [
+    ["/api/v1/training-results", "POST"], ["/api/v1/status", "GET"]
+  ]);
+  assert.equal(typeof finishRead, "function");
+  timers.get(1)();
+  await assert.rejects(writing, error =>
+    error instanceof sandbox.module.exports.ApiError && error.code === "REQUEST_TIMEOUT" && error.status === 0);
+  assert.deepEqual([...timers.keys()], [2]);
+  assert.equal(calls[0].signal.aborted, true);
+  assert.equal(calls[1].signal.aborted, false);
+  finishRead('{"ready":true}');
+  assert.equal((await reading).ready, true);
+  assert.equal(calls.length, 2, "the ambiguous POST must not be sent again");
+  assert.equal(timers.size, 0);
+});
+
 test("WebSocket separates invalid JSON from a local message handler error", () => {
   let receive;
   class FixtureSocket {
