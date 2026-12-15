@@ -1,0 +1,239 @@
+#include "games/SubmarinePilotGame.hpp"
+
+#include <QPainter>
+#include <QPaintEvent>
+#include <QPolygonF>
+#include <QFont>
+#include <array>
+#include <cmath>
+
+namespace games {
+namespace {
+constexpr int kGatesPerSector = 3;
+constexpr int kTotalGates = 15;
+constexpr double kNeutral = 18.0;
+constexpr double kSignalTimeout = 0.35;
+constexpr double kCraftHalfHeight = 0.04;
+constexpr double kTreasureRadius = 0.055;
+}
+
+SubmarinePilotGame::SubmarinePilotGame(QWidget* parent) : GameEngine(parent)
+{
+    setMinimumSize(320, 240);
+    connect(this, &GameEngine::gamePaused, this, &SubmarinePilotGame::invalidateInput);
+}
+
+QString SubmarinePilotGame::gameName() const
+{
+    return QStringLiteral("Submarine Pilot — Łódź podwodna");
+}
+
+void SubmarinePilotGame::initialize()
+{
+    m_passed = m_treasures = 0;
+    m_lives = 3;
+    m_progress = m_previousProgress = 0.0;
+    m_depth = m_previousDepth = 0.5;
+    m_feedback.clear();
+    invalidateInput();
+    setScore(0);
+}
+
+void SubmarinePilotGame::invalidateInput()
+{
+    m_inputClock.invalidate();
+    m_armed = false;
+    m_force = 0.0;
+    m_previousProgress = m_progress;
+    m_previousDepth = m_depth;
+}
+
+bool SubmarinePilotGame::hasFreshSignal() const
+{
+    return m_armed && m_inputClock.isValid() &&
+        m_inputClock.nsecsElapsed() / 1.0e9 <= kSignalTimeout;
+}
+
+bool SubmarinePilotGame::handleInput(double value)
+{
+    if (!isRunning() || isPaused() || !std::isfinite(value))
+        return false;
+    if (!hasFreshSignal()) invalidateInput();
+    m_inputClock.start();
+    m_force = qBound(0.0, value, 100.0);
+    if (!m_armed) m_armed = m_force <= kNeutral;
+    return true;
+}
+
+int SubmarinePilotGame::sector() const
+{
+    return qMin(5, 1 + m_passed / kGatesPerSector);
+}
+
+double SubmarinePilotGame::gateDepth(int gate)
+{
+    constexpr std::array<double, kTotalGates> centers{
+        0.50, 0.32, 0.68, 0.40, 0.62, 0.28, 0.72, 0.44,
+        0.30, 0.65, 0.38, 0.74, 0.26, 0.56, 0.70
+    };
+    return centers[static_cast<std::size_t>(qBound(0, gate, kTotalGates - 1))];
+}
+
+double SubmarinePilotGame::gateHalfGap(int gate)
+{
+    return 0.20 - 0.019 * (qBound(0, gate, kTotalGates - 1) / kGatesPerSector);
+}
+
+double SubmarinePilotGame::nextGateDepth() const
+{
+    return gateDepth(m_passed);
+}
+
+void SubmarinePilotGame::update(double dt)
+{
+    if (!isRunning() || isPaused() || !std::isfinite(dt) || dt <= 0.0)
+        return;
+    if (!hasFreshSignal()) {
+        invalidateInput();
+        return;
+    }
+    dt = qMin(dt, 0.1);
+    m_previousDepth = m_depth;
+    m_previousProgress = m_progress;
+
+    // Neutral input slows the craft, but loss of input freezes both axes.
+    const double targetDepth = 0.10 + 0.008 * m_force;
+    const double nextDepth = m_depth + (targetDepth - m_depth) *
+        (1.0 - std::exp(-5.0 * dt));
+    const double speed = m_force <= kNeutral ? 0.15 : 0.32 + 0.035 * (sector() - 1);
+    const double nextProgress = m_progress + speed * dt;
+    const double gatePosition = static_cast<double>(m_passed + 1);
+
+    // Check the swept crossing of the next gate plane, rather than only the
+    // endpoint of a tick. The capped step cannot span two gate planes.
+    if (nextProgress < gatePosition) {
+        m_depth = nextDepth;
+        m_progress = nextProgress;
+        return;
+    }
+    const double fraction = qBound(0.0, (gatePosition - m_progress) /
+        (nextProgress - m_progress), 1.0);
+    const double crossingDepth = m_depth + (nextDepth - m_depth) * fraction;
+    const double error = std::abs(crossingDepth - nextGateDepth());
+    const bool clear = error + kCraftHalfHeight <= gateHalfGap(m_passed);
+    const bool treasure = clear && error <= kTreasureRadius;
+    m_progress = gatePosition;
+    m_depth = crossingDepth;
+    ++m_passed;
+    if (clear) {
+        if (treasure) ++m_treasures;
+        addScore(treasure ? 150 : 100);
+        m_feedback = treasure ? QStringLiteral("Skarb zdobyty!") : QStringLiteral("Przejście bez kolizji");
+    } else {
+        --m_lives;
+        m_feedback = QStringLiteral("Kolizja — zwolnij nacisk i spróbuj dalej");
+        invalidateInput();
+    }
+
+    if (m_passed >= kTotalGates || m_lives <= 0) {
+        invalidateInput();
+        stop();
+    }
+}
+
+void SubmarinePilotGame::render(QPainter& painter)
+{
+    drawScene(painter, m_progress, m_depth);
+}
+
+void SubmarinePilotGame::renderInterpolated(QPainter& painter, double alpha)
+{
+    alpha = qBound(0.0, alpha, 1.0);
+    drawScene(painter, m_previousProgress + (m_progress - m_previousProgress) * alpha,
+        m_previousDepth + (m_depth - m_previousDepth) * alpha);
+}
+
+void SubmarinePilotGame::paintEvent(QPaintEvent* event)
+{
+    Q_UNUSED(event);
+    QPainter painter(this);
+    if (isRunning()) renderMeasured(painter, renderInterpolationAlpha());
+    else render(painter);
+}
+
+void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double depth)
+{
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.fillRect(rect(), QColor(8, 39, 68));
+    const double w = width(), h = height();
+    if (w <= 0 || h <= 0) return;
+    const double u = qMin(w / 640.0, h / 480.0);
+    const double top = h * 0.20, seaHeight = h * 0.58;
+    const double subX = w * 0.23;
+    const auto y = [&](double d) { return top + d * seaHeight; };
+    painter.save();
+    painter.setClipRect(QRectF(0, top, w, seaHeight));
+    painter.setPen(Qt::NoPen);
+    painter.fillRect(QRectF(0, top, w, seaHeight), QColor(15, 80, 107));
+    for (int band = 0; band < 5; ++band)
+        painter.fillRect(QRectF(0, top + band * seaHeight / 5.0, w, seaHeight / 5.0),
+            QColor(13, 88 - band * 11, 120 - band * 9));
+    painter.setBrush(QColor(119, 190, 188, 100));
+    for (int i = 0; i < 13; ++i) {
+        const double x = w * std::fmod(1.0 + ((i*19+3)%37)/37.0 -
+            std::fmod(progress * 0.17, 1.0), 1.0);
+        const double fy = y(0.15 + ((i*17)%29)/40.0);
+        painter.drawEllipse(QRectF(x, fy, 11*u, 4*u));
+        QPolygonF tail;
+        tail << QPointF(x, fy+2*u) << QPointF(x-5*u, fy-1*u) << QPointF(x-5*u, fy+5*u);
+        painter.drawPolygon(tail);
+    }
+
+    // Gates are vertical rock walls with a visible navigable opening. Collision
+    // uses their central plane and the same normalized hull clearance.
+    for (int i = qMax(0, m_passed - 1); i < qMin(kTotalGates, m_passed + 3); ++i) {
+        const double x = subX + (i + 1.0 - progress) * w * 0.52;
+        if (x < -15*u || x > w + 15*u) continue;
+        const double center = gateDepth(i), half = gateHalfGap(i);
+        painter.setBrush(QColor(49, 79, 88));
+        painter.drawRect(QRectF(x-8*u, top, 16*u, y(center-half)-top));
+        painter.drawRect(QRectF(x-8*u, y(center+half), 16*u, y(1)-y(center+half)));
+        painter.setPen(QPen(QColor(150, 203, 184), qMax(1.0,u), Qt::DashLine));
+        painter.drawLine(QPointF(x, y(center-half)), QPointF(x, y(center+half)));
+        painter.setPen(Qt::NoPen);
+        if (i >= m_passed) {
+            painter.setBrush(QColor(251, 197, 78));
+            const QPointF coin(x, y(center));
+            QPolygonF diamond;
+            diamond << coin+QPointF(0,-6*u) << coin+QPointF(5*u,0)
+                << coin+QPointF(0,6*u) << coin+QPointF(-5*u,0);
+            painter.drawPolygon(diamond);
+        }
+    }
+    const double sy = y(depth), hullHeight = 2*kCraftHalfHeight*seaHeight;
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(244, 180, 62));
+    painter.drawRoundedRect(QRectF(subX-17*u, sy-hullHeight/2, 34*u, hullHeight), hullHeight/2, hullHeight/2);
+    painter.drawRect(QRectF(subX-5*u, sy-hullHeight/2-5*u, 10*u, 6*u));
+    painter.setBrush(QColor(171, 235, 243));
+    painter.drawEllipse(QPointF(subX+7*u,sy),3*u,3*u);
+    painter.restore();
+
+    painter.setPen(Qt::white);
+    painter.setFont(QFont(QStringLiteral("Arial"), qMax(10,qRound(13*u)), QFont::Bold));
+    painter.drawText(QRectF(8, 4, w-16, 28*u), Qt::AlignVCenter|Qt::AlignLeft,
+        QStringLiteral("SUBMARINE PILOT  •  %1/5  •  Życia %2").arg(sector()).arg(m_lives));
+    painter.setFont(QFont(QStringLiteral("Arial"), qMax(9,qRound(11*u))));
+    painter.drawText(QRectF(8, 32*u, w-16, 24*u), Qt::AlignVCenter|Qt::AlignLeft,
+        QStringLiteral("Przejścia %1/15  |  Skarby %2  |  Punkty %3").arg(m_passed).arg(m_treasures).arg(getScore()));
+    const QString status = m_lives <= 0 ? QStringLiteral("KONIEC WYPRAWY") :
+        m_passed >= kTotalGates ? QStringLiteral("WYPRAWA UKOŃCZONA") :
+        !hasFreshSignal() ? QStringLiteral("Wstrzymano — zwolnij nacisk do 18%") : m_feedback;
+    painter.setPen(QColor(149, 231, 210));
+    painter.drawText(QRectF(8, h*0.79, w-16, h*0.09), Qt::AlignCenter|Qt::TextWordWrap,status);
+    painter.setPen(Qt::white);
+    painter.drawText(QRectF(8, h*0.89, w-16, h*0.10), Qt::AlignCenter|Qt::TextWordWrap,
+        QStringLiteral("Siła: głębokość • spoczynek: wolniej • przepłyń przez szczelinę i zbierz skarb"));
+}
+
+} // namespace games
