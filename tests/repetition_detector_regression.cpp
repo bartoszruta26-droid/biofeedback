@@ -341,5 +341,79 @@ int main() {
         return 1;
     }
 
+    {
+        RepetitionDetector detector;
+        RepetitionRecord output;
+        detector.process(0, 0, true, output);
+        for (auto t : {1u, 2u}) {
+            const auto before = detector.snapshot();
+            failNextAllocation = true;
+            try {
+                detector.process(t, 20, true, output);
+                // Vector growth policy may have left spare capacity.
+                failNextAllocation = false;
+                assert(t == 2 && detector.snapshot().sampleCount == 2);
+                continue;
+            } catch (const std::bad_alloc&) {}
+            const auto after = detector.snapshot();
+            assert(after.active == before.active && after.sampleCount == before.sampleCount);
+            assert(after.lastTimestampMs == before.lastTimestampMs && after.areaForceMs == before.areaForceMs);
+            assert(detector.restore(after));
+            detector.process(t, 20, true, output);
+        }
+        detector.process(101, 20, true, output);
+        assert(detector.process(121, 0, true, output));
+        assert(output.samples.size() == 4 && detector.snapshot().samples.empty());
+        assert(isValidRepetitionRecord(output));
+    }
+    {
+        RepetitionDetector detector;
+        RepetitionRecord output;
+        auto stale = detector.snapshot();
+        stale.lastTimestampMs = 7;
+        assert(!detector.restore(stale));
+        detector.process(0, 0, true, output);
+        detector.process(1, 10, true, output);
+        auto low = detector.snapshot();
+        low.samples.front().forceN = low.previousForceN = low.peakForceN = 9;
+        assert(!detector.restore(low));
+        detector.process(2, 6, true, output);
+        auto released = detector.snapshot();
+        released.samples.back().forceN = released.previousForceN = 5;
+        released.areaForceMs = 7.5;
+        assert(!detector.restore(released));
+        auto rounded = detector.snapshot();
+        rounded.previousForceN += 1e-10;
+        rounded.peakForceN -= 1e-10;
+        assert(detector.restore(rounded));
+        assert(detector.snapshot().previousForceN == 6 && detector.snapshot().peakForceN == 10);
+    }
+    {
+        const auto limit = std::numeric_limits<std::uint32_t>::max();
+        RepetitionDetector detector({50, .2, .1, 2, 1, limit, limit});
+        RepetitionRecord output;
+        detector.process(0, 0, true, output);
+        detector.process(1, 20, true, output);
+        detector.process(limit, 20, true, output);
+        assert(!detector.process(2, 0, true, output));
+        assert(detector.snapshot().waitingForRelease);
+        detector.process(3, 0, true, output);
+        for (unsigned i = 4; i < 100004; ++i) detector.process(i, 20, true, output);
+        assert(detector.restore(detector.snapshot()));
+        assert(!detector.process(100004, 0, true, output));
+        assert(detector.snapshot().waitingForRelease);
+    }
+    {
+        RepetitionDetector detector;
+        RepetitionRecord output;
+        const double high = std::numeric_limits<double>::max();
+        detector.process(0, 0, true, output);
+        detector.process(1, high, true, output);
+        detector.process(2, high, true, output);
+        assert(detector.snapshot().areaForceMs == high);
+        assert(detector.restore(detector.snapshot()));
+        detector.process(3, high, true, output);
+        assert(detector.snapshot().waitingForRelease && !detector.isActive());
+    }
     return 0;
 }

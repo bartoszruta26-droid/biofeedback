@@ -5,8 +5,20 @@
 #include <limits>
 #include <new>
 #include <stdexcept>
+#include <utility>
 
 namespace biofeedback::training {
+
+namespace {
+constexpr std::size_t maxSamples = 100000;
+
+double intervalArea(double a, double b, std::uint32_t delta) noexcept {
+    // Halve before adding when the sum would exceed double's range.
+    const double mean = a > std::numeric_limits<double>::max() - b
+        ? a * 0.5 + b * 0.5 : (a + b) * 0.5;
+    return mean * delta;
+}
+}
 
 RepetitionDetector::RepetitionDetector(RepDetectorConfig config)
     : m_config(config) {
@@ -55,6 +67,8 @@ void RepetitionDetector::reset() noexcept {
 }
 
 void RepetitionDetector::begin(std::uint32_t timestampMs, double forceN) {
+    // Commit scalar state only after the potentially throwing append.
+    m_samples.push_back({timestampMs, forceN});
     m_active = true;
     m_startTimestampMs = timestampMs;
     m_lastTimestampMs = timestampMs;
@@ -63,8 +77,6 @@ void RepetitionDetector::begin(std::uint32_t timestampMs, double forceN) {
     m_areaForceMs = 0.0;
     m_previousForceN = forceN;
     m_sampleCount = 1;
-    m_samples.clear();
-    m_samples.push_back({timestampMs, forceN});
 }
 
 bool RepetitionDetector::process(std::uint32_t timestampMs, double forceN, bool valid,
@@ -97,18 +109,25 @@ bool RepetitionDetector::process(std::uint32_t timestampMs, double forceN, bool 
         return false;
     }
 
-    const std::uint32_t durationMs = timestampMs - m_startTimestampMs;
-    if (durationMs > m_config.maximumDurationMs) {
+    // Account for a device wrap without allowing total elapsed time to wrap.
+    const auto durationMs = static_cast<std::uint64_t>(m_lastTimestampMs - m_startTimestampMs)
+                          + deltaMs;
+    if (durationMs > m_config.maximumDurationMs || m_samples.size() >= maxSamples) {
         reset();
         m_waitingForRelease = true;
         return false;
     }
 
-    m_areaForceMs += (m_previousForceN + forceN) * 0.5 * deltaMs;
+    const double area = m_areaForceMs + intervalArea(m_previousForceN, forceN, deltaMs);
+    if (!std::isfinite(area)) {
+        reset();
+        return false;
+    }
+    m_samples.push_back({timestampMs, forceN});
+    m_areaForceMs = area;
     m_lastTimestampMs = timestampMs;
     m_previousForceN = forceN;
     ++m_sampleCount;
-    m_samples.push_back({timestampMs, forceN});
 
     if (forceN > m_peakForceN) {
         m_peakForceN = forceN;
@@ -125,12 +144,12 @@ bool RepetitionDetector::process(std::uint32_t timestampMs, double forceN, bool 
 
     completed.startTimestampMs = m_startTimestampMs;
     completed.endTimestampMs = timestampMs;
-    completed.durationMs = durationMs;
+    completed.durationMs = static_cast<std::uint32_t>(durationMs);
     completed.timeToPeakMs = m_peakTimestampMs - m_startTimestampMs;
     completed.peakForceN = m_peakForceN;
     completed.meanForceN = m_areaForceMs / static_cast<double>(durationMs);
     completed.sampleCount = m_sampleCount;
-    completed.samples = m_samples;
+    completed.samples = std::move(m_samples);
     reset();
     m_waitingForRelease = false; // completed contraction ended at a valid release
     return true;
@@ -154,13 +173,16 @@ RepetitionDetectorSnapshot RepetitionDetector::snapshot() const {
 
 bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexcept {
     if (value.version != 1 || (value.active && value.waitingForRelease) ||
-        value.samples.size() > 100000 ||
+        value.samples.size() > maxSamples ||
         !std::isfinite(value.peakForceN) || value.peakForceN < 0.0 ||
         !std::isfinite(value.areaForceMs) || value.areaForceMs < 0.0 ||
         !std::isfinite(value.previousForceN) || value.previousForceN < 0.0 ||
         value.sampleCount != value.samples.size() ||
-        (!value.active && !value.samples.empty()) ||
+        (!value.active && (!value.samples.empty() || value.startTimestampMs != 0 ||
+            value.lastTimestampMs != 0 || value.peakTimestampMs != 0 ||
+            value.peakForceN != 0 || value.previousForceN != 0 || value.areaForceMs != 0)) ||
         (value.active && (value.sampleCount == 0 ||
+            value.samples.front().forceN < activationThresholdN() ||
             value.lastTimestampMs - value.startTimestampMs > m_config.maximumDurationMs ||
             value.peakTimestampMs - value.startTimestampMs >
                 value.lastTimestampMs - value.startTimestampMs ||
@@ -174,14 +196,14 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
     double recomputedArea = 0.0;
     for (std::size_t index = 0; index < value.samples.size(); ++index) {
         const auto& sample = value.samples[index];
-        if (!std::isfinite(sample.forceN) || sample.forceN < 0.0) return false;
+        if (!std::isfinite(sample.forceN) || sample.forceN <= releaseThresholdN()) return false;
         const std::uint32_t offset = sample.timestampMs - value.startTimestampMs;
         if (offset > value.lastTimestampMs - value.startTimestampMs ||
             (index > 0 && offset <= previousOffset)) return false;
         if (index > 0) {
             const auto delta = offset - previousOffset;
             if (delta > m_config.maximumSampleGapMs) return false;
-            recomputedArea += (value.samples[index - 1].forceN + sample.forceN) * 0.5 * delta;
+            recomputedArea += intervalArea(value.samples[index - 1].forceN, sample.forceN, delta);
             if (!std::isfinite(recomputedArea)) return false;
         }
         previousOffset = offset;
@@ -211,9 +233,9 @@ bool RepetitionDetector::restore(const RepetitionDetectorSnapshot& value) noexce
     m_startTimestampMs = value.startTimestampMs;
     m_lastTimestampMs = value.lastTimestampMs;
     m_peakTimestampMs = value.peakTimestampMs;
-    m_peakForceN = value.peakForceN;
+    m_peakForceN = maximumSampleForce;
     m_areaForceMs = recomputedArea;
-    m_previousForceN = value.previousForceN;
+    m_previousForceN = value.active ? stagedSamples.back().forceN : 0.0;
     m_sampleCount = value.sampleCount;
     m_samples.swap(stagedSamples);
     return true;
