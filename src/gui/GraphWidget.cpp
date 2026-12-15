@@ -277,6 +277,16 @@ void GraphWidget::pruneOldData()
                m_dataPoints.at(removeCount).timestamp < cutoff) {
             invalidateRemovedExtremum(m_dataPoints.at(removeCount).value);
             ++removeCount;
+            if (removeCount >= 32 && !m_extremaValid) {
+                // With extrema already invalid, only the end of the expired prefix matters.
+                const auto firstKept = std::lower_bound(
+                    m_dataPoints.cbegin() + removeCount, m_dataPoints.cend(), cutoff,
+                    [](const DataPoint& point, const QDateTime& time) {
+                        return point.timestamp < time;
+                    });
+                removeCount = static_cast<int>(std::distance(m_dataPoints.cbegin(), firstKept));
+                break;
+            }
         }
         if (removeCount > 0) {
             m_dataPoints.remove(0, removeCount);
