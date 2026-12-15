@@ -92,6 +92,11 @@ bool ConfigManager::load(const std::string& path, bool validate) {
             json j;
             file >> j;
             file.close();
+            if (!j.is_object()) {
+                logMessage(ConfigManagerLogLevel::ERROR, "Configuration must be a JSON object", "load");
+                m_statistics.loadsFailed.fetch_add(1);
+                return false;
+            }
             
             // Stage a complete replacement under the existing mutex. Keep
             // the prior snapshot until flattening and validation succeed.

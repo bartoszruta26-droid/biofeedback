@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-BUNDLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+BUNDLE_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 INSTALL_DIR="${BIOFEEDBACK_INSTALL_DIR:-$HOME/.local/opt/biofeedback}"
 APP_DIR="$HOME/.local/share/applications"
 DESKTOP_FILE="$APP_DIR/biofeedback.desktop"
@@ -22,12 +22,18 @@ if [[ -L "$INSTALL_DIR" ]]; then
   printf 'Odmowa użycia dowiązania symbolicznego jako katalogu instalacji.\\n' >&2
   exit 1
 fi
+for required in biofeedback run.sh uninstall.sh biofeedback.desktop.in; do
+  if [[ ! -f "$BUNDLE_DIR/$required" || ! -r "$BUNDLE_DIR/$required" ]]; then
+    printf 'Niekompletny pakiet Biofeedback: brak czytelnego pliku %s.\n' "$required" >&2
+    exit 1
+  fi
+done
 mkdir -p -- "$INSTALL_DIR" "$APP_DIR"
 INSTALL_DIR="$(cd -- "$INSTALL_DIR" && pwd -P)"
 cp -a -- "$BUNDLE_DIR/." "$INSTALL_DIR/"
 chmod +x -- "$INSTALL_DIR/run.sh" "$INSTALL_DIR/uninstall.sh"
 
-escaped_install_dir="$(printf '%s' "$INSTALL_DIR" | sed 's/[&|]/\\\\&/g')"
+escaped_install_dir="$(printf '%s' "$INSTALL_DIR" | sed 's/[&|]/\\&/g')"
 sed "s|@INSTALL_DIR@|$escaped_install_dir|g" "$BUNDLE_DIR/biofeedback.desktop.in" > "$DESKTOP_FILE"
 
 if ! id -nG "${USER:-$(id -un)}" | tr ' ' '\\n' | grep -qx dialout; then

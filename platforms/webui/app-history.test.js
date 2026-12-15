@@ -33,13 +33,14 @@ function element() {
 
 function page(api, { withSelectors = false, confirm = () => false, withRoutes = false } = {}) {
   const elements = new Map(), windowEvents = {};
+  let searchComparisons = 0;
   const routes = withRoutes ? ["patients", "dashboard", "training"].map(name =>
     Object.assign(element(), {id:"page-" + name})) : [];
   const document = {
     documentElement: element(),
     getElementById(id) {
       if (id === "trainingPatient" || id === "gamePatient") {
-        if (!withSelectors) return null;
+        if (Array.isArray(withSelectors) ? !withSelectors.includes(id) : !withSelectors) return null;
         if (!elements.has(id)) {
           elements.set(id, {
             children: [], value: "",
@@ -59,12 +60,14 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   const window = {
     location: { hash: withRoutes ? "#patients" : "" },
     addEventListener(name, fn) { windowEvents[name] = fn; }, confirm,
+    searchIncludes(text, term) { searchComparisons++; return text.includes(term); },
     BiofeedbackApi: { createApiClient() { return { getStatus: async () => ({ status: "ok" }), ...api }; } }
   };
   // Test-only seam for automatic refreshes (e.g. after a mutation or login).
   // Manual clicks must not launch overlapping requests; internal refreshes
   // still need the generation guards that discard stale completions.
   const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
+    .replaceAll("row.searchText.includes(term)", "window.searchIncludes(row.searchText, term)")
     .replace(/\}\)\(\);\s*$/, "window.internalRefresh = { refreshPatients, refreshMeasurements, refreshTraining }; })();");
   vm.runInNewContext(source, {
     document, window, Option: function(text, value) { this.text = text; this.value = String(value); }
@@ -80,6 +83,7 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   const refreshPatients = () => document.getElementById("refreshPatients").invoke("click");
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
     internalRefresh: window.internalRefresh,
+    searchComparisons: () => searchComparisons,
     logout: () => document.getElementById("logoutButton").invoke("click"),
     navigate: hash => { window.location.hash = hash; windowEvents.hashchange(); },
     select: id => document.getElementById(id) };
@@ -826,6 +830,40 @@ test("patient search filters local cards, preserves selection and clears on logo
   assert.equal(view.text("patientSearchMessage"), "");
 });
 
+test("patient search reattaches large card lists in bounded batches without replacing nodes", async () => {
+  const fixtures = Array.from({ length: 257 }, (_, index) => ({
+    id: "batch-fixture-" + index,
+    firstName: index % 2 === 0 ? "EvenFixture" : "OddFixture",
+    version: 1
+  }));
+  let reads = 0;
+  const view = page({ getPatients: async () => { reads++; return { items: fixtures }; } });
+  await view.refreshPatients();
+  const container = view.select("patientRecords");
+  const original = container.children.slice();
+  assert.equal(original.length, 257);
+  const append = container.append.bind(container);
+  const batchSizes = [];
+  container.append = (...nodes) => { batchSizes.push(nodes.length); append(...nodes); };
+  const search = view.select("patientSearch");
+  const checkFilter = (value, expected, batches) => {
+    batchSizes.length = 0;
+    search.value = value;
+    search.invoke("input");
+    assert.deepEqual(batchSizes, batches);
+    assert.equal(container.children.length, expected.length);
+    expected.forEach((card, index) => assert.equal(container.children[index], card));
+    assert.equal(view.attr("patientRecords", "role"), "list");
+  };
+  checkFilter("EvenFixture", original.filter((_, i) => i % 2 === 0), [128, 1]);
+  assert.match(view.text("patientSearchMessage"), /129\/257/);
+  checkFilter("OddFixture", original.filter((_, i) => i % 2 !== 0), [128]);
+  assert.match(view.text("patientSearchMessage"), /128\/257/);
+  checkFilter("", original, [128, 128, 1]);
+  assert.equal(view.text("patientSearchMessage"), "");
+  assert.equal(reads, 1);
+});
+
 test("an unreadable patient collection is not an empty or partially loaded list", async () => {
   for (const response of [{}, null, { items: "invalid" }, { items: [{ id: "sample" }, null] }]) {
     const view = page({ getPatients: async () => response });
@@ -965,6 +1003,66 @@ test("patient cards and both selectors use the same validated request", async ()
   }
 });
 
+
+test("refreshing shared selector labels preserves separate selections and option nodes", async () => {
+  let items = [
+    {id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+    {id: "fixture-b", firstName: "Fikcyjna", lastName: "Beta"}
+  ];
+  const view = page({getPatients: async () => ({items})}, {withSelectors: true});
+  await view.refreshPatients();
+  const training = view.select("trainingPatient");
+  const game = view.select("gamePatient");
+  assert.notEqual(training.children[1], game.children[1], "options belong to one selector each");
+  assert.deepEqual(training.children.map(item => item.text),
+    ["Wybierz pacjenta", "Synthetic Alpha · 42", "Fikcyjna Beta · fixture-b"]);
+  assert.deepEqual(game.children.map(item => item.text), training.children.map(item => item.text));
+  training.value = "42";
+  game.value = "fixture-b";
+  items = [items[1], items[0]];
+  await view.refreshPatients();
+  assert.deepEqual(training.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.deepEqual(game.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.equal(training.value, "42");
+  assert.equal(game.value, "fixture-b");
+  items = [items[0]];
+  await view.refreshPatients();
+  assert.equal(training.value, "");
+  assert.equal(game.value, "fixture-b");
+});
+
+test("shared patient labels support either selector on its own and no selectors", async () => {
+  for (const available of [[], ["trainingPatient"], ["gamePatient"]]) {
+    let items = [{id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+                 {id: "other", firstName: "Fixture"}];
+    const view = page({getPatients: async () => ({items})}, {withSelectors: available});
+    await view.refreshPatients();
+    assert.match(view.text("patientRecords"), /Synthetic Alpha/);
+    for (const id of ["trainingPatient", "gamePatient"]) {
+      const selector = view.select(id);
+      if (!available.includes(id)) {
+        assert.equal(selector, null);
+        continue;
+      }
+      assert.deepEqual(selector.children.map(option => option.value), ["", "42", "other"]);
+      assert.equal(selector.children[1].text, "Synthetic Alpha · 42");
+      selector.value = "42";
+    }
+    items = [items[1], items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      const selector = view.select(id);
+      assert.equal(selector.value, "42");
+      assert.deepEqual(selector.children.map(option => option.value), ["", "other", "42"]);
+    }
+    items = [items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      assert.equal(view.select(id).value, "");
+      assert.deepEqual(view.select(id).children.map(option => option.value), ["", "other"]);
+    }
+  }
+});
 
 test("ambiguous patient identifiers clear cards and selectors until a valid refresh", async () => {
   let response = {items: [{id: 42, firstName: "Synthetic previous fixture"}]};
@@ -1951,6 +2049,36 @@ test("partial manual saves distinguish confirmed sessions from unconfirmed resul
   }
 });
 
+test("a confirmed manual save reports a subsequent partial history refresh separately", async () => {
+  for (const fixture of [
+    {form: "trainingEntryForm", session: "createTrainingSession", result: "createTrainingResult",
+      fields: {trainingPatient: "demo", trainingExercise: "Exercise", trainingSeries: "1",
+        trainingRepetitions: "2", trainingTargetForce: ""}},
+    {form: "gameEntryForm", session: "createGameSession", result: "createGameResult",
+      fields: {gamePatient: "demo", gameIdentifier: "game", gameExerciseName: "", gameScore: "0"}}
+  ]) {
+    for (const partial of [false, true]) {
+      const writes = [];
+      let resets = 0;
+      const view = page({
+        [fixture.session]: async () => { writes.push("session"); return {id: "synthetic-session"}; },
+        [fixture.result]: async () => { writes.push("result"); return {id: "synthetic-result"}; },
+        getTrainingSessions: empty, getTrainingResults: empty, getGameSessions: empty,
+        getGameResults: partial ? failure : empty,
+      }, {withSelectors: true});
+      for (const [field, value] of Object.entries(fixture.fields)) view.select(field).value = value;
+      const form = view.select(fixture.form);
+      form.reset = () => { resets++; };
+      await form.invoke("submit", {preventDefault() {}});
+      assert.deepEqual(writes, ["session", "result"]);
+      assert.equal(resets, 1, "the submitted draft is not left ready to repeat");
+      assert.match(view.text("trainingMessage"), /zostały zapisane na serwerze/);
+      assert.equal(view.text("trainingMessage").includes("Nie udało się odświeżyć wszystkich list historii."), partial);
+      if (partial) assert.match(view.text("gameResults"), /Nie udało się odświeżyć tej listy/);
+    }
+  }
+});
+
 test("browser history navigation retires the patient editor and clears drafts", async () => {
   let writes = 0;
   const view = page({getPatients: async () => ({items:[{id:"fixture-route",version:1,
@@ -2011,4 +2139,161 @@ test("measurement sorting after a successful refresh never reuses prior sorted r
   assert.match(lines()[1][1], /Match second/);
   selectOrder("server");
   assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
+});
+
+
+test("switching measurement order preserves timestamp ties and refresh discards both previous orders", async () => {
+  const early = "2026-01-01T10:00:00Z", late = "2026-01-02T10:00:00Z";
+  let items = [
+    {id:"unknown-a"}, {id:"late",started_at:late,version:"late"},
+    {id:"tie-a",started_at:early,version:"tie-a"},
+    {id:"tie-b",started_at:early,version:"tie-b"}, {id:"unknown-b"}
+  ];
+  const view = page({listResources:async()=>({items})});
+  const field = view.select("measurementSort");
+  const labels = () => view.select("measurementRecords").children.map(card =>
+    card.children[0].children.map(child=>child.textContent).join(" "));
+  const order = value => { field.value = value; field.invoke("change"); };
+  await view.refreshMeasurements();
+  for (let i=0;i<2;i++) {
+    order("newest");
+    assert.match(labels().join("|"), /Wersja: late.*Wersja: tie-a.*Wersja: tie-b.*unknown-a.*unknown-b/);
+    order("oldest");
+    assert.match(labels().join("|"), /Wersja: tie-a.*Wersja: tie-b.*Wersja: late.*unknown-a.*unknown-b/);
+  }
+  items = [{id:"fresh"}];
+  await view.refreshMeasurements();
+  for (const mode of ["newest","oldest","server"]) {
+    order(mode);
+    assert.equal(labels().length,1);
+    assert.match(labels()[0], /^fresh /);
+  }
+});
+
+test("repeated normalized patient and training search terms do not repeat comparisons", async () => {
+  let patientReads = 0, trainingReads = 0;
+  const view = page({
+    getPatients: async () => { patientReads++; return {items:[
+      {id:"fixture-a",firstName:"Łucja",lastName:"Test"},
+      {id:"fixture-b",firstName:"Anna",lastName:"Test"}
+    ]}; },
+    getTrainingSessions:empty, getGameSessions:empty, getGameResults:empty,
+    getTrainingResults:async()=>{trainingReads++;return {items:[
+      {id:"fixture-a",exercise_name:"Łokieć"},
+      {id:"fixture-b",exercise_name:"Stopa"}
+    ]};}
+  });
+  await view.refreshPatients();
+  await view.refresh();
+  for(const [field,list,word,repeated,expected,excluded] of [
+    ["patientSearch","patientRecords","lucja","ŁUCJA lucja Łucja",/Łucja/,/Anna/],
+    ["trainingHistorySearch","trainingResults","lokiec","ŁOKIEĆ lokiec łokiec",/Łokieć/,/Stopa/]
+  ]) {
+    const input=view.select(field);
+    const before=view.searchComparisons();
+    input.value=word;input.invoke("input");
+    const single=view.searchComparisons()-before;
+    assert.ok(single>0);
+    const first=view.text(list);
+    const next=view.searchComparisons();
+    input.value=repeated;input.invoke("input");
+    assert.equal(view.searchComparisons()-next,single);
+    assert.equal(view.text(list),first);
+    assert.match(first,expected);assert.doesNotMatch(first,excluded);
+  }
+  assert.equal(patientReads,1);assert.equal(trainingReads,1);
+});
+
+test("both measurement order caches are retired on failure and logout", async () => {
+  let load = async () => ({items: [
+    {id:"retired-a", started_at:"2026-01-03", version:"retired-a"},
+    {id:"retired-b", started_at:"2026-01-04", version:"retired-b"}
+  ]});
+  let reads = 0;
+  const view = page({listResources: () => { reads++; return load(); }, logout: async () => {}});
+  const field = view.select("measurementSort");
+  const order = value => { field.value = value; field.invoke("change"); };
+  await view.refreshMeasurements();
+  for (const mode of ["newest", "oldest"]) {
+    order(mode);
+    assert.match(view.text("measurementRecords"), /retired-a/);
+    assert.match(view.text("measurementRecords"), /retired-b/);
+  }
+  load = failure;
+  await view.refreshMeasurements();
+  for (const mode of ["newest", "oldest"]) {
+    order(mode);
+    assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć/);
+    assert.doesNotMatch(view.text("measurementRecords"), /retired-/);
+  }
+  load = async () => ({items:[{id:"recovery-fixture"}]});
+  await view.refreshMeasurements();
+  for (const mode of ["newest", "oldest", "server"]) {
+    order(mode);
+    assert.match(view.text("measurementRecords"), /recovery-fixture/);
+    assert.doesNotMatch(view.text("measurementRecords"), /retired-/);
+  }
+  await view.logout();
+  assert.equal(field.value, "server");
+  assert.equal(field.disabled, true);
+  for (const mode of ["newest", "oldest"]) {
+    order(mode);
+    assert.equal(view.text("measurementRecords"), "");
+  }
+  assert.equal(reads, 3);
+});
+
+
+test("equivalent filters do not detach patient cards, but a refresh with the same filter replaces them", async () => {
+  let records = [{ id: "fixture-old", firstName: "Próba", lastName: "Stara", version: 1 }];
+  const view = page({ getPatients: async () => ({items:records}) }, { withSelectors: true });
+  await view.refreshPatients();
+  const field = view.select("patientSearch");
+  const list = view.select("patientRecords");
+  let replacements = 0;
+  const replace = list.replaceChildren;
+  list.replaceChildren = function (...nodes) { ++replacements; replace.apply(this, nodes); };
+  const filter = value => { field.value = value; field.invoke("input"); };
+  filter("próba");
+  assert.equal(replacements, 1);
+  const oldCard = list.children[0];
+  const oldMessage = view.text("patientSearchMessage");
+  filter("  PROBA  ");
+  assert.equal(replacements, 1, "an equivalent filter must not detach the card");
+  assert.equal(list.children[0], oldCard);
+  assert.equal(view.text("patientSearchMessage"), oldMessage);
+  records = [{ id: "fixture-new", firstName: "Próba", lastName: "Nowa", version: 1 }];
+  await view.refreshPatients();
+  assert.notEqual(list.children[0], oldCard);
+  assert.match(view.text("patientRecords"), /Próba Nowa/);
+  assert.doesNotMatch(view.text("patientRecords"), /Stara/);
+  filter("missing");
+  assert.match(view.text("patientRecords"), /Nie znaleziono pasujących/);
+});
+
+test("equivalent empty-match filters do not rebuild status but recovery uses current cards", async () => {
+  let load = async () => ({items:[{id:"fixture-a", firstName:"Anna"}]});
+  const view = page({getPatients: () => load(), logout: async () => {}});
+  await view.refreshPatients();
+  const field = view.select("patientSearch");
+  const list = view.select("patientRecords");
+  let replacements = 0;
+  const replace = list.replaceChildren;
+  list.replaceChildren = function (...nodes) { ++replacements; replace.apply(this, nodes); };
+  const filter = value => { field.value = value; field.invoke("input"); };
+  filter("Łukasz");
+  const before = replacements;
+  assert.match(view.text("patientRecords"), /Nie znaleziono pasujących/);
+  filter("  LUKASZ ");
+  assert.equal(replacements, before);
+  load = failure;
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Nie udało się odświeżyć/);
+  load = async () => ({items:[{id:"fixture-b", firstName:"Łukasz"}]});
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Łukasz/);
+  assert.doesNotMatch(view.text("patientRecords"), /Anna/);
+  await view.logout();
+  assert.equal(field.value, "");
+  assert.equal(view.text("patientRecords"), "");
 });

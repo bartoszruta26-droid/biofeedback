@@ -312,6 +312,8 @@ Wszystkie nowe gry mają korzystać z istniejącego wspólnego potoku siły i si
 
 ### 4.7. Submarine Pilot — łódź podwodna
 
+**Zakres pierwszej implementacji:** pięć sektorów po trzy skalne bramy, skarby, trzy życia, płynne sterowanie głębokością, zwolnienie w strefie spoczynku i zatrzymanie przy utracie świeżości sygnału. Przełączanie osi i dodatkowe manewry pozostają rozszerzeniem; odbiór CI i sprzętowy wymagają osobnego potwierdzenia.
+
 - **Grafika:** przekrój oceanu, łódź, skały, miny, ławice ryb i strefy głębokości.
 - **Funkcje:** omijanie przeszkód, zbieranie skarbów, przejścia przez jaskinie i poziomy.
 - **Tensometr:** siła reguluje głębokość. Tryb sekwencyjny może przełączać sterowanie głębokością i prędkością; spoczynek ogranicza prędkość, a krótkie impulsy aktywują krótkie manewry.

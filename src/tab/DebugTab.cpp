@@ -143,15 +143,15 @@ void DebugTab::setupUI()
     m_filterCombo->setAccessibleDescription(tr("Zawęża widok do wybranego typu wiadomości. Nie usuwa ukrytych wpisów."));
     m_lblFilter->setBuddy(m_filterCombo);
     m_filterCombo->addItem(tr("Wszystkie"), "ALL");
-    m_filterCombo->addItem("INFO", "INFO");
-    m_filterCombo->addItem("ERROR", "ERROR");
-    m_filterCombo->addItem("WARNING", "WARNING");
-    m_filterCombo->addItem("DATA", "DATA");
-    m_filterCombo->addItem("SERIAL", "SERIAL");
-    m_filterCombo->addItem("ARDUINO", "ARDUINO");
-    m_filterCombo->addItem("DEBUG", "DEBUG");
-    m_filterCombo->addItem("VERBOSE", "VERBOSE");
-    m_filterCombo->addItem("CRITICAL", "CRITICAL");
+    m_filterCombo->addItem(tr("Informacje (INFO)"), "INFO");
+    m_filterCombo->addItem(tr("Błędy (ERROR)"), "ERROR");
+    m_filterCombo->addItem(tr("Ostrzeżenia (WARNING)"), "WARNING");
+    m_filterCombo->addItem(tr("Dane (DATA)"), "DATA");
+    m_filterCombo->addItem(tr("Port szeregowy (SERIAL)"), "SERIAL");
+    m_filterCombo->addItem(tr("Arduino (ARDUINO)"), "ARDUINO");
+    m_filterCombo->addItem(tr("Debugowanie (DEBUG)"), "DEBUG");
+    m_filterCombo->addItem(tr("Szczegóły (VERBOSE)"), "VERBOSE");
+    m_filterCombo->addItem(tr("Błędy krytyczne (CRITICAL)"), "CRITICAL");
     m_filterCombo->addItem(tr("Inne"), "OTHER");
     
     connect(m_filterCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), 
@@ -211,11 +211,35 @@ void DebugTab::setupUI()
     m_arduinoStatusLayout = new QVBoxLayout();
     
     m_lblPortName = new QLabel(tr("Port: ---"), this);
+    m_lblPortName->setObjectName(QStringLiteral("diagnosticPortName"));
+    m_lblPortName->setWordWrap(true);
+    m_lblPortName->setTextFormat(Qt::PlainText);
     m_lblBaudRate = new QLabel(tr("Szybkość portu: ---"), this);
+    m_lblBaudRate->setObjectName(QStringLiteral("diagnosticBaudRate"));
+    m_lblBaudRate->setWordWrap(true);
+    m_lblBaudRate->setTextFormat(Qt::PlainText);
+    const auto baudHint = tr("Prędkość transmisji portu szeregowego w bodach, nie częstotliwość próbkowania.");
+    m_lblBaudRate->setToolTip(baudHint);
+    m_lblBaudRate->setAccessibleDescription(baudHint);
     m_lblLastDataTime = new QLabel(tr("Ostatnie dane: ---"), this);
+    m_lblLastDataTime->setWordWrap(true);
+    m_lblLastDataTime->setTextFormat(Qt::PlainText);
     m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
+    m_lblRawValue->setObjectName(QStringLiteral("diagnosticRawValue"));
+    m_lblRawValue->setWordWrap(true);
+    m_lblRawValue->setTextFormat(Qt::PlainText);
     m_lblCalibratedValue = new QLabel(tr("Wartość skalibrowana: ---"), this);
+    m_lblCalibratedValue->setObjectName(QStringLiteral("diagnosticCalibratedValue"));
+    m_lblCalibratedValue->setWordWrap(true);
+    m_lblCalibratedValue->setTextFormat(Qt::PlainText);
+    const auto rawValueDescription = tr("Surowy odczyt czujnika. Nie jest wartością siły w niutonach.");
+    m_lblRawValue->setToolTip(rawValueDescription);
+    m_lblRawValue->setAccessibleDescription(rawValueDescription);
+    const auto calibratedValueDescription = tr("Siła w niutonach, gdy próbka zawiera wartość po kalibracji. "
+                                               "Brak wartości nie oznacza zera.");
+    m_lblCalibratedValue->setToolTip(calibratedValueDescription);
+    m_lblCalibratedValue->setAccessibleDescription(calibratedValueDescription);
 
     // Live sensor values are snapshots, not diagnostic log events. Refresh
     // their labels at 10 Hz without posting one Qt event per sample.
@@ -605,12 +629,12 @@ void DebugTab::onConnectionStatusChanged(bool connected, const QString& message)
         m_lblPortName->setText(tr("Port: %1").arg(m_currentPort));
         m_lblBaudRate->setText(tr("Szybkość portu: %1 baud").arg(m_baudRate));
         
-        addDebugMessage(QString("Połączono z Arduino: %1 @ %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
+        addDebugMessage(tr("Połączono z portem szeregowym: %1, %2 baud").arg(m_currentPort).arg(m_baudRate), "SERIAL");
         addDebugMessage(message, "INFO");
     } else {
         resetSensorSnapshot();
         
-        addDebugMessage(QString("Rozłączono z Arduino: %1").arg(message), "WARNING");
+        addDebugMessage(tr("Rozłączono port szeregowy: %1").arg(message), "WARNING");
     }
     
     updateConnectionStatus(connected);
@@ -631,9 +655,16 @@ void DebugTab::onExportButtonClicked()
         tr("Pliki tekstowe (*.txt);;Wszystkie pliki (*)")
     );
     
-    if (!filename.isEmpty()) {
-        exportLogsToFile(filename);
+    if (filename.isEmpty()) {
+        return;
     }
+    // The modal picker can process events that change the visible log.
+    if (m_visibleCount == 0) {
+        QMessageBox::information(this, tr("Eksport logów"),
+                                 tr("Nie zapisano pliku. W widoku nie ma już wpisów diagnostycznych."));
+        return;
+    }
+    exportLogsToFile(filename);
 }
 
 void DebugTab::onAutoScrollToggled(bool checked)

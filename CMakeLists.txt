@@ -392,6 +392,7 @@ if(Qt5_FOUND)
         src/games/BalanceTowerGame.cpp
         src/games/ReactionForceGame.cpp
         src/games/SpaceDockingGame.cpp
+        src/games/SubmarinePilotGame.cpp
         src/formulas.cpp
     )
 
@@ -434,6 +435,7 @@ if(Qt5_FOUND)
         include/games/BalanceTowerGame.hpp
         include/games/ReactionForceGame.hpp
         include/games/SpaceDockingGame.hpp
+        include/games/SubmarinePilotGame.hpp
         include/games/GameFactory.hpp
         include/games/PongGame.hpp
         include/games/FlappyBirdGame.hpp
@@ -585,6 +587,7 @@ if(Qt5_FOUND)
         src/games/BalanceTowerGame.cpp
         src/games/ReactionForceGame.cpp
         src/games/SpaceDockingGame.cpp
+        src/games/SubmarinePilotGame.cpp
         src/sensor/SerialCommunication.cpp
         src/core/DebugManager.cpp
         include/games/GameEngine.hpp
@@ -605,6 +608,7 @@ if(Qt5_FOUND)
         include/games/BalanceTowerGame.hpp
         include/games/ReactionForceGame.hpp
         include/games/SpaceDockingGame.hpp
+        include/games/SubmarinePilotGame.hpp
         include/sensor/SerialCommunication.hpp
         include/core/DebugManager.hpp
     )
@@ -661,6 +665,7 @@ if(Qt5_FOUND)
         src/games/BalanceTowerGame.cpp
         src/games/ReactionForceGame.cpp
         src/games/SpaceDockingGame.cpp
+        src/games/SubmarinePilotGame.cpp
         include/tab/TrainingTab.hpp
         include/tab/TrainingAnalyticsWidget.hpp
         include/core/DebugManager.hpp
@@ -684,6 +689,7 @@ if(Qt5_FOUND)
         include/games/BalanceTowerGame.hpp
         include/games/ReactionForceGame.hpp
         include/games/SpaceDockingGame.hpp
+        include/games/SubmarinePilotGame.hpp
         include/games/GameFactory.hpp
     )
     set_target_properties(training_tab_process_restart_regression PROPERTIES AUTOMOC ON)
