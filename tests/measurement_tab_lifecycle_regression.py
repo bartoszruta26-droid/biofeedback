@@ -306,21 +306,29 @@ for required in (
 ):
     if required not in source:
         raise SystemExit(f"Missing durable acquisition commit invariant: {required}")
-# The ingest gate preserves commit/sequence order, while the state mutex is
-# released before invoking the potentially blocking persistence hook.
+# The ingest gate serializes writer invocation and replacement, while the
+# state mutex is released for potentially blocking persistence. Do not force
+# the former copy-per-sample hook representation: it resets stateful writers.
 for required in (
     "std::unique_lock<std::mutex> ingestLock(m_ingestMutex)",
-    "CommitHook commitHook",
-    "commitHook = m_commitHook",
-    "committed = commitHook(sample)",
+    "m_commitHook.swap(hook)",
+    "if (m_commitHook) {",
+    "CommitScope scope(this)",
+    "committed = m_commitHook(sample)",
 ):
     if required not in engine_source:
         raise SystemExit(f"Missing serialized out-of-lock commit invariant: {required}")
-lock_end = engine_source.index("\n    }\n\n    if (commitHook)")
-hook_start = engine_source.index("if (commitHook)", lock_end)
-hook_call = engine_source.index("committed = commitHook(sample)", hook_start)
-history_start = engine_source.index("m_history.push_back(sample)", hook_call)
-if not (lock_end < hook_start < hook_call < history_start):
+ingest_start = engine_source.index("bool MeasurementEngine::ingest(const MeasurementInput& input, MeasurementSample& output)")
+sequence_gate = engine_source.index("std::unique_lock<std::mutex> ingestLock(m_ingestMutex)", ingest_start)
+sequence_lock = engine_source.index("std::lock_guard<std::mutex> lock(m_mutex)", sequence_gate)
+sequence_read = engine_source.index("sample.sequence = m_nextSequence", sequence_lock)
+state_unlock = engine_source.index("\n    }\n\n    if (m_commitHook)", sequence_read)
+hook_start = engine_source.index("if (m_commitHook)", state_unlock)
+hook_call = engine_source.index("committed = m_commitHook(sample)", hook_start)
+history_lock = engine_source.index("std::lock_guard<std::mutex> lock(m_mutex)", hook_call)
+history_start = engine_source.index("m_history.push_back(sample)", history_lock)
+if not (sequence_gate < sequence_lock < sequence_read < state_unlock <
+        hook_start < hook_call < history_lock < history_start):
     raise SystemExit("Commit hook must run outside the state mutex and before history publication")
 if "QJsonDocument(record.jsonObject).toJson(QJsonDocument::Compact)" not in journal_writer_source:
     raise SystemExit("Journal JSON serialization must run on the writer thread")
