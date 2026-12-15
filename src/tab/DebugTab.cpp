@@ -590,7 +590,7 @@ void DebugTab::onSensorDataReceived(const sensor::SensorData& data)
         // No GUI or timer work on the producer thread. The visible page
         // consumes the newest snapshot on its own 10 Hz timer.
     } else {
-        addDebugMessage("Otrzymano nieprawidłowe dane z Arduino", "WARNING");
+        addDebugMessage(tr("Odrzucono nieprawidłowe dane z czujnika."), "WARNING");
     }
 }
 
