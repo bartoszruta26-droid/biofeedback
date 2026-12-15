@@ -812,7 +812,8 @@ void GraphWidget::drawLabels(QPainter& painter)
         QRectF area = plotArea();
         
         painter.setPen(m_textColor);
-        painter.setFont(QFont("Arial", 7));
+        const QFont axisFont("Arial", 7);
+        painter.setFont(axisFont);
         
         // Tytuł
         if (!m_title.isEmpty()) {
@@ -825,7 +826,7 @@ void GraphWidget::drawLabels(QPainter& painter)
                 qMax(0, static_cast<int>(area.width())));
             painter.drawText(QRectF(area.left(), 2.0, area.width(), 18.0),
                 Qt::AlignLeft | Qt::AlignVCenter, title);
-            painter.setFont(QFont("Arial", 7));
+            painter.setFont(axisFont);
         }
         
         // Etykieta osi Y
