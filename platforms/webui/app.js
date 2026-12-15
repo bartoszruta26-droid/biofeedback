@@ -504,9 +504,11 @@
     return "Rekord bez tytułu";
   }
 
+  const isHistoryRecord = (item) =>
+    item !== null && typeof item === "object" && !Array.isArray(item);
+
   function historyRecordCount(items) {
-    return Array.isArray(items) && items.every(item =>
-      item !== null && typeof item === "object" && !Array.isArray(item))
+    return Array.isArray(items) && items.every(isHistoryRecord)
       ? items.length : "brak danych";
   }
 
