@@ -22,6 +22,12 @@ if [[ -L "$INSTALL_DIR" ]]; then
   printf 'Odmowa użycia dowiązania symbolicznego jako katalogu instalacji.\\n' >&2
   exit 1
 fi
+for required in biofeedback run.sh uninstall.sh biofeedback.desktop.in; do
+  if [[ ! -f "$BUNDLE_DIR/$required" || ! -r "$BUNDLE_DIR/$required" ]]; then
+    printf 'Niekompletny pakiet Biofeedback: brak czytelnego pliku %s.\n' "$required" >&2
+    exit 1
+  fi
+done
 mkdir -p -- "$INSTALL_DIR" "$APP_DIR"
 INSTALL_DIR="$(cd -- "$INSTALL_DIR" && pwd -P)"
 cp -a -- "$BUNDLE_DIR/." "$INSTALL_DIR/"

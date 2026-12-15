@@ -21,6 +21,18 @@ int main()
     windowsCsv.prepend(QChar(0xfeff));
     assert(parse(windowsCsv, patient, parsed));
     assert(parsed.size() == 1 && parsed.first().metrics[12] == 13);
+    // Exported or edited files need not end in a newline. In either
+    // supported format the final complete data row is still a record.
+    QString lastWithoutNewline = row;
+    lastWithoutNewline.chop(1);
+    assert(parse(prefix + lastWithoutNewline, patient, parsed));
+    assert(parsed.size() == 1 && parsed.first().metrics[12] == 13);
+    const QString legacyWithoutNewline = header(false) + '\n' + patient +
+        QStringLiteral(",1,1,1,2,3,4,5,8,9,10,11,12,13");
+    assert(parse(legacyWithoutNewline, patient, parsed));
+    assert(parsed.size() == 1 && parsed.first().metrics[5] == 0 &&
+           parsed.first().metrics[6] == 0 && parsed.first().metrics[12] == 13);
+    assert(parse(prefix + row, patient, parsed));
     const auto before = parsed.first().metrics;
     assert(!parse(QString(MaximumBytes + 1, QChar('x')), patient, parsed));
     assert(parsed.size() == 1 && parsed.first().metrics == before);
@@ -74,6 +86,30 @@ int main()
         assert(parsed[i].repetition == retained[i].repetition);
         assert(parsed[i].metrics == retained[i].metrics);
     }
+    // A final row without a newline still has to be complete and unique.
+    // None of these malformed replacements may alter the retained archive.
+    const auto assertRetained = [&] {
+        assert(parsed.size() == retained.size());
+        for (int i = 0; i < retained.size(); ++i) {
+            assert(parsed[i].series == retained[i].series);
+            assert(parsed[i].repetition == retained[i].repetition);
+            assert(parsed[i].metrics == retained[i].metrics);
+        }
+    };
+    QString duplicateWithoutNewline = replacementSecond;
+    duplicateWithoutNewline.chop(1);
+    QString truncatedWithoutNewline = replacementSecond;
+    truncatedWithoutNewline.chop(3); // remove the last statistic and newline
+    assert(!parse(replacement + duplicateWithoutNewline, patient, parsed));
+    assertRetained();
+    assert(!parse(prefix + replacementFirst + truncatedWithoutNewline, patient, parsed));
+    assertRetained();
+    QString windowsWithoutNewline = prefix + replacementFirst + replacementSecond;
+    windowsWithoutNewline.chop(1);
+    windowsWithoutNewline.replace("\n", "\r\n");
+    windowsWithoutNewline.prepend(QChar(0xfeff));
+    assert(parse(windowsWithoutNewline, patient, parsed));
+    assert(parsed.size() == 2 && parsed[0].metrics[0] == 21 && parsed[1].metrics[0] == 31);
     assert(parse(replacement, patient, parsed));
     assert(parsed.size() == 2);
     assert(parsed[0].series == 3 && parsed[0].repetition == 8 &&

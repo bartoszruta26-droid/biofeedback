@@ -461,6 +461,7 @@ void MainWindow::showSettingsDialog()
         auto* label = new QLabel(tr("&Rozmiar menu i kart:"), group);
         m_navigationDensityCombo = new QComboBox(group);
         m_navigationDensityCombo->setObjectName(QStringLiteral("navigationDensity"));
+        m_navigationDensityCombo->setAccessibleDescription(tr("Zmienia tylko rozmiar elementów nawigacji, nie ustawienia pomiaru."));
         m_navigationDensityCombo->addItem(tr("Kompaktowy"), false);
         m_navigationDensityCombo->addItem(tr("Wygodny — większe pola nawigacji"), true);
         label->setBuddy(m_navigationDensityCombo);
@@ -469,6 +470,7 @@ void MainWindow::showSettingsDialog()
         auto* themeLabel = new QLabel(tr("&Motyw menu i pulpitu:"), group);
         m_navigationThemeCombo = new QComboBox(group);
         m_navigationThemeCombo->setObjectName(QStringLiteral("navigationTheme"));
+        m_navigationThemeCombo->setAccessibleDescription(tr("Zmienia motyw menu, głównych kart i pulpitu, nie kolory wykresów."));
         m_navigationThemeCombo->addItem(tr("Jasny"), QStringLiteral("light"));
         m_navigationThemeCombo->addItem(tr("Ciemny"), QStringLiteral("dark"));
         m_navigationThemeCombo->addItem(tr("Systemowy"), QStringLiteral("system"));
@@ -491,7 +493,7 @@ void MainWindow::showSettingsDialog()
 
         auto* devices = new QGroupBox(tr("Urządzenia i komunikacja"), m_settingsWidget);
         auto* deviceLayout = new QVBoxLayout(devices);
-        m_autoScanPortsCheck = new QCheckBox(tr("Automatycznie odświeżaj porty USB"), devices);
+        m_autoScanPortsCheck = new QCheckBox(tr("Automaty&cznie odświeżaj porty USB"), devices);
         m_autoScanPortsCheck->setObjectName(QStringLiteral("deviceAutoScan"));
         const auto deviceDiscoveryDescription = tr("Odświeżanie co 2 sekundy, tylko bez połączenia i poza otwartą listą portów. "
             "Ręczne odświeżanie pozostaje dostępne na pulpicie. Ta opcja nie nawiązuje połączenia automatycznie.");
