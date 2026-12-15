@@ -768,6 +768,8 @@ assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
 assert 'm_navigationDensityCombo->setCurrentIndex(m_navigationDensityCombo->findData(m_comfortableNavigation));' in main, "restore density by saved value, not by position"
 assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main
 settings_dialog = main[main.index("void MainWindow::showSettingsDialog()"):main.index("void MainWindow::createGameArea()")]
+assert 'm_navigationDensityCombo->setAccessibleDescription(tr("Zmienia tylko rozmiar elementów nawigacji, nie ustawienia pomiaru."));' in settings_dialog, "density scope description"
+assert 'm_navigationThemeCombo->setAccessibleDescription(tr("Zmienia motyw menu, głównych kart i pulpitu, nie kolory wykresów."));' in settings_dialog, "theme scope description"
 # Reopening the settings command must keep edits in the already visible dialog.
 visible_settings = settings_dialog.split("if (m_settingsWidget && m_settingsWidget->isVisible()) {", 1)
 assert len(visible_settings) == 2, "visible settings need a separate reopen path"
