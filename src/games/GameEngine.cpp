@@ -215,6 +215,7 @@ void GameEngine::resetGameStats()
         m_monotonicClock.restart();
         m_lastFrameTime = 0;
         m_simulationAccumulator = 0.0;
+        m_renderInterpolationAlpha = 0.0;
     } else {
         m_monotonicClock.invalidate();
     }
