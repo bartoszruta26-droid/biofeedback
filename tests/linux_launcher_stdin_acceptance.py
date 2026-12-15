@@ -37,3 +37,7 @@ class LinuxLauncherInputAcceptance(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout, data)
                     self.assertEqual(result.stderr, f"fixture bytes: {len(data)}\n".encode())
+
+
+if __name__ == "__main__":
+    unittest.main()
