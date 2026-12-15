@@ -298,50 +298,61 @@ bool isValidRepetitionRecord(const RepetitionRecord& rep) noexcept {
     return validateRepetitionRecord(rep) == RepetitionRecordError::None;
 }
 
+SeriesAccumulator::SeriesAccumulator(double targetForceN) noexcept
+    : target_(std::isfinite(targetForceN) && targetForceN > 0.0 ? targetForceN : 0.0) {}
+
+RepetitionRecordError SeriesAccumulator::add(const RepetitionRecord& rep) noexcept {
+    const auto error = validateRepetitionRecord(rep);
+    if (error != RepetitionRecordError::None) {
+        ++excluded_;
+        return error;
+    }
+    const double nextDuration = duration_ + rep.durationMs;
+    if (duration_ < rep.durationMs)
+        weightedForce_ = rep.meanForceN + (weightedForce_ - rep.meanForceN) * (duration_ / nextDuration);
+    else
+        weightedForce_ += (rep.meanForceN - weightedForce_) * (rep.durationMs / nextDuration);
+    duration_ = nextDuration;
+    peakTimeSum_ += rep.timeToPeakMs;
+    if (hasTarget() && rep.peakForceN >= target_) ++hits_;
+
+    // Keep Welford moments in units of the largest peak seen so far.
+    // A scale change affects the first and second moments differently.
+    if (rep.peakForceN > maximum_) {
+        const double ratio = maximum_ / rep.peakForceN;
+        mean_ *= ratio;
+        m2_ *= ratio * ratio;
+        maximum_ = rep.peakForceN;
+    }
+    const double scaled = maximum_ > 0.0 ? rep.peakForceN / maximum_ : 0.0;
+    const double delta = scaled - mean_;
+    mean_ += delta / static_cast<double>(++count_);
+    m2_ += delta * (scaled - mean_);
+    return RepetitionRecordError::None;
+}
+
+SeriesSummary SeriesAccumulator::summary() const noexcept {
+    SeriesSummary result;
+    result.excludedRepetitionCount = excluded_;
+    result.repetitionCount = count_;
+    if (!count_) return result;
+    const double count = static_cast<double>(count_);
+    result.maximumPeakForceN = maximum_;
+    result.averageDurationMs = duration_ / count;
+    result.averageTimeToPeakMs = peakTimeSum_ / count;
+    result.averagePeakForceN = maximum_ * std::clamp(mean_, 0.0, 1.0);
+    if (mean_ > 0.0)
+        result.peakForceCoefficientOfVariationPercent =
+            std::sqrt(std::max(0.0, m2_ / count)) / mean_ * 100.0;
+    result.targetAchievementPercent = static_cast<double>(hits_) / count * 100.0;
+    return result;
+}
+
 SeriesSummary summarizeSeries(const std::vector<RepetitionRecord>& repetitions,
                               double targetForceN) noexcept {
-    SeriesSummary result;
-    double sumDuration = 0.0, sumTimeToPeak = 0.0;
-    std::size_t targetHits = 0;
-    const bool targetValid = std::isfinite(targetForceN) && targetForceN > 0.0;
-
-    for (const auto& rep : repetitions) {
-        if (!isValidRepetitionRecord(rep)) {
-            ++result.excludedRepetitionCount;
-            continue;
-        }
-        ++result.repetitionCount;
-        sumDuration += rep.durationMs;
-        sumTimeToPeak += rep.timeToPeakMs;
-        result.maximumPeakForceN = std::max(result.maximumPeakForceN, rep.peakForceN);
-        if (targetValid && rep.peakForceN >= targetForceN) ++targetHits;
-    }
-    if (result.repetitionCount == 0) return result;
-    const double count = static_cast<double>(result.repetitionCount);
-    result.averageDurationMs = sumDuration / count;
-    result.averageTimeToPeakMs = sumTimeToPeak / count;
-
-    // Scale peaks before calculating mean and variance. Finite representable
-    // inputs cannot overflow a sum or a squared deviation merely by aggregation.
-    if (result.maximumPeakForceN > 0.0) {
-        double mean = 0.0, m2 = 0.0;
-        std::size_t seen = 0;
-        for (const auto& rep : repetitions) {
-            if (!isValidRepetitionRecord(rep)) continue;
-            const double scaled = rep.peakForceN / result.maximumPeakForceN;
-            const double delta = scaled - mean;
-            mean += delta / static_cast<double>(++seen);
-            m2 += delta * (scaled - mean);
-        }
-        result.averagePeakForceN = result.maximumPeakForceN * std::clamp(mean, 0.0, 1.0);
-        if (mean > 0.0) {
-            result.peakForceCoefficientOfVariationPercent =
-                std::sqrt(std::max(0.0, m2 / count)) / mean * 100.0;
-        }
-    }
-    result.targetAchievementPercent = targetValid
-        ? static_cast<double>(targetHits) / count * 100.0 : 0.0;
-    return result;
+    SeriesAccumulator accumulator(targetForceN);
+    for (const auto& rep : repetitions) accumulator.add(rep);
+    return accumulator.summary();
 }
 
 } // namespace biofeedback::training

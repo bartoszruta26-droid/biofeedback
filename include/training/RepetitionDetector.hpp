@@ -107,6 +107,24 @@ RepetitionRecordError validateRepetitionRecord(const RepetitionRecord& repetitio
 // count, timestamps, first peak and time-weighted mean must agree with the record metadata.
 bool isValidRepetitionRecord(const RepetitionRecord& repetition) noexcept;
 
+// Incremental, fixed-memory summary. The target stays fixed for the series.
+// add() reads a trace once and never retains references to caller-owned data.
+class SeriesAccumulator final {
+public:
+    explicit SeriesAccumulator(double targetForceN) noexcept;
+    RepetitionRecordError add(const RepetitionRecord& record) noexcept;
+    SeriesSummary summary() const noexcept;
+    bool hasTarget() const noexcept { return target_ > 0.0; }
+    std::size_t targetHits() const noexcept { return hits_; }
+    double durationWeightedMeanForceN() const noexcept { return weightedForce_; }
+    double totalDurationMs() const noexcept { return duration_; }
+    void reset() noexcept { *this = SeriesAccumulator(target_); }
+
+private:
+    double target_, duration_{}, peakTimeSum_{}, maximum_{}, mean_{}, m2_{}, weightedForce_{};
+    std::size_t count_{}, excluded_{}, hits_{};
+};
+
 SeriesSummary summarizeSeries(const std::vector<RepetitionRecord>& repetitions,
                               double targetForceN) noexcept;
 

@@ -458,5 +458,40 @@ int main() {
         flat.timeToPeakMs = 1;
         assert(validateRepetitionRecord(flat) == Error::PeakMismatch);
     }
+    {
+        SeriesAccumulator running(40);
+        assert(running.hasTarget() && !running.summary().repetitionCount);
+        assert(running.add(nanPeak) == RepetitionRecordError::InvalidForce);
+        assert(running.summary().excludedRepetitionCount == 1 && running.totalDurationMs() == 0);
+        auto zero = valid;
+        zero.peakForceN = zero.meanForceN = 0;
+        zero.endTimestampMs += 200;
+        zero.durationMs += 200;
+        running.add(zero);
+        assert(running.summary().peakForceCoefficientOfVariationPercent == 0);
+        running.add(valid);
+        const auto first = running.summary();
+        assert(first.averagePeakForceN == 20 && first.peakForceCoefficientOfVariationPercent == 100);
+        assert(running.totalDurationMs() == 400 && running.durationWeightedMeanForceN() == 5);
+        assert(running.targetHits() == 1 && first.targetAchievementPercent == 50);
+        auto high = valid;
+        high.peakForceN = 80;
+        running.add(high);
+        assert(first.repetitionCount == 2 && running.summary().repetitionCount == 3);
+        assert(std::abs(running.summary().peakForceCoefficientOfVariationPercent -
+                        std::sqrt(2.0 / 3.0) * 100) < 1e-10);
+        const auto reversed = summarizeSeries({high, valid, zero}, 40);
+        assert(std::abs(reversed.averagePeakForceN - running.summary().averagePeakForceN) < 1e-10);
+        assert(std::abs(reversed.peakForceCoefficientOfVariationPercent -
+                        running.summary().peakForceCoefficientOfVariationPercent) < 1e-10);
+        running.reset();
+        assert(running.hasTarget() && !running.targetHits() && !running.totalDurationMs());
+        assert(!running.summary().excludedRepetitionCount && !running.summary().repetitionCount);
+        SeriesAccumulator noTarget(nanPeak.peakForceN);
+        noTarget.add(huge);
+        noTarget.add(huge);
+        assert(!noTarget.hasTarget() && !noTarget.targetHits());
+        assert(noTarget.durationWeightedMeanForceN() == huge.meanForceN);
+    }
     return 0;
 }
