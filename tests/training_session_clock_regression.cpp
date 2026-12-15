@@ -73,6 +73,20 @@ int main()
     c.update(std::numeric_limits<std::int64_t>::min(), true);
     check(maximum, maximum - 10);
     assert(c.sessionSeconds() == maximum / 1000);
+    // A recovered idle interval can reach the limit without adding active time.
+    // Replayed or stale points must not charge that idle interval after resuming.
+    c.restore(maximum - 3000, maximum - 6000);
+    c.update(maximum - 1000, false);
+    check(maximum - 1000, maximum - 6000);
+    TrainingSessionClock resumedAtLimit;
+    resumedAtLimit.restore(c.sessionMilliseconds(), c.activeMilliseconds());
+    resumedAtLimit.update(maximum - 1000, true);
+    resumedAtLimit.update(maximum - 1500, true);
+    resumedAtLimit.update(maximum, true);
+    assert(resumedAtLimit.sessionMilliseconds() == maximum);
+    assert(resumedAtLimit.activeMilliseconds() == maximum - 5000);
+    assert(resumedAtLimit.activeSeconds() == (maximum - 5000) / 1000);
+
     c.restore(maximum, maximum);
     c.update(maximum, true);
     check(maximum, maximum);

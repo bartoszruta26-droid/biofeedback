@@ -756,8 +756,8 @@ void OutlineTab::setupUI()
     resetView->setAccessibleDescription(resetView->toolTip());
     graphSettingsLayout->addRow(tr("Okno bufora:"), timeRangeCombo);
     graphSettingsLayout->addRow(autoScaleCheck);
-    graphSettingsLayout->addRow(tr("Y min [N]:"), yMinSpin);
-    graphSettingsLayout->addRow(tr("Y max [N]:"), yMaxSpin);
+    graphSettingsLayout->addRow(tr("&Minimum osi Y [N]:"), yMinSpin);
+    graphSettingsLayout->addRow(tr("Ma&ksimum osi Y [N]:"), yMaxSpin);
     graphSettingsLayout->addRow(gridCheck);
     graphSettingsLayout->addRow(valuesCheck);
     graphSettingsLayout->addRow(resetView);
@@ -1090,8 +1090,12 @@ void OutlineTab::setupUI()
             stream << point.timestamp.toString(Qt::ISODateWithMs) << ';'
                    << QString::number(point.value, 'g', 15) << '\n';
         stream.flush();
-        if (stream.status() != QTextStream::Ok || !file.commit()) {
-            QMessageBox::warning(this, tr("Eksport wykresu"), tr("Nie udało się zapisać przebiegu."));
+        if (stream.status() != QTextStream::Ok) {
+            QMessageBox::warning(this, tr("Eksport wykresu"), tr("Nie zapisano przebiegu: błąd zapisu treści CSV."));
+            return;
+        }
+        if (!file.commit()) {
+            QMessageBox::warning(this, tr("Eksport wykresu"), tr("Nie zapisano przebiegu: nie udało się zatwierdzić pliku docelowego."));
             return;
         }
         QMessageBox::information(this, tr("Eksport wykresu"),

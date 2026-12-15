@@ -137,6 +137,24 @@ int main(int argc, char** argv)
     assert(reloaded.getStatistics().loadsFailed.load() == 3);
     assert(reloaded.getStatistics().validationErrors.load() == 2);
 
+    // Non-object roots are structural errors, independent of field validation.
+    for (bool validate : {false, true}) {
+        for (const auto* nonObject : {"[]", "[1]", "null", R"("fixture")", "0", "1.25", "true", "false"}) {
+            writeFixture(nonObject);
+            assert(!reloaded.load(replacement, validate));
+            assert(reloaded.getString("serial.port") == "recovery-fixture-port");
+            assert(reloaded.getInt("serial.baud_rate", 0) == 9600);
+            assert(!reloaded.hasKey("custom.label"));
+        }
+    }
+    assert(reloaded.getStatistics().loadsFailed.load() == 19);
+    assert(reloaded.getStatistics().loadsSuccessful.load() == 3);
+    assert(reloaded.getStatistics().validationErrors.load() == 2);
+
+    writeFixture(R"({"custom":{"label":"fixture-recovered"}})");
+    assert(reloaded.load(replacement, false));
+    assert(reloaded.getString("custom.label") == "fixture-recovered");
+
     std::cout << "config_manager_regression: PASS\n";
     return 0;
 }
