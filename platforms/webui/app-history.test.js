@@ -830,6 +830,40 @@ test("patient search filters local cards, preserves selection and clears on logo
   assert.equal(view.text("patientSearchMessage"), "");
 });
 
+test("patient search reattaches large card lists in bounded batches without replacing nodes", async () => {
+  const fixtures = Array.from({ length: 257 }, (_, index) => ({
+    id: "batch-fixture-" + index,
+    firstName: index % 2 === 0 ? "EvenFixture" : "OddFixture",
+    version: 1
+  }));
+  let reads = 0;
+  const view = page({ getPatients: async () => { reads++; return { items: fixtures }; } });
+  await view.refreshPatients();
+  const container = view.select("patientRecords");
+  const original = container.children.slice();
+  assert.equal(original.length, 257);
+  const append = container.append.bind(container);
+  const batchSizes = [];
+  container.append = (...nodes) => { batchSizes.push(nodes.length); append(...nodes); };
+  const search = view.select("patientSearch");
+  const checkFilter = (value, expected, batches) => {
+    batchSizes.length = 0;
+    search.value = value;
+    search.invoke("input");
+    assert.deepEqual(batchSizes, batches);
+    assert.equal(container.children.length, expected.length);
+    expected.forEach((card, index) => assert.equal(container.children[index], card));
+    assert.equal(view.attr("patientRecords", "role"), "list");
+  };
+  checkFilter("EvenFixture", original.filter((_, i) => i % 2 === 0), [128, 1]);
+  assert.match(view.text("patientSearchMessage"), /129\/257/);
+  checkFilter("OddFixture", original.filter((_, i) => i % 2 !== 0), [128]);
+  assert.match(view.text("patientSearchMessage"), /128\/257/);
+  checkFilter("", original, [128, 128, 1]);
+  assert.equal(view.text("patientSearchMessage"), "");
+  assert.equal(reads, 1);
+});
+
 test("an unreadable patient collection is not an empty or partially loaded list", async () => {
   for (const response of [{}, null, { items: "invalid" }, { items: [{ id: "sample" }, null] }]) {
     const view = page({ getPatients: async () => response });
