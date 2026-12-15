@@ -36,11 +36,11 @@ chmod +x -- "$INSTALL_DIR/run.sh" "$INSTALL_DIR/uninstall.sh"
 escaped_install_dir="$(printf '%s' "$INSTALL_DIR" | sed 's/[&|]/\\&/g')"
 sed "s|@INSTALL_DIR@|$escaped_install_dir|g" "$BUNDLE_DIR/biofeedback.desktop.in" > "$DESKTOP_FILE"
 
-if ! id -nG "${USER:-$(id -un)}" | tr ' ' '\\n' | grep -qx dialout; then
-  printf '\\nUżytkownik nie należy do grupy dialout. Dostęp do USB wymaga dodania do grupy:\\n'
-  printf '  sudo usermod -aG dialout %q\\n' "${USER:-$(id -un)}"
-  printf 'Następnie wyloguj się i zaloguj ponownie.\\n'
+if ! id -nG "${USER:-$(id -un)}" | tr ' ' '\n' | grep -qx dialout; then
+  printf '\nUżytkownik nie należy do grupy dialout. Dostęp do USB wymaga dodania do grupy:\n'
+  printf '  sudo usermod -aG dialout %q\n' "${USER:-$(id -un)}"
+  printf 'Następnie wyloguj się i zaloguj ponownie.\n'
 fi
 
-printf '\\nZainstalowano Biofeedback w: %s\\n' "$INSTALL_DIR"
-printf 'Dane użytkownika i pacjentów nie są nadpisywane przez instalator.\\n'
+printf '\nZainstalowano Biofeedback w: %s\n' "$INSTALL_DIR"
+printf 'Dane użytkownika i pacjentów nie są nadpisywane przez instalator.\n'
