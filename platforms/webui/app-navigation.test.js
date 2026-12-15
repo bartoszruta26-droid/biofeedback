@@ -1113,6 +1113,15 @@ test("dashboard shortcuts form a distinct navigation landmark with a visible nam
 });
 
 
+test("the measurement archive has one named section with the visible archive heading", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const regions = [...html.matchAll(/<section\b[^>]*\baria-labelledby="measurementRecordsTitle"[^>]*>([\s\S]*?)<\/section>/g)];
+  assert.equal(regions.length, 1);
+  assert.match(regions[0][1], /<h2 id="measurementRecordsTitle">[^<]+<\/h2>/);
+  assert.match(regions[0][1], /<div id="measurementRecords"(?=\s|>)/);
+  assert.equal([...html.matchAll(/\bid="measurementRecordsTitle"/g)].length, 1);
+});
+
 test("dashboard chart offers a named shortcut to archived measurements", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
@@ -1967,4 +1976,34 @@ test("compact menu opener has a spoken label and remains outside the collapsible
   assert.ok(!sidebar.includes(toggle), "closing navigation must not hide its opener");
   assert.match(toggle, /\baria-label="Menu nawigacji"/);
   assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
+});
+
+
+test("compact action buttons can wrap labels without exceeding the row", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.split("/* Compact form ergonomics */")[1]?.split("/*")[0] ?? "";
+  const rules = compact.match(/\.resource-actions button\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(rules, /min-inline-size:\s*0/);
+  assert.match(rules, /max-inline-size:\s*100%/);
+  assert.match(rules, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /\.resource-actions button\s*\{\s*min-height:\s*44px/);
+});
+
+test("the patient search names its Escape shortcut without making the hint a live announcement", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const input = html.match(/<input\b[^>]*\bid="patientSearch"[^>]*>/)?.[0];
+  const hint = html.match(/(<p\b[^>]*\bid="patientSearchKeyboardHelp"[^>]*>)([^<]+)<\/p>/);
+  assert.match(input ?? "", /\baria-describedby="patientSearchKeyboardHelp"/);
+  assert.match(input ?? "", /\baria-controls="patientRecords"/);
+  assert.match(hint?.[2] ?? "", /Esc czyści filtr bez ponownego pobierania danych/);
+  assert.doesNotMatch(hint?.[1] ?? "", /\b(?:aria-live|role)=/);
+});
+
+test("toolbar heights are minima so wrapped navigation text can grow", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rules = [...css.matchAll(/(?:^|[{}])\.topbar\s*\{([^}]+)\}/gm)].map(match => match[1]);
+  assert.ok(rules.some(rule => /(?:^|;)\s*min-height:\s*76px(?:;|$)/.test(rule)));
+  const compact = rules.find(rule => /margin-bottom:\s*24px/.test(rule));
+  assert.match(compact ?? "", /(?:^|;)\s*min-height:\s*64px(?:;|$)/);
+  for (const rule of rules) assert.doesNotMatch(rule, /(?:^|;)\s*(?:max-)?height:/);
 });
