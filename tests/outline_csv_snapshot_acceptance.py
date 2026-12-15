@@ -49,23 +49,27 @@ struct QFileDialog {
 namespace QIODevice { enum { WriteOnly = 1, Text = 2 }; }
 struct QSaveFile {
     static inline int opens = 0, commits = 0;
+    static inline bool allowOpen = true, allowCommit = true;
     static inline std::string stored;
     std::string buffer;
     explicit QSaveFile(const QString&) {}
-    bool open(int) { ++opens; return true; }
-    bool commit() { ++commits; stored = buffer; return true; }
+    bool open(int) { ++opens; return allowOpen; }
+    bool commit() { ++commits; if (!allowCommit) return false; stored = buffer; return true; }
     QString errorString() const { return "fixture"; }
 };
 struct QTextStream {
-    enum { Ok }; QSaveFile* file;
+    enum { Ok, WriteFailed }; QSaveFile* file;
+    static inline bool allowWrite = true;
     explicit QTextStream(QSaveFile* f) : file(f) {}
     template<class T> QTextStream& operator<<(const T& v) { file->buffer += v; return *this; }
     void flush() {}
-    int status() const { return Ok; }
+    int status() const { return allowWrite ? Ok : WriteFailed; }
 };
 struct QMessageBox {
-    static void information(void*, const QString&, const QString&) {}
-    static void warning(void*, const QString&, const QString&) {}
+    static inline int infos = 0, warnings = 0;
+    static inline QString lastWarning;
+    static void information(void*, const QString&, const QString&) { ++infos; }
+    static void warning(void*, const QString&, const QString& message) { ++warnings; lastWarning = message; }
 };
 struct Window {
     Graph graph;
@@ -95,6 +99,27 @@ int main() {
             assert(QSaveFile::opens == 0 && QSaveFile::stored.empty());
         }
     }
+    // A previous file must survive every rejected transaction.
+    for (int failure = 0; failure < 3; ++failure) {
+        window.graph.data = {{{}, 2.5}};
+        window.m_currentPatientUuid = "synthetic-a";
+        QSaveFile::opens = QSaveFile::commits = 0;
+        QSaveFile::stored = "previous export";
+        QSaveFile::allowOpen = failure != 0;
+        QTextStream::allowWrite = failure != 1;
+        QSaveFile::allowCommit = failure != 2;
+        QMessageBox::infos = QMessageBox::warnings = 0;
+        QFileDialog::result = "ignored-fixture.csv";
+        QFileDialog::duringDialog = [] {};
+        window.exportCsv();
+        assert(QSaveFile::opens == 1);
+        assert(QSaveFile::commits == (failure == 2 ? 1 : 0));
+        assert(QSaveFile::stored == "previous export");
+        assert(QMessageBox::infos == 0 && QMessageBox::warnings == 1);
+        const char* expected = failure == 0 ? "Nie można zapisać pliku"
+            : failure == 1 ? "błąd zapisu treści CSV" : "zatwierdzić pliku docelowego";
+        assert(QMessageBox::lastWarning.find(expected) != std::string::npos);
+    }
 }
 """
 with tempfile.TemporaryDirectory(prefix="biofeedback-outline-export-") as work:
@@ -104,4 +129,4 @@ with tempfile.TemporaryDirectory(prefix="biofeedback-outline-export-") as work:
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-Wall", "-Wextra",
                     str(source), "-o", str(binary)], check=True, timeout=30)
     subprocess.run([str(binary)], check=True, timeout=10)
-print("Outline export: immutable snapshot, cancellation and context change passed")
+print("Outline export: snapshot, cancellation, context change and three write failures passed")

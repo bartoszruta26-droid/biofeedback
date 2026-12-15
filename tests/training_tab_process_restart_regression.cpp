@@ -478,6 +478,15 @@ private:
             assert(old.open(QIODevice::WriteOnly | QIODevice::Truncate));
             assert(old.write("previous export") == 15);
         }
+        const auto recorded = stats.repetitions;
+        stats.repetitions.clear();
+        assert(!training.exportResultsToCSV(csvPath));
+        {
+            QFile old(csvPath);
+            assert(old.open(QIODevice::ReadOnly));
+            assert(old.readAll() == QByteArray("previous export"));
+        }
+        stats.repetitions = recorded;
         assert(training.exportResultsToCSV(csvPath));
         QFile csv(csvPath);
         assert(csv.open(QIODevice::ReadOnly | QIODevice::Text));

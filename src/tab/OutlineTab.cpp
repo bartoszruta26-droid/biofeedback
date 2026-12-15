@@ -1090,8 +1090,12 @@ void OutlineTab::setupUI()
             stream << point.timestamp.toString(Qt::ISODateWithMs) << ';'
                    << QString::number(point.value, 'g', 15) << '\n';
         stream.flush();
-        if (stream.status() != QTextStream::Ok || !file.commit()) {
-            QMessageBox::warning(this, tr("Eksport wykresu"), tr("Nie udało się zapisać przebiegu."));
+        if (stream.status() != QTextStream::Ok) {
+            QMessageBox::warning(this, tr("Eksport wykresu"), tr("Nie zapisano przebiegu: błąd zapisu treści CSV."));
+            return;
+        }
+        if (!file.commit()) {
+            QMessageBox::warning(this, tr("Eksport wykresu"), tr("Nie zapisano przebiegu: nie udało się zatwierdzić pliku docelowego."));
             return;
         }
         QMessageBox::information(this, tr("Eksport wykresu"),
