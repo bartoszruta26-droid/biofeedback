@@ -284,6 +284,12 @@ add_executable(tui_model_regression tests/tui_model_regression.cpp)
 target_link_libraries(tui_model_regression PRIVATE biofeedback_tui_model)
 add_test(NAME tui_model_regression COMMAND tui_model_regression)
 
+# Header-only terminal label regression; no ncurses or device is required.
+add_executable(tui_single_line_text_regression tests/tui_single_line_text_regression.cpp)
+target_include_directories(tui_single_line_text_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME tui_single_line_text_regression COMMAND tui_single_line_text_regression)
+set_tests_properties(tui_single_line_text_regression PROPERTIES TIMEOUT 10)
+
 add_executable(tui_measurement_archive_regression tests/tui_measurement_archive_regression.cpp)
 target_include_directories(tui_measurement_archive_regression PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(tui_measurement_archive_regression PRIVATE Qt5::Core)
