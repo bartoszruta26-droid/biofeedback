@@ -2212,3 +2212,58 @@ test("both measurement order caches are retired on failure and logout", async ()
   }
   assert.equal(reads, 3);
 });
+
+
+test("equivalent filters do not detach patient cards, but a refresh with the same filter replaces them", async () => {
+  let records = [{ id: "fixture-old", firstName: "Próba", lastName: "Stara", version: 1 }];
+  const view = page({ getPatients: async () => ({items:records}) }, { withSelectors: true });
+  await view.refreshPatients();
+  const field = view.select("patientSearch");
+  const list = view.select("patientRecords");
+  let replacements = 0;
+  const replace = list.replaceChildren;
+  list.replaceChildren = function (...nodes) { ++replacements; replace.apply(this, nodes); };
+  const filter = value => { field.value = value; field.invoke("input"); };
+  filter("próba");
+  assert.equal(replacements, 1);
+  const oldCard = list.children[0];
+  const oldMessage = view.text("patientSearchMessage");
+  filter("  PROBA  ");
+  assert.equal(replacements, 1, "an equivalent filter must not detach the card");
+  assert.equal(list.children[0], oldCard);
+  assert.equal(view.text("patientSearchMessage"), oldMessage);
+  records = [{ id: "fixture-new", firstName: "Próba", lastName: "Nowa", version: 1 }];
+  await view.refreshPatients();
+  assert.notEqual(list.children[0], oldCard);
+  assert.match(view.text("patientRecords"), /Próba Nowa/);
+  assert.doesNotMatch(view.text("patientRecords"), /Stara/);
+  filter("missing");
+  assert.match(view.text("patientRecords"), /Nie znaleziono pasujących/);
+});
+
+test("equivalent empty-match filters do not rebuild status but recovery uses current cards", async () => {
+  let load = async () => ({items:[{id:"fixture-a", firstName:"Anna"}]});
+  const view = page({getPatients: () => load(), logout: async () => {}});
+  await view.refreshPatients();
+  const field = view.select("patientSearch");
+  const list = view.select("patientRecords");
+  let replacements = 0;
+  const replace = list.replaceChildren;
+  list.replaceChildren = function (...nodes) { ++replacements; replace.apply(this, nodes); };
+  const filter = value => { field.value = value; field.invoke("input"); };
+  filter("Łukasz");
+  const before = replacements;
+  assert.match(view.text("patientRecords"), /Nie znaleziono pasujących/);
+  filter("  LUKASZ ");
+  assert.equal(replacements, before);
+  load = failure;
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Nie udało się odświeżyć/);
+  load = async () => ({items:[{id:"fixture-b", firstName:"Łukasz"}]});
+  await view.refreshPatients();
+  assert.match(view.text("patientRecords"), /Łukasz/);
+  assert.doesNotMatch(view.text("patientRecords"), /Anna/);
+  await view.logout();
+  assert.equal(field.value, "");
+  assert.equal(view.text("patientRecords"), "");
+});

@@ -300,6 +300,30 @@ int main(int argc, char** argv)
     auto* sampleTimer = tab.findChild<QTimer*>("diagnosticSensorUiTimer");
     auto* lastData = tab.findChild<QLabel*>("diagnosticLastDataTime");
     assert(sampleTimer && lastData);
+    QLabel* rawValue = nullptr;
+    QLabel* calibratedValue = nullptr;
+    for (auto* label : tab.findChildren<QLabel*>()) {
+        if (label->text().startsWith(QStringLiteral("Wartość surowa:"))) {
+            assert(!rawValue);
+            rawValue = label;
+        }
+        if (label->text().startsWith(QStringLiteral("Wartość skalibrowana:"))) {
+            assert(!calibratedValue);
+            calibratedValue = label;
+        }
+    }
+    assert(rawValue && calibratedValue);
+    const auto rawDescription = rawValue->accessibleDescription();
+    const auto calibratedDescription = calibratedValue->accessibleDescription();
+    assert(!rawDescription.isEmpty() && !calibratedDescription.isEmpty());
+    assert(rawDescription != calibratedDescription);
+    const auto checkDescriptions = [&] {
+        assert(rawValue->accessibleDescription() == rawDescription);
+        assert(rawValue->toolTip() == rawDescription);
+        assert(calibratedValue->accessibleDescription() == calibratedDescription);
+        assert(calibratedValue->toolTip() == calibratedDescription);
+    };
+    checkDescriptions();
     // Diagnostic snapshots should remain readable on narrow displays.
     for (const auto* name : {"diagnosticPortName", "diagnosticBaudRate",
                             "diagnosticLastDataTime", "diagnosticRawValue",
@@ -321,6 +345,7 @@ int main(int argc, char** argv)
     tab.onConnectionStatusChanged(true, QStringLiteral("synthetic connection"));
     tab.onSensorDataReceived(sample);
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
+    checkDescriptions();
     const auto receivedTimestamp = lastData->text();
     assert(!receivedTimestamp.contains("---"));
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
@@ -332,6 +357,7 @@ int main(int argc, char** argv)
     assert(baudLabel->text() == QStringLiteral("Szybkość portu: ---"));
     assert(QMetaObject::invokeMethod(sampleTimer, "timeout", Qt::DirectConnection));
     assert(lastData->text().contains("---"));
+    checkDescriptions();
     tab.onConnectionStatusChanged(true, QStringLiteral("synthetic reconnect"));
     assert(lastData->text().contains("---"));
     tab.onSensorDataReceived(sample);

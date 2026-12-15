@@ -551,9 +551,11 @@
   const patientCardActions = new Map();
   // Keep the existing card nodes only for the current validated list.
   let patientSearchRows = null;
+  let patientSearchQueryRendered = null;
 
   function discardPatientSearch(clearQuery = false) {
     patientSearchRows = null;
+    patientSearchQueryRendered = null;
     const search = document.getElementById("patientSearch");
     if (search) {
       search.disabled = true;
@@ -567,6 +569,7 @@
     const container = document.getElementById("patientRecords");
     if (!container) return;
     const query = resourceSearchKey(document.getElementById("patientSearch")?.value || "");
+    if (query === patientSearchQueryRendered) return;
     const terms = query ? [...new Set(query.split(/\s+/))] : [];
     const shown = terms.length ? patientSearchRows.filter(row =>
       terms.every(term => row.searchText.includes(term))) : patientSearchRows;
@@ -590,6 +593,7 @@
     }
     setMessage("patientSearchMessage", terms.length
       ? "Widoczne: " + shown.length + "/" + patientSearchRows.length + " pobranych kart." : "");
+    patientSearchQueryRendered = query;
   }
 
   async function refreshPatients(savedMessage = "") {

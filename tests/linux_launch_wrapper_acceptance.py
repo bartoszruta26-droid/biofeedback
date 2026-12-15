@@ -43,6 +43,25 @@ with tempfile.TemporaryDirectory(prefix="biofeedback-launch-") as work:
     assert not completed.stderr, completed.stderr
     assert json.loads(completed.stdout) == {"cwd": str(bundle.resolve()), "argv": arguments}
 
+
+    # A relative launcher can be reached from cwd even when CDPATH also
+    # contains a directory with the same name. The actual bundle must win.
+    decoy = outside / "decoy"
+    (decoy / bundle.name).mkdir(parents=True)
+    env = {"HOME": str(home), "PATH": "/usr/local/bin:/usr/bin:/bin",
+           "LC_ALL": "C", "CDPATH": str(decoy)}
+    relative = Path("..") / bundle.name / "run.sh"
+    # Test the relative path that starts with a normal path component too:
+    # Bash consults CDPATH for that form, unlike an initial ../ component.
+    for cwd, relative in ((outside, relative), (root, Path(bundle.name) / "run.sh")):
+        result = subprocess.run(
+            ["bash", str(relative), *arguments], cwd=cwd, env=env,
+            capture_output=True, text=True, timeout=10,
+        )
+        assert result.returncode == 7, (result.returncode, result.stderr)
+        assert not result.stderr, result.stderr
+        assert json.loads(result.stdout) == {"cwd": str(bundle.resolve()), "argv": arguments}
+
     stub.unlink()
     missing = run()
     assert missing.returncode == 127, (missing.returncode, missing.stderr)

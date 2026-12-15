@@ -230,6 +230,13 @@ void DebugTab::setupUI()
     m_lblCalibratedValue->setObjectName(QStringLiteral("diagnosticCalibratedValue"));
     m_lblCalibratedValue->setWordWrap(true);
     m_lblCalibratedValue->setTextFormat(Qt::PlainText);
+    const auto rawValueDescription = tr("Surowy odczyt czujnika. Nie jest wartością siły w niutonach.");
+    m_lblRawValue->setToolTip(rawValueDescription);
+    m_lblRawValue->setAccessibleDescription(rawValueDescription);
+    const auto calibratedValueDescription = tr("Siła w niutonach, gdy próbka zawiera wartość po kalibracji. "
+                                               "Brak wartości nie oznacza zera.");
+    m_lblCalibratedValue->setToolTip(calibratedValueDescription);
+    m_lblCalibratedValue->setAccessibleDescription(calibratedValueDescription);
 
     // Live sensor values are snapshots, not diagnostic log events. Refresh
     // their labels at 10 Hz without posting one Qt event per sample.

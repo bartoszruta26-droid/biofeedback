@@ -961,6 +961,8 @@ assert 'painter.setPen(m_textColor);' in graph_value
 assert 'std::abs(last.value) < 0.01' in graph_value
 
 
+# The port discovery checkbox keeps its mnemonic and its accessible scope.
+assert 'm_autoScanPortsCheck = new QCheckBox(tr("Automaty&cznie odświeżaj porty USB"), devices);' in settings_dialog, "Alt+C must toggle automatic discovery"
 # The port discovery checkbox exposes the same scope as the visible help text.
 discovery = settings_dialog[settings_dialog.index('QStringLiteral("deviceAutoScan")'):
                             settings_dialog.index("auto* baudLabel")]
