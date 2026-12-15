@@ -38,6 +38,33 @@ int main()
         R"({"sessionId":"x","patientId":"test","series":[{"seriesNumber":1,"repetitions":[{"repNumber":1,"peakForce":null}]}]})"
     }) assert(!validSession(fixture(json)));
 
+    // Exercise the highest accepted complete archive and the first rejected
+    // series/repetition numbers using synthetic objects, without fixture files.
+    QJsonArray repetitionsAtLimit;
+    for (int rep = 1; rep <= 8; ++rep)
+        repetitionsAtLimit.append(QJsonObject{{"repNumber", rep}, {"peakForce", 0}});
+    QJsonArray seriesAtLimit;
+    for (int number = 1; number <= 3; ++number)
+        seriesAtLimit.append(QJsonObject{{"seriesNumber", number},
+                                         {"repetitions", repetitionsAtLimit}});
+    QJsonObject atLimit = good;
+    atLimit.insert("series", seriesAtLimit);
+    assert(validSession(atLimit));
+
+    QJsonArray extraSeries = seriesAtLimit;
+    extraSeries.append(QJsonObject{{"seriesNumber", 4}, {"repetitions", QJsonArray{}}});
+    QJsonObject outsideLimit = atLimit;
+    outsideLimit.insert("series", extraSeries);
+    assert(!validSession(outsideLimit));
+
+    QJsonArray invalidRepetitions = repetitionsAtLimit;
+    invalidRepetitions.replace(7, QJsonObject{{"repNumber", 9}, {"peakForce", 0}});
+    QJsonArray invalidSeries = seriesAtLimit;
+    invalidSeries.replace(2, QJsonObject{{"seriesNumber", 3}, {"repetitions", invalidRepetitions}});
+    outsideLimit.insert("series", invalidSeries);
+    assert(!validSession(outsideLimit));
+    assert(validSession(atLimit));
+
     // UTF-8 JSON bytes can be persisted directly, without a QString round-trip.
     QJsonObject unicodeFixture = good;
     unicodeFixture.insert(QStringLiteral("sessionId"), QStringLiteral("Zażółć — 測定"));
