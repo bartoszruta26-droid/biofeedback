@@ -146,5 +146,30 @@ int main() {
     invalidEvidence.painAfter = -2;
     REQUIRE(ProgressionRules::evaluate(invalidEvidence, 5, policy).decision ==
            ProgressionDecision::NotEvaluable);
+    // Configuration boundaries are software contracts, not treatment recommendations.
+    auto boundary = good;
+    boundary.painBefore = boundary.painAfter = boundary.painAt24Hours = 0;
+    boundary.completedDoseRatio = 0.0;
+    ProgressionPolicy limits;
+    limits.maximumPermittedPain = 0;
+    limits.minimumCompletedDoseRatio = 0.0;
+    limits.minimumQualifyingSessions = 1;
+    REQUIRE(ProgressionRules::evaluate(boundary, 0, limits).decision ==
+            ProgressionDecision::SuggestProgress);
+    limits.minimumCompletedDoseRatio = 1.0;
+    REQUIRE(ProgressionRules::evaluate(boundary, 0, limits).reason ==
+            "PRESCRIBED_DOSE_NOT_TOLERATED");
+    boundary.completedDoseRatio = 1.0;
+    REQUIRE(ProgressionRules::evaluate(boundary, 0, limits).decision ==
+            ProgressionDecision::SuggestProgress);
+    REQUIRE(ProgressionRules::evaluate(boundary, -1, limits).reason ==
+            "INVALID_POLICY_OR_HISTORY");
+    limits.maximumPermittedPain = 11;
+    REQUIRE(ProgressionRules::evaluate(boundary, 0, limits).reason ==
+            "INVALID_POLICY_OR_HISTORY");
+    limits.maximumPermittedPain = 0;
+    limits.minimumCompletedDoseRatio = std::numeric_limits<double>::infinity();
+    REQUIRE(ProgressionRules::evaluate(boundary, 0, limits).reason ==
+            "INVALID_POLICY_OR_HISTORY");
     return 0;
 }
