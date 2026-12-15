@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-cd -- "$SCRIPT_DIR"
+script=${BASH_SOURCE[0]}
+case "$script" in
+  */*) script_dir=${script%/*}; script_dir=${script_dir:-/} ;;
+  *) script_dir=. ;;
+esac
+CDPATH= cd -- "$script_dir"
 exec ./biofeedback "$@"
