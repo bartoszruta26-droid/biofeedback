@@ -610,7 +610,31 @@ assert 'if (m_maxForce == m_minForce) m_maxForce = 1.0;' in trend_plot
 assert 'const double scale = qMax(std::abs(m_minForce), std::abs(m_maxForce));' in trend_plot
 assert 'count == 1 ? 0.5' in trend_plot
 assert 'i < values.size() && std::isfinite(values.at(i))' in trend_plot
-assert 'if (valid(i - 1) && valid(i))' in trend_plot
+# Cached projections must still connect only adjacent finite samples.
+# Check the complete state transition, including cache invalidation at gaps.
+segment_loop = trend_plot[trend_plot.index("QPointF previousPoint;"):
+                          trend_plot.index("painter.setPen(Qt::NoPen);", trend_plot.index("QPointF previousPoint;"))]
+expected_transitions = (
+    "QPointF previousPoint;",
+    "bool havePreviousPoint = false;",
+    "bool previousValid = valid(0);",
+    "for (int i = 1; i < count && i < values.size(); ++i) {",
+    "const bool currentValid = valid(i);",
+    "if (previousValid && currentValid) {",
+    "if (!havePreviousPoint) previousPoint = point(i - 1);",
+    "const QPointF currentPoint = point(i);",
+    "painter.drawLine(previousPoint, currentPoint);",
+    "previousPoint = currentPoint;",
+    "havePreviousPoint = true;",
+    "} else {",
+    "havePreviousPoint = false;",
+    "}",
+    "previousValid = currentValid;",
+    "}",
+)
+assert segment_loop.split() == " ".join(expected_transitions).split(), (
+    "Trend segments must reuse endpoints only within adjacent finite samples"
+)
 assert 'painter.drawEllipse(point(i), 3.5, 3.5);' in trend_plot
 assert 'painter.drawRect(QRectF(p.x() - 3.0, p.y() - 3.0, 6.0, 6.0));' in trend_plot
 assert 'tr("Kolejne serie (według tabeli)")' in trend_plot

@@ -201,8 +201,22 @@ void TrendsPlotWidget::paintEvent(QPaintEvent *event)
                            area.bottom() - qBound(0.0, y, 1.0) * area.height());
         };
         painter.setPen(QPen(color, 2, average ? Qt::SolidLine : Qt::DotLine));
-        for (int i = 1; i < count; ++i) {
-            if (valid(i - 1) && valid(i)) painter.drawLine(point(i - 1), point(i));
+        // Reuse a projected endpoint only within a contiguous run of finite values.
+        QPointF previousPoint;
+        bool havePreviousPoint = false;
+        bool previousValid = valid(0);
+        for (int i = 1; i < count && i < values.size(); ++i) {
+            const bool currentValid = valid(i);
+            if (previousValid && currentValid) {
+                if (!havePreviousPoint) previousPoint = point(i - 1);
+                const QPointF currentPoint = point(i);
+                painter.drawLine(previousPoint, currentPoint);
+                previousPoint = currentPoint;
+                havePreviousPoint = true;
+            } else {
+                havePreviousPoint = false;
+            }
+            previousValid = currentValid;
         }
         painter.setPen(Qt::NoPen);
         painter.setBrush(color);
