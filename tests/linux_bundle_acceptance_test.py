@@ -1,5 +1,7 @@
 """Synthetic archive fixtures for linux_bundle_acceptance; no extraction."""
 import io
+import subprocess
+import sys
 from pathlib import Path
 import tarfile
 import tempfile
@@ -60,6 +62,25 @@ class BundleAcceptanceTest(unittest.TestCase):
                     self.make_archive(archive, launcher_mode=mode)
                     expected = [] if accepted else [f"{ROOT}/run.sh: owner execute bit missing"]
                     self.assertEqual(list(problems(archive)), expected)
+
+    def test_cli_separates_success_and_missing_entry(self):
+        checker = Path(__file__).with_name("linux_bundle_acceptance.py").resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "fixture.tar.gz"
+            for missing, status in ((None, 0), ("runtime-dependencies.txt", 1)):
+                with self.subTest(missing=missing):
+                    self.make_archive(archive, missing=missing)
+                    result = subprocess.run(
+                        [sys.executable, str(checker), str(archive)],
+                        cwd=directory, capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    if status:
+                        self.assertEqual(result.stdout, "")
+                        self.assertIn(f"{ROOT}/{missing}: missing", result.stderr)
+                    else:
+                        self.assertIn("expected paths and file modes verified", result.stdout)
+                        self.assertEqual(result.stderr, "")
 
     def test_invalid_archive(self):
         with tempfile.TemporaryDirectory() as directory:
