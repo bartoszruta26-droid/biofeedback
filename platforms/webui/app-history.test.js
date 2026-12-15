@@ -40,7 +40,7 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
     documentElement: element(),
     getElementById(id) {
       if (id === "trainingPatient" || id === "gamePatient") {
-        if (!withSelectors) return null;
+        if (Array.isArray(withSelectors) ? !withSelectors.includes(id) : !withSelectors) return null;
         if (!elements.has(id)) {
           elements.set(id, {
             children: [], value: "",
@@ -830,6 +830,40 @@ test("patient search filters local cards, preserves selection and clears on logo
   assert.equal(view.text("patientSearchMessage"), "");
 });
 
+test("patient search reattaches large card lists in bounded batches without replacing nodes", async () => {
+  const fixtures = Array.from({ length: 257 }, (_, index) => ({
+    id: "batch-fixture-" + index,
+    firstName: index % 2 === 0 ? "EvenFixture" : "OddFixture",
+    version: 1
+  }));
+  let reads = 0;
+  const view = page({ getPatients: async () => { reads++; return { items: fixtures }; } });
+  await view.refreshPatients();
+  const container = view.select("patientRecords");
+  const original = container.children.slice();
+  assert.equal(original.length, 257);
+  const append = container.append.bind(container);
+  const batchSizes = [];
+  container.append = (...nodes) => { batchSizes.push(nodes.length); append(...nodes); };
+  const search = view.select("patientSearch");
+  const checkFilter = (value, expected, batches) => {
+    batchSizes.length = 0;
+    search.value = value;
+    search.invoke("input");
+    assert.deepEqual(batchSizes, batches);
+    assert.equal(container.children.length, expected.length);
+    expected.forEach((card, index) => assert.equal(container.children[index], card));
+    assert.equal(view.attr("patientRecords", "role"), "list");
+  };
+  checkFilter("EvenFixture", original.filter((_, i) => i % 2 === 0), [128, 1]);
+  assert.match(view.text("patientSearchMessage"), /129\/257/);
+  checkFilter("OddFixture", original.filter((_, i) => i % 2 !== 0), [128]);
+  assert.match(view.text("patientSearchMessage"), /128\/257/);
+  checkFilter("", original, [128, 128, 1]);
+  assert.equal(view.text("patientSearchMessage"), "");
+  assert.equal(reads, 1);
+});
+
 test("an unreadable patient collection is not an empty or partially loaded list", async () => {
   for (const response of [{}, null, { items: "invalid" }, { items: [{ id: "sample" }, null] }]) {
     const view = page({ getPatients: async () => response });
@@ -969,6 +1003,66 @@ test("patient cards and both selectors use the same validated request", async ()
   }
 });
 
+
+test("refreshing shared selector labels preserves separate selections and option nodes", async () => {
+  let items = [
+    {id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+    {id: "fixture-b", firstName: "Fikcyjna", lastName: "Beta"}
+  ];
+  const view = page({getPatients: async () => ({items})}, {withSelectors: true});
+  await view.refreshPatients();
+  const training = view.select("trainingPatient");
+  const game = view.select("gamePatient");
+  assert.notEqual(training.children[1], game.children[1], "options belong to one selector each");
+  assert.deepEqual(training.children.map(item => item.text),
+    ["Wybierz pacjenta", "Synthetic Alpha · 42", "Fikcyjna Beta · fixture-b"]);
+  assert.deepEqual(game.children.map(item => item.text), training.children.map(item => item.text));
+  training.value = "42";
+  game.value = "fixture-b";
+  items = [items[1], items[0]];
+  await view.refreshPatients();
+  assert.deepEqual(training.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.deepEqual(game.children.map(item => item.value), ["", "fixture-b", "42"]);
+  assert.equal(training.value, "42");
+  assert.equal(game.value, "fixture-b");
+  items = [items[0]];
+  await view.refreshPatients();
+  assert.equal(training.value, "");
+  assert.equal(game.value, "fixture-b");
+});
+
+test("shared patient labels support either selector on its own and no selectors", async () => {
+  for (const available of [[], ["trainingPatient"], ["gamePatient"]]) {
+    let items = [{id: 42, firstName: "  Synthetic  ", lastName: " Alpha "},
+                 {id: "other", firstName: "Fixture"}];
+    const view = page({getPatients: async () => ({items})}, {withSelectors: available});
+    await view.refreshPatients();
+    assert.match(view.text("patientRecords"), /Synthetic Alpha/);
+    for (const id of ["trainingPatient", "gamePatient"]) {
+      const selector = view.select(id);
+      if (!available.includes(id)) {
+        assert.equal(selector, null);
+        continue;
+      }
+      assert.deepEqual(selector.children.map(option => option.value), ["", "42", "other"]);
+      assert.equal(selector.children[1].text, "Synthetic Alpha · 42");
+      selector.value = "42";
+    }
+    items = [items[1], items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      const selector = view.select(id);
+      assert.equal(selector.value, "42");
+      assert.deepEqual(selector.children.map(option => option.value), ["", "other", "42"]);
+    }
+    items = [items[0]];
+    await view.refreshPatients();
+    for (const id of available) {
+      assert.equal(view.select(id).value, "");
+      assert.deepEqual(view.select(id).children.map(option => option.value), ["", "other"]);
+    }
+  }
+});
 
 test("ambiguous patient identifiers clear cards and selectors until a valid refresh", async () => {
   let response = {items: [{id: 42, firstName: "Synthetic previous fixture"}]};
@@ -2017,6 +2111,35 @@ test("measurement sorting after a successful refresh never reuses prior sorted r
   assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
 });
 
+
+test("switching measurement order preserves timestamp ties and refresh discards both previous orders", async () => {
+  const early = "2026-01-01T10:00:00Z", late = "2026-01-02T10:00:00Z";
+  let items = [
+    {id:"unknown-a"}, {id:"late",started_at:late,version:"late"},
+    {id:"tie-a",started_at:early,version:"tie-a"},
+    {id:"tie-b",started_at:early,version:"tie-b"}, {id:"unknown-b"}
+  ];
+  const view = page({listResources:async()=>({items})});
+  const field = view.select("measurementSort");
+  const labels = () => view.select("measurementRecords").children.map(card =>
+    card.children[0].children.map(child=>child.textContent).join(" "));
+  const order = value => { field.value = value; field.invoke("change"); };
+  await view.refreshMeasurements();
+  for (let i=0;i<2;i++) {
+    order("newest");
+    assert.match(labels().join("|"), /Wersja: late.*Wersja: tie-a.*Wersja: tie-b.*unknown-a.*unknown-b/);
+    order("oldest");
+    assert.match(labels().join("|"), /Wersja: tie-a.*Wersja: tie-b.*Wersja: late.*unknown-a.*unknown-b/);
+  }
+  items = [{id:"fresh"}];
+  await view.refreshMeasurements();
+  for (const mode of ["newest","oldest","server"]) {
+    order(mode);
+    assert.equal(labels().length,1);
+    assert.match(labels()[0], /^fresh /);
+  }
+});
+
 test("repeated normalized patient and training search terms do not repeat comparisons", async () => {
   let patientReads = 0, trainingReads = 0;
   const view = page({
@@ -2049,6 +2172,45 @@ test("repeated normalized patient and training search terms do not repeat compar
     assert.match(first,expected);assert.doesNotMatch(first,excluded);
   }
   assert.equal(patientReads,1);assert.equal(trainingReads,1);
+});
+
+test("both measurement order caches are retired on failure and logout", async () => {
+  let load = async () => ({items: [
+    {id:"retired-a", started_at:"2026-01-03", version:"retired-a"},
+    {id:"retired-b", started_at:"2026-01-04", version:"retired-b"}
+  ]});
+  let reads = 0;
+  const view = page({listResources: () => { reads++; return load(); }, logout: async () => {}});
+  const field = view.select("measurementSort");
+  const order = value => { field.value = value; field.invoke("change"); };
+  await view.refreshMeasurements();
+  for (const mode of ["newest", "oldest"]) {
+    order(mode);
+    assert.match(view.text("measurementRecords"), /retired-a/);
+    assert.match(view.text("measurementRecords"), /retired-b/);
+  }
+  load = failure;
+  await view.refreshMeasurements();
+  for (const mode of ["newest", "oldest"]) {
+    order(mode);
+    assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć/);
+    assert.doesNotMatch(view.text("measurementRecords"), /retired-/);
+  }
+  load = async () => ({items:[{id:"recovery-fixture"}]});
+  await view.refreshMeasurements();
+  for (const mode of ["newest", "oldest", "server"]) {
+    order(mode);
+    assert.match(view.text("measurementRecords"), /recovery-fixture/);
+    assert.doesNotMatch(view.text("measurementRecords"), /retired-/);
+  }
+  await view.logout();
+  assert.equal(field.value, "server");
+  assert.equal(field.disabled, true);
+  for (const mode of ["newest", "oldest"]) {
+    order(mode);
+    assert.equal(view.text("measurementRecords"), "");
+  }
+  assert.equal(reads, 3);
 });
 
 

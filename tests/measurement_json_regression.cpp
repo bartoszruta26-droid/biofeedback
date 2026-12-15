@@ -65,6 +65,23 @@ int main()
     };
     verifyArchive(payload);
     verifyArchive(QByteArray::fromHex("efbbbf") + payload);
+    // Remove only the transport marker, never U+FEFF inside a JSON string.
+    QJsonObject interiorMarkerFixture = unicodeFixture;
+    interiorMarkerFixture.insert(QStringLiteral("sessionId"),
+                                 QStringLiteral("synthetic\uFEFFmarker"));
+    const QByteArray interiorPayload = QJsonDocument(interiorMarkerFixture).toJson();
+    const QByteArray utf8Marker = QByteArray::fromHex("efbbbf");
+    assert(interiorPayload.contains(utf8Marker) && !interiorPayload.startsWith(utf8Marker));
+    for (const QByteArray& encoded : {interiorPayload, utf8Marker + interiorPayload}) {
+        assert(archive.resize(0));
+        assert(archive.seek(0));
+        assert(archive.write(encoded) == encoded.size());
+        assert(archive.flush() && archive.seek(0));
+        assert(readArchiveJson(archive, decoded));
+        assert(decoded == interiorPayload);
+        assert(QJsonDocument::fromJson(decoded).object() == interiorMarkerFixture);
+    }
+
     const QString unicodeText = QString::fromUtf8(payload);
     const auto legacyArchive = [&](const char* codecName, const char* bom) {
         auto* codec = QTextCodec::codecForName(codecName);

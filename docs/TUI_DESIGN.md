@@ -74,9 +74,14 @@ Domyślny plan treningowy to 3 serie po 8 powtórzeń, cel 50 N i odpoczynek 60 
 
 ## 6. Tryby bez interfejsu curses
 
-- `biofeedback_tui --status` — status procesu TUI.
+- `biofeedback_tui --status` — szybka próba uruchomienia trybu tekstowego. Komunikaty `TUI: ready`, `Sensor: disconnected` i `Measurement: idle` opisują domyślny stan nowego wywołania. Nie pokazują stanu innego otwartego TUI, gotowości API ani odczytu czujnika.
 - `biofeedback_tui --list-ports` — lista portów wykrytych przez adapter systemowy.
 - `biofeedback_tui --version` i `--help` — informacje o programie.
+
+Polecenia **--help**, **--version** i **--status** kończą się przed logowaniem
+oraz uruchomieniem interfejsu klawiaturowego. Nie używaj ich jako dowodu, że
+fokus, skróty, pomiar lub połączenie działają. [Kod uruchomienia](../src/tui/main.cpp)
+pozwala odróżnić szybki test konsoli od próby interaktywnej.
 
 ## 7. Budowanie
 
