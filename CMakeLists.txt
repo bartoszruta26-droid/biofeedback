@@ -810,6 +810,13 @@ if(Python3_Interpreter_FOUND)
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/linux_launcher_dash_path_acceptance.py)
         set_tests_properties(linux_launcher_dash_path_acceptance PROPERTIES
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} TIMEOUT 25)
+
+        foreach(installer_test IN ITEMS linux_installer_copy_failure linux_installer_shortcut_failure)
+            add_test(NAME ${installer_test}
+                COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/${installer_test}.py)
+            set_tests_properties(${installer_test} PROPERTIES
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} TIMEOUT 30)
+        endforeach()
     endif()
 endif()
 
