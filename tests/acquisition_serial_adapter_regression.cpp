@@ -10,6 +10,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <memory>
 
 int main() {
@@ -36,6 +37,22 @@ int main() {
                 }
             }
         }
+    }
+
+    // The adapter and the common SI function must use identical rounding,
+    // including signed zero and tiny finite values.
+    for (double grams : {0.0, -0.0, 123.456, -123.456,
+                         std::numeric_limits<double>::max(),
+                         -std::numeric_limits<double>::max(),
+                         std::numeric_limits<double>::min() / 4.0}) {
+        sensor::SensorData fixture{};
+        fixture.isValid = true;
+        fixture.hasCalibratedValue = true;
+        fixture.calibratedValue = grams;
+        const auto input = sensor::detail::makeHx711Input(fixture, "synthetic", "N");
+        const auto expected = biofeedback::measurement::gramsToNewtons(grams);
+        assert(input.sensorValid && input.value == expected);
+        assert(std::signbit(input.value) == std::signbit(expected));
     }
 
     auto engine = std::make_shared<biofeedback::measurement::MeasurementEngine>();
