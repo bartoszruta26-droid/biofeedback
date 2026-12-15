@@ -118,6 +118,11 @@ assert 'extent != -99' in patient
 
 
 outline = read("src/tab/OutlineTab.cpp")
+# Manual Y bounds describe view-only changes, not clinical thresholds.
+for spin, hint, boundary in (("yMinSpin", "yMinHint", "Dolna"), ("yMaxSpin", "yMaxHint", "Górna")):
+    assert f'const auto {hint} = tr("{boundary} granica widoku wykresu w niutonach. Nie zmienia próbek ani progów pomiaru.");' in outline
+    assert f"{spin}->setToolTip({hint});" in outline
+    assert f"{spin}->setAccessibleDescription({hint});" in outline
 assert 'm_outlineCombo->setAccessibleName(tr("Konspekt"));' in outline, (
     "missing accessible name for the outline selector"
 )
@@ -525,10 +530,10 @@ assert 'label->setWordWrap(true);' in training
 assert 'label->setBuddy(field);' in training
 assert 'field->setAccessibleName(name);' in training
 assert 'field->setToolTip(description);' in training
-assert 'addTrainingField(tr("Ć&wiczenie:"), m_exerciseSelector, tr("Ćwiczenie"),' in training
+assert 'addTrainingField(tr("Ćwicze&nie:"), m_exerciseSelector, tr("Ćwiczenie"),' in training
 assert 'addTrainingField(tr("Siła &celu [N]:"), m_targetForceSpin, tr("Siła celu w niutonach"),' in training
 assert 'addTrainingField(tr("&Serie:"), m_seriesSpin, tr("Liczba serii"),' in training
-assert 'addTrainingField(tr("&Powtórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),' in training
+assert 'addTrainingField(tr("Pow&tórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),' in training
 assert 'addTrainingField(tr("&Odpoczynek [s]:"), m_restTimeSpin, tr("Odpoczynek w sekundach"),' in training
 assert 'addTrainingField(tr("&Gra:"), m_gameTypeCombo, tr("Gra treningowa"),' in training
 assert 'm_targetForceSpin->setRange(0, MaximumTargetForceN);' in training
@@ -768,6 +773,8 @@ assert 'settings.value("navigation/theme", QStringLiteral("light"))' in main
 assert 'm_navigationDensityCombo->setCurrentIndex(m_navigationDensityCombo->findData(m_comfortableNavigation));' in main, "restore density by saved value, not by position"
 assert 'm_navigationThemeCombo->setCurrentIndex(m_navigationThemeCombo->findData(m_navigationTheme));' in main
 settings_dialog = main[main.index("void MainWindow::showSettingsDialog()"):main.index("void MainWindow::createGameArea()")]
+assert 'm_navigationDensityCombo->setAccessibleDescription(tr("Zmienia tylko rozmiar elementów nawigacji, nie ustawienia pomiaru."));' in settings_dialog, "density scope description"
+assert 'm_navigationThemeCombo->setAccessibleDescription(tr("Zmienia motyw menu, głównych kart i pulpitu, nie kolory wykresów."));' in settings_dialog, "theme scope description"
 # Reopening the settings command must keep edits in the already visible dialog.
 visible_settings = settings_dialog.split("if (m_settingsWidget && m_settingsWidget->isVisible()) {", 1)
 assert len(visible_settings) == 2, "visible settings need a separate reopen path"
@@ -894,11 +901,20 @@ assert '🟢 Połączony' not in debug and '🔴 Rozłączony' not in debug
 # Closing the Diagnostic export dialog without a path is not a write request.
 diagnostic_export = debug[debug.index("void DebugTab::onExportButtonClicked("):
                           debug.index("void DebugTab::onAutoScrollToggled(")]
+# Ignore whole-line comments before checking the two early exits and final write.
+diagnostic_export = " ".join(line.strip() for line in diagnostic_export.splitlines()
+                             if not line.lstrip().startswith("//"))
 diagnostic_export = " ".join(diagnostic_export.split())
 assert "QFileDialog::getSaveFileName(this," in diagnostic_export.replace("( ", "("), "Diagnostic export needs its owning tab"
 assert diagnostic_export.count("exportLogsToFile(") == 1
-assert "if (!filename.isEmpty()) { exportLogsToFile(filename); }" in diagnostic_export, (
-    "cancelling Diagnostic export must not call the file writer"
+import re
+assert re.search(
+    r"if \(filename\.isEmpty\(\)\) \{ return; \} "
+    r"if \(m_visibleCount == 0\) \{ [^{}]*return; \} "
+    r"exportLogsToFile\(filename\); \}$", diagnostic_export
+), "cancelling Diagnostic export or an empty visible log must not call the file writer"
+assert "QMessageBox::information(" in diagnostic_export, (
+    "a log that becomes empty during the file picker needs an explanatory message"
 )
 
 
@@ -950,6 +966,8 @@ assert 'painter.setPen(m_textColor);' in graph_value
 assert 'std::abs(last.value) < 0.01' in graph_value
 
 
+# The port discovery checkbox keeps its mnemonic and its accessible scope.
+assert 'm_autoScanPortsCheck = new QCheckBox(tr("Automaty&cznie odświeżaj porty USB"), devices);' in settings_dialog, "Alt+C must toggle automatic discovery"
 # The port discovery checkbox exposes the same scope as the visible help text.
 discovery = settings_dialog[settings_dialog.index('QStringLiteral("deviceAutoScan")'):
                             settings_dialog.index("auto* baudLabel")]
