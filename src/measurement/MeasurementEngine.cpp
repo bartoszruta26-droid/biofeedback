@@ -1,6 +1,7 @@
 #include "measurement/MeasurementEngine.hpp"
 
 #include <algorithm>
+#include <string_view>
 #include <chrono>
 #include <cmath>
 #include <utility>
@@ -42,12 +43,9 @@ std::int64_t nowUnixMilliseconds() {
         std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
-std::string lowerAscii(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
-        return static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
-    });
-    return value;
-}
+// The longest accepted ASCII spelling is "kilograms". Reject longer
+// inputs by size before inspecting or copying any bytes.
+constexpr std::size_t maxUnitLength = std::string_view{"kilograms"}.size();
 }
 
 const char* qualityName(Quality quality) noexcept {
@@ -81,8 +79,18 @@ MeasurementEngine::MeasurementEngine(MeasurementEngineConfig config)
 bool MeasurementEngine::normalizeUnit(const std::string& inputUnit,
                                       std::string& canonicalUnit,
                                       double& multiplier) {
-    const std::string unit = lowerAscii(inputUnit);
     multiplier = 1.0;
+    if (inputUnit.empty() || inputUnit.size() > maxUnitLength) {
+        canonicalUnit.clear();
+        return false;
+    }
+
+    // Snapshot before assigning: callers may normalize a string in place.
+    char folded[maxUnitLength];
+    std::transform(inputUnit.begin(), inputUnit.end(), folded, [](char c) {
+        return static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+    });
+    const std::string_view unit(folded, inputUnit.size());
     if (unit == "n" || unit == "newton" || unit == "newtons") canonicalUnit = "N";
     else if (unit == "kg" || unit == "kilogram" || unit == "kilograms") canonicalUnit = "kg";
     else if (unit == "g" || unit == "gram" || unit == "grams") { canonicalUnit = "kg"; multiplier = 0.001; }
@@ -94,7 +102,10 @@ bool MeasurementEngine::normalizeUnit(const std::string& inputUnit,
     else if (unit == "mv") { canonicalUnit = "V"; multiplier = 0.001; }
     else if (unit == "uv") { canonicalUnit = "V"; multiplier = 0.000001; }
     else if (unit == "count" || unit == "counts" || unit == "raw") canonicalUnit = "count";
-    else return false;
+    else {
+        canonicalUnit.clear();
+        return false;
+    }
     return true;
 }
 

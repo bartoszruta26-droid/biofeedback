@@ -116,6 +116,8 @@ public:
                 m_commitRejectedCount.load(std::memory_order_relaxed)};
     }
 
+    // ASCII aliases may be normalized in place. Failure clears canonicalUnit
+    // and resets multiplier to 1.0. Only use the conversion on success.
     static bool normalizeUnit(const std::string& inputUnit,
                               std::string& canonicalUnit,
                               double& multiplier);

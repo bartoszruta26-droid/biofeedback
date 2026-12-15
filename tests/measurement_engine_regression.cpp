@@ -66,6 +66,41 @@ int main() {
         assert(units.ingest(unitInput).quality == Quality::InvalidUnit);
     }
 
+    // Exercise every ASCII case permutation and an in-place conversion.
+    for (const auto& fixture : unitCases) {
+        const std::string alias = fixture.input;
+        for (unsigned mask = 0; mask < (1u << alias.size()); ++mask) {
+            auto spelling = alias;
+            for (std::size_t i = 0; i < spelling.size(); ++i)
+                if (mask & (1u << i)) spelling[i] = static_cast<char>(spelling[i] - 'a' + 'A');
+            double scale = -1;
+            assert(MeasurementEngine::normalizeUnit(spelling, spelling, scale));
+            assert(spelling == fixture.canonical && scale == fixture.factor);
+        }
+    }
+
+    // A previous conversion must not leak its unit into an unsuccessful one.
+    for (const auto& invalid : {std::string{}, std::string("kg\0g", 4), std::string("N "),
+                                std::string("\xFF", 1), std::string("kilogramsX"),
+                                std::string(1024 * 1024, 'N')}) {
+        std::string canonical;
+        double scale = 0;
+        assert(MeasurementEngine::normalizeUnit("mV", canonical, scale));
+        assert(canonical == "V" && scale == 0.001);
+        assert(!MeasurementEngine::normalizeUnit(invalid, canonical, scale));
+        assert(canonical.empty() && scale == 1.0);
+        auto inPlace = invalid;
+        assert(!MeasurementEngine::normalizeUnit(inPlace, inPlace, scale));
+        assert(inPlace.empty() && scale == 1.0);
+        unitInput.unit = invalid;
+        const auto rejected = units.ingest(unitInput);
+        assert(rejected.quality == Quality::InvalidUnit && rejected.unit.empty());
+        assert(units.history().back().unit.empty());
+    }
+    unitInput.unit = "KiLoGrAmS";
+    const auto recoveredUnit = units.ingest(unitInput);
+    assert(recoveredUnit.isValid() && recoveredUnit.unit == "kg" && recoveredUnit.value == -12.0);
+
     // BF-034: exceptions are isolated but must not be silently invisible.
     MeasurementEngine diagnosticEngine;
     MeasurementInput diagnosticInput;
