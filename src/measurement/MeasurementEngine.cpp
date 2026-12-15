@@ -277,29 +277,24 @@ void MeasurementEngine::publish(const Publication& publication) {
             }
         }
         if (!retire) continue;
-        // Retire inactive entries only after the final invocation drains.
-        // Lock order is state then entry; external waiters retain shared ownership.
-        {
-            std::lock_guard<std::mutex> stateLock(m_mutex);
-            std::lock_guard<std::mutex> entryLock(entry->mutex);
-            if (!entry->active && entry->inFlight == 0) {
-                for (auto it = m_callbacks.begin(); it != m_callbacks.end(); ++it) {
-                    if (it->second == entry) {
-                        m_callbacks.erase(it);
-                        break;
-                    }
-                }
-            }
-        }
+        // Inactive entries cannot be admitted again. The snapshot keeps
+        // this entry alive even if an external waiter already erased it.
+        std::lock_guard<std::mutex> stateLock(m_mutex);
+        m_callbacks.erase(entry->token);
     }
 }
 
 MeasurementEngine::CallbackToken MeasurementEngine::subscribe(SampleCallback callback) {
     if (!callback) return 0;
+    // Keep an owner outside the lock so failed insertion cannot destroy
+    // user captures while the state mutex is held.
+    auto entry = std::make_shared<CallbackEntry>(std::move(callback));
     std::lock_guard<std::mutex> lock(m_mutex);
-    const CallbackToken token = m_nextToken++;
-    m_callbacks.emplace(token, std::make_shared<CallbackEntry>(std::move(callback)));
-    return token;
+    if (m_nextToken == 0) return 0;
+    entry->token = m_nextToken;
+    if (!m_callbacks.emplace(entry->token, entry).second) return 0;
+    ++m_nextToken;
+    return entry->token;
 }
 
 void MeasurementEngine::unsubscribe(CallbackToken token) {

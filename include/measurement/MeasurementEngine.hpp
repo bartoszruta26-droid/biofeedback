@@ -94,6 +94,8 @@ public:
     // false with sequence zero and increments commitRejected. This includes
     // indirect recursion through another engine. Avoid cross-thread cycles.
     void setCommitHook(CommitHook hook);
+    // Zero indicates an empty callback or exhausted token space. Tokens
+    // are never reused, including after removal.
     CallbackToken subscribe(SampleCallback callback);
     // Stops future admission. Outside measurement callbacks this is also a
     // drain barrier for admitted invocations. Callback-initiated removal
@@ -130,6 +132,7 @@ private:
     std::deque<MeasurementSample> m_history;
     struct CallbackEntry {
         explicit CallbackEntry(SampleCallback value) : callback(std::move(value)) {}
+        CallbackToken token{0}; // Assigned once before publishing the entry.
         SampleCallback callback;
         std::mutex mutex;
         std::condition_variable idle;
