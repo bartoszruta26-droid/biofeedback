@@ -33,19 +33,18 @@ uint8_t ProtocolParser::calculateCrc8(const uint8_t* data, std::size_t length) n
 
 void ProtocolParser::feed(const uint8_t* data, std::size_t length) {
     if (data == nullptr || length == 0) return;
-    if (length > kMaximumBufferedBytes) {
-        data += length - kMaximumBufferedBytes;
-        m_discardedBytes += length - kMaximumBufferedBytes;
-        length = kMaximumBufferedBytes;
-    }
-    m_buffer.insert(m_buffer.end(), data, data + length);
-    if (m_buffer.size() > kMaximumBufferedBytes) {
-        const auto excess = m_buffer.size() - kMaximumBufferedBytes;
-        m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(excess));
-        m_discardedBytes += excess;
-    }
+    // Drain complete frames before refilling. A trailing partial frame
+    // remains at the front even when the next read fills an entire block.
+    static_assert(kMaximumBufferedBytes >= kFrameSize);
+    while (length != 0 || m_buffer.size() >= kFrameSize) {
+        if (m_buffer.size() < kFrameSize) {
+            const auto count = std::min(length, kMaximumBufferedBytes - m_buffer.size());
+            m_buffer.insert(m_buffer.end(), data, data + count);
+            data += count;
+            length -= count;
+            if (m_buffer.size() < kFrameSize) return;
+        }
 
-    while (m_buffer.size() >= kFrameSize) {
         auto marker = m_buffer.end();
         for (auto it = m_buffer.begin() + static_cast<std::ptrdiff_t>(kPayloadSize); it + 1 < m_buffer.end(); ++it) {
             if (*it == protocol::FrameTrailerFirst && *(it + 1) == protocol::FrameTrailerSecond) {
@@ -58,7 +57,7 @@ void ProtocolParser::feed(const uint8_t* data, std::size_t length) {
             const auto discard = m_buffer.size() - (kFrameSize - 1);
             m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(discard));
             m_discardedBytes += discard;
-            break;
+            continue;
         }
 
         const auto markerIndex = static_cast<std::size_t>(marker - m_buffer.begin());
