@@ -20,3 +20,20 @@ w każdym środowisku pulpitu.
 W [kodzie okna](../../src/gui/MainWindow.cpp) potwierdzono nazwy akcji
 i ich powiązania z wywołaniem lub przełączeniem stanu. Nie wykonano
 próby klawiatury w działającym Qt.
+
+## Podpowiedź na pasku stanu bez wykonania polecenia
+
+W pustym profilu sprawdź także informację na **dolnym pasku stanu**,
+nie dymek przy wskaźniku. Każdą pozycję podświetl klawiaturą i odczytaj
+pasek **przed** Enterem:
+
+- **Ustawienia programu…**: podpowiedź wskazuje przycisk **Zastosuj**.
+- **Pełny ekran**: podpowiedź mówi o zmianie widoku bez przełączania karty.
+- **O aplikacji**: podpowiedź zapowiada wersję i informacje o programie.
+
+W każdym przebiegu naciśnij **Esc**. Zanotuj oddzielnie, czy podpowiedź
+się pojawiła, czy zniknęła po zamknięciu menu i czy akcja pozostała
+niewykonana. Jeśli system pokazuje menu poza głównym oknem, sprawdź
+pasek w głównym oknie i zapisz platformę. Deklaracje podpowiedzi
+potwierdzono w kodzie; ich wyświetlania ani odczytu przez czytnik
+nie potwierdzono w działającym Qt.
