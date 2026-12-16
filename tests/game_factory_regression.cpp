@@ -1117,9 +1117,11 @@ int main(int argc, char **argv)
         Step::tick(*memory, 32.0, 50);
         REQUIRE(memory->phase() == Memory::Phase::AwaitNeutral && memory->lives() == 3);
         REQUIRE(memory->recalled() == 0 && memory->getScore() == 0);
-        // Regression: a neutral sample after the timeout must restart the
-        // preview rather than being invalidated on every update.
-        Step::tick(*memory, 0.0, 150);
+        // Regression: the first neutral sample after the timeout arms a fresh
+        // preview instead of being invalidated on every update.
+        Step::tick(*memory, 0.0, 1);
+        REQUIRE(memory->phase() == Memory::Phase::Preview);
+        Step::tick(*memory, 0.0, 149);
         Step::tick(*memory, 42.0, 12); // ambiguous band
         Step::tick(*memory, 0.0, 1);
         REQUIRE(memory->lives() == 2 && memory->recalled() == 0 && memory->getScore() == 0);
