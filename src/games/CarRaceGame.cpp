@@ -340,6 +340,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
 
 void CarRaceGame::render(QPainter& painter)
 {
+    if (width() <= 0 || height() <= 0) return;
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     const double w = width(), h = height();
@@ -351,7 +352,7 @@ void CarRaceGame::render(QPainter& painter)
     painter.fillRect(QRectF(0.0, h * 0.34, w, h * 0.66), QColor(55, 132, 72));
 
     // Dalekie wzgórza i bliższa roślinność poruszają się z różną prędkością.
-    const double farShift = std::fmod(m_distance * 0.035, w * 0.55);
+    const double farShift = std::fmod(m_distance * 0.035, w * 0.42);
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(91, 143, 157));
     for (int i = -1; i < 4; ++i) {
@@ -363,7 +364,7 @@ void CarRaceGame::render(QPainter& painter)
               << QPointF(x - w * 0.16, h * 0.52);
         painter.drawPolygon(ridge);
     }
-    const double nearShift = std::fmod(m_distance * 0.11, w * 0.38);
+    const double nearShift = std::fmod(m_distance * 0.11, w * 0.27);
     painter.setBrush(QColor(43, 112, 62));
     for (int i = -1; i < 6; ++i) {
         const double x = i * w * 0.27 - nearShift;
