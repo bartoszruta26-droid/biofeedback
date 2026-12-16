@@ -387,9 +387,10 @@ void CarRaceGame::render(QPainter& painter)
     }
 
     // Linie pasów, drzewa i znaczniki pobocza wzmacniają efekt głębi.
+    const double laneMarkerOffset = std::fmod(m_distance * 0.88, 66.0);
     for (int divider = 1; divider <= 2; ++divider) {
         const double x = roadLeft + laneWidth * divider;
-        for (double y = -66.0 + std::fmod(m_distance * 0.88, 66.0); y < h + 66.0; y += 66.0) {
+        for (double y = -66.0 + laneMarkerOffset; y < h + 66.0; y += 66.0) {
             const double depth = qBound(0.0, (y + 66.0) / (h + 66.0), 1.0);
             const double dashH = 9.0 + depth * 25.0, dashW = 1.0 + depth * 1.8;
             painter.setPen(Qt::NoPen);
