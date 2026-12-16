@@ -497,6 +497,8 @@ void CarRaceGame::render(QPainter& painter)
     painter.drawText(width() - 112, 43, QStringLiteral("Prędkość: %1").arg(qRound(m_roadSpeed / 4.0)));
     if (m_passStreak > 1) painter.drawText(12, 80, QStringLiteral("SERIA x%1").arg(m_passStreak));
     painter.drawText(width() - 150, 64, QStringLiteral("Poziom: %1").arg(difficultyLevel()));
+    const double stageProgress = std::fmod(m_distance, 5000.0) / 5000.0;
+    painter.fillRect(QRectF(0.0, 88.0, w * stageProgress, 2.0), QColor(90, 220, 160));
     painter.drawText(width() - 150, 84, QStringLiteral("Dopalacze: %1").arg(m_collectiblesCollected));
     const QRectF track(12.0, 55.0, 112.0, 9.0);
     painter.setPen(QPen(QColor(255, 255, 255, 180), 1));
