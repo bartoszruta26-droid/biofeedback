@@ -885,6 +885,30 @@ struct CarRaceGameTestAccess
         game.m_distance = 0.0;
         return valley.pixelColor(5, 5) != mountain.pixelColor(5, 5);
     }
+    static bool finishScreen(CarRaceGame& game)
+    {
+        for (const QSize size : {QSize(320, 220), QSize(640, 480), QSize(960, 720)}) {
+            game.resize(size);
+            game.setLane(1);
+            if (game.m_player.bottom() + 12 > size.height() - race::footerHeight(size.height()))
+                return false;
+        }
+        game.m_lives = 1;
+        game.m_bestStreak = 4;
+        game.loseLife();
+        if (game.isRunning()) return false;
+        const auto snapshot = [&game]() {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            game.QWidget::render(&frame);
+            return frame;
+        };
+        const auto result = snapshot();
+        game.m_bestStreak = 18;
+        if (result == snapshot()) return false;
+        game.reset();
+        return game.livesRemaining() == 3 && result != snapshot();
+    }
     static bool deliverySequence(CarRaceGame& game)
     {
         game.m_distance = 4999.0;
@@ -1349,6 +1373,10 @@ int main(int argc, char **argv)
     games::PrecisionCraneGameTestAccess::step(staleCrane);
     REQUIRE(staleCrane.controlAxis()==games::PrecisionCraneGame::HorizontalAxis);
     staleCrane.stop();
+
+    games::CarRaceGame finishedRace;
+    finishedRace.start();
+    REQUIRE(games::CarRaceGameTestAccess::finishScreen(finishedRace));
 
     games::CarRaceGame deliveryRace;
     deliveryRace.resize(640, 480);

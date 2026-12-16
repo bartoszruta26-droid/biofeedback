@@ -228,8 +228,10 @@ void CarRaceGame::loseLife()
     m_legDamaged = true;
     --m_lives;
     m_collisionTimer = kCollisionProtection;
-    if (m_lives <= 0)
+    if (m_lives <= 0) {
+        QWidget::update();
         stop();
+    }
 }
 
 void CarRaceGame::update(double deltaTime)
@@ -361,6 +363,17 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     m_obstacles = currentObstacles;
     m_distance = currentDistance;
     m_visualLane = currentVisualLane;
+}
+
+void CarRaceGame::paintEvent(QPaintEvent* event)
+{
+    if (isRunning() || m_lives > 0) {
+        GameEngine::paintEvent(event);
+        return;
+    }
+    // The base stopped view has no access to the completed route.
+    QPainter painter(this);
+    render(painter);
 }
 
 void CarRaceGame::render(QPainter& painter)

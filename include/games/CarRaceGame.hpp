@@ -36,6 +36,7 @@ protected:
     void update(double deltaTime) override;
     void render(QPainter& painter) override;
     bool handleInput(double value) override;
+    void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void renderInterpolated(QPainter& painter, double alpha) override;
 
