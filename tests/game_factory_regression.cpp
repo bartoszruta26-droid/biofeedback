@@ -861,6 +861,29 @@ struct CarRaceGameTestAccess
         game.m_obstacles = {after, spawned};
         return restored && interpolated == reference;
     }
+    static bool missionSceneryAndPainterIsolation(CarRaceGame& game)
+    {
+        game.m_obstacles.clear();
+        game.m_distance = 0.0;
+        QImage valley(game.size(), QImage::Format_ARGB32_Premultiplied);
+        valley.fill(Qt::transparent);
+        {
+            QPainter painter(&valley);
+            painter.setPen(Qt::magenta);
+            const auto pen = painter.pen();
+            const auto brush = painter.brush();
+            const auto font = painter.font();
+            game.render(painter);
+            if (painter.pen() != pen || painter.brush() != brush ||
+                painter.font() != font) return false;
+        }
+        game.m_distance = 5000.0;
+        QImage mountain(game.size(), QImage::Format_ARGB32_Premultiplied);
+        mountain.fill(Qt::transparent);
+        { QPainter painter(&mountain); game.render(painter); }
+        game.m_distance = 0.0;
+        return valley.pixelColor(5, 5) != mountain.pixelColor(5, 5);
+    }
     static bool uniqueTrafficIdsAcrossCompaction(CarRaceGame& game)
     {
         game.m_obstacles.clear();
@@ -1307,6 +1330,7 @@ int main(int argc, char **argv)
     matchingRace.start();
     REQUIRE(games::CarRaceGameTestAccess::trafficInterpolationPreservesIdentity(matchingRace));
     REQUIRE(games::CarRaceGameTestAccess::uniqueTrafficIdsAcrossCompaction(matchingRace));
+    REQUIRE(games::CarRaceGameTestAccess::missionSceneryAndPainterIsolation(matchingRace));
     matchingRace.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
