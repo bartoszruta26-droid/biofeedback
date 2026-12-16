@@ -16,6 +16,11 @@ class DebDesktopFieldsTest(unittest.TestCase):
         good = "[Desktop Entry]\nType=Application\nName=Próba\nExec=biofeedback\nIcon=biofeedback\nTerminal=false\n"
         cases = (
             ("valid", good, None),
+            ("unrelated-default-group", good + "\n[DEFAULT]\nHidden=true\n", None),
+            ("exec-only-in-other-group", good.replace("Exec=biofeedback\n", "")
+             + "\n[DEFAULT]\nExec=biofeedback\n", "Exec"),
+            ("icon-only-in-other-group", good.replace("Icon=biofeedback\n", "")
+             + "\n[DEFAULT]\nIcon=biofeedback\n", "Icon"),
             ("wrong-type", good.replace("Type=Application", "Type=Link"), "Type"),
             ("wrong-launcher", good.replace("Exec=biofeedback", "Exec=fixture"), "Exec"),
             ("wrong-key-case", good.replace("Exec=biofeedback", "exec=biofeedback"), "Exec"),
