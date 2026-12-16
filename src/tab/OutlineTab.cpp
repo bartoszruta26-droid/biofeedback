@@ -115,7 +115,7 @@ protected:
             p.setPen(QPen(palette().mid().color(), 1, Qt::DashLine));
         }
 
-        const QVector<QColor> colors = {QColor("#1565c0"), QColor("#d84315"),
+        static const QVector<QColor> colors = {QColor("#1565c0"), QColor("#d84315"),
                                          QColor("#2e7d32"), QColor("#8e24aa"),
                                          QColor("#00838f"), QColor("#ad7a00")};
         int index = 0;
