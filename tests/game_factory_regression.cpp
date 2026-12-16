@@ -861,6 +861,23 @@ struct CarRaceGameTestAccess
         game.m_obstacles = {after, spawned};
         return restored && interpolated == reference;
     }
+    static bool uniqueTrafficIdsAcrossCompaction(CarRaceGame& game)
+    {
+        game.m_obstacles.clear();
+        game.m_spawnCount = 0;
+        for (int i = 0; i < 6; ++i) game.spawnObstacle();
+        if (game.m_obstacles.size() != 6) return false;
+        for (int i = 0; i < 6; ++i)
+            if (game.m_obstacles[i].id != i + 1) return false;
+        game.m_obstacles.erase(game.m_obstacles.begin() + 1);
+        game.spawnObstacle();
+        if (game.m_obstacles.back().id != 7 || game.m_obstacles.size() != 6)
+            return false;
+        game.reset();
+        game.spawnObstacle();
+        return game.m_obstacles.size() == 1 &&
+            game.m_obstacles.front().id == 1 && game.m_spawnCount == 1;
+    }
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
     static double distance(const CarRaceGame& game) { return game.m_distance; }
     static bool boostedDistance(CarRaceGame& game) {
@@ -1289,6 +1306,7 @@ int main(int argc, char **argv)
     matchingRace.resize(640, 480);
     matchingRace.start();
     REQUIRE(games::CarRaceGameTestAccess::trafficInterpolationPreservesIdentity(matchingRace));
+    REQUIRE(games::CarRaceGameTestAccess::uniqueTrafficIdsAcrossCompaction(matchingRace));
     matchingRace.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
