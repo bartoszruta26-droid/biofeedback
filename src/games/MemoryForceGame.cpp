@@ -106,7 +106,9 @@ bool MemoryForceGame::handleInput(double value)
     if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
     if (m_phase == Phase::Completed) return false;
-    if (!hasFreshSignal()) invalidateInput();
+    // A long gap invalidates only an active stream. AwaitNeutral deliberately
+    // accepts a neutral first sample to rearm the preview after a disconnect.
+    if (m_inputClock.isValid() && !hasFreshSignal()) invalidateInput();
     m_inputClock.start();
     m_force = qBound(0.0, value, 100.0);
 
