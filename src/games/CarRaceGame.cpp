@@ -317,23 +317,25 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         m_previousPlayer.x() + (currentPlayer.x() - m_previousPlayer.x()) * alpha,
         m_previousPlayer.y() + (currentPlayer.y() - m_previousPlayer.y()) * alpha,
         currentPlayer.width(), currentPlayer.height());
-    {
-        for (int i = 0; i < m_obstacles.size(); ++i) {
-            const auto& current = currentObstacles[i];
-            const QRectF now = current.rect;
-            const auto previous = std::find_if(m_previousObstacles.cbegin(), m_previousObstacles.cend(),
-                [&](const Obstacle& candidate) {
-                    return candidate.lane == current.lane && candidate.boostCell == current.boostCell
-                        && !candidate.rect.isEmpty() && !now.isEmpty()
-                        && std::abs(candidate.rect.y() - now.y()) <= m_roadSpeed * 0.1 + 0.01;
-                });
-            if (previous == m_previousObstacles.cend()) continue;
-            const QRectF before = previous->rect;
-            m_obstacles[i].rect = QRectF(
-                before.x() + (now.x() - before.x()) * alpha,
-                before.y() + (now.y() - before.y()) * alpha,
-                now.width(), now.height());
-        }
+    // Spawn IDs increase monotonically; surviving obstacles preserve their order.
+    // Merge the two ordered lists in O(n), never pairing a new obstacle with
+    // a removed one even when lane, sprite and position look identical.
+    int previousIndex = 0;
+    for (int i = 0; i < currentObstacles.size(); ++i) {
+        const Obstacle& current = currentObstacles[i];
+        while (previousIndex < m_previousObstacles.size() &&
+               m_previousObstacles[previousIndex].id < current.id)
+            ++previousIndex;
+        if (previousIndex >= m_previousObstacles.size() ||
+            m_previousObstacles[previousIndex].id != current.id ||
+            current.rect.isEmpty()) continue;
+        const QRectF& before = m_previousObstacles[previousIndex].rect;
+        const QRectF& now = current.rect;
+        if (before.isEmpty()) continue;
+        m_obstacles[i].rect = QRectF(
+            before.x() + (now.x() - before.x()) * alpha,
+            before.y() + (now.y() - before.y()) * alpha,
+            now.width(), now.height());
     }
     m_distance = m_previousDistance + (currentDistance - m_previousDistance) * alpha;
     m_visualLane = m_previousVisualLane +
