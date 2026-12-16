@@ -359,13 +359,20 @@ void CarRaceGame::render(QPainter& painter)
     const double roadLeft = (w - roadWidth) / 2.0;
     const double laneWidth = roadWidth / 3.0;
 
-    painter.fillRect(rect(), QColor(100, 174, 220));
-    painter.fillRect(QRectF(0.0, h * 0.34, w, h * 0.66), QColor(55, 132, 72));
+    const int chapter = difficultyLevel();
+    const QColor sky = chapter == 1 ? QColor(100, 174, 220)
+        : chapter == 2 ? QColor(145, 167, 208)
+        : chapter == 3 ? QColor(233, 155, 106) : QColor(65, 103, 148);
+    const QColor grass = chapter == 1 ? QColor(55, 132, 72)
+        : chapter == 2 ? QColor(73, 123, 81)
+        : chapter == 3 ? QColor(148, 112, 62) : QColor(43, 92, 83);
+    painter.fillRect(rect(), sky);
+    painter.fillRect(QRectF(0.0, h * 0.34, w, h * 0.66), grass);
 
     // Dalekie wzgórza i bliższa roślinność poruszają się z różną prędkością.
     const double farShift = std::fmod(m_distance * 0.035, w * 0.42);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(91, 143, 157));
+    painter.setBrush(chapter == 3 ? QColor(164, 111, 91) : QColor(91, 143, 157));
     for (int i = -1; i < 4; ++i) {
         const double x = i * w * 0.42 - farShift;
         QPolygonF ridge;
