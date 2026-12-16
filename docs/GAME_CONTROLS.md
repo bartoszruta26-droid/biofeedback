@@ -201,3 +201,11 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 - Przejście bez kolizji daje 100 punktów; przejście środkiem i zebranie skarbu daje dodatkowe 50. Kolizja zużywa jedno z trzech żyć i wymaga neutralnej próbki przed dalszym ruchem.
 - Po starcie, pauzie lub 350 ms bez świeżej próbki wymagane jest ponowne uzbrojenie przez zwolnienie nacisku. Utrata sygnału nie przesuwa łodzi ani trasy. Gra wykorzystuje wspólny krok symulacji 240 Hz i interpolację obrazu.
 - Wynik jest wynikiem rozrywkowym, a nie oceną kliniczną.
+
+### Memory Force — Pamięć sekwencji
+
+- Jedyny kontroler: wspólny strumień skalibrowanej siły 0–100%. Zapamiętaj kolejność symboli prezentowanych na trzech polach.
+- Każdy symbol łączy pasmo szczytowej siły (25–40%, 45–60% lub 65–80%) z krótkim (0,12–0,45 s) albo długim impulsem (0,65–1,10 s). Nacisk kończy się zwolnieniem do ≤18%; pasma rozdziela strefa niejednoznaczna.
+- Pięć rund od dwóch do sześciu symboli, coraz szybszy pokaz, trzy życia. Błąd powtarza rundę; 100 punktów za symbol przyznaje się dopiero po poprawnym odtworzeniu całej sekwencji.
+- Po pauzie lub 350 ms bez świeżej próbki aktywny impuls jest anulowany, bez utraty życia. Neutralna próbka uruchamia ponowny pokaz bieżącej sekwencji.
+- Wynik jest rozrywkowy; nie stanowi pomiaru pamięci, diagnozy ani zalecenia dotyczącego obciążenia fizycznego.
