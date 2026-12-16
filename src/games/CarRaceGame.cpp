@@ -3,7 +3,6 @@
 #include <QResizeEvent>
 #include <QPainter>
 #include <QFontMetrics>
-#include <QLinearGradient>
 #include <QFont>
 #include <algorithm>
 #include <cmath>
@@ -368,10 +367,7 @@ void CarRaceGame::render(QPainter& painter)
                       qRound(a.blue() + mix * (b.blue() - a.blue())));
     };
     const QColor sky = palette(skies), grass = palette(fields);
-    QLinearGradient horizon(0, 0, 0, h * 0.36);
-    horizon.setColorAt(0, sky);
-    horizon.setColorAt(1, sky.lighter(145));
-    painter.fillRect(rect(), horizon);
+    painter.fillRect(rect(), sky);
     painter.fillRect(QRectF(0.0, h * 0.34, w, h * 0.66), grass);
 
     // Dalekie wzgórza i bliższa roślinność poruszają się z różną prędkością.
