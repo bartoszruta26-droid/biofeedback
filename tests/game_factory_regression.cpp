@@ -885,6 +885,30 @@ struct CarRaceGameTestAccess
         game.m_distance = 0.0;
         return valley.pixelColor(5, 5) != mountain.pixelColor(5, 5);
     }
+    static bool deliverySequence(CarRaceGame& game)
+    {
+        game.m_distance = 4999.0;
+        game.handleInput(50);
+        game.update(.02);
+        if (game.getScore() != 75 || game.m_cleanDeliveries != 1 ||
+            game.m_deliveryTimer <= 0 || game.m_deliveryBonus != 75) return false;
+        game.update(.02);
+        if (game.getScore() != 75) return false;
+        game.loseLife();
+        game.m_distance = 9999.0;
+        game.handleInput(50);
+        game.update(.02);
+        if (game.getScore() != 125 || game.m_cleanDeliveries != 1 ||
+            game.m_deliveryBonus != 50 || game.m_legDamaged) return false;
+        const double remaining = game.m_deliveryTimer;
+        game.invalidateSignal();
+        game.update(.1);
+        if (game.m_deliveryTimer != remaining) return false;
+        game.reset();
+        return game.m_deliveryTimer == 0 && game.m_deliveryBonus == 0 &&
+               game.m_cleanDeliveries == 0 && game.m_bestStreak == 0 &&
+               !game.m_legDamaged && game.getScore() == 0;
+    }
     static bool uniqueTrafficIdsAcrossCompaction(CarRaceGame& game)
     {
         game.m_obstacles.clear();
@@ -1325,6 +1349,12 @@ int main(int argc, char **argv)
     games::PrecisionCraneGameTestAccess::step(staleCrane);
     REQUIRE(staleCrane.controlAxis()==games::PrecisionCraneGame::HorizontalAxis);
     staleCrane.stop();
+
+    games::CarRaceGame deliveryRace;
+    deliveryRace.resize(640, 480);
+    deliveryRace.start();
+    REQUIRE(games::CarRaceGameTestAccess::deliverySequence(deliveryRace));
+    deliveryRace.stop();
 
     games::CarRaceGame matchingRace;
     matchingRace.resize(640, 480);

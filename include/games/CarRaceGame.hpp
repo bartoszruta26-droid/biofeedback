@@ -78,6 +78,11 @@ private:
     double m_animationTime;
     double m_visualLane;
     double m_cameraShakeTimer;
+    double m_deliveryTimer{0};
+    int m_deliveryBonus{0};
+    int m_cleanDeliveries{0};
+    int m_bestStreak{0};
+    bool m_legDamaged{false};
     int m_passStreak;
     int m_collectiblesCollected;
     int m_lane;

@@ -68,6 +68,11 @@ void CarRaceGame::initialize()
     m_animationTime = 0.0;
     m_visualLane = 1.0;
     m_cameraShakeTimer = 0.0;
+    m_deliveryTimer = 0;
+    m_deliveryBonus = 0;
+    m_cleanDeliveries = 0;
+    m_bestStreak = 0;
+    m_legDamaged = false;
     m_passStreak = 0;
     m_collectiblesCollected = 0;
     m_lane = 1;
@@ -125,7 +130,7 @@ void CarRaceGame::setLane(int lane)
     const double playerWidth = qMin(laneWidth * 0.66, 42.0 * scaleX);
     const double playerHeight = qMin(height() * 0.18, 68.0 * scaleY);
     m_player.setSize(QSizeF(playerWidth, playerHeight));
-    m_player.moveTop(qBound(0.0, static_cast<double>(height()) - playerHeight - 24.0 * scaleY,
+    m_player.moveTop(qBound(0.0, static_cast<double>(height()) - playerHeight - qMax(24.0 * scaleY, race::footerHeight(height()) + 14.0),
                             qMax(0.0, static_cast<double>(height()) - playerHeight)));
     m_player.moveLeft(laneRect(m_lane, m_player.top(), playerWidth, playerHeight).left());
 }
@@ -133,6 +138,7 @@ void CarRaceGame::setLane(int lane)
 void CarRaceGame::invalidateSignal()
 {
     m_inputClock.invalidate();
+    m_inputAge = 1.0;
     if (m_boostGestureActive) {
         m_boostGestureActive = false;
         m_boostGestureSeconds = 0.0;
@@ -219,6 +225,7 @@ void CarRaceGame::loseLife()
     if (m_collisionTimer > 0.0 || m_lives <= 0)
         return;
 
+    m_legDamaged = true;
     --m_lives;
     m_collisionTimer = kCollisionProtection;
     if (m_lives <= 0)
@@ -250,7 +257,17 @@ void CarRaceGame::update(double deltaTime)
     const double baseLogicalSpeed = race::speed(m_distance);
     const double logicalSpeed = baseLogicalSpeed * (m_boostTimer > 0.0 ? 1.35 : 1.0);
     m_roadSpeed = logicalSpeed;
+    m_deliveryTimer = qMax(0.0, m_deliveryTimer - deltaTime);
     m_distance += logicalSpeed * deltaTime;
+    // The step cap limits travel to 48.6 units, well below one leg.
+    // Contacts resolved below belong to the newly entered leg.
+    if (race::stage(m_previousDistance) != difficultyLevel()) {
+        m_deliveryBonus = m_legDamaged ? 50 : 75;
+        if (!m_legDamaged) ++m_cleanDeliveries;
+        m_legDamaged = false;
+        m_deliveryTimer = 2.4;
+        addScore(m_deliveryBonus);
+    }
     m_spawnInterval = qMax(0.95, 1.55 - m_distance / 20000.0);
     m_spawnTimer += deltaTime;
     if (m_spawnTimer >= m_spawnInterval) {
@@ -278,6 +295,7 @@ void CarRaceGame::update(double deltaTime)
             obstacle.passed = true;
             if (!obstacle.boostCell) {
                 ++m_passStreak;
+                m_bestStreak = qMax(m_bestStreak, m_passStreak);
                 addScore(5 + qMin(m_passStreak - 1, 5) * 2);
             }
         }
@@ -430,9 +448,9 @@ void CarRaceGame::render(QPainter& painter)
     }
 
     for (const Obstacle& obstacle : m_obstacles) {
-        if (obstacle.rect.isEmpty()) continue;
+        if (obstacle.rect.isEmpty() || obstacle.rect.bottom() < -16.0 ||
+            obstacle.rect.top() > h + 4.0) continue;
         const double depth = qBound(0.0, (obstacle.rect.center().y() + 70.0) / (h + 70.0), 1.0);
-        const double pulse = 0.5 + 0.5 * std::sin(m_animationTime * 7.0 + obstacle.rect.y() * 0.02);
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(18, 22, 28, 75));
         painter.drawEllipse(QRectF(obstacle.rect.left() - 3.0, obstacle.rect.bottom() - 3.0,
@@ -446,10 +464,13 @@ void CarRaceGame::render(QPainter& painter)
             painter.setBrush(QColor(255, 183, 42, 220));
             painter.drawEllipse(token);
             painter.setPen(QPen(QColor(255, 255, 225), 2.0));
-            painter.drawLine(QPointF(token.center().x(), token.top() + 5.0),
-                             QPointF(token.center().x(), token.bottom() - 5.0));
+            const QPointF centre = token.center();
+            const double arm = qMin(token.width(), token.height()) * .28;
+            painter.drawLine(centre - QPointF(0, arm), centre + QPointF(0, arm));
+            painter.drawLine(centre - QPointF(arm, 0), centre + QPointF(arm, 0));
             continue;
         }
+        const double pulse = 0.5 + 0.5 * std::sin(m_animationTime * 7.0 + obstacle.rect.y() * 0.02);
         painter.setBrush(QColor(190 + static_cast<int>(pulse * 35.0), 61, 58));
         painter.drawRoundedRect(obstacle.rect, 7.0, 7.0);
         const QRectF window(obstacle.rect.left() + obstacle.rect.width() * 0.18,
@@ -465,6 +486,13 @@ void CarRaceGame::render(QPainter& painter)
                                        4.0), 1.5, 1.5);
     }
 
+    // Show the selected lane while visual steering catches up.
+    if (std::abs(m_visualLane - m_lane) > .08) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(155, 228, 255, 190));
+        painter.drawRoundedRect(QRectF(m_player.left(), m_player.bottom() + 4,
+                                       m_player.width(), 3), 1.5, 1.5);
+    }
     const double carLeft = roadLeft + laneWidth * m_visualLane + (laneWidth - m_player.width()) / 2.0;
     QRectF car(carLeft, m_player.top(), m_player.width(), m_player.height());
     car.translate(0.0, std::sin(m_animationTime * 13.0) * 1.4);
@@ -491,11 +519,13 @@ void CarRaceGame::render(QPainter& painter)
                                    car.width() * 0.66, car.height() * 0.27), 4.0, 4.0);
     painter.setBrush(QColor(22, 27, 33));
     const double wheelW = qMax(2.0, car.width() * 0.12);
+    const double wheelHeight = car.height() * .22;
+    const double inset = car.height() * .175;
     const double wheelOffset = std::sin(m_animationTime * 11.0) * car.height() * 0.008;
-    painter.drawRoundedRect(QRectF(car.left() - 2.0, car.top() + 12.0 + wheelOffset, wheelW, 15.0), 2.0, 2.0);
-    painter.drawRoundedRect(QRectF(car.right() - wheelW + 2.0, car.top() + 12.0 + wheelOffset, wheelW, 15.0), 2.0, 2.0);
-    painter.drawRoundedRect(QRectF(car.left() - 2.0, car.bottom() - 27.0 - wheelOffset, wheelW, 15.0), 2.0, 2.0);
-    painter.drawRoundedRect(QRectF(car.right() - wheelW + 2.0, car.bottom() - 27.0 - wheelOffset, wheelW, 15.0), 2.0, 2.0);
+    painter.drawRoundedRect(QRectF(car.left() - 2.0, car.top() + inset + wheelOffset, wheelW, wheelHeight), 2.0, 2.0);
+    painter.drawRoundedRect(QRectF(car.right() - wheelW + 2.0, car.top() + inset + wheelOffset, wheelW, wheelHeight), 2.0, 2.0);
+    painter.drawRoundedRect(QRectF(car.left() - 2.0, car.bottom() - inset - wheelOffset - wheelHeight, wheelW, wheelHeight), 2.0, 2.0);
+    painter.drawRoundedRect(QRectF(car.right() - wheelW + 2.0, car.bottom() - inset - wheelOffset - wheelHeight, wheelW, wheelHeight), 2.0, 2.0);
     painter.restore();
 
     // Keep the widget painter's pen, font and brush unchanged for callers.
@@ -549,6 +579,7 @@ void CarRaceGame::render(QPainter& painter)
         painter.drawText(QRect(8, height() - bottom, space, 24), Qt::AlignCenter,
                          labels.elidedText(value, Qt::ElideRight, space));
     };
+    const bool waiting = isRunning() && !isPaused() && m_inputAge > 0.35;
     if (footer) {
         painter.fillRect(QRect(0, height() - footer, width(), footer), QColor(15, 23, 32, 195));
         if (footer == 48) {
@@ -557,10 +588,15 @@ void CarRaceGame::render(QPainter& painter)
                 QStringLiteral("Dotrzyj do ratowników"), QStringLiteral("Dostarcz leki do schroniska"),
                 QStringLiteral("Odwieź ekipę do bazy"), QStringLiteral("Utrzymaj szlak dostaw")
             };
-            line(48, QStringLiteral("%1 m · %2").arg(race::metresLeft(m_distance))
+            if (m_deliveryTimer > 0 && chapter > 1)
+                line(48, m_deliveryBonus == 75 ? QStringLiteral("Bez kolizji · +75 pkt")
+                                               : QStringLiteral("Dostawa · +50 pkt"));
+            else line(48, QStringLiteral("%1 m · %2").arg(race::metresLeft(m_distance))
                      .arg(goals[qMin(chapter - 1, 5)]));
         }
-        if (release) line(24, QStringLiteral("Zwolnij do 60% lub mniej"));
+        if (waiting) line(24, QStringLiteral("Jazda wstrzymana"));
+        else if (isPaused()) line(24, QStringLiteral("Pauza"));
+        else if (release) line(24, QStringLiteral("Zwolnij do 60% lub mniej"));
         else if (holding) line(24, m_boostGestureSeconds < 0.25
             ? QStringLiteral("Przytrzymaj…") : QStringLiteral("Zwolnij i spróbuj ponownie"));
         else if (m_boostTimer > 0.0) line(24, QStringLiteral("Dopalacz aktywny"));
@@ -569,7 +605,7 @@ void CarRaceGame::render(QPainter& painter)
         else line(24, small ? QStringLiteral("Dopalacz: 95% → 60%")
                             : QStringLiteral("Tensometr zmienia pas · Dopalacz: przytrzymaj 95% i zwolnij"));
     }
-    if (isRunning() && !isPaused() && m_inputAge > 0.35) {
+    if (waiting) {
         painter.fillRect(QRectF(0.0, h * 0.42, w, h * 0.16), QColor(15, 23, 32, 220));
         painter.setPen(Qt::white);
         painter.drawText(QRectF(8.0, h * 0.42, qMax(0.0, w - 16.0), h * 0.16),
@@ -578,8 +614,14 @@ void CarRaceGame::render(QPainter& painter)
     if (!isRunning() && m_lives <= 0) {
         painter.fillRect(rect(), QColor(0, 0, 0, 175));
         painter.setPen(Qt::white);
-        painter.setFont(QFont(QStringLiteral("Arial"), 25, QFont::Bold));
-        painter.drawText(rect(), Qt::AlignCenter, QStringLiteral("KONIEC GRY\nWynik: %1").arg(getScore()));
+        hud.setPixelSize(qBound(10, qMin(width() / 17, height() / 8), 27));
+        hud.setBold(true);
+        painter.setFont(hud);
+        QString summary = QStringLiteral("Koniec trasy\nWynik: %1").arg(getScore());
+        if (height() >= 150 && width() >= 190)
+            summary += QStringLiteral("\nDostawy: %1\nBez kolizji: %2\nNajlepsza seria: %3")
+                .arg(chapter - 1).arg(m_cleanDeliveries).arg(m_bestStreak);
+        painter.drawText(rect(), Qt::AlignCenter, summary);
     }
     painter.restore();
 }
