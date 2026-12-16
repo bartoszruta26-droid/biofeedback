@@ -270,6 +270,42 @@ int main(int argc, char** argv)
     QObject::disconnect(reentrantClear);
     clear->click();
 
+    // Clear just before the first full batch boundary. Both its detached
+    // tail and the still-pending old messages must be dropped.
+    drains.calls = 0;
+    tab.installEventFilter(&drains);
+    QStringList boundaryDelivered;
+    const auto boundaryClear = QObject::connect(&tab, &tab::DebugTab::debugMessageAdded,
+        &tab, [&](const QString& message) {
+            boundaryDelivered.append(message);
+            if (message != QStringLiteral("BOUNDARY-OLD-126"))
+                return;
+            tab.clearTerminal();
+            std::thread fresh([&] {
+                tab.addDebugMessage("BOUNDARY-NEW-FIRST", "INFO");
+                tab.addDebugMessage("BOUNDARY-NEW-SECOND", "INFO");
+            });
+            fresh.join();
+        });
+    std::thread boundaryProducer([&] {
+        for (int i = 0; i < 131; ++i)
+            tab.addDebugMessage(QStringLiteral("BOUNDARY-OLD-%1").arg(i), "INFO");
+    });
+    boundaryProducer.join();
+    for (int i = 0; i < 4; ++i)
+        QCoreApplication::sendPostedEvents(&tab, QEvent::MetaCall);
+    assert(drains.calls == 2);
+    assert(boundaryDelivered.size() == 129);
+    for (int i = 0; i < 127; ++i)
+        assert(boundaryDelivered.at(i) == QStringLiteral("BOUNDARY-OLD-%1").arg(i));
+    assert(boundaryDelivered.at(127) == QStringLiteral("BOUNDARY-NEW-FIRST"));
+    assert(boundaryDelivered.at(128) == QStringLiteral("BOUNDARY-NEW-SECOND"));
+    assert(tab.getMessageCount() == 2 && log->document()->blockCount() == 2);
+    assert(!log->toPlainText().contains("BOUNDARY-OLD-"));
+    QObject::disconnect(boundaryClear);
+    tab.removeEventFilter(&drains);
+    clear->click();
+
     // A filter rebuild should group the visible insertions into a single
     // edit block, without changing retained history or producing log events.
     tab.setMaxLines(128);
