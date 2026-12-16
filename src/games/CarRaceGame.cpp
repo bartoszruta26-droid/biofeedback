@@ -316,10 +316,18 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         m_previousPlayer.x() + (currentPlayer.x() - m_previousPlayer.x()) * alpha,
         m_previousPlayer.y() + (currentPlayer.y() - m_previousPlayer.y()) * alpha,
         currentPlayer.width(), currentPlayer.height());
-    if (m_previousObstacles.size() == m_obstacles.size()) {
+    {
         for (int i = 0; i < m_obstacles.size(); ++i) {
-            const QRectF before = m_previousObstacles[i].rect;
-            const QRectF now = currentObstacles[i].rect;
+            const auto& current = currentObstacles[i];
+            const QRectF now = current.rect;
+            const auto previous = std::find_if(m_previousObstacles.cbegin(), m_previousObstacles.cend(),
+                [&](const Obstacle& candidate) {
+                    return candidate.lane == current.lane && candidate.boostCell == current.boostCell
+                        && !candidate.rect.isEmpty() && !now.isEmpty()
+                        && std::abs(candidate.rect.y() - now.y()) <= m_roadSpeed * 0.1 + 0.01;
+                });
+            if (previous == m_previousObstacles.cend()) continue;
+            const QRectF before = previous->rect;
             m_obstacles[i].rect = QRectF(
                 before.x() + (now.x() - before.x()) * alpha,
                 before.y() + (now.y() - before.y()) * alpha,
