@@ -2,7 +2,8 @@
 #include "games/ForceInputSmoothing.hpp"
 #include <QResizeEvent>
 #include <QPainter>
-#include <QPolygonF>
+#include <QFontMetrics>
+#include <QLinearGradient>
 #include <QFont>
 #include <algorithm>
 #include <cmath>
@@ -21,7 +22,7 @@ CarRaceGame::CarRaceGame(QWidget *parent)
     , m_inputAge(1.0)
     , m_spawnTimer(0.0)
     , m_spawnInterval(1.25)
-    , m_roadSpeed(220.0)
+    , m_roadSpeed(race::speed(0.0))
     , m_distance(0.0)
     , m_boostTimer(0.0)
     , m_boostCooldown(0.0)
@@ -56,7 +57,7 @@ void CarRaceGame::initialize()
     m_inputClock.invalidate();
     m_spawnTimer = 0.0;
     m_spawnInterval = 1.25;
-    m_roadSpeed = 220.0;
+    m_roadSpeed = race::speed(0.0);
     m_distance = 0.0;
     m_boostTimer = 0.0;
     m_boostCooldown = 0.0;
@@ -163,7 +164,7 @@ bool CarRaceGame::handleInput(double value)
     }
     if (m_boostGestureActive) {
         if (force <= 60.0) {
-            if (m_boostGestureSeconds >= 0.25 && m_boostGestureSeconds <= 1.2)
+            if (race::canRelease(m_boostGestureSeconds))
                 activateBoost();
             m_boostGestureActive = false;
             m_boostGestureSeconds = 0.0;
@@ -176,16 +177,8 @@ bool CarRaceGame::handleInput(double value)
     m_force += (target - m_force) * forceSmoothingGain(0.65, sampleInterval);
 
     // Hysteresis keeps the car in its lane when the signal fluctuates near a boundary.
-    if (m_lane == 0 && m_force > 0.38)
-        setLane(1);
-    else if (m_lane == 1) {
-        if (m_force < 0.30)
-            setLane(0);
-        else if (m_force > 0.70)
-            setLane(2);
-    } else if (m_lane == 2 && m_force < 0.62) {
-        setLane(1);
-    }
+    const int next = race::steer(m_lane, m_force);
+    if (next != m_lane) setLane(next);
     return true;
 }
 
@@ -248,16 +241,16 @@ void CarRaceGame::update(double deltaTime)
     if (m_inputAge > 0.35) { invalidateSignal(); return; }
     m_animationTime += deltaTime;
     if (m_boostGestureActive) m_boostGestureSeconds += deltaTime;
-    m_visualLane += (static_cast<double>(m_lane) - m_visualLane) * (-std::expm1(-deltaTime * 11.0));
+    m_visualLane = race::ease(m_visualLane, m_lane, deltaTime);
     m_cameraShakeTimer = qMax(0.0, m_cameraShakeTimer - deltaTime);
     m_boostTimer = qMax(0.0, m_boostTimer - deltaTime);
     m_boostCooldown = qMax(0.0, m_boostCooldown - deltaTime);
     m_collisionTimer = qMax(0.0, m_collisionTimer - deltaTime);
 
     const double scaleY = qMax(0.5, height() / 480.0);
-    const double baseLogicalSpeed = qMin(360.0, 170.0 + m_distance * 0.009);
+    const double baseLogicalSpeed = race::speed(m_distance);
     const double logicalSpeed = baseLogicalSpeed * (m_boostTimer > 0.0 ? 1.35 : 1.0);
-    m_roadSpeed = logicalSpeed * scaleY;
+    m_roadSpeed = logicalSpeed;
     m_distance += logicalSpeed * deltaTime;
     m_spawnInterval = qMax(0.95, 1.55 - m_distance / 20000.0);
     m_spawnTimer += deltaTime;
@@ -273,7 +266,7 @@ void CarRaceGame::update(double deltaTime)
     }
 
     for (Obstacle& obstacle : m_obstacles) {
-        obstacle.rect.translate(0.0, m_roadSpeed * deltaTime);
+        obstacle.rect.translate(0.0, m_roadSpeed * scaleY * deltaTime);
         if (obstacle.boostCell && !obstacle.passed && obstacle.rect.intersects(m_player)) {
             obstacle.passed = true;
             obstacle.rect = QRectF();
@@ -307,7 +300,11 @@ void CarRaceGame::update(double deltaTime)
 
 void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
 {
-    alpha = qBound(0.0, alpha, 1.0);
+    alpha = race::frameAlpha(alpha);
+    if (alpha == 1.0) {
+        render(painter);
+        return;
+    }
     const QRectF currentPlayer = m_player;
     const auto currentObstacles = m_obstacles;
     const double currentDistance = m_distance;
@@ -360,13 +357,21 @@ void CarRaceGame::render(QPainter& painter)
     const double laneWidth = roadWidth / 3.0;
 
     const int chapter = difficultyLevel();
-    const QColor sky = chapter == 1 ? QColor(100, 174, 220)
-        : chapter == 2 ? QColor(145, 167, 208)
-        : chapter == 3 ? QColor(233, 155, 106) : QColor(65, 103, 148);
-    const QColor grass = chapter == 1 ? QColor(55, 132, 72)
-        : chapter == 2 ? QColor(73, 123, 81)
-        : chapter == 3 ? QColor(148, 112, 62) : QColor(43, 92, 83);
-    painter.fillRect(rect(), sky);
+    static const QColor skies[] = {{100,174,220}, {145,167,208}, {233,155,106}, {65,103,148}};
+    static const QColor fields[] = {{55,132,72}, {73,123,81}, {148,112,62}, {43,92,83}};
+    const int index = qMin(chapter - 1, 3);
+    const double mix = race::dusk(m_distance);
+    const auto palette = [index, mix](const QColor* colors) {
+        const QColor a = colors[index], b = colors[qMin(index + 1, 3)];
+        return QColor(qRound(a.red() + mix * (b.red() - a.red())),
+                      qRound(a.green() + mix * (b.green() - a.green())),
+                      qRound(a.blue() + mix * (b.blue() - a.blue())));
+    };
+    const QColor sky = palette(skies), grass = palette(fields);
+    QLinearGradient horizon(0, 0, 0, h * 0.36);
+    horizon.setColorAt(0, sky);
+    horizon.setColorAt(1, sky.lighter(145));
+    painter.fillRect(rect(), horizon);
     painter.fillRect(QRectF(0.0, h * 0.34, w, h * 0.66), grass);
 
     // Dalekie wzgórza i bliższa roślinność poruszają się z różną prędkością.
@@ -375,12 +380,12 @@ void CarRaceGame::render(QPainter& painter)
     painter.setBrush(chapter == 3 ? QColor(164, 111, 91) : QColor(91, 143, 157));
     for (int i = -1; i < 4; ++i) {
         const double x = i * w * 0.42 - farShift;
-        QPolygonF ridge;
-        ridge << QPointF(x - w * 0.16, h * 0.39) << QPointF(x + w * 0.04, h * 0.19)
-              << QPointF(x + w * 0.20, h * 0.38) << QPointF(x + w * 0.34, h * 0.22)
-              << QPointF(x + w * 0.52, h * 0.40) << QPointF(x + w * 0.52, h * 0.52)
-              << QPointF(x - w * 0.16, h * 0.52);
-        painter.drawPolygon(ridge);
+        const QPointF ridge[] = {
+            {x - w * .16, h * .39}, {x + w * .04, h * .19}, {x + w * .20, h * .38},
+            {x + w * .34, h * .22}, {x + w * .52, h * .40}, {x + w * .52, h * .52},
+            {x - w * .16, h * .52}
+        };
+        painter.drawPolygon(ridge, 7);
     }
     const double nearShift = std::fmod(m_distance * 0.11, w * 0.27);
     painter.setBrush(QColor(43, 112, 62));
@@ -396,28 +401,27 @@ void CarRaceGame::render(QPainter& painter)
     painter.fillRect(QRectF(roadLeft + roadWidth, 0.0, 6.0, h), QColor(226, 67, 57));
 
     const double markerOffset = std::fmod(m_distance * 0.95, 72.0);
+    painter.setBrush(QColor(235, 239, 224));
     for (double y = -72.0 + markerOffset; y < h + 72.0; y += 72.0) {
-        const double depth = qBound(0.0, (y + 72.0) / (h + 72.0), 1.0);
+        const double depth = race::depth(y, h, 72.0);
         const double size = 3.0 + depth * 7.0;
-        painter.setBrush(QColor(235, 239, 224));
         painter.drawRoundedRect(QRectF(roadLeft - 15.0 - size, y, size, size * 2.6), 1.5, 1.5);
         painter.drawRoundedRect(QRectF(roadLeft + roadWidth + 15.0, y, size, size * 2.6), 1.5, 1.5);
     }
 
     // Linie pasów, drzewa i znaczniki pobocza wzmacniają efekt głębi.
     const double laneMarkerOffset = std::fmod(m_distance * 0.88, 66.0);
+    painter.setBrush(QColor(224, 229, 221, 210));
     for (int divider = 1; divider <= 2; ++divider) {
         const double x = roadLeft + laneWidth * divider;
         for (double y = -66.0 + laneMarkerOffset; y < h + 66.0; y += 66.0) {
-            const double depth = qBound(0.0, (y + 66.0) / (h + 66.0), 1.0);
+            const double depth = race::depth(y, h, 66.0);
             const double dashH = 9.0 + depth * 25.0, dashW = 1.0 + depth * 1.8;
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(QColor(224, 229, 221, 210));
             painter.drawRoundedRect(QRectF(x - dashW / 2.0, y, dashW, dashH), dashW / 2.0, dashW / 2.0);
         }
     }
     const double treeShift = std::fmod(m_distance * 0.19, 118.0);
-    for (int side : {-1, 1}) for (int i = -1; i < 5; ++i) {
+    for (int side : {-1, 1}) for (int i = -1; i < race::treeRows(height()); ++i) {
         const double y = i * 118.0 + treeShift - 25.0;
         const double depth = qBound(0.0, (y + 25.0) / (h + 50.0), 1.0);
         const double size = 8.0 + depth * 18.0;
@@ -502,39 +506,73 @@ void CarRaceGame::render(QPainter& painter)
     painter.save();
     painter.fillRect(QRectF(0.0, 0.0, w, 90.0), QColor(15, 23, 32, 165));
     painter.setPen(Qt::white);
-    painter.setFont(QFont(QStringLiteral("Arial"), 12, QFont::Bold));
-    painter.drawText(12, 23, QStringLiteral("Wynik: %1").arg(getScore()));
-    painter.drawText(12, 43, QStringLiteral("Dystans: %1 m").arg(qRound(m_distance / 10.0)));
-    painter.drawText(width() - 112, 23, QStringLiteral("Życia: %1").arg(m_lives));
-    painter.drawText(width() - 112, 43, QStringLiteral("Prędkość: %1").arg(qRound(m_roadSpeed / 4.0)));
-    if (m_passStreak > 1) painter.drawText(12, 80, QStringLiteral("SERIA x%1").arg(m_passStreak));
-    painter.drawText(width() - 150, 64, QStringLiteral("Poziom: %1").arg(difficultyLevel()));
-    const double stageProgress = std::fmod(m_distance, 5000.0) / 5000.0;
-    painter.fillRect(QRectF(0.0, 88.0, w * stageProgress, 2.0), QColor(90, 220, 160));
-    painter.drawText(width() - 150, 84, QStringLiteral("Dopalacze: %1").arg(m_collectiblesCollected));
-    const QRectF track(12.0, 55.0, 112.0, 9.0);
+    const bool small = race::compact(width());
+    QFont hud(QStringLiteral("Arial"));
+    hud.setPixelSize(small ? 12 : 15);
+    hud.setBold(true);
+    painter.setFont(hud);
+    const int column = qMax(0, width() / 2 - 14);
+    const QFontMetrics metrics(hud);
+    const auto stat = [&](int row, bool right, const QString& value) {
+        painter.drawText(QRect(right ? width() - column - 8 : 8, 4 + row * 20, column, 20),
+                         Qt::AlignVCenter | (right ? Qt::AlignRight : Qt::AlignLeft),
+                         metrics.elidedText(value, Qt::ElideRight, column));
+    };
+    stat(0, false, QStringLiteral("Wynik: %1").arg(getScore()));
+    stat(0, true, QStringLiteral("Życia: %1").arg(m_lives));
+    stat(1, false, QStringLiteral("%1 m").arg(static_cast<int>(m_distance / 10.0)));
+    const double logicalSpeed = m_roadSpeed;
+    stat(1, true, QStringLiteral("%1 km/h").arg(qRound(logicalSpeed * 0.36)));
+    stat(2, true, QStringLiteral("Etap %1").arg(chapter));
+    stat(3, true, QStringLiteral("Ogniwa: %1").arg(m_collectiblesCollected));
+    if (m_passStreak > 1) stat(3, false, QStringLiteral("Seria ×%1").arg(m_passStreak));
+    painter.fillRect(QRectF(0.0, 87.0, w * race::progress(m_distance), 3.0), QColor(90, 220, 160));
+    const QRectF track(8.0, 50.0, race::gaugeWidth(w), 9.0);
     painter.setPen(QPen(QColor(255, 255, 255, 180), 1));
     painter.setBrush(QColor(20, 25, 30, 170));
     painter.drawRoundedRect(track, 4.0, 4.0);
     const double ready = m_boostCooldown <= 0.0 ? 1.0 : 1.0 - qBound(0.0, m_boostCooldown / kBoostCooldown, 1.0);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(m_boostTimer > 0.0 ? QColor(255, 194, 55) : QColor(70, 205, 130));
-    painter.drawRoundedRect(QRectF(track.left() + 1.0, track.top() + 1.0,
-                                   (track.width() - 2.0) * ready, track.height() - 2.0), 3.0, 3.0);
-    painter.setFont(QFont(QStringLiteral("Arial"), 9));
-    const int routeStage = difficultyLevel();
-    const QString mission = routeStage == 1 ? QStringLiteral("Etap 1: dostarcz zapasy przez dolinę")
-        : routeStage == 2 ? QStringLiteral("Etap 2: dotrzyj do górskiej stacji")
-        : routeStage == 3 ? QStringLiteral("Etap 3: przejedź do centrum ratunkowego")
-        : QStringLiteral("Misja: utrzymaj szlak zaopatrzenia");
-    painter.setPen(QColor(255, 255, 255, 220));
-    if (h >= 220.0) {
-        painter.fillRect(QRectF(0.0, h - 48.0, w, 48.0), QColor(15, 23, 32, 185));
-        painter.drawText(QRectF(8.0, h - 47.0, qMax(0.0, w - 16.0), 22.0), Qt::AlignCenter, mission);
+    const bool holding = m_boostGestureActive && m_boostCooldown <= 0.0;
+    const bool release = holding && race::canRelease(m_boostGestureSeconds);
+    const double fill = holding ? race::charge(m_boostGestureSeconds) : ready;
+    painter.setBrush(holding && !release ? QColor(111, 190, 245)
+                     : m_boostTimer > 0.0 ? QColor(255, 194, 55) : QColor(70, 205, 130));
+    if (track.width() > 2.0)
+        painter.drawRoundedRect(QRectF(track.left() + 1, track.top() + 1,
+                                       (track.width() - 2) * fill, 7), 3, 3);
+
+    hud.setPixelSize(small ? 12 : 14);
+    hud.setBold(false);
+    painter.setFont(hud);
+    painter.setPen(Qt::white);
+    const int footer = race::footerHeight(height());
+    const QFontMetrics labels(hud);
+    const auto line = [&](int bottom, const QString& value) {
+        const int space = qMax(0, width() - 16);
+        painter.drawText(QRect(8, height() - bottom, space, 24), Qt::AlignCenter,
+                         labels.elidedText(value, Qt::ElideRight, space));
+    };
+    if (footer) {
+        painter.fillRect(QRect(0, height() - footer, width(), footer), QColor(15, 23, 32, 195));
+        if (footer == 48) {
+            static const QString goals[] = {
+                QStringLiteral("Dowieź zapasy do doliny"), QStringLiteral("Zaopatrz górską stację"),
+                QStringLiteral("Dotrzyj do ratowników"), QStringLiteral("Dostarcz leki do schroniska"),
+                QStringLiteral("Odwieź ekipę do bazy"), QStringLiteral("Utrzymaj szlak dostaw")
+            };
+            line(48, QStringLiteral("%1 m · %2").arg(race::metresLeft(m_distance))
+                     .arg(goals[qMin(chapter - 1, 5)]));
+        }
+        if (release) line(24, QStringLiteral("Zwolnij do 60% lub mniej"));
+        else if (holding) line(24, m_boostGestureSeconds < 0.25
+            ? QStringLiteral("Przytrzymaj…") : QStringLiteral("Zwolnij i spróbuj ponownie"));
+        else if (m_boostTimer > 0.0) line(24, QStringLiteral("Dopalacz aktywny"));
+        else if (m_boostCooldown > 0.0)
+            line(24, QStringLiteral("Dopalacz za %1 s").arg(static_cast<int>(std::ceil(m_boostCooldown))));
+        else line(24, small ? QStringLiteral("Dopalacz: 95% → 60%")
+                            : QStringLiteral("Tensometr zmienia pas · Dopalacz: przytrzymaj 95% i zwolnij"));
     }
-    painter.drawText(QRectF(8.0, h - 25.0, qMax(0.0, w - 16.0), 25.0),
-        Qt::AlignCenter | Qt::TextWordWrap,
-        QStringLiteral("Tensometr: wybór pasa | Dopalacz: przytrzymaj 95% i zwolnij"));
     if (isRunning() && !isPaused() && m_inputAge > 0.35) {
         painter.fillRect(QRectF(0.0, h * 0.42, w, h * 0.16), QColor(15, 23, 32, 220));
         painter.setPen(Qt::white);

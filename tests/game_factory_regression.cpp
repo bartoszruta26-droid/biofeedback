@@ -10,6 +10,7 @@
 #include "games/GalagaGame.hpp"
 #include "games/ArcherGame.hpp"
 #include "games/CarRaceGame.hpp"
+#include "car_race_rules.hpp"
 #include "games/MarioGame.hpp"
 #include "games/ScorchedEarthGame.hpp"
 #include "games/PrecisionCraneGame.hpp"
@@ -1328,6 +1329,7 @@ int main(int argc, char **argv)
     games::CarRaceGame matchingRace;
     matchingRace.resize(640, 480);
     matchingRace.start();
+    REQUIRE(checkCarRaceRules());
     REQUIRE(games::CarRaceGameTestAccess::trafficInterpolationPreservesIdentity(matchingRace));
     REQUIRE(games::CarRaceGameTestAccess::uniqueTrafficIdsAcrossCompaction(matchingRace));
     REQUIRE(games::CarRaceGameTestAccess::missionSceneryAndPainterIsolation(matchingRace));

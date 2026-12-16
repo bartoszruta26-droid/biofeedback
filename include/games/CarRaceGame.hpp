@@ -2,6 +2,7 @@
 #define GAMES_CARRACEGAME_HPP
 
 #include "games/GameEngine.hpp"
+#include "games/CarRaceRules.hpp"
 #include <QRectF>
 #include <QVector>
 
@@ -28,7 +29,7 @@ public:
     double visualLanePosition() const { return m_visualLane; }
     int passStreak() const { return m_passStreak; }
     int collectiblesCollected() const { return m_collectiblesCollected; }
-    int difficultyLevel() const { return 1 + static_cast<int>(m_distance / 5000.0); }
+    int difficultyLevel() const { return race::stage(m_distance); }
 
 protected:
     void initialize() override;
