@@ -498,6 +498,8 @@ void CarRaceGame::render(QPainter& painter)
     painter.drawRoundedRect(QRectF(car.right() - wheelW + 2.0, car.bottom() - 27.0 - wheelOffset, wheelW, 15.0), 2.0, 2.0);
     painter.restore();
 
+    // Keep the widget painter's pen, font and brush unchanged for callers.
+    painter.save();
     painter.fillRect(QRectF(0.0, 0.0, w, 90.0), QColor(15, 23, 32, 165));
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), 12, QFont::Bold));
@@ -545,6 +547,7 @@ void CarRaceGame::render(QPainter& painter)
         painter.setFont(QFont(QStringLiteral("Arial"), 25, QFont::Bold));
         painter.drawText(rect(), Qt::AlignCenter, QStringLiteral("KONIEC GRY\nWynik: %1").arg(getScore()));
     }
+    painter.restore();
 }
 
 } // namespace games
