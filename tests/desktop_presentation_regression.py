@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static guards for desktop layout, tensile sensor polarity and game windows."""
 from pathlib import Path
+import re
 ROOT = Path(__file__).resolve().parents[1]
 
 def read(path):
@@ -805,7 +806,14 @@ assert "m_settingsWidget->accept();" in accepted_settings
 assert "&QDialog::reject" in outside_acceptance
 
 
-assert 'QEvent::ApplicationPaletteChange' in main
+palette_handler = main[main.index("void MainWindow::changeEvent("):
+                       main.index("void MainWindow::showSettingsDialog(")]
+assert re.search(
+    r'if\s*\(event->type\(\)\s*==\s*QEvent::ApplicationPaletteChange\s*&&\s*'
+    r'm_navigationTheme\s*==\s*QStringLiteral\("system"\)\)\s*'
+    r'applyNavigationStyle\(m_comfortableNavigation\);',
+    palette_handler,
+), "palette changes must honor the system theme and retain the applied navigation density"
 assert 'navigation::styleSheet(comfortable, dark)' in main
 assert 'QIcon::fromTheme(themeName, standard)' in navigation_style
 assert 'QWidget#navigationDashboard' in navigation_style
