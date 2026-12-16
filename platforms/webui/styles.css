@@ -157,6 +157,13 @@
 /* Keep diagnostic detail and the last-check time inside their grid panel. */
 .diagnostics > p { min-width: 0; overflow-wrap: anywhere; }
 
+/* Allow lengthy status text to wrap before shrinking the decorative dot. */
+.diagnostics .status-dot{flex:0 0 7px}
+.diagnostics b,
+.diagnostics .status-ok,
+.diagnostics .status-pending,
+.diagnostics .status-unavailable{min-width:0;overflow-wrap:anywhere}
+
 #retryApiStatus:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
