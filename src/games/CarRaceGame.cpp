@@ -480,6 +480,7 @@ void CarRaceGame::render(QPainter& painter)
     painter.drawRoundedRect(QRectF(car.right() - wheelW + 2.0, car.bottom() - 27.0 - wheelOffset, wheelW, 15.0), 2.0, 2.0);
     painter.restore();
 
+    painter.fillRect(QRectF(0.0, 0.0, w, 90.0), QColor(15, 23, 32, 165));
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), 12, QFont::Bold));
     painter.drawText(12, 23, QStringLiteral("Wynik: %1").arg(getScore()));
