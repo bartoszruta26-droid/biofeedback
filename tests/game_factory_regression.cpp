@@ -836,6 +836,31 @@ struct RhythmForceGameTestAccess
 
 struct CarRaceGameTestAccess
 {
+    static bool trafficInterpolationPreservesIdentity(CarRaceGame& game)
+    {
+        const CarRaceGame::Obstacle removed{QRectF(250, 191, 40, 65), 1, false, false, 1};
+        const CarRaceGame::Obstacle before{QRectF(250, 180, 40, 65), 1, false, false, 2};
+        const CarRaceGame::Obstacle after{QRectF(250, 200, 40, 65), 1, false, false, 2};
+        const CarRaceGame::Obstacle spawned{QRectF(250, 30, 40, 65), 1, false, false, 3};
+        game.m_previousObstacles = {removed, before};
+        game.m_obstacles = {after, spawned};
+        game.m_previousPlayer = game.m_player;
+        game.m_previousDistance = game.m_distance;
+        game.m_previousVisualLane = game.m_visualLane;
+
+        QImage interpolated(game.size(), QImage::Format_ARGB32_Premultiplied);
+        interpolated.fill(Qt::transparent);
+        { QPainter painter(&interpolated); game.renderInterpolated(painter, 0.5); }
+        const bool restored = game.m_obstacles.size() == 2 &&
+            game.m_obstacles[0].rect == after.rect &&
+            game.m_obstacles[1].rect == spawned.rect;
+        game.m_obstacles[0].rect.moveTop(190.0);
+        QImage reference(game.size(), QImage::Format_ARGB32_Premultiplied);
+        reference.fill(Qt::transparent);
+        { QPainter painter(&reference); game.render(painter); }
+        game.m_obstacles = {after, spawned};
+        return restored && interpolated == reference;
+    }
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
     static double distance(const CarRaceGame& game) { return game.m_distance; }
     static bool boostedDistance(CarRaceGame& game) {
@@ -1259,6 +1284,12 @@ int main(int argc, char **argv)
     games::PrecisionCraneGameTestAccess::step(staleCrane);
     REQUIRE(staleCrane.controlAxis()==games::PrecisionCraneGame::HorizontalAxis);
     staleCrane.stop();
+
+    games::CarRaceGame matchingRace;
+    matchingRace.resize(640, 480);
+    matchingRace.start();
+    REQUIRE(games::CarRaceGameTestAccess::trafficInterpolationPreservesIdentity(matchingRace));
+    matchingRace.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
     games::ArkanoidGame geometryArkanoid;
