@@ -1106,6 +1106,8 @@ int main(int argc, char **argv)
         REQUIRE(memory != nullptr);
         memory->resize(640, 480);
         memory->start();
+        // A non-neutral initial sample cannot start a round; only a neutral
+        // sample is allowed to arm the preview after a new session.
         Step::tick(*memory, 70.0, 50);
         REQUIRE(memory->phase() == Memory::Phase::AwaitNeutral);
         Step::tick(*memory, 0.0, 150);
@@ -1115,6 +1117,8 @@ int main(int argc, char **argv)
         Step::tick(*memory, 32.0, 50);
         REQUIRE(memory->phase() == Memory::Phase::AwaitNeutral && memory->lives() == 3);
         REQUIRE(memory->recalled() == 0 && memory->getScore() == 0);
+        // Regression: a neutral sample after the timeout must restart the
+        // preview rather than being invalidated on every update.
         Step::tick(*memory, 0.0, 150);
         Step::tick(*memory, 42.0, 12); // ambiguous band
         Step::tick(*memory, 0.0, 1);
