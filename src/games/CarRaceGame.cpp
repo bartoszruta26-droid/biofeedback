@@ -247,7 +247,7 @@ void CarRaceGame::update(double deltaTime)
     if (m_inputAge > 0.35) { invalidateSignal(); return; }
     m_animationTime += deltaTime;
     if (m_boostGestureActive) m_boostGestureSeconds += deltaTime;
-    m_visualLane += (static_cast<double>(m_lane) - m_visualLane) * qMin(1.0, deltaTime * 11.0);
+    m_visualLane += (static_cast<double>(m_lane) - m_visualLane) * (-std::expm1(-deltaTime * 11.0));
     m_cameraShakeTimer = qMax(0.0, m_cameraShakeTimer - deltaTime);
     m_boostTimer = qMax(0.0, m_boostTimer - deltaTime);
     m_boostCooldown = qMax(0.0, m_boostCooldown - deltaTime);
