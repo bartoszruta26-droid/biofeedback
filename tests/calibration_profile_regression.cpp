@@ -7,6 +7,8 @@
 #include <cassert>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <string>
 
@@ -162,8 +164,20 @@ int main()
 
     assert(!sensor::CalibrationProfileStore::load(path, "different-device", &error).has_value());
 
+    const auto snapshotBytes = [&] {
+        std::ifstream input(path, std::ios::binary);
+        assert(input.is_open());
+        return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    };
+    const auto previousBytes = snapshotBytes();
+    assert(!previousBytes.empty());
     profile.schemaVersion = 99;
     assert(!sensor::CalibrationProfileStore::save(path, profile, &error));
+    assert(!error.empty());
+    assert(snapshotBytes() == previousBytes);
+    assert(!std::filesystem::exists(path + ".tmp"));
+    const auto afterDecline = sensor::CalibrationProfileStore::load(path, "device-123", &error);
+    assert(afterDecline && afterDecline->firmwareVersion == "1.2.1");
 
     std::filesystem::remove_all(directory);
     std::cout << "calibration_profile_regression: PASS\n";
