@@ -224,6 +224,7 @@ void PongGame::adaptToSize()
     if (newSize.width() < 2 || newSize.height() < 2)
         return;
     const bool sizeChanged = newSize != m_lastSize;
+    if (!sizeChanged) return; // Geometry is already current; avoid per-step resize work.
 
     if (m_lastSize.width() > 1 && m_lastSize.height() > 1) {
         const double sx = static_cast<double>(newSize.width()) / m_lastSize.width();
@@ -502,6 +503,7 @@ void PongGame::render(QPainter &painter)
     painter.drawEllipse(m_ballPos, m_ballRadius, m_ballRadius);
 
     const int scoreFont = qBound(10, h / 17, 22);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), scoreFont, QFont::DemiBold));
     painter.drawText(QRect(8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
@@ -512,7 +514,8 @@ void PongGame::render(QPainter &painter)
     const int hudFont = qBound(7, h / 35, 11);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), hudFont));
     painter.setPen(QColor(205, 215, 230));
-    const QString status = !sensorInputFresh()
+    const bool fresh = sensorInputFresh();
+    const QString status = !fresh
         ? QStringLiteral("Oczekiwanie na sygnał z czujnika")
         : (m_serveDelayRemaining > 0.0
             ? QStringLiteral("Przygotuj się do odbicia")
@@ -521,7 +524,7 @@ void PongGame::render(QPainter &painter)
     painter.drawText(QRect(8, h - hudFont - 8, w - 16, hudFont + 6),
                      Qt::AlignHCenter | Qt::AlignVCenter, status);
 
-    if (sensorInputFresh()) {
+    if (fresh) {
         const int meterWidth = qBound(35, w / 5, 90);
         const int meterHeight = 5;
         const QRect meterRect((w - meterWidth) / 2, h - hudFont - 17, meterWidth, meterHeight);
