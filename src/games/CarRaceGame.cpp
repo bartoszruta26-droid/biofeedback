@@ -520,7 +520,8 @@ void CarRaceGame::render(QPainter& painter)
         painter.fillRect(QRectF(0.0, h - 48.0, w, 48.0), QColor(15, 23, 32, 185));
         painter.drawText(QRectF(8.0, h - 47.0, qMax(0.0, w - 16.0), 22.0), Qt::AlignCenter, mission);
     }
-    painter.drawText(12, height() - 12,
+    painter.drawText(QRectF(8.0, h - 25.0, qMax(0.0, w - 16.0), 25.0),
+        Qt::AlignCenter | Qt::TextWordWrap,
         QStringLiteral("Tensometr: wybór pasa | Dopalacz: przytrzymaj 95% i zwolnij"));
     if (isRunning() && !isPaused() && m_inputAge > 0.35) {
         painter.fillRect(QRectF(0.0, h * 0.42, w, h * 0.16), QColor(15, 23, 32, 220));
