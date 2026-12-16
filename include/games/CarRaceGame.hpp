@@ -46,6 +46,7 @@ private:
         int lane;
         bool passed;
         bool boostCell;
+        int id{0}; // Stable across spawn, movement and vector compaction.
     };
 
     void setLane(int lane);
