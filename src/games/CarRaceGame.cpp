@@ -215,6 +215,7 @@ void CarRaceGame::spawnObstacle()
     const double obstacleHeight = qMin(height() * 0.21, 70.0 * scaleY);
     Obstacle obstacle;
     obstacle.lane = lane;
+    obstacle.id = m_spawnCount;
     obstacle.passed = false;
     obstacle.boostCell = (m_spawnCount % 5 == 0);
     obstacle.rect = laneRect(lane, -obstacleHeight - 6.0, obstacleWidth, obstacleHeight);
