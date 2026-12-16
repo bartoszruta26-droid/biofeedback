@@ -260,6 +260,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* Desktop already has permanent navigation. Keep the shortcuts for compact screens. */
 .content-grid{grid-template-columns:1fr}
+/* Let dashboard shortcut labels reflow without compressing their icons. */
+.activity-panel .module-link > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity-panel .module-link > .module-icon {
+  flex-shrink: 0;
+}
+
 .activity-panel{display:none}
 @media(max-width:700px){.activity-panel{display:block}}
 

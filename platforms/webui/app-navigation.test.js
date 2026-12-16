@@ -1897,6 +1897,17 @@ test("widening relocates focus from the compact dashboard shortcuts", () => {
   assert.equal(view.active(), "mobileMenu");
 });
 
+test("compact dashboard shortcuts reserve room for their icons and wrap long labels", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const label = css.match(/\.activity-panel \.module-link > span:nth-child\(2\)\s*\{([^}]+)\}/);
+  const icon = css.match(/\.activity-panel \.module-link > \.module-icon\s*\{([^}]+)\}/);
+  assert.ok(label, "shortcut labels need a reflow rule");
+  assert.match(label[1], /min-width:\s*0\s*;/);
+  assert.match(label[1], /overflow-wrap:\s*anywhere\s*;/);
+  assert.ok(icon, "shortcut icons need to retain their width");
+  assert.match(icon[1], /flex-shrink:\s*0\s*;/);
+});
+
 test("dashboard shortcuts appear only where the permanent sidebar is unavailable", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
