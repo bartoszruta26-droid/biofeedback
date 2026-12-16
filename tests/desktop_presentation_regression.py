@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static guards for desktop layout, tensile sensor polarity and game windows."""
 from pathlib import Path
+import re
 ROOT = Path(__file__).resolve().parents[1]
 
 def read(path):
@@ -787,6 +788,8 @@ assert 'tr("&Rozmiar menu i kart:")' in settings_dialog, "Alt+R must target navi
 assert 'label->setBuddy(m_navigationDensityCombo);' in settings_dialog
 assert 'tr("&Motyw menu i pulpitu:")' in settings_dialog, "Alt+M must target navigation theme"
 assert 'themeLabel->setBuddy(m_navigationThemeCombo);' in settings_dialog
+assert re.search(r"^\s*label->setBuddy\(m_navigationDensityCombo\);\s*\n\s*label->setWordWrap\(true\);", settings_dialog, re.M), "density label must wrap"
+assert re.search(r"^\s*themeLabel->setBuddy\(m_navigationThemeCombo\);\s*\n\s*themeLabel->setWordWrap\(true\);", settings_dialog, re.M), "theme label must wrap"
 assert 'buttons->button(QDialogButtonBox::Cancel)->setAccessibleDescription(tr("Zamknij ustawienia. Niezastosowane zmiany nie zostaną zapisane."));' in settings_dialog, "Cancel must describe what happens to unapplied preferences"
 
 # Draft preferences must not write or apply values until Zastosuj is accepted.

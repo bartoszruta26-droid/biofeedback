@@ -465,6 +465,7 @@ void MainWindow::showSettingsDialog()
         m_navigationDensityCombo->addItem(tr("Kompaktowy"), false);
         m_navigationDensityCombo->addItem(tr("Wygodny — większe pola nawigacji"), true);
         label->setBuddy(m_navigationDensityCombo);
+        label->setWordWrap(true);
         groupLayout->addWidget(label);
         groupLayout->addWidget(m_navigationDensityCombo);
         auto* themeLabel = new QLabel(tr("&Motyw menu i pulpitu:"), group);
@@ -479,6 +480,7 @@ void MainWindow::showSettingsDialog()
         m_navigationThemeCombo->setItemData(systemThemeIndex, systemThemeHint, Qt::ToolTipRole);
         m_navigationThemeCombo->setItemData(systemThemeIndex, systemThemeHint, Qt::AccessibleDescriptionRole);
         themeLabel->setBuddy(m_navigationThemeCombo);
+        themeLabel->setWordWrap(true);
         groupLayout->addWidget(themeLabel);
         groupLayout->addWidget(m_navigationThemeCombo);
         auto* scopeHint = new QLabel(tr("Motyw obejmuje menu, główne zakładki i pulpit. Wykresy i panele pomiarowe zachowują dotychczasowe kolory."), group);
