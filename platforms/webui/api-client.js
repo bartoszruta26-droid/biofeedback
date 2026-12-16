@@ -139,6 +139,7 @@
       let closed = false;
       socket.addEventListener("open", () => onState && onState({ state: "connected" }));
       socket.addEventListener("message", (event) => {
+        if (closed) return;
         let payload;
         try { payload = JSON.parse(event.data); }
         catch (error) {
