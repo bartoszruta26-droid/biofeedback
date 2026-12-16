@@ -465,15 +465,15 @@ void CarRaceGame::render(QPainter& painter)
                                    car.width() * 0.20, flame * 0.62));
     }
     painter.setPen(Qt::NoPen);
-    painter.setBrush(m_collisionTimer > 0.0 && (static_cast<int>(m_collisionTimer * 12.0) % 2 == 0)
-                         ? QColor(255, 255, 255, 130) : QColor(55, 157, 245));
+    painter.setBrush(m_collisionTimer > 0.0
+                         ? QColor(155, 210, 255) : QColor(55, 157, 245));
     painter.drawRoundedRect(car, 9.0, 9.0);
     painter.setBrush(QColor(170, 224, 250));
     painter.drawRoundedRect(QRectF(car.left() + car.width() * 0.17, car.top() + car.height() * 0.16,
                                    car.width() * 0.66, car.height() * 0.27), 4.0, 4.0);
     painter.setBrush(QColor(22, 27, 33));
     const double wheelW = qMax(2.0, car.width() * 0.12);
-    const double wheelOffset = std::fmod(m_animationTime * 22.0, 4.0) < 2.0 ? 0.0 : 1.0;
+    const double wheelOffset = std::sin(m_animationTime * 11.0) * car.height() * 0.008;
     painter.drawRoundedRect(QRectF(car.left() - 2.0, car.top() + 12.0 + wheelOffset, wheelW, 15.0), 2.0, 2.0);
     painter.drawRoundedRect(QRectF(car.right() - wheelW + 2.0, car.top() + 12.0 + wheelOffset, wheelW, 15.0), 2.0, 2.0);
     painter.drawRoundedRect(QRectF(car.left() - 2.0, car.bottom() - 27.0 - wheelOffset, wheelW, 15.0), 2.0, 2.0);
