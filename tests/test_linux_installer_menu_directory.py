@@ -20,11 +20,14 @@ class InstallerMenuDirectoryTest(unittest.TestCase):
             dest.mkdir(parents=True)
             prior = dest / "fixture-payload"
             prior.write_bytes(b"old synthetic bytes\n")
+            program = dest / "biofeedback"
+            program.write_bytes(b"old synthetic program bytes\n")
             apps = home / ".local/share/applications"
             apps.parent.mkdir(parents=True)
             apps.write_bytes(b"synthetic directory blocker\n")
             shutil.copyfile(installer, bundle / "install.sh")
             for name, contents in (
+                ("biofeedback", "new synthetic program bytes\n"),
                 ("fixture-payload", "new synthetic bytes\n"),
                 ("run.sh", "#!/bin/sh\nexit 0\n"),
                 ("uninstall.sh", "#!/bin/sh\nexit 0\n"),
@@ -52,6 +55,7 @@ class InstallerMenuDirectoryTest(unittest.TestCase):
             self.assertNotIn("Zainstalowano Biofeedback", failed.stdout)
             self.assertEqual(apps.read_bytes(), b"synthetic directory blocker\n")
             self.assertEqual(prior.read_bytes(), b"old synthetic bytes\n")
+            self.assertEqual(program.read_bytes(), b"old synthetic program bytes\n")
             self.assertFalse(trace.exists())
 
             apps.unlink()
@@ -60,6 +64,7 @@ class InstallerMenuDirectoryTest(unittest.TestCase):
             self.assertIn("Zainstalowano Biofeedback", completed.stdout)
             self.assertTrue((apps / "biofeedback.desktop").is_file())
             self.assertEqual(prior.read_bytes(), b"new synthetic bytes\n")
+            self.assertEqual(program.read_bytes(), b"new synthetic program bytes\n")
             self.assertEqual(trace.read_text().splitlines(), ["copy"])
 
 
