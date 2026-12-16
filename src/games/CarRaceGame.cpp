@@ -500,7 +500,16 @@ void CarRaceGame::render(QPainter& painter)
     painter.drawRoundedRect(QRectF(track.left() + 1.0, track.top() + 1.0,
                                    (track.width() - 2.0) * ready, track.height() - 2.0), 3.0, 3.0);
     painter.setFont(QFont(QStringLiteral("Arial"), 9));
+    const int routeStage = difficultyLevel();
+    const QString mission = routeStage == 1 ? QStringLiteral("Etap 1: dostarcz zapasy przez dolinę")
+        : routeStage == 2 ? QStringLiteral("Etap 2: dotrzyj do górskiej stacji")
+        : routeStage == 3 ? QStringLiteral("Etap 3: przejedź do centrum ratunkowego")
+        : QStringLiteral("Misja: utrzymaj szlak zaopatrzenia");
     painter.setPen(QColor(255, 255, 255, 220));
+    if (h >= 220.0) {
+        painter.fillRect(QRectF(0.0, h - 48.0, w, 48.0), QColor(15, 23, 32, 185));
+        painter.drawText(QRectF(8.0, h - 47.0, qMax(0.0, w - 16.0), 22.0), Qt::AlignCenter, mission);
+    }
     painter.drawText(12, height() - 12,
         QStringLiteral("Tensometr: wybór pasa | Dopalacz: przytrzymaj 95% i zwolnij"));
     if (!isRunning() && m_lives <= 0) {
