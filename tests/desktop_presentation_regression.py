@@ -974,6 +974,7 @@ discovery = settings_dialog[settings_dialog.index('QStringLiteral("deviceAutoSca
 assert 'm_autoScanPortsCheck->setAccessibleDescription(deviceDiscoveryDescription);' in discovery
 assert 'new QLabel(deviceDiscoveryDescription, devices)' in discovery
 assert 'nie nawiązuje połączenia automatycznie' in discovery
+assert "baudLabel->setWordWrap(true);" in settings_dialog, "fixed protocol information should wrap in program settings"
 
 
 # Dynamic action names and hints must track the visible text at every transition.

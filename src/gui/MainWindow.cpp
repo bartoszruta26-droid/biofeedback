@@ -503,6 +503,7 @@ void MainWindow::showSettingsDialog()
         deviceHint->setWordWrap(true);
         deviceLayout->addWidget(deviceHint);
         auto* baudLabel = new QLabel(tr("Szybkość protokołu urządzenia: %1 baud (stała)").arg(sensor::protocol::DefaultBaudRate), devices);
+        baudLabel->setWordWrap(true);
         deviceLayout->addWidget(baudLabel);
         baudLabel->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
         baudLabel->setFocusPolicy(Qt::StrongFocus);
