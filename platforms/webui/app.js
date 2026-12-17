@@ -824,8 +824,7 @@
           title: firstHistoryLabel(item.started_at, item.session_id, item.id),
           startTime: measurementStartTime(item.started_at),
           detail: parts.join(" · "),
-          searchText: resourceSearchKey([item.started_at, item.session_id, item.id, item.status]
-            .map(historyLabel).filter(value => value !== undefined).join(" "))
+          searchText: historySearchKey([item.started_at, item.session_id, item.id, item.status])
         };
       });
       const search = document.getElementById("measurementSearch");
@@ -874,7 +873,7 @@
     setMessage("trainingSearchMessage", "");
   }
 
-  function trainingSearchKey(values) {
+  function historySearchKey(values) {
     let text = "";
     for (const value of values) {
       const label = historyLabel(value);
@@ -991,7 +990,7 @@
               : id === "trainingSessions" ? null : item.score;
             return {
               title, detail, result: Number.isFinite(value) ? value : null,
-              searchText: trainingSearchKey([title, detail, item.id, item.session_id, item.training_session_id,
+              searchText: historySearchKey([title, detail, item.id, item.session_id, item.training_session_id,
                 item.game_id, item.exercise_name, item.started_at, item.status])
             };
           });
