@@ -900,12 +900,14 @@
 
   // A refresh replaces these arrays; do not retain discarded history snapshots.
   const sortedTrainingTitles = new WeakMap();
+  const sortedTrainingResults = new WeakMap();
   function orderTrainingSnapshot(id, rows, order, fullSnapshot) {
-    if (!fullSnapshot || order !== "title-asc") return orderTrainingRows(id, rows, order);
-    if (!sortedTrainingTitles.has(rows)) {
-      sortedTrainingTitles.set(rows, orderTrainingRows(id, rows, order));
+    if (!fullSnapshot || (order !== "title-asc" && (order !== "result-desc" || id === "trainingSessions"))) {
+      return orderTrainingRows(id, rows, order);
     }
-    return sortedTrainingTitles.get(rows);
+    const cache = order === "title-asc" ? sortedTrainingTitles : sortedTrainingResults;
+    if (!cache.has(rows)) cache.set(rows, orderTrainingRows(id, rows, order));
+    return cache.get(rows);
   }
 
   function renderTrainingHistory(onlyId = null) {
