@@ -83,7 +83,8 @@ jobs:
           dpkg-deb --info "$package"
           arch="$(dpkg-deb -f "$package" Architecture)"
           test "$arch" = arm64
-          dpkg-deb --contents "$package" | grep -q '/usr/bin/biofeedback'
+          contents="$(dpkg-deb --contents "$package")"
+          printf '%s\n' "$contents" | grep -E '[[:space:]](\./|/)usr/bin/biofeedback$' >/dev/null
           mv "$package" dist/biofeedback-raspberry-pi-arm64-trixie.deb
           sha256sum dist/biofeedback-raspberry-pi-arm64-trixie.deb > dist/SHA256SUMS
       - name: Upload Raspberry Pi Debian Trixie ARM64 package
