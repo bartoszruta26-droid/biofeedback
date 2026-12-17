@@ -43,7 +43,8 @@ def inspect(package, expected_arch):
                 raise ValueError("unexpectedly large desktop entry")
             with contents.extractfile(members[DESKTOP]) as entry_file:
                 entry_text = entry_file.read().decode("utf-8")
-            parser = ConfigParser(interpolation=None)
+            # Desktop Entry groups do not inherit Python's [DEFAULT] keys.
+            parser = ConfigParser(interpolation=None, default_section="")
             parser.optionxform = str
             parser.read_string(entry_text)
             entry = parser["Desktop Entry"]
