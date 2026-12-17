@@ -10,6 +10,7 @@
 #include "games/GalagaGame.hpp"
 #include "games/ArcherGame.hpp"
 #include "games/CarRaceGame.hpp"
+#include "car_race_rules.hpp"
 #include "games/MarioGame.hpp"
 #include "games/ScorchedEarthGame.hpp"
 #include "games/PrecisionCraneGame.hpp"
@@ -836,6 +837,119 @@ struct RhythmForceGameTestAccess
 
 struct CarRaceGameTestAccess
 {
+    static bool trafficInterpolationPreservesIdentity(CarRaceGame& game)
+    {
+        const CarRaceGame::Obstacle removed{QRectF(250, 191, 40, 65), 1, false, false, 1};
+        const CarRaceGame::Obstacle before{QRectF(250, 180, 40, 65), 1, false, false, 2};
+        const CarRaceGame::Obstacle after{QRectF(250, 200, 40, 65), 1, false, false, 2};
+        const CarRaceGame::Obstacle spawned{QRectF(250, 30, 40, 65), 1, false, false, 3};
+        game.m_previousObstacles = {removed, before};
+        game.m_obstacles = {after, spawned};
+        game.m_previousPlayer = game.m_player;
+        game.m_previousDistance = game.m_distance;
+        game.m_previousVisualLane = game.m_visualLane;
+
+        QImage interpolated(game.size(), QImage::Format_ARGB32_Premultiplied);
+        interpolated.fill(Qt::transparent);
+        { QPainter painter(&interpolated); game.renderInterpolated(painter, 0.5); }
+        const bool restored = game.m_obstacles.size() == 2 &&
+            game.m_obstacles[0].rect == after.rect &&
+            game.m_obstacles[1].rect == spawned.rect;
+        game.m_obstacles[0].rect.moveTop(190.0);
+        QImage reference(game.size(), QImage::Format_ARGB32_Premultiplied);
+        reference.fill(Qt::transparent);
+        { QPainter painter(&reference); game.render(painter); }
+        game.m_obstacles = {after, spawned};
+        return restored && interpolated == reference;
+    }
+    static bool missionSceneryAndPainterIsolation(CarRaceGame& game)
+    {
+        game.m_obstacles.clear();
+        game.m_distance = 0.0;
+        QImage valley(game.size(), QImage::Format_ARGB32_Premultiplied);
+        valley.fill(Qt::transparent);
+        {
+            QPainter painter(&valley);
+            painter.setPen(Qt::magenta);
+            const auto pen = painter.pen();
+            const auto brush = painter.brush();
+            const auto font = painter.font();
+            game.render(painter);
+            if (painter.pen() != pen || painter.brush() != brush ||
+                painter.font() != font) return false;
+        }
+        game.m_distance = 5000.0;
+        QImage mountain(game.size(), QImage::Format_ARGB32_Premultiplied);
+        mountain.fill(Qt::transparent);
+        { QPainter painter(&mountain); game.render(painter); }
+        game.m_distance = 0.0;
+        return valley.pixelColor(5, 5) != mountain.pixelColor(5, 5);
+    }
+    static bool finishScreen(CarRaceGame& game)
+    {
+        for (const QSize size : {QSize(320, 220), QSize(640, 480), QSize(960, 720)}) {
+            game.resize(size);
+            game.setLane(1);
+            if (game.m_player.bottom() + 12 > size.height() - race::footerHeight(size.height()))
+                return false;
+        }
+        game.m_lives = 1;
+        game.m_bestStreak = 4;
+        game.loseLife();
+        if (game.isRunning()) return false;
+        const auto snapshot = [&game]() {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            game.QWidget::render(&frame);
+            return frame;
+        };
+        const auto result = snapshot();
+        game.m_bestStreak = 18;
+        if (result == snapshot()) return false;
+        game.reset();
+        return game.livesRemaining() == 3 && result != snapshot();
+    }
+    static bool deliverySequence(CarRaceGame& game)
+    {
+        game.m_distance = 4999.0;
+        game.handleInput(50);
+        game.update(.02);
+        if (game.getScore() != 75 || game.m_cleanDeliveries != 1 ||
+            game.m_deliveryTimer <= 0 || game.m_deliveryBonus != 75) return false;
+        game.update(.02);
+        if (game.getScore() != 75) return false;
+        game.loseLife();
+        game.m_distance = 9999.0;
+        game.handleInput(50);
+        game.update(.02);
+        if (game.getScore() != 125 || game.m_cleanDeliveries != 1 ||
+            game.m_deliveryBonus != 50 || game.m_legDamaged) return false;
+        const double remaining = game.m_deliveryTimer;
+        game.invalidateSignal();
+        game.update(.1);
+        if (game.m_deliveryTimer != remaining) return false;
+        game.reset();
+        return game.m_deliveryTimer == 0 && game.m_deliveryBonus == 0 &&
+               game.m_cleanDeliveries == 0 && game.m_bestStreak == 0 &&
+               !game.m_legDamaged && game.getScore() == 0;
+    }
+    static bool uniqueTrafficIdsAcrossCompaction(CarRaceGame& game)
+    {
+        game.m_obstacles.clear();
+        game.m_spawnCount = 0;
+        for (int i = 0; i < 6; ++i) game.spawnObstacle();
+        if (game.m_obstacles.size() != 6) return false;
+        for (int i = 0; i < 6; ++i)
+            if (game.m_obstacles[i].id != i + 1) return false;
+        game.m_obstacles.erase(game.m_obstacles.begin() + 1);
+        game.spawnObstacle();
+        if (game.m_obstacles.back().id != 7 || game.m_obstacles.size() != 6)
+            return false;
+        game.reset();
+        game.spawnObstacle();
+        return game.m_obstacles.size() == 1 &&
+            game.m_obstacles.front().id == 1 && game.m_spawnCount == 1;
+    }
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
     static double distance(const CarRaceGame& game) { return game.m_distance; }
     static bool boostedDistance(CarRaceGame& game) {
@@ -1259,6 +1373,25 @@ int main(int argc, char **argv)
     games::PrecisionCraneGameTestAccess::step(staleCrane);
     REQUIRE(staleCrane.controlAxis()==games::PrecisionCraneGame::HorizontalAxis);
     staleCrane.stop();
+
+    games::CarRaceGame finishedRace;
+    finishedRace.start();
+    REQUIRE(games::CarRaceGameTestAccess::finishScreen(finishedRace));
+
+    games::CarRaceGame deliveryRace;
+    deliveryRace.resize(640, 480);
+    deliveryRace.start();
+    REQUIRE(games::CarRaceGameTestAccess::deliverySequence(deliveryRace));
+    deliveryRace.stop();
+
+    games::CarRaceGame matchingRace;
+    matchingRace.resize(640, 480);
+    matchingRace.start();
+    REQUIRE(checkCarRaceRules());
+    REQUIRE(games::CarRaceGameTestAccess::trafficInterpolationPreservesIdentity(matchingRace));
+    REQUIRE(games::CarRaceGameTestAccess::uniqueTrafficIdsAcrossCompaction(matchingRace));
+    REQUIRE(games::CarRaceGameTestAccess::missionSceneryAndPainterIsolation(matchingRace));
+    matchingRace.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
     games::ArkanoidGame geometryArkanoid;

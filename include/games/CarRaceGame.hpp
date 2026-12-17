@@ -2,6 +2,7 @@
 #define GAMES_CARRACEGAME_HPP
 
 #include "games/GameEngine.hpp"
+#include "games/CarRaceRules.hpp"
 #include <QRectF>
 #include <QVector>
 
@@ -28,13 +29,14 @@ public:
     double visualLanePosition() const { return m_visualLane; }
     int passStreak() const { return m_passStreak; }
     int collectiblesCollected() const { return m_collectiblesCollected; }
-    int difficultyLevel() const { return 1 + static_cast<int>(m_distance / 5000.0); }
+    int difficultyLevel() const { return race::stage(m_distance); }
 
 protected:
     void initialize() override;
     void update(double deltaTime) override;
     void render(QPainter& painter) override;
     bool handleInput(double value) override;
+    void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void renderInterpolated(QPainter& painter, double alpha) override;
 
@@ -46,6 +48,7 @@ private:
         int lane;
         bool passed;
         bool boostCell;
+        int id{0}; // Stable across spawn, movement and vector compaction.
     };
 
     void setLane(int lane);
@@ -76,6 +79,11 @@ private:
     double m_animationTime;
     double m_visualLane;
     double m_cameraShakeTimer;
+    double m_deliveryTimer{0};
+    int m_deliveryBonus{0};
+    int m_cleanDeliveries{0};
+    int m_bestStreak{0};
+    bool m_legDamaged{false};
     int m_passStreak;
     int m_collectiblesCollected;
     int m_lane;
