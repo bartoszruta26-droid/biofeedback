@@ -7,13 +7,14 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 src = (root / "src/tui/main.cpp").read_text(encoding="utf-8")
-draw_text = src[src.index("void drawText("):src.index("void drawPanel(")]
+draw_text = src[src.index("std::size_t prefixBytesForColumns("):src.index("void drawPanel(")]
 panel = src.split('drawPanel(3, 1, LINES - 7, 22, "MODULY");', 1)[1]
 menu = panel.split("    drawModule(screens[active].id", 1)[0]
 harness = r"""
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cwchar>
 #include <string>
 #include <ncurses.h>
 #include "tui/TuiModel.hpp"
@@ -22,14 +23,16 @@ harness = r"""
 static void drawRows(std::size_t selected, std::size_t active) {
 @ROWS@
 }
-int main() {
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
     FILE* output = std::tmpfile();
     FILE* input = std::tmpfile();
     if (!output || !input) return 2;
-    SCREEN* terminal = newterm("xterm", output, input);
+    SCREEN* terminal = newterm(argv[1], output, input);
     if (!terminal) return 2;
     set_term(terminal);
     if (LINES < 25 || COLS < 72) return 2;
+    if (std::string(argv[1]) == "vt100" && has_colors()) return 2;
 
     // Do not initialize color pairs: both ASCII markers must still work.
     constexpr chtype emphasis = A_REVERSE | A_BOLD;
@@ -63,7 +66,7 @@ int main() {
     std::fclose(input);
     std::fclose(output);
     if (!ok) return 1;
-    std::printf("ncurses menu buffer: %zu selection/active pairs passed\n", count * count);
+    std::printf("%s: ncurses menu buffer: %zu selection/active pairs passed\n", argv[1], count * count);
 }
 """
 with tempfile.TemporaryDirectory(prefix="biofeedback-tui-menu-") as work:
@@ -75,5 +78,6 @@ with tempfile.TemporaryDirectory(prefix="biofeedback-tui-menu-") as work:
                     "-I" + str(root / "include"), str(source),
                     str(root / "src/tui/TuiModel.cpp"), "-lncursesw", "-o", str(binary)],
                    check=True, timeout=30)
-    subprocess.run([str(binary)], env={**os.environ, "LINES": "25", "COLUMNS": "72", "LC_ALL": "C"},
-                   check=True, timeout=10)
+    env = {**os.environ, "LINES": "25", "COLUMNS": "72", "LC_ALL": "C"}
+    for terminal in ("xterm", "vt100"):
+        subprocess.run([str(binary), terminal], env=env, check=True, timeout=10)
