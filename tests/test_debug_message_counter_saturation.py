@@ -15,11 +15,18 @@ HARNESS = r"""
 #include <cstdint>
 
 using quint64 = std::uint64_t;
-using QChar = char16_t;
+struct QChar {
+    char16_t value;
+    QChar(char16_t ch) : value(ch) {}
+    bool isHighSurrogate() const { return value >= 0xD800 && value <= 0xDBFF; }
+    bool isLowSurrogate() const { return value >= 0xDC00 && value <= 0xDFFF; }
+};
 struct QString {
     std::u16string value;
+    int size() const { return static_cast<int>(value.size()); }
+    QChar at(int index) const { return value.at(index); }
     QString left(int n) const { return {value.substr(0, n)}; }
-    void replace(QChar from, QChar to) { std::replace(value.begin(), value.end(), from, to); }
+    void replace(QChar from, QChar to) { std::replace(value.begin(), value.end(), from.value, to.value); }
 };
 struct QDateTime {
     static QDateTime currentDateTime() { return {}; }
