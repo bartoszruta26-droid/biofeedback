@@ -837,6 +837,8 @@ int main(int argc, char** argv)
         }
     }
 
+    // Interactive HTTP requests need a Qt event dispatcher before login.
+    QCoreApplication application(argc, argv);
     auto apiClient = authenticateTuiUser();
     if (!apiClient) return EXIT_FAILURE;
 
