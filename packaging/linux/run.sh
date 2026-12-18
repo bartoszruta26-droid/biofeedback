@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 script=${BASH_SOURCE[0]}
+if [[ -L "$script" ]]; then
+  # A shortcut may live outside the bundle. Keep the referenced script's directory.
+  if ! IFS= read -r -d '' script < <(readlink -ez -- "$script"); then
+    printf '%s\n' 'Biofeedback: nie można odnaleźć pliku launchera wskazanego przez dowiązanie.' >&2
+    exit 127
+  fi
+fi
 case "$script" in
   */*) script_dir=${script%/*}; script_dir=${script_dir:-/} ;;
   *) script_dir=. ;;
