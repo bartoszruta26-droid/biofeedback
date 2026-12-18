@@ -32,7 +32,7 @@ class BundledProgramAcceptance(unittest.TestCase):
             absent = launch()
             self.assertEqual(absent.returncode, 127, absent)
             self.assertEqual(absent.stdout, "")
-            self.assertIn("biofeedback: No such file or directory", absent.stderr)
+            self.assertEqual(absent.stderr, "Biofeedback: nie znaleziono programu w katalogu pakietu.\n")
             stub(bundle / "biofeedback", "fictional bundled program", 7)
             ready = launch()
             self.assertEqual((ready.returncode, ready.stdout, ready.stderr),
