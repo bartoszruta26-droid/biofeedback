@@ -871,13 +871,13 @@ void GraphWidget::drawLabels(QPainter& painter)
         const double lastLeft = qBound(0.0, area.right() - labelWidth / 2.0, width() - labelWidth);
         double previousRight = -4.0;
         for (int i = 0; i <= timeSteps; ++i) {
-            const qint64 seconds = -static_cast<qint64>(m_timeRangeSeconds) * (timeSteps - i) / timeSteps;
-            const QString label = now.addSecs(seconds).time().toString("hh:mm:ss");
             const double x = area.left() + area.width() * i / timeSteps;
             const double labelLeft = qBound(0.0, x - labelWidth / 2.0, width() - labelWidth);
             if (labelLeft < previousRight + 4.0 ||
                 (i < timeSteps && i > 0 && labelLeft + labelWidth + 4.0 > lastLeft))
                 continue;
+            const qint64 seconds = -static_cast<qint64>(m_timeRangeSeconds) * (timeSteps - i) / timeSteps;
+            const QString label = now.addSecs(seconds).time().toString("hh:mm:ss");
             painter.drawText(QRectF(labelLeft, area.bottom() + 8.0, labelWidth, 20.0),
                 Qt::AlignCenter, label);
             previousRight = labelLeft + labelWidth;
