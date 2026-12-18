@@ -386,8 +386,16 @@ void DebugTab::addDebugMessage(const QString& message, const QString& type)
             value.replace(QChar(0x2029), QChar(' '));
             return value;
         };
+        auto boundedLine = [&singleLine](const QString& value, int limit) {
+            // QString indexes UTF-16 code units. Do not retain half a character.
+            if (value.size() > limit && value.at(limit - 1).isHighSurrogate() &&
+                value.at(limit).isLowSurrogate()) {
+                --limit;
+            }
+            return singleLine(value, limit);
+        };
         LogEntry entry{QDateTime::currentDateTime().toString("HH:mm:ss.zzz"),
-                       singleLine(type, 64), singleLine(message, 4096)};
+                       boundedLine(type, 64), boundedLine(message, 4096)};
         if (m_logEntries.size() >= m_maxLines) {
             if (matchesFilter(m_logEntries.head())) removeFirstVisibleEntry();
             m_logEntries.dequeue();
