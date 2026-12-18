@@ -67,7 +67,10 @@ if [[ "${BIOFEEDBACK_REMOVE_DATA:-0}" == "1" ]]; then
     exit 1
   fi
   printf 'Usunąć trwale dane Biofeedback z %s? Wpisz dokładnie USUŃ DANE POMIAROWE: ' "$canonical_data"
-  IFS= read -r confirmation
+  if ! IFS= read -r confirmation; then
+    printf '\nAnulowano usuwanie danych.\n' >&2
+    exit 1
+  fi
   if [[ "$confirmation" != "USUŃ DANE POMIAROWE" ]]; then
     printf 'Anulowano usuwanie danych.\n'
     exit 1

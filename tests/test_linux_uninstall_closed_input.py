@@ -31,6 +31,7 @@ class UninstallClosedInputTest(unittest.TestCase):
             closed = run("1","")
             self.assertNotEqual(closed.returncode,0)
             self.assertIn("Wpisz dokładnie",closed.stdout)
+            self.assertIn("Anulowano usuwanie danych.",closed.stderr)
             self.assertNotIn("Usunięto pliki aplikacji i dane",closed.stdout)
             self.assertEqual(marker.read_bytes(),payload)
             self.assertFalse(install.exists())
