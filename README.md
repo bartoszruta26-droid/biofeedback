@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartoszruta26-droid/biofeedback/actions"><img alt="GitHub Actions" src="https://img.shields.io/github/actions/workflow/status/bartoszruta26-droid/biofeedback/raspberry-pi-arm64-deb.yml?label=kompilacja%20Raspberry%20Pi&logo=githubactions"></a>
+  <a href="https://github.com/bartoszruta26-droid/biofeedback/actions"><img alt="GitHub Actions" src="https://img.shields.io/github/actions/workflow/status/bartoszruta26-droid/biofeedback/raspberry-pi-trixie-arm64.yml?label=kompilacja%20Raspberry%20Pi&logo=githubactions"></a>
   <a href="https://github.com/bartoszruta26-droid/biofeedback"><img alt="Repozytorium" src="https://img.shields.io/badge/repozytorium-GitHub-181717?logo=github"></a>
   <a href="https://img.shields.io/badge/C%2B%2B-17-00599C"><img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus"></a>
   <a href="https://www.qt.io/"><img alt="Qt5" src="https://img.shields.io/badge/Qt-5-41CD52?logo=qt&logoColor=white"></a>
@@ -382,13 +382,22 @@ arm64
 
 Instrukcja instalacji i budowania pakietu: [docs/INSTALL_LINUX.md](docs/INSTALL_LINUX.md).
 
-Przebieg budowania pakietu ARM64: [GitHub Actions — pakiet Raspberry Pi](https://github.com/bartoszruta26-droid/biofeedback/actions/workflows/raspberry-pi-arm64-deb.yml).
+Przebieg budowania pakietu ARM64: [GitHub Actions — pakiet Raspberry Pi](https://github.com/bartoszruta26-droid/biofeedback/actions/workflows/raspberry-pi-trixie-arm64.yml).
 
-Po pobraniu artefaktu DEB i umieszczeniu go w bieżącym katalogu instalacja przebiega następująco:
+Ten przebieg buduje pakiet dla **Debiana 13 (Trixie) ARM64**. Sam napis `arm64` nie potwierdza zgodności z innym wydaniem systemu. Na urządzeniu sprawdź nazwę wydania w `/etc/os-release` (dla tej paczki: `VERSION_CODENAME=trixie`).
+
+Rozpakuj artefakt do osobnego katalogu. Z jego katalogu sprawdź sumę i deklarowaną architekturę, bez instalowania pakietu:
+
+~~~bash
+sha256sum -c SHA256SUMS
+dpkg-deb -f ./biofeedback-raspberry-pi-arm64-trixie.deb Architecture
+~~~
+
+Kontynuuj dopiero, gdy suma jest poprawna, a wynik drugiego polecenia to `arm64`:
 
 ~~~bash
 sudo apt update
-sudo apt install ./biofeedback_1.0.0_arm64.deb
+sudo apt install ./biofeedback-raspberry-pi-arm64-trixie.deb
 ~~~
 
 Jeżeli APT zgłosi brakujące zależności:
