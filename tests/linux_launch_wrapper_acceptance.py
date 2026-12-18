@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="biofeedback-launch-") as work:
             cwd=outside,
             env={"HOME": str(home), "PATH": "/usr/local/bin:/usr/bin:/bin", "LC_ALL": "C"},
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=10,
         )
 
@@ -65,6 +65,9 @@ with tempfile.TemporaryDirectory(prefix="biofeedback-launch-") as work:
     stub.unlink()
     missing = run()
     assert missing.returncode == 127, (missing.returncode, missing.stderr)
-    assert not missing.stdout and any(name in missing.stderr for name in ("./biofeedback", str(bundle / "biofeedback")))
+    assert not missing.stdout, missing.stdout
+    assert missing.stderr == (
+        "Biofeedback: nie znaleziono programu w katalogu pakietu.\n"
+    ), missing.stderr
 
 print("Linux launch wrapper: arguments, working directory, exit status, missing executable passed")
