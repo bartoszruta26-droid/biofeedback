@@ -194,6 +194,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+/* Keep the heading reached by the skip control in the system focus palette. */
+@media (forced-colors: active) {
+  .page h1[tabindex="-1"]:focus,
+  .page .page-heading h1[tabindex="-1"]:focus-visible {
+    outline-color: Highlight;
+  }
+}
 .page input[type="search"],.page select,.resource-form input,.resource-form textarea{
   width:100%;min-width:0;min-height:42px;padding:10px 12px;
   border:1px solid var(--line);border-radius:8px;background:var(--surface2);
