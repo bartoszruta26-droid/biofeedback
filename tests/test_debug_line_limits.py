@@ -10,11 +10,18 @@ HARNESS = r"""
 #include <cassert>
 #include <string>
 
-using QChar = char16_t;
+struct QChar {
+    char16_t value;
+    QChar(char16_t ch) : value(ch) {}
+    bool isHighSurrogate() const { return value >= 0xD800 && value <= 0xDBFF; }
+    bool isLowSurrogate() const { return value >= 0xDC00 && value <= 0xDFFF; }
+};
 struct QString {
     std::u16string text;
+    int size() const { return static_cast<int>(text.size()); }
+    QChar at(int index) const { return text.at(index); }
     QString left(int size) const { return {text.substr(0, size)}; }
-    void replace(QChar from, QChar to) { std::replace(text.begin(), text.end(), from, to); }
+    void replace(QChar from, QChar to) { std::replace(text.begin(), text.end(), from.value, to.value); }
 };
 
 int main() {
@@ -22,12 +29,15 @@ int main() {
     for (int limit : {@TYPE_LIMIT@, @MESSAGE_LIMIT@}) {
         const auto size = static_cast<std::size_t>(limit);
         auto short_text = std::u16string(size - 1, u'ą');
-        assert(singleLine({short_text}, limit).text == short_text);
+        assert(boundedLine({short_text}, limit).text == short_text);
         auto full = short_text + u"Ł";
-        assert(singleLine({full}, limit).text == full);
-        assert(singleLine({full + u"ogon"}, limit).text == full);
+        assert(boundedLine({full}, limit).text == full);
+        assert(boundedLine({full + u"ogon"}, limit).text == full);
+        auto pair_fits = std::u16string(size - 2, u'ą') + u"\U0001F7E2";
+        assert(boundedLine({pair_fits + u"Z"}, limit).text == pair_fits);
+        assert(boundedLine({short_text + u"\U0001F7E2"}, limit).text == short_text);
         auto final_separator = short_text + u"\u2028\nA";
-        assert(singleLine({final_separator}, limit).text == short_text + u" ");
+        assert(boundedLine({final_separator}, limit).text == short_text + u" ");
     }
 }
 """
@@ -38,7 +48,7 @@ class DiagnosticLineBoundsTest(unittest.TestCase):
         source = (ROOT / "src/tab/DebugTab.cpp").read_text(encoding="utf-8")
         start = source.index("        auto singleLine =")
         end = source.index("\n        LogEntry entry", start)
-        self.assertIn("singleLine(type, 64), singleLine(message, 4096)", source[end:end + 230])
+        self.assertIn("boundedLine(type, 64), boundedLine(message, 4096)", source[end:end + 230])
         with TemporaryDirectory() as directory:
             work = Path(directory)
             probe, binary = work / "probe.cpp", work / "probe"
