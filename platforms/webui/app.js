@@ -1074,9 +1074,15 @@
       const label = patientDisplayName(patient) + " · " + patient.id;
       for (const select of selectors) select.add(new Option(label, patient.id));
     });
+    let previousSelection;
+    let previousFound = false;
     selectors.forEach((select, index) => {
       const selected = savedSelections[index];
-      if (patients.some((patient) => String(patient.id) === selected)) select.value = selected;
+      if (index === 0 || selected !== previousSelection) {
+        previousSelection = selected;
+        previousFound = patients.some((patient) => String(patient.id) === selected);
+      }
+      if (previousFound) select.value = selected;
     });
   }
 
