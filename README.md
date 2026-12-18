@@ -386,11 +386,19 @@ Przebieg budowania pakietu ARM64: [GitHub Actions — pakiet Raspberry Pi](https
 
 Ten przebieg buduje pakiet dla **Debiana 13 (Trixie) ARM64**. Sam napis `arm64` nie potwierdza zgodności z innym wydaniem systemu. Na urządzeniu sprawdź nazwę wydania w `/etc/os-release` (dla tej paczki: `VERSION_CODENAME=trixie`).
 
-Rozpakuj artefakt do osobnego katalogu. Z jego katalogu sprawdź sumę i deklarowaną architekturę, bez instalowania pakietu:
+Rozpakuj artefakt do osobnego katalogu. Pliki DEB i `SHA256SUMS` leżą obok siebie, ale wpis w manifeście ma prefiks `dist/`. Uruchom w tym katalogu poniższą kontrolę sumy i architektury. Nie instaluje ona pakietu:
 
 ~~~bash
-sha256sum -c SHA256SUMS
-dpkg-deb -f ./biofeedback-raspberry-pi-arm64-trixie.deb Architecture
+package=biofeedback-raspberry-pi-arm64-trixie.deb
+expected=$(awk -v path="dist/$package" '$2 == path { print $1 }' SHA256SUMS)
+if actual=$(sha256sum -- "$package") && [ -n "$expected" ] &&
+   [ "$expected" = "${actual%% *}" ]; then
+  printf '%s\n' 'Suma SHA-256 zgodna.'
+  dpkg-deb -f "$package" Architecture
+else
+  printf '%s\n' 'Brak pliku, wpisu w manifeście albo niezgodna suma. Nie instaluj.' >&2
+  false
+fi
 ~~~
 
 Kontynuuj dopiero, gdy suma jest poprawna, a wynik drugiego polecenia to `arm64`:
