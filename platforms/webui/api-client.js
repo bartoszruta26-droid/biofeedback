@@ -106,22 +106,28 @@
         ? base
         : base + "/" + encodeURIComponent(String(id));
     }
+    function itemPath(collection, id) {
+      if (id === undefined || id === null || (typeof id === "string" && !id.trim())) {
+        throw new ApiError("Resource identifier is required", 400);
+      }
+      return resourcePath(collection, id);
+    }
     function listResources(collection) {
       return request(resourcePath(collection));
     }
     function getResource(collection, id) {
-      return request(resourcePath(collection, id));
+      return request(itemPath(collection, id));
     }
     function createResource(collection, record) {
       return request(resourcePath(collection), jsonRequest("POST", record));
     }
     function updateResource(collection, id, expectedVersion, record) {
-      return request(resourcePath(collection, id), jsonRequest("PUT", {
+      return request(itemPath(collection, id), jsonRequest("PUT", {
         expected_version: expectedVersion, record
       }));
     }
     function deleteResource(collection, id, expectedVersion) {
-      return request(resourcePath(collection, id), jsonRequest("DELETE", {
+      return request(itemPath(collection, id), jsonRequest("DELETE", {
         expected_version: expectedVersion
       }));
     }
