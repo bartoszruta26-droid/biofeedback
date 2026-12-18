@@ -68,6 +68,8 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   // still need the generation guards that discard stale completions.
   const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
     .replaceAll("row.searchText.includes(term)", "window.searchIncludes(row.searchText, term)")
+    .replace('if (order === "result-desc" && id !== "trainingSessions") {\n      return [...rows].sort',
+      'if (order === "result-desc" && id !== "trainingSessions") {\n      window.trainingNumericSorts = (window.trainingNumericSorts || 0) + 1;\n      return [...rows].sort')
     .replace(/\}\)\(\);\s*$/, "window.internalRefresh = { refreshPatients, refreshMeasurements, refreshTraining }; })();");
   vm.runInNewContext(source, {
     document, window, Option: function(text, value) { this.text = text; this.value = String(value); }
@@ -84,6 +86,7 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
     internalRefresh: window.internalRefresh,
     searchComparisons: () => searchComparisons,
+    trainingNumericSorts: () => window.trainingNumericSorts || 0,
     logout: () => document.getElementById("logoutButton").invoke("click"),
     navigate: hash => { window.location.hash = hash; windowEvents.hashchange(); },
     select: id => document.getElementById(id) };
@@ -2296,4 +2299,36 @@ test("equivalent empty-match filters do not rebuild status but recovery uses cur
   await view.logout();
   assert.equal(field.value, "");
   assert.equal(view.text("patientRecords"), "");
+});
+
+test("numeric order reuses the full snapshot, but a new refresh invalidates it", async () => {
+  let rows = [
+    {exercise_name:"Próba 1",maximum_peak_force_n:2},
+    {exercise_name:"Inne",maximum_peak_force_n:10},
+    {exercise_name:"Próba 2",maximum_peak_force_n:4}
+  ];
+  const view = page({getTrainingSessions:empty, getTrainingResults:async()=>({items:rows}),
+    getGameSessions:failure, getGameResults:failure});
+  const sort = view.select("trainingHistoryOrder");
+  const search = view.select("trainingHistorySearch");
+  const order = value => {sort.value=value;sort.invoke("change");};
+  await view.refresh();
+  order("result-desc");
+  assert.equal(view.trainingNumericSorts(), 1);
+  assert.match(view.text("trainingResults"), /Inne.*Próba 2.*Próba 1/);
+  order("server");
+  assert.match(view.text("trainingResults"), /Próba 1.*Inne.*Próba 2/);
+  order("result-desc");
+  assert.equal(view.trainingNumericSorts(), 1);
+  search.value = "proba";search.invoke("input");
+  assert.match(view.text("trainingResults"), /Próba 2.*Próba 1/);
+  assert.doesNotMatch(view.text("trainingResults"), /Inne/);
+  assert.equal(view.trainingNumericSorts(), 2);
+  search.value = "";search.invoke("input");
+  assert.equal(view.trainingNumericSorts(), 2);
+  rows = [{exercise_name:"Po odświeżeniu",maximum_peak_force_n:12}];
+  await view.refresh();
+  assert.equal(view.trainingNumericSorts(), 3);
+  assert.match(view.text("trainingResults"), /Po odświeżeniu/);
+  assert.doesNotMatch(view.text("trainingResults"), /Próba|Inne/);
 });
