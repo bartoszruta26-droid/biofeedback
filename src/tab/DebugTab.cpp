@@ -13,6 +13,8 @@
 #include <QSettings>
 #include <QTextCursor>
 #include <QLineEdit>
+#include <QKeySequence>
+#include <QShortcut>
 #include <QTextCharFormat>
 #include <limits>
 #include <utility>
@@ -164,6 +166,12 @@ void DebugTab::setupUI()
     textFilter->setAccessibleDescription(tr("Działa razem z filtrem typu. Wyczyszczenie pola nie usuwa wpisów."));
     textFilter->setAccessibleName(tr("Filtr treści wiadomości diagnostycznych"));
     textFilter->setPlaceholderText(tr("Szukaj w treści logów"));
+    auto* findLog = new QShortcut(QKeySequence(QKeySequence::Find), this);
+    findLog->setObjectName(QStringLiteral("diagnosticFindText"));
+    findLog->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(findLog, &QShortcut::activated, textFilter, [textFilter] {
+        textFilter->setFocus(Qt::ShortcutFocusReason);
+    });
     textFilter->setClearButtonEnabled(true);
     textFilter->setMaxLength(256);
     m_filterLayout->addWidget(textFilter, 1);
