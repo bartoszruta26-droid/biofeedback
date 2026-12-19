@@ -30,7 +30,11 @@ for required in biofeedback run.sh uninstall.sh biofeedback.desktop.in; do
 done
 mkdir -p -- "$INSTALL_DIR" "$APP_DIR"
 INSTALL_DIR="$(cd -- "$INSTALL_DIR" && pwd -P)"
-cp -a -- "$BUNDLE_DIR/." "$INSTALL_DIR/"
+cp -a -- "$BUNDLE_DIR/." "$INSTALL_DIR/" || {
+  copy_status=$?
+  printf 'Nie ukończono kopiowania pakietu Biofeedback. Instalacja może być niepełna. Skrót nie został zaktualizowany.\n' >&2
+  exit "$copy_status"
+}
 chmod +x -- "$INSTALL_DIR/run.sh" "$INSTALL_DIR/uninstall.sh"
 
 escaped_install_dir="$(printf '%s' "$INSTALL_DIR" | sed 's/[&|]/\\&/g')"
