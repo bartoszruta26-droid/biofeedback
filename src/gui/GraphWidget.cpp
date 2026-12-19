@@ -845,23 +845,27 @@ void GraphWidget::drawLabels(QPainter& painter)
 
         // Wartości na osi Y
 
-        int gridLines = 5;
-        for (int i = 0; i <= gridLines; ++i) {
-            double value = m_yMax - (m_yMax - m_yMin) * (static_cast<double>(i) / gridLines);
-            
-            // Validate value before displaying
-            if (std::isnan(value) || std::isinf(value)) {
-
-                continue;
-            }
-            
+        constexpr int gridLines = 5;
+        if (m_yAxisTickMin != m_yMin || m_yAxisTickMax != m_yMax ||
+            std::signbit(m_yAxisTickMin) != std::signbit(m_yMin) ||
+            std::signbit(m_yAxisTickMax) != std::signbit(m_yMax)) {
             const double span = m_yMax - m_yMin;
-            QString label = (span < 1.0 || std::abs(value) >= 1e9)
-                ? QString::number(value, 'g', 17) : QString::number(value, 'f', 1);
-            int y = static_cast<int>(area.top() + (area.height() * i / gridLines));
+            for (int i = 0; i <= gridLines; ++i) {
+                const double value = m_yMax - span * (static_cast<double>(i) / gridLines);
+                m_yAxisTickLabels[i] = !std::isfinite(value) ? QString()
+                    : (span < 1.0 || std::abs(value) >= 1e9)
+                        ? QString::number(value, 'g', 17) : QString::number(value, 'f', 1);
+            }
+            m_yAxisTickMin = m_yMin;
+            m_yAxisTickMax = m_yMax;
+        }
+        for (int i = 0; i <= gridLines; ++i) {
+            const QString& label = m_yAxisTickLabels[i];
+            if (label.isNull()) continue;
+            const int y = static_cast<int>(area.top() + area.height() * i / gridLines);
             painter.drawText(5, y + 3, label);
         }
-        
+
         // Wartości na osi X (czas)
 
         int timeSteps = 6;
