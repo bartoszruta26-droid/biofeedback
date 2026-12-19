@@ -31,14 +31,20 @@ test("Escape clears the focused history search before closing pointer-open navig
   vm.runInNewContext(app.slice(searchStart, searchEnd) +
     '\nbindHistorySearch("measurementSearch", render);\n' + app.slice(menuStart, menuEnd), context);
 
-  const escape = () => {
+  const escape = (modifiers = {}) => {
     const event = {key: "Escape", defaultPrevented: false, isComposing: false,
-      preventDefault() { this.defaultPrevented = true; }};
+      preventDefault() { this.defaultPrevented = true; }, ...modifiers};
     onFieldKey(event);
     onDocumentKey(event); // same event bubbles to the menu listener
     return event.defaultPrevented;
   };
 
+  for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+    assert.equal(escape({[modifier]: true}), false, modifier + " must not cancel Escape");
+    assert.equal(field.value, "fikcyjna fraza");
+    assert.equal(renders, 0);
+    assert.equal(menuOpen, true);
+  }
   assert.equal(escape(), true);
   assert.equal(field.value, "");
   assert.equal(renders, 1);
