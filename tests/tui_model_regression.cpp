@@ -60,10 +60,15 @@ int main() {
             const std::string hint = TuiModel::moduleHint(screen.id);
             expect(hint.size() <= 70, "module shortcut hint fits minimum width");
             expect(printableHint(hint), "module hint contains a non-printing or non-ASCII byte");
-            const bool hasActions = screen.id == Screen::Devices || screen.id == Screen::Patients ||
-                                    screen.id == Screen::Training;
-            expect(hint.empty() != hasActions, "only modules with special actions have a second hint");
+            const bool hasHint = screen.id == Screen::Dashboard || screen.id == Screen::Devices ||
+                                 screen.id == Screen::Patients || screen.id == Screen::Training;
+            expect(hint.empty() != hasHint, "only dashboard and modules with special actions have a second hint");
         }
+        const std::string dashboardHint = TuiModel::moduleHint(Screen::Dashboard);
+        expect(dashboardHint.find("> zaznaczony") != std::string::npos &&
+               dashboardHint.find("* otwarty") != std::string::npos &&
+               dashboardHint.find("Enter otwiera zaznaczony modul") != std::string::npos,
+               "dashboard explains the selection and open markers without color");
         const std::string trainingHint = TuiModel::moduleHint(Screen::Training);
         for (const char* token : {"S start/stop", "P pauza", "R ponow", "E cw.", "+/-", "[]", ",.", ";'"})
             expect(trainingHint.find(token) != std::string::npos, "training shortcut is visible");
