@@ -53,7 +53,15 @@ if [[ -e "$INSTALL_DIR" ]]; then
 fi
 
 case "$DESKTOP_FILE" in
-  "$HOME/.local/share/applications/biofeedback.desktop") rm -f -- "$DESKTOP_FILE" ;;
+  "$HOME/.local/share/applications/biofeedback.desktop")
+    if rm -f -- "$DESKTOP_FILE"; then
+      :
+    else
+      shortcut_status=$?
+      printf 'Katalogu aplikacji już nie ma, ale nie udało się usunąć skrótu Biofeedback (kod %s). Danych nie zmieniono.\n' "$shortcut_status" >&2
+      exit "$shortcut_status"
+    fi
+    ;;
   *) printf 'Odmowa usunięcia nieoczekiwanej ścieżki skrótu.\n' >&2; exit 1 ;;
 esac
 
