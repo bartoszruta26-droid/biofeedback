@@ -43,7 +43,13 @@ esac
 
 safe_remove_target "$INSTALL_DIR"
 if [[ -e "$INSTALL_DIR" ]]; then
-  rm -rf -- "$INSTALL_DIR"
+  if rm -rf -- "$INSTALL_DIR"; then
+    :
+  else
+    removal_status=$?
+    printf 'Nie udało się usunąć całego katalogu aplikacji (kod %s). Część plików mogła już zostać usunięta; skrótu i danych nie zmieniono.\n' "$removal_status" >&2
+    exit "$removal_status"
+  fi
 fi
 
 case "$DESKTOP_FILE" in
