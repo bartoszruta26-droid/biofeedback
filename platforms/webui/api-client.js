@@ -60,7 +60,17 @@
       if (controller) requestInit.signal = controller.signal;
       try {
         const response = await config.fetchImpl(url(path), requestInit);
-        const text = await response.text();
+        let text;
+        try {
+          text = await response.text();
+        } catch (error) {
+          // A failed upstream body does not erase a known server error.
+          if (!response.ok && response.status >= 500 && response.status < 600 &&
+              !controller?.signal.aborted && !callerSignal?.aborted && error?.name !== "AbortError") {
+            throw new ApiError("API request failed", response.status);
+          }
+          throw error;
+        }
         let payload = null;
         if (text) {
           try { payload = JSON.parse(text); }
