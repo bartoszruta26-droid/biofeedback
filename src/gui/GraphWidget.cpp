@@ -73,7 +73,7 @@ void GraphWidget::addDataPoint(double value, const QDateTime& timestamp)
 {
     try {
         // Validate input value - check for NaN or infinity
-        if (std::isnan(value) || std::isinf(value)) {
+        if (!std::isfinite(value)) {
             m_invalidPointCount++;
             core::DebugManager::instance().sendDebugMessage(
                 QString("Invalid data point value (NaN/Inf): %1").arg(value),
