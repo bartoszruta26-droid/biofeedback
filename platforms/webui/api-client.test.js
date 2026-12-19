@@ -1026,3 +1026,43 @@ test("a rate-limited update or deletion is not replayed", async () => {
     assert.deepEqual(calls, [expected, ["/api/v1/status", "GET", null]]);
   }
 });
+
+for (const status of [409, 412]) {
+  test(`an unreadable HTTP ${status} receipt still reports a write conflict without retrying`, async () => {
+    const calls = [];
+    const conflict = new Response(new ReadableStream({
+      start(stream) { stream.error(new TypeError("synthetic response interrupted")); },
+    }), { status });
+    const api = createApiClient({ fetchImpl: async (url, init) => {
+      calls.push([url, init.method ?? "GET"]);
+      return init.method === "PUT" ? conflict : response(200, { version: 3 });
+    }});
+    const write = api.updateResource("game-results", "fixture", 2, { label: "draft" });
+    await assert.rejects(write, error => error instanceof ApiError &&
+      error.status === status && error.payload === null && error.code === undefined);
+    assert.deepEqual(await api.getResource("game-results", "fixture"), { version: 3 });
+    assert.deepEqual(calls, [
+      ["/api/v1/game-results/fixture", "PUT"],
+      ["/api/v1/game-results/fixture", "GET"],
+    ]);
+  });
+}
+
+test("caller cancellation while reading a conflict remains cancellation", async () => {
+  const caller = new AbortController();
+  let start;
+  const reading = new Promise(resolve => { start = resolve; });
+  const api = createApiClient({ fetchImpl: async (_url, init) => ({
+    ok: false, status: 409,
+    text: () => new Promise((_, reject) => {
+      init.signal.addEventListener("abort", () =>
+        reject(new DOMException("synthetic cancellation", "AbortError")), { once: true });
+      start();
+    }),
+  }) });
+  const result = assert.rejects(api.request("/fixture", { method: "PUT", signal: caller.signal }),
+    error => error instanceof ApiError && error.status === 0 && error.code !== "REQUEST_TIMEOUT");
+  await reading;
+  caller.abort();
+  await result;
+});
