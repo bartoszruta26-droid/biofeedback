@@ -2058,3 +2058,21 @@ test("compact dashboard shortcuts reserve the icon and allow long labels to wrap
   assert.match(layout?.[1] ?? "", /overflow-wrap:\s*anywhere;/);
   assert.match(css, /\.activity-panel \.module-icon\s*\{\s*flex-shrink:\s*0;/);
 });
+
+test("custom dashboard controls use the system focus color without changing the normal outline", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const selectors = [
+    "#themeToggle:focus-visible",
+    ".chart-history-link:focus-visible",
+    ".activity-panel .module-link:focus-visible"
+  ];
+  const zones = [...css.matchAll(/@media\s*\(forced-colors:\s*active\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)];
+  const grouped = zones.map(zone => zone[1]).find(zone => selectors.every(selector => zone.includes(selector)));
+  assert.ok(grouped, "the theme and both dashboard links need system focus colors");
+  assert.match(grouped, /outline-color:\s*Highlight\s*;/);
+  for (const selector of selectors) {
+    const normal = css.slice(css.indexOf(selector + " {") + selector.length).split("}")[0];
+    assert.match(normal, /outline:\s*2px solid (?:var\(--text\)|currentColor)\s*;/);
+    assert.match(normal, /outline-offset:\s*2px\s*;/);
+  }
+});
