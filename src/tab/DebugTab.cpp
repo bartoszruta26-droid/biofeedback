@@ -507,9 +507,9 @@ void DebugTab::resetSensorSnapshot()
     m_baudRate = 0;
     m_lblPortName->setText(tr("Port: ---"));
     m_lblBaudRate->setText(tr("Szybkość portu: ---"));
-    m_lblLastDataTime->setText("Ostatnie dane: ---");
-    m_lblRawValue->setText("Wartość surowa: ---");
-    m_lblCalibratedValue->setText("Wartość skalibrowana: ---");
+    m_lblLastDataTime->setText(tr("Ostatnie dane: ---"));
+    m_lblRawValue->setText(tr("Wartość surowa: ---"));
+    m_lblCalibratedValue->setText(tr("Wartość skalibrowana: ---"));
 }
 
 void DebugTab::setSerialConnection(std::shared_ptr<sensor::SerialCommunication> serial)
