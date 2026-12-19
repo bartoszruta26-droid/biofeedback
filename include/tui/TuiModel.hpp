@@ -21,6 +21,7 @@ public:
     }
     static constexpr const char* moduleHint(Screen screen) noexcept {
         switch (screen) {
+        case Screen::Dashboard: return "Menu: > zaznaczony, * otwarty. Enter otwiera zaznaczony modul.";
         case Screen::Devices: return "LEWO/PRAWO: port C: polacz D: rozlacz/ponow R: skanuj";
         case Screen::Patients: return "LEWO/PRAWO: pacjent A: bez przypisania R: odswiez";
         case Screen::Training: return "S start/stop P pauza R ponow E cw. +/- cel [] serie ,. powt. ;' odp.";
