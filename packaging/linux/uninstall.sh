@@ -75,7 +75,13 @@ if [[ "${BIOFEEDBACK_REMOVE_DATA:-0}" == "1" ]]; then
     printf 'Anulowano usuwanie danych.\n'
     exit 1
   fi
-  rm -rf -- "$canonical_data"
+  if rm -rf -- "$canonical_data"; then
+    :
+  else
+    removal_status=$?
+    printf '\nNie udało się usunąć całego katalogu danych (kod %s). Część plików mogła już zostać usunięta.\n' "$removal_status" >&2
+    exit "$removal_status"
+  fi
   printf '\nUsunięto pliki aplikacji i dane Biofeedback.\n'
   exit 0
 fi
