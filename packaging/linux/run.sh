@@ -21,4 +21,10 @@ if [[ ! -f ./biofeedback || ! -x ./biofeedback ]]; then
   printf '%s\n' 'Biofeedback: programu w katalogu pakietu nie można uruchomić.' >&2
   exit 126
 fi
-exec ./biofeedback "$@"
+# A regular executable may still fail to start (for example, its loader is absent).
+shopt -s execfail
+exec ./biofeedback "$@" || {
+  launch_status=$?
+  printf '%s\n' 'Biofeedback: programu w katalogu pakietu nie można uruchomić.' >&2
+  exit "$launch_status"
+}
