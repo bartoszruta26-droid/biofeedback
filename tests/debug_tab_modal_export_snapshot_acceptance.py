@@ -42,6 +42,8 @@ struct QTextStream {
     enum { Ok }; QSaveFile* file;
     explicit QTextStream(QSaveFile* f) : file(f) {}
     template<class T> QTextStream& operator<<(const T& value) { file->contents << value; return *this; }
+    // The extracted Qt5 export may configure its text encoding before writing.
+    void setCodec(const char* encoding) { assert(std::string(encoding) == "UTF-8"); }
     void flush() {}
     int status() { return Ok; }
 };
