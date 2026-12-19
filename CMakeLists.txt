@@ -806,6 +806,14 @@ if(Python3_Interpreter_FOUND)
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        if(NOT CMAKE_CROSSCOMPILING)
+            add_test(NAME debug_tab_modal_export_snapshot_acceptance
+                COMMAND ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
+                    ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/debug_tab_modal_export_snapshot_acceptance.py)
+            set_tests_properties(debug_tab_modal_export_snapshot_acceptance PROPERTIES
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} TIMEOUT 30)
+        endif()
+
         add_test(NAME linux_launcher_dash_path_acceptance
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/linux_launcher_dash_path_acceptance.py)
         set_tests_properties(linux_launcher_dash_path_acceptance PROPERTIES
