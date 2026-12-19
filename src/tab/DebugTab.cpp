@@ -470,6 +470,8 @@ bool DebugTab::exportLogsToFile(const QString& filename)
         return false;
     }
     QTextStream out(&file);
+    // Keep the export portable, even with a non-UTF-8 desktop locale.
+    out.setCodec("UTF-8");
     out << "=== Debug Log Export ===\n";
     out << "Date: " << QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss") << "\n";
     out << "Filter: " << m_filterCombo->currentData().toString() << "\n";
