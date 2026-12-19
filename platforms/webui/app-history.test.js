@@ -2332,3 +2332,38 @@ test("numeric order reuses the full snapshot, but a new refresh invalidates it",
   assert.match(view.text("trainingResults"), /Po odświeżeniu/);
   assert.doesNotMatch(view.text("trainingResults"), /Próba|Inne/);
 });
+
+test("equivalent archive searches keep rendered cards, but a new sort or snapshot replaces them", async () => {
+  let records = [
+    {id: "fixture-Łódź-alpha", started_at: "2026-01-03"},
+    {id: "fixture-Łódź-beta", started_at: "2026-01-04"},
+  ];
+  const view = page({listResources: async () => ({items: records})});
+  const search = view.select("measurementSearch");
+  const sort = view.select("measurementSort");
+  const list = view.select("measurementRecords");
+  const filter = value => { search.value = value; search.invoke("input"); };
+  await view.refreshMeasurements();
+  filter("Łódź");
+  const cards = list.children.slice();
+  const status = view.text("measurementMessage");
+  const rendered = view.text("measurementRecords");
+
+  filter("  LODZ  ");
+  assert.equal(list.children[0], cards[0]);
+  assert.equal(list.children[1], cards[1]);
+  assert.equal(view.text("measurementRecords"), rendered);
+  assert.equal(view.text("measurementMessage"), status);
+  assert.equal(view.attr("measurementRecords", "role"), "list");
+
+  sort.value = "newest";
+  sort.invoke("change");
+  assert.notEqual(list.children[0], cards[0]);
+  assert.match(view.text("measurementRecords"), /2026-01-04.*2026-01-03/);
+
+  records = [{id: "fixture-Łódź-new", started_at: "2026-01-05"}];
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /2026-01-05/);
+  assert.doesNotMatch(view.text("measurementRecords"), /2026-01-04|2026-01-03/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 1\/1/);
+});

@@ -738,10 +738,12 @@
   let measurementRefreshId = 0;
   // Retain display summaries only, not raw measurement samples.
   let measurementHistoryRows = null;
+  let lastMeasurementRender = null;
   const measurementOrderCache = new Map();
 
   function discardMeasurementHistory(clearQuery = false) {
     measurementHistoryRows = null;
+    lastMeasurementRender = null;
     measurementOrderCache.clear();
     const search = document.getElementById("measurementSearch");
     if (search) {
@@ -768,10 +770,13 @@
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
     const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "");
+    const order = document.getElementById("measurementSort")?.value;
+    const container = document.getElementById("measurementRecords");
+    if (container && lastMeasurementRender?.container === container &&
+        lastMeasurementRender.query === query && lastMeasurementRender.order === order) return;
     let terms = query ? query.split(/\s+/) : [];
     // Repeated terms cannot change an AND search result.
     if (terms.length > 1) terms = [...new Set(terms)];
-    const order = document.getElementById("measurementSort")?.value;
     const sorted = order === "newest" || order === "oldest";
     // Reuse an unfiltered sort for later searches with the same ordering.
     // Cache at most the two validated orders; a first narrow search still only sorts its matches.
@@ -793,6 +798,7 @@
     renderSimpleCollection("measurementRecords", rows, row => row.title, row => row.detail, emptyText);
     const message = total ? "Pobrano sesji: " + total : emptyText;
     setMessage("measurementMessage", message + (total && terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
+    lastMeasurementRender = container ? {container, query, order} : null;
   }
 
   async function refreshMeasurements() {
