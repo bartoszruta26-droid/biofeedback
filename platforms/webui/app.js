@@ -223,7 +223,9 @@
     if (restoreToggleFocus) mobileMenu.focus();
   });
   document.addEventListener("keydown", (event) => {
-    if (!event.defaultPrevented && !event.isComposing && event.key === "Escape" && sidebar.classList.contains("open")) {
+    if (!event.defaultPrevented && !event.isComposing &&
+        !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        event.key === "Escape" && sidebar.classList.contains("open")) {
       // A resize can precede its media-query notification. Reconcile
       // only hidden focus and let other shortcuts handle Escape.
       if (compactLayout?.matches === false) {
@@ -1238,7 +1240,8 @@
     if (!field) return;
     field.addEventListener("input", render);
     field.addEventListener("keydown", event => {
-      if (event.defaultPrevented || event.key !== "Escape" || event.isComposing || field.disabled || !field.value) return;
+      if (event.defaultPrevented || event.key !== "Escape" || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || field.disabled || !field.value) return;
       event.preventDefault();
       field.value = "";
       render();
