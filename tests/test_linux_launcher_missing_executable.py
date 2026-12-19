@@ -36,3 +36,25 @@ class LocalLaunchFailure(unittest.TestCase):
             ready=run()
             self.assertEqual((ready.returncode,ready.stdout,ready.stderr),
                              (0,"FIXTURE STARTED\n",""))
+
+    def test_failed_exec_is_distinct_from_a_program_returning_127(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            wrapper = root / "run.sh"
+            shutil.copyfile(SOURCE, wrapper)
+            program = root / "biofeedback"
+            env = {"HOME": str(root), "PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+            def run():
+                return subprocess.run(["bash", str(wrapper)], cwd=root, env=env,
+                                      capture_output=True, text=True, timeout=5)
+
+            program.write_text(f"#!{root}/missing-interpreter\n", encoding="utf-8")
+            program.chmod(0o700)
+            failed = run()
+            self.assertEqual(failed.returncode, 127, failed)
+            self.assertEqual(failed.stdout, "")
+            self.assertIn("Biofeedback: programu w katalogu pakietu nie można uruchomić.", failed.stderr)
+
+            program.write_text("#!/bin/sh\nprintf 'fixture started\\n'\nexit 127\n", encoding="utf-8")
+            started = run()
+            self.assertEqual((started.returncode, started.stdout, started.stderr), (127, "fixture started\n", ""))
