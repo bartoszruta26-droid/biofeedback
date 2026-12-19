@@ -64,8 +64,10 @@
         try {
           text = await response.text();
         } catch (error) {
-          // A failed upstream body does not erase a known server error.
-          if (!response.ok && response.status >= 500 && response.status < 600 &&
+          // A failed body does not erase a conflict or a known server error.
+          const status = response.status;
+          const preserveStatus = status === 409 || status === 412 || (status >= 500 && status < 600);
+          if (!response.ok && preserveStatus &&
               !controller?.signal.aborted && !callerSignal?.aborted && error?.name !== "AbortError") {
             throw new ApiError("API request failed", response.status);
           }
