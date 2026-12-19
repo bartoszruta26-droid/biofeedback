@@ -105,6 +105,8 @@ int main(int argc, char** argv)
         revisionGraph.clear();
         revisionGraph.setShowGrid(false);
         revisionGraph.addDataPoint(std::numeric_limits<double>::quiet_NaN());
+        revisionGraph.addDataPoint(std::numeric_limits<double>::infinity());
+        revisionGraph.addDataPoint(-std::numeric_limits<double>::infinity());
         if (revisionGraph.dataRevision() != initial) return 19;
         const auto now = QDateTime::currentDateTime();
         revisionGraph.addDataPoint(3.0, now.addSecs(-120));
