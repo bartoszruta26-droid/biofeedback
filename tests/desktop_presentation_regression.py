@@ -949,6 +949,12 @@ assert re.fullmatch(
 
 # The plotted clock and displayed time labels must agree, and the newest
 # reading must stay inside the plot even at the rightmost sample.
+y_ticks = graph[graph.index("// Wartości na osi Y"):graph.index("// Wartości na osi X (czas)")]
+assert "m_yAxisTickMin != m_yMin || m_yAxisTickMax != m_yMax" in y_ticks, (
+    "changed axis bounds must invalidate cached tick labels"
+)
+assert (y_ticks.index("m_yAxisTickMax = m_yMax;") < y_ticks.index("area.top()")
+        < y_ticks.index("painter.drawText(")), "tick positions must be recalculated outside label caching"
 graph_labels = graph[graph.index("void GraphWidget::drawLabels("):
                      graph.index("void GraphWidget::drawCurrentValue(")]
 graph_value = graph[graph.index("void GraphWidget::drawCurrentValue("):
