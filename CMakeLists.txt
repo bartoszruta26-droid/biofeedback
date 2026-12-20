@@ -836,6 +836,15 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 enable_testing()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_program(BIOFEEDBACK_TEST_BASH NAMES bash)
+    if(BIOFEEDBACK_TEST_BASH)
+        add_test(NAME linux_installer_shortcut_retry
+            COMMAND "${BIOFEEDBACK_TEST_BASH}" "${CMAKE_SOURCE_DIR}/tests/test_linux_installer_shortcut_target_directory.sh")
+        set_tests_properties(linux_installer_shortcut_retry PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 30)
+    endif()
+endif()
 if(TARGET game_engine_regression)
     add_test(NAME game_engine_regression COMMAND game_engine_regression)
     set_tests_properties(game_engine_regression PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
