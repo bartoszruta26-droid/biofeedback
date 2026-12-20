@@ -38,3 +38,20 @@ nie dla Raspberry Pi ARM64. Dla tego commitu nie uruchomiono kompilacji
 ARM64; wcześniejszy artefakt z pierwszej tabeli nadal należy do `c7bfbc9`.
 Powyższe dowody pochodzą z metadanych i logów CI, nie z lokalnego
 pobrania, instalacji, uruchomienia programu ani próby sprzętu.
+
+## Kontrola po scaleniu z 20 grudnia, godz. 21:00 (Warszawa)
+
+Nowy `main`: `3f9f584f3d3c1baea02e2ea82c7e872304c183d7`. Trzy przebiegi dla tej
+rewizji zakończyły się powodzeniem. [Log kompilacji x86-64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50673164212/job/156361625651)
+potwierdza po 52/52 testy w Release i Debug oraz 4/4 izolowane próby
+deinstalacji (ponowienie po przeszkodzie i dokładne potwierdzenie).
+
+| Pakiet x86-64 | Artefakt GitHub Actions | SHA-256 ZIP-u GitHub (metadane) | Wygaśnięcie UTC |
+| --- | --- | --- | --- |
+| `biofeedback-linux-deb` | [17385572322](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50673164212/artifacts/17385572322) | `925403e895ea54b20a8fdddae07d004517f1927a3def261de2f901d31b5bbe98` | `2027-01-03T20:17:14Z` |
+| `biofeedback-linux-x86_64-ubuntu22.04` | [17385672383](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50673164212/artifacts/17385672383) | `0c0984508a046c9aac5e96fce76a55dd0956bae409515a654249aa7784b4dca0` | `2027-01-03T20:17:16Z` |
+
+Dla tej rewizji nie było przebiegu ARM64 ani WebUI. Pakiety z tej tabeli
+nie są przeznaczone dla Raspberry Pi ARM64. Sumy są metadanymi zewnętrznych
+ZIP-ów, nie sumami samych plików `.deb`. Nie weryfikowano ich przez lokalne
+pobranie ani nie instalowano i nie uruchamiano programu na urządzeniu.
