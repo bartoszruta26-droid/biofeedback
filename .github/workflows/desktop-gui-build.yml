@@ -50,6 +50,8 @@ jobs:
           exit 1
       - name: Validate Linux packaging scripts
         run: bash -n packaging/linux/run.sh packaging/linux/install.sh packaging/linux/uninstall.sh
+      - name: Test uninstall retry in a temporary home
+        run: python3 -m unittest discover -s tests -p test_linux_uninstall_shortcut_retry.py -v
       - name: Configure Release package
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBIOFEEDBACK_REQUIRE_GUI=ON
       - name: Build complete desktop application and test targets
