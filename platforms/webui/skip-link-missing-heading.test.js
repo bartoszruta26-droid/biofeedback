@@ -39,3 +39,21 @@ test("the skip button leaves navigation open when the active heading is unavaila
   assert.equal(open, false);
   assert.equal(focus, "visible-heading");
 });
+
+test("a canceled skip activation leaves the current focus and mobile navigation unchanged", () => {
+  let click;
+  vm.runInNewContext(binding, {
+    document: { getElementById() {
+      return { addEventListener(_name, fn) { click = fn; } };
+    } },
+    pages: [{
+      classList: { contains() { return true; } },
+      querySelector() { return { focus() { assert.fail("canceled activation moved focus"); } }; }
+    }],
+    setMobileMenuOpen() { assert.fail("canceled activation closed the menu"); }
+  });
+  const activation = new Event("click", { cancelable: true });
+  activation.preventDefault();
+  assert.equal(activation.defaultPrevented, true);
+  click(activation);
+});
