@@ -67,7 +67,7 @@ struct DebugTab {
 
 @CODE@
 
-int main() {
+void baseline() {
     DebugTab tab;
     tab.setMaxLines(2);
     assert(tab.rebuilds == 0);
@@ -81,6 +81,23 @@ int main() {
     tab.setMaxLines(8);
     assert(tab.rebuilds == 1);
     assert(tab.label.text == "Widoczne: 0 / 1");
+}
+
+void mixed_evictions_preserve_the_last_visible_entry() {
+    DebugTab tab;
+    tab.m_logEntries.rows = {true, false, false, true, false};
+    tab.m_visibleCount = 2;
+    tab.setMaxLines(2);
+    assert((tab.m_logEntries.rows == std::deque<bool>{true, false}));
+    assert(tab.rebuilds == 1);
+    assert(tab.m_visibleCount == 1);
+    assert(tab.label.text == "Widoczne: 1 / 2");
+    assert(tab.clear.enabled && tab.exportLog.enabled);
+}
+
+int main() {
+    baseline();
+    mixed_evictions_preserve_the_last_visible_entry();
 }
 """
 
