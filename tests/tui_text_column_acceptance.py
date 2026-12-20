@@ -52,6 +52,14 @@ int main() {
     check(25, 0, -1, "X", "");
     check(4, 72, -1, "X", "");
     check(4, -1, -1, "X", "");
+    // The byte fallback in an ASCII locale must not persist when a UTF-8
+    // terminal is active. Two bytes can contain a letter without its suffix.
+    assert(std::setlocale(LC_CTYPE, "C"));
+    check(5, 70, 2, u8"ąZ", u8"ą");
+    check(5, 70, 2, "AZ*", "AZ");
+    assert(std::setlocale(LC_CTYPE, "C.UTF-8") ||
+           std::setlocale(LC_CTYPE, "C.utf8"));
+    check(5, 70, 2, u8"ąZ", u8"ąZ");
 }
 """
 
