@@ -20,3 +20,21 @@ nie samych plików `.deb`. Nie pobierano ponownie plików i nie wykonywano
 instalacji na rzeczywistym urządzeniu. Udany przebieg nie jest wydaniem
 produkcyjnym ani potwierdzeniem działania z czujnikiem. Dobór pakietu i
 czynności instalacji opisuje [instrukcja Linux](../INSTALL_LINUX.md).
+
+## Kontrola po scaleniu z 20 grudnia, godz. 15:00 (Warszawa)
+
+Nowy `main`: `c2a870d1f1f81ca95f9b76622a7cde6dcde8509d`. Zwykłe CI tego
+commitu: 4/4. [Log kompilacji x86-64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50634914532/job/156241856548)
+potwierdza po 52/52 testy w Release i Debug oraz wykonanie testu ponownej
+deinstalacji na fikcyjnych danych po usunięciu przeszkody skrótu (1/1).
+
+| Pakiet x86-64 | Artefakt GitHub Actions | SHA-256 ZIP-u GitHub (metadane) | Wygaśnięcie UTC |
+| --- | --- | --- | --- |
+| `biofeedback-linux-deb` | [17370340917](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50634914532/artifacts/17370340917) | `5806987c86df4f71a884a0f61f636368d96d8a2c4e5e3d3031d4ada77262cb8d` | `2027-01-03T14:15:35Z` |
+| `biofeedback-linux-x86_64-ubuntu22.04` | [17369538190](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50634914532/artifacts/17369538190) | `3f8536955e35650bcc1424e5ea9051e9d8ca5526c6b82ee94db46639d1d149ad` | `2027-01-03T14:15:36Z` |
+
+Pakiet `biofeedback_1.0.0_amd64.deb` jest przeznaczony dla x86-64,
+nie dla Raspberry Pi ARM64. Dla tego commitu nie uruchomiono kompilacji
+ARM64; wcześniejszy artefakt z pierwszej tabeli nadal należy do `c7bfbc9`.
+Powyższe dowody pochodzą z metadanych i logów CI, nie z lokalnego
+pobrania, instalacji, uruchomienia programu ani próby sprzętu.
