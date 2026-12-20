@@ -93,3 +93,38 @@ test("a failed measurement refresh leaves all independent training announcements
   for (const id of trainingIds) assert.equal(view.attr(id, "aria-busy"), "false");
   assert.equal(view.attr("refreshTraining", "aria-disabled"), undefined);
 });
+
+test("older training responses cannot clear busy markers from a newer refresh", async () => {
+  const view = fixture();
+  const first = view.refreshTraining();
+  const older = new Map(view.pending);
+  const measurement = view.refreshMeasurements();
+  const second = view.refreshTraining();
+
+  older.get("trainingSessions").resolve({items: []});
+  older.get("trainingResults").reject(Error("obsolete result"));
+  await tick();
+  for (const id of trainingIds) assert.equal(view.attr(id, "aria-busy"), "true");
+  assert.equal(view.messages.get("trainingMessage"), "Odświeżanie historii…");
+
+  view.pending.get("gameResults").resolve({items: []});
+  await tick();
+  assert.equal(view.attr("gameResults", "aria-busy"), "false");
+  assert.equal(view.attr("trainingResults", "aria-busy"), "true");
+  older.get("gameSessions").resolve({items: []});
+  older.get("gameResults").reject(Error("obsolete result"));
+  await first;
+  assert.equal(view.attr("refreshTraining", "aria-disabled"), "true");
+  assert.equal(view.attr("measurementRecords", "aria-busy"), "true");
+  assert.match(view.messages.get("trainingMessage"), /Sprawdzono listy: 1\/4. Niepobrane: 0/);
+
+  for (const id of trainingIds.slice(0, -1)) view.pending.get(id).resolve({items: []});
+  assert.equal(await second, true);
+  for (const id of trainingIds) assert.equal(view.attr(id, "aria-busy"), "false");
+  assert.equal(view.attr("refreshTraining", "aria-disabled"), undefined);
+  assert.equal(view.attr("measurementRecords", "aria-busy"), "true");
+
+  view.pending.get("measurementRecords").resolve({items: []});
+  await measurement;
+  assert.equal(view.attr("measurementRecords", "aria-busy"), "false");
+});
