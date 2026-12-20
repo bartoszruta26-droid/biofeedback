@@ -58,3 +58,34 @@ class LocalLaunchFailure(unittest.TestCase):
             program.write_text("#!/bin/sh\nprintf 'fixture started\\n'\nexit 127\n", encoding="utf-8")
             started = run()
             self.assertEqual((started.returncode, started.stdout, started.stderr), (127, "fixture started\n", ""))
+
+    def test_executable_directory_is_not_treated_as_the_bundled_program(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            wrapper = root / "run.sh"
+            shutil.copyfile(SOURCE, wrapper)
+            program = root / "biofeedback"
+            program.mkdir(mode=0o700)
+            env = {"HOME": str(root), "PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+
+            def run():
+                return subprocess.run(
+                    ["bash", str(wrapper)], cwd=root, env=env,
+                    capture_output=True, text=True, timeout=5,
+                )
+
+            self.assertTrue(os.access(program, os.X_OK), "fixture directory must be searchable")
+            failed = run()
+            self.assertEqual(failed.returncode, 126, failed)
+            self.assertEqual(failed.stdout, "")
+            self.assertEqual(
+                failed.stderr,
+                "Biofeedback: programu w katalogu pakietu nie można uruchomić.\n",
+            )
+            self.assertTrue(program.is_dir())
+
+            program.rmdir()
+            program.write_text("#!/bin/sh\nprintf 'fixture ready\\n'\n", encoding="utf-8")
+            program.chmod(0o700)
+            ready = run()
+            self.assertEqual((ready.returncode, ready.stdout, ready.stderr), (0, "fixture ready\n", ""))
