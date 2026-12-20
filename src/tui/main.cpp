@@ -594,7 +594,11 @@ void drawModule(tui::Screen screen,
         drawText(12, x + 2, dropped > 0
             ? "NIEKOMPLETNY POMIAR: utracone probki " + std::to_string(dropped)
             : archiveMessage, width - 4);
-        drawText(13, x + 2, "Historia sily [N], ostatnie probki:");
+        int historyLabelRow = 13;
+        if (dropped > 0 && !archiveMessage.empty()) {
+            drawText(historyLabelRow++, x + 2, archiveMessage, width - 4);
+        }
+        drawText(historyLabelRow, x + 2, "Historia sily [N], ostatnie probki:");
         const int graphWidth = std::max(8, width - 6);
         const std::size_t shown = std::min<std::size_t>(history.size(), static_cast<std::size_t>(graphWidth));
         double maxForce = 1.0;
