@@ -29,6 +29,21 @@ int main() {
         assert(selected==1 && active==2);
         dispatch(activation);
         assert(selected==1 && active==1);
+
+        const auto last = tui::TuiModel::screenCount() - 1;
+        // Repeated arrows at either edge keep both selection and open panel stable.
+        dispatch(KEY_END);
+        assert(selected==last && active==1);
+        for (int repeat=0; repeat<3; ++repeat) dispatch(KEY_DOWN);
+        assert(selected==last && active==1);
+        dispatch(activation);
+        assert(selected==last && active==last);
+        dispatch(KEY_HOME);
+        assert(selected==0 && active==last);
+        for (int repeat=0; repeat<3; ++repeat) dispatch(KEY_UP);
+        assert(selected==0 && active==last);
+        dispatch(activation);
+        assert(selected==0 && active==0);
     }
 }
 """
