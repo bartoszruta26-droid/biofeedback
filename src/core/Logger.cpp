@@ -72,10 +72,10 @@ void LoggerStatistics::reset() {
 
 /**
  * @class Logger
- * @brief Medical-grade logging system with file rotation
+ * @brief Diagnostic logging with file rotation
  * 
  * Provides thread-safe logging with multiple output destinations
- * and automatic log rotation for compliance with medical standards.
+ * and size-based rotation for local troubleshooting. This is not an audit journal.
  * 
  * @section FEATURES Features
  * - Thread-safe logging with mutex protection
@@ -84,7 +84,7 @@ void LoggerStatistics::reset() {
  * - Configurable via ConfigManager
  * - Console output option
  * - Timestamp with millisecond precision
- * - Statistics tracking for compliance
+ * - Statistics for monitoring diagnostic output
  * - Callback support for real-time log monitoring
  * - Graceful error handling without exceptions
  * 
@@ -95,7 +95,7 @@ void LoggerStatistics::reset() {
  * 
  * @section ERROR_HANDLING Error Handling
  * - File operation errors are logged but don't throw exceptions
- * - Rotation failures are retried with exponential backoff
+ * - Rotation retries, when applicable, use a fixed delay between attempts
  * - Invalid configurations fall back to safe defaults
  * - Write errors are tracked in statistics
  */
