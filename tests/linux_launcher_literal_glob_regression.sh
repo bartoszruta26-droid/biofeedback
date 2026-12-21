@@ -13,7 +13,7 @@ STUB
 chmod +x "$tmp/bundle/run.sh" "$tmp/bundle/biofeedback"
 touch "$tmp/bundle/one.txt" "$tmp/bundle/two.txt" "$tmp/bundle/two.pl"
 # These strings would expand to actual names if the launcher stopped quoting.
-args=('*.txt' 'two.*' '[ot]*.txt' '--' '  próba z odstępem  ')
+args=('*.txt' 'two.*' '[ot]*.txt' '--' '' $'pierwszy\ndrugi\n' $'powrót\rwiersza' '  próba z odstępem  ')
 printf '%s\0' "$(cd -- "$tmp/bundle" && pwd -P)" "${args[@]}" > "$tmp/expected"
 
 (
@@ -27,4 +27,4 @@ cmp "$tmp/expected" "$tmp/bare"
     PATH="$tmp/bundle:$PATH" run.sh "${args[@]}"
 ) > "$tmp/from-path"
 cmp "$tmp/expected" "$tmp/from-path"
-echo 'The bundled programme receives literal patterns and options via Bash and PATH.'
+echo 'The bundled programme receives literal patterns, options, empty and multiline arguments via Bash and PATH.'
