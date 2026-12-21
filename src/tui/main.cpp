@@ -710,10 +710,10 @@ void drawModule(tui::Screen screen,
             ? std::string("Polaczono: ") + serial.getPortName()
             : selectedPort >= ports.size() ? "Stan: rozlaczono; wybierz port."
                                           : "Stan: rozlaczono";
-        drawText(LINES - 6, x + 2, state);
+        drawText(LINES - 7, x + 2, state, width - 4);
         {
             std::lock_guard<std::mutex> lock(live.mutex);
-            drawText(LINES - 5, x + 2, live.measurementMessage, width - 4);
+            drawText(LINES - 6, x + 2, live.measurementMessage, width - 4);
         }
         break;
     }
