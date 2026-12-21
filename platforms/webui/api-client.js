@@ -85,6 +85,8 @@
             throw new ApiError("API returned invalid JSON", response.status);
           }
         }
+        // Some adapters can fulfill despite a caller cancellation.
+        if (response.ok && callerSignal?.aborted) throw new ApiError("API is unavailable", 0);
         if (!response.ok) {
           if (response.status === 401 && path !== "/api/v1/auth/login") config.accessToken = null;
           const detail = payload?.message;
