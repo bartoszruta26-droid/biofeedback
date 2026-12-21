@@ -122,6 +122,9 @@
       if (id === undefined || id === null || (typeof id === "string" && !id.trim())) {
         throw new ApiError("Resource identifier is required", 400);
       }
+      if (typeof id !== "string" && !Number.isSafeInteger(id)) {
+        throw new ApiError("Resource identifier must be text or a safe integer", 400);
+      }
       return resourcePath(collection, id);
     }
     function listResources(collection) {

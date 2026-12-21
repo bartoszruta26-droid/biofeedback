@@ -447,6 +447,34 @@ test("a body read failure is not readiness and a fresh status request still succ
   assert.equal(requests, 2);
 });
 
+test("invalid identifier types never become read or write targets", async () => {
+  const calls = [];
+  const api = createApiClient({ fetchImpl: async (url, init) => {
+    calls.push([url, init.method || "GET"]);
+    return response(200, { fixture: "ok" });
+  } });
+  const targets = [
+    true, false, {}, [], ["synthetic"], 1.5, NaN, Infinity,
+    Number.MAX_SAFE_INTEGER + 1, 23n, Symbol("synthetic")
+  ];
+  for (const id of targets) {
+    for (const method of ["getResource", "updateResource", "deleteResource"]) {
+      assert.throws(() => api[method]("training-sessions", id, 1, {}),
+        error => error instanceof ApiError && error.status === 400 &&
+          error.message === "Resource identifier must be text or a safe integer");
+    }
+  }
+  assert.deepEqual(calls, []);
+  await api.getResource("training-sessions", "0007");
+  await api.updateResource("training-sessions", 7, 1, {});
+  await api.deleteResource("training-sessions", "7", 2);
+  assert.deepEqual(calls, [
+    ["/api/v1/training-sessions/0007", "GET"],
+    ["/api/v1/training-sessions/7", "PUT"],
+    ["/api/v1/training-sessions/7", "DELETE"]
+  ]);
+});
+
 test("shared resource CRUD methods use versioned collection routes", async () => {
   const calls = [];
   const api = createApiClient({
