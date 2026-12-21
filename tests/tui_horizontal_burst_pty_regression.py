@@ -45,13 +45,13 @@ def wait_for(log, proc, expected):
     raise AssertionError(("no terminal response", expected))
 
 
-def scenario(log, left, right):
+def scenario(log, term, left, right):
     master, slave = pty.openpty()
     try:
         child = subprocess.Popen(
             [sys.executable, __file__, "--probe", str(log)],
             stdin=slave, stdout=slave, stderr=slave,
-            env={"TERM": "xterm", "ESCDELAY": "100", "PATH": "/usr/bin:/bin"},
+            env={"TERM": term, "ESCDELAY": "100", "PATH": "/usr/bin:/bin"},
         )
         try:
             names = ["ready"]
@@ -78,14 +78,16 @@ def scenario(log, left, right):
 
 def main():
     assert re.search(r"\bkeypad\(stdscr,\s*(?:TRUE|true)\)", SOURCE.read_text())
-    curses.setupterm(term="xterm")
-    left = curses.tigetstr("kcub1")
-    right = curses.tigetstr("kcuf1")
-    assert left and right and left != right
+    # Exercise SS3 in xterm and CSI in the Linux console profile.
+    profiles = {
+        "xterm": (b"\x1bOD", b"\x1bOC"),
+        "linux": (b"\x1b[D", b"\x1b[C"),
+    }
     with tempfile.TemporaryDirectory(prefix="biofeedback-horizontal-") as temp:
-        for i in range(3):
-            scenario(Path(temp) / str(i), left, right)
-    print("Three PTYs distinguished LEFT, RIGHT, Escape and LEFT")
+        for term, (left, right) in profiles.items():
+            for i in range(3):
+                scenario(Path(temp) / f"{term}-{i}", term, left, right)
+            print(f"{term}: 3 PTYs distinguished LEFT, RIGHT, Escape and LEFT")
 
 
 if __name__ == "__main__":
