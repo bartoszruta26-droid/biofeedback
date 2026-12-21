@@ -465,7 +465,8 @@ std::size_t prefixBytesForColumns(const std::string& text, int columns)
         wchar_t value{};
         const auto bytes = std::mbrtowc(&value, text.data() + offset,
                                         text.size() - offset, &state);
-        if (bytes == static_cast<std::size_t>(-1) || bytes == static_cast<std::size_t>(-2)) {
+        if (bytes == static_cast<std::size_t>(-2)) break; // incomplete final character
+        if (bytes == static_cast<std::size_t>(-1)) {
             // Keep byte-based behavior on terminals without the text's encoding.
             return std::min(text.size(), static_cast<std::size_t>(columns));
         }
