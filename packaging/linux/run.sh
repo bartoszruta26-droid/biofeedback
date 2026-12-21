@@ -12,7 +12,7 @@ case "$script" in
   */*) script_dir=${script%/*}; script_dir=${script_dir:-/} ;;
   *) script_dir=. ;;
 esac
-CDPATH= cd -- "$script_dir"
+CDPATH= cd -P -- "$script_dir"
 if [[ ! -e ./biofeedback ]]; then
   printf '%s\n' 'Biofeedback: nie znaleziono programu w katalogu pakietu.' >&2
   exit 127
