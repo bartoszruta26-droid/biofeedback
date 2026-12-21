@@ -1086,6 +1086,8 @@
     let previousFound = false;
     selectors.forEach((select, index) => {
       const selected = savedSelections[index];
+      // The placeholder is already selected; it cannot refer to a record.
+      if (selected === "") return;
       if (index === 0 || selected !== previousSelection) {
         previousSelection = selected;
         previousFound = patients.some((patient) => String(patient.id) === selected);
