@@ -52,6 +52,9 @@ def inspect(package, expected_arch):
                                "Icon": "biofeedback", "Terminal": "false"}.items():
                 if entry.get(key) != value:
                     raise ValueError(f"desktop entry {key} must be {value!r}")
+            # Match the packaged program, not whatever happens to be on the test host.
+            if "TryExec" in entry and entry["TryExec"] not in ("biofeedback", "/" + BINARY):
+                raise ValueError("desktop entry TryExec must name the packaged biofeedback program")
             for key in ("NoDisplay", "Hidden"):
                 if entry.get(key, "false") != "false":
                     raise ValueError(f"desktop entry {key} must not hide the menu item")
