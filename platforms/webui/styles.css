@@ -262,6 +262,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* A pending edit stays readable and selectable, but cannot be modified. */
 .patient-editor input:read-only,.patient-editor textarea:read-only{cursor:wait;background:var(--surface);color:var(--text);border-style:dashed}
 
+/* Keep the dashboard introduction and preview badge readable at large zoom. */
+#page-dashboard > .page-heading > div,
+#page-dashboard > .page-heading > .demo-chip {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* Keep the dashboard's empty-chart message readable at larger text sizes. */
 .chart-panel .empty-chart {
   height: auto;
