@@ -890,11 +890,11 @@
     return resourceSearchKey(text);
   }
 
-  const trainingTitleCollator = new Intl.Collator("pl", { numeric: true, sensitivity: "base" });
+  const compareTrainingTitles = new Intl.Collator("pl", { numeric: true, sensitivity: "base" }).compare;
 
   function orderTrainingRows(id, rows, order) {
     if (order === "title-asc") {
-      return [...rows].sort((a, b) => trainingTitleCollator.compare(a.title, b.title));
+      return [...rows].sort((a, b) => compareTrainingTitles(a.title, b.title));
     }
     if (order === "result-desc" && id !== "trainingSessions") {
       return [...rows].sort((a, b) => {
