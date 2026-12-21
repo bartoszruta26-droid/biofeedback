@@ -1934,6 +1934,22 @@ test("training history search includes displayed results but not hidden payload 
   assert.equal(calls, 4);
 });
 
+test("preordered numeric results reuse the input while an inversion is sorted stably", () => {
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const source = app.match(/  function orderTrainingRows\(id, rows, order\) \{[\s\S]*?\n  \}/)?.[0];
+  assert.ok(source);
+  const order = vm.runInNewContext(source + "\norderTrainingRows");
+  const a = { id: "equal-a", result: 8 };
+  const b = { id: "equal-b", result: 8 };
+  const z = { id: "zero", result: 0 };
+  const na = { id: "missing", result: null };
+  const preordered = Object.freeze([a, b, z, na]);
+  assert.equal(order("trainingResults", preordered, "result-desc"), preordered);
+  const mixed = Object.freeze([na, a, z, b]);
+  assert.deepEqual(Array.from(order("gameResults", mixed, "result-desc")), [a, b, z, na]);
+  assert.deepEqual(Array.from(mixed), [na, a, z, b]);
+});
+
 test("training history ordering is numeric with unknown values last, stable ties and reversible server order", async () => {
   let calls = 0;
   const read = items => async () => { calls++; return {items}; };
