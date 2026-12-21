@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Test navigation keyboard sequences through ncurses and a private pseudo-terminal."""
+import argparse
 import curses
 import os
 from pathlib import Path
 import pty
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -26,7 +28,7 @@ fixture = r'''
 
 int main(int argc, char** argv)
 {
-    if (argc != 2) return 2;
+    if (argc != 3) return 2;
     if (!initscr()) return 3;
     cbreak();
     noecho();
@@ -35,7 +37,7 @@ int main(int argc, char** argv)
     std::ofstream result(argv[1]);
     result << "ready" << std::endl;
     std::size_t selected = 0, active = 0;
-    const int expectedKeys[] = {KEY_DOWN, KEY_END, KEY_UP, KEY_ENTER, KEY_HOME,
+    const int expectedKeys[] = {KEY_DOWN, KEY_END, KEY_UP, argv[2][0] == '1' ? KEY_ENTER : 0, KEY_HOME,
                                 0, KEY_UP, KEY_DOWN, '\t', KEY_PPAGE, KEY_NPAGE};
     for (const int expected : expectedKeys) {
         const int key = getch();
@@ -54,11 +56,13 @@ int main(int argc, char** argv)
 '''
 
 
-def main():
-    curses.setupterm(term="xterm")
+def run_terminal(term):
+    curses.setupterm(term=term)
+    keypad_enter = curses.tigetstr("kent")
     key_names = ("kcud1", "kend", "kcuu1", "kent", "khome", None, "kcuu1", "kcud1", "tab", "kpp", "knp")
-    keys = [b"\t" if name == "tab" else curses.tigetstr(name) if name else b"\r" for name in key_names]
-    assert all(keys), "xterm terminfo must define the selected navigation keys"
+    keys = [b"\t" if name == "tab" else (keypad_enter or b"\r") if name == "kent"
+            else curses.tigetstr(name) if name else b"\r" for name in key_names]
+    assert all(keys), f"{term} terminfo must define the selected navigation keys"
     expected = ["ready", "1 0", "6 0", "5 0", "5 5", "0 5", "0 0", "0 0", "1 0", "1 0", "1 0", "1 0"]
     with tempfile.TemporaryDirectory(prefix="biofeedback-tui-keypad-") as work:
         directory = Path(work)
@@ -73,8 +77,9 @@ def main():
         )
         master, slave = pty.openpty()
         try:
-            proc = subprocess.Popen([str(binary), str(result)], stdin=slave, stdout=slave,
-                                    stderr=slave, env={**os.environ, "TERM": "xterm"})
+            proc = subprocess.Popen([str(binary), str(result), "1" if keypad_enter else "0"],
+                                    stdin=slave, stdout=slave, stderr=slave,
+                                    env={**os.environ, "TERM": term})
             try:
                 deadline = time.monotonic() + 3
                 while (not result.exists() or not result.stat().st_size) and proc.poll() is None:
@@ -93,7 +98,20 @@ def main():
         finally:
             os.close(master)
             os.close(slave)
-    print("Eleven terminal inputs, including Tab/Page Up/Page Down, preserved the expected selection and open module")
+    enter_name = "keypad Enter" if keypad_enter else "ordinary Enter (no keypad mapping)"
+    print(f"{term}: eleven inputs passed, including {enter_name}, Home/End and Page Up/Down")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--term", choices=("xterm", "linux"))
+    args = parser.parse_args()
+    if args.term:
+        run_terminal(args.term)
+        return
+    # setupterm caches its first terminfo entry in each Python process.
+    for term in ("xterm", "linux"):
+        subprocess.run([sys.executable, __file__, "--term", term], check=True, timeout=75)
 
 
 if __name__ == "__main__":
