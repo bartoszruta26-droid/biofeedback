@@ -1,4 +1,4 @@
-"""Check that highlighted TUI rows cannot change active panel hints."""
+"""Check visible TUI footer hints at the supported terminal boundary."""
 import os
 from pathlib import Path
 import subprocess
@@ -10,16 +10,25 @@ def main():
     source = (root / "src/tui/main.cpp").read_text(encoding="utf-8")
     start = source.index("void draw(std::size_t selected,")
     end = source.index("\n}\n}", start) + 2
-    harness = r'''
+    text_start = source.index("std::size_t prefixBytesForColumns(")
+    text_end = source.index("\nvoid drawPanel(", text_start)
+    limits = "\n".join(line for line in source.splitlines()
+                       if line.startswith(("constexpr int kMinimumRows", "constexpr int kMinimumColumns")))
+    harness = limits + r'''
+#include <algorithm>
 #include <cassert>
+#include <clocale>
+#include <cwchar>
 #include <string>
 #include <vector>
 #include "tui/TuiModel.hpp"
+#include "tui/SingleLineText.hpp"
 
 namespace sensor { struct SerialCommunication {}; }
 struct LiveData {};
 using QStringList = std::vector<std::string>;
-constexpr int LINES=25, COLS=72, kMinimumRows=25, kMinimumColumns=72;
+constexpr int LINES=kMinimumRows;
+int COLS=kMinimumColumns;
 constexpr int A_BOLD=1, A_REVERSE=2;
 int COLOR_PAIR(int) {return 0;}
 void attron(int) {}
@@ -30,7 +39,7 @@ void mvhline(int,int,char,int) {}
 void drawPanel(int,int,int,int,const char*) {}
 
 tui::Screen module;
-std::string footer;
+std::string navigation, footer;
 int draws=0;
 void drawModule(tui::Screen screen, const sensor::SerialCommunication&,
                 const std::vector<std::string>&, std::size_t, const LiveData&,
@@ -38,22 +47,31 @@ void drawModule(tui::Screen screen, const sensor::SerialCommunication&,
     module=screen;
     ++draws;
 }
-void drawText(int y,int x,const std::string& text,int=0) {
-    if(y==LINES-3 && x==2)footer=text;
+void mvaddnstr(int y,int x,const char* text,int size) {
+    if(x!=2) return;
+    if(y==LINES-4) navigation.assign(text, size);
+    if(y==LINES-3) footer.assign(text, size);
 }
-''' + source[start:end] + r'''
+''' + source[text_start:text_end] + source[start:end] + r'''
 int main() {
+    assert(kMinimumColumns == 72 && kMinimumRows == 25);
+    if (!std::setlocale(LC_CTYPE, "C")) return 1;
     const sensor::SerialCommunication emptySerial;
     const LiveData noData;
     const auto& screens=tui::TuiModel::screens();
     for(std::size_t active=0;active<screens.size();++active) {
         for(std::size_t selected=0;selected<screens.size();++selected) {
-            draws=0;
-            footer="not drawn";
-            draw(selected,active,emptySerial,{},0,noData,{},{},false,{});
-            assert(draws==1);
-            assert(module==screens[active].id);
-            assert(footer==tui::TuiModel::moduleHint(screens[active].id));
+            for(int width : {kMinimumColumns, kMinimumColumns + 28}) {
+                COLS=width;
+                draws=0;
+                navigation.clear();
+                footer.clear();
+                draw(selected,active,emptySerial,{},0,noData,{},{},false,{});
+                assert(draws==1);
+                assert(module==screens[active].id);
+                assert(navigation==tui::TuiModel::navigationHint());
+                assert(footer==tui::TuiModel::moduleHint(screens[active].id));
+            }
         }
     }
 }
@@ -68,7 +86,7 @@ int main() {
                         str(root / "src/tui/TuiModel.cpp"), "-o", str(executable)],
                        cwd=work, check=True, timeout=30)
         subprocess.run([str(executable)], cwd=work, check=True, timeout=5)
-    print("Every selection/open-panel pair preserved the active module and its shortcut footer.")
+    print("98 panel/selection/width combinations kept the complete visible keyboard hints.")
 
 
 if __name__ == "__main__":
