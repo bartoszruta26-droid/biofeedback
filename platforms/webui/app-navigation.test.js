@@ -1897,6 +1897,18 @@ test("widening relocates focus from the compact dashboard shortcuts", () => {
   assert.equal(view.active(), "mobileMenu");
 });
 
+test("widening gives a hidden dashboard shortcut a heading fallback when its sidebar peer is absent", () => {
+  const view = loadMenu(undefined, "#dashboard");
+  // A dashboard can still expose a valid route when the sidebar is customized.
+  view.nav.dataset.page = "settings";
+  view.module.focus();
+  const originalHash = view.window.location.hash;
+  view.viewport(false);
+  assert.equal(view.active(), "breadcrumb");
+  assert.equal(view.window.location.hash, originalHash);
+  assert.equal(view.dashboard.classList.contains("active"), true);
+});
+
 test("dashboard shortcuts appear only where the permanent sidebar is unavailable", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
