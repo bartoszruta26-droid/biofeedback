@@ -515,9 +515,10 @@
   }
 
   function patientDisplayName(patient) {
-    return [patient.firstName, patient.lastName]
-      .filter((name) => typeof name === "string")
-      .map((name) => name.trim()).filter(Boolean).join(" ") || "Pacjent";
+    const { firstName, lastName } = patient;
+    const first = typeof firstName === "string" ? firstName.trim() : "";
+    const last = typeof lastName === "string" ? lastName.trim() : "";
+    return first && last ? first + " " + last : first || last || "Pacjent";
   }
 
   function renderSimpleCollection(containerId, items, titleFor, detailFor, emptyText = "Brak zapisanych rekordów.") {
