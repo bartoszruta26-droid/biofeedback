@@ -37,7 +37,7 @@
       return base.slice(0, end) + path;
     }
 
-    async function request(path, init) {
+    async function request(path, init, requireCompleteList = false) {
       if (!config.fetchImpl) throw new ApiError("Fetch API is unavailable", 0);
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const callerSignal = init?.signal;
@@ -91,6 +91,9 @@
           const message = typeof detail === "string" && detail.trim() ? detail : "API request failed";
           throw new ApiError(message, response.status, payload);
         }
+        if (requireCompleteList && response.status === 206) {
+          throw new ApiError("API returned a partial resource list", 206);
+        }
         return payload;
       } catch (error) {
         if (error instanceof ApiError) throw error;
@@ -125,7 +128,7 @@
       return resourcePath(collection, id);
     }
     function listResources(collection) {
-      return request(resourcePath(collection));
+      return request(resourcePath(collection), undefined, true);
     }
     function getResource(collection, id) {
       return request(itemPath(collection, id));
