@@ -141,6 +141,36 @@ test("a timed-out status read does not abort a parallel successful read", { time
   assert.equal(requests[1].aborted, false);
 });
 
+for (const items of [[], [{ id: "demo-1" }]]) {
+  test("a partial collection response cannot replace a complete list (" + items.length + " rows)", async () => {
+    const calls = [];
+    const client = createApiClient({ fetchImpl: async (url) => {
+      calls.push(url);
+      if (calls.length === 1) return new Response(JSON.stringify({ items }), {
+        status: 206, headers: { "Content-Range": "bytes 0-5/100" }
+      });
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }});
+    await assert.rejects(client.getTrainingResults(), {
+      name: "ApiError", status: 206, payload: null,
+      message: "API returned a partial resource list"
+    });
+    assert.equal(calls.length, 1, "partial list response must not trigger an automatic retry");
+    assert.deepEqual(await client.getTrainingResults(), { items: [] });
+    assert.deepEqual(calls, ["/api/v1/training-results", "/api/v1/training-results"]);
+  });
+}
+
+
+test("the low-level request still allows an intentional partial technical read", async () => {
+  const client = createApiClient({ fetchImpl: async (url, init) => {
+    assert.equal(url, "/technical-fixture");
+    assert.equal(init.headers.Range, "bytes=0-5");
+    return new Response('{"demo":true}', { status: 206 });
+  }});
+  assert.deepEqual(await client.request("/technical-fixture", { headers: { Range: "bytes=0-5" } }), { demo: true });
+});
+
 test("HTTP errors preserve status and payload", async () => {
   const api = createApiClient({
     fetchImpl: async () => response(503, { message: "service unavailable" })
