@@ -1,4 +1,4 @@
-"""Check menu visibility flags in synthetic DEB packages, without installing."""
+"""Check menu visibility and its executable gate in synthetic DEB packages."""
 from pathlib import Path
 from shutil import which
 import subprocess
@@ -20,6 +20,11 @@ class DebMenuVisibilityTest(unittest.TestCase):
             ("visible", "NoDisplay=false\nHidden=false\n", None),
             ("no-display", "NoDisplay=true\nHidden=false\n", "NoDisplay"),
             ("hidden", "NoDisplay=false\nHidden=true\n", "Hidden"),
+            ("try-name", "TryExec=biofeedback\n", None),
+            ("try-absolute", "TryExec=/usr/bin/biofeedback\n", None),
+            ("try-other-name", "TryExec=unrelated-fixture\n", "TryExec"),
+            ("try-other-path", "TryExec=/opt/fixture/biofeedback\n", "TryExec"),
+            ("try-empty", "TryExec=\n", "TryExec"),
         )
         with tempfile.TemporaryDirectory() as work:
             for label, flags, rejected in cases:
@@ -45,7 +50,7 @@ class DebMenuVisibilityTest(unittest.TestCase):
                                             capture_output=True, text=True, timeout=15)
                     if rejected:
                         self.assertEqual(result.returncode, 1, result.stderr)
-                        self.assertIn(f"desktop entry {rejected} must not hide", result.stderr)
+                        self.assertIn(f"desktop entry {rejected} must", result.stderr)
                         self.assertEqual(result.stdout, "")
                     else:
                         self.assertEqual(result.returncode, 0, result.stderr)
