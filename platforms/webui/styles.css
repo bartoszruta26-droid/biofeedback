@@ -175,6 +175,9 @@
 @media (forced-colors: active) {
   #retryApiStatus:focus-visible { outline-color: Highlight; }
 }
+/* Keep pending API checks recognizable without relying on color. */
+#retryApiStatus[aria-disabled="true"] { border-style: dashed; }
+
 /* Keep the retry control readable and reachable in compact diagnostics. */
 @media(max-width:700px){
   #retryApiStatus{min-height:44px;min-width:0;max-width:100%;overflow-wrap:anywhere}
