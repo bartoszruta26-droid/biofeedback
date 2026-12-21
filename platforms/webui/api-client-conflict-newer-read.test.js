@@ -47,3 +47,42 @@ test("an explicit retry uses the version from a fresh read, not the conflict hin
     [path, "PUT", { expected_version: 4, record: reviewedDraft }]
   ]);
 });
+
+test("a failed refresh after a conflict does not trigger a retry or supply a revision", async () => {
+  const calls = [];
+  const path = "/api/v1/game-results/fixture";
+  const draft = { label: "Synthetic draft" };
+  const reviewed = { label: "Synthetic draft reviewed" };
+  const fresh = { id: "fixture", label: "Synthetic server record", version: 7 };
+  const saved = { id: "fixture", ...reviewed, version: 8 };
+  const replies = [
+    response(409, { current_version: 3 }),
+    response(503, { message: "Synthetic refresh unavailable" }),
+    response(200, fresh),
+    response(200, saved)
+  ];
+  const api = createApiClient({ fetchImpl: async (url, init) => {
+    calls.push([url, init.method ?? "GET", init.body ? JSON.parse(init.body) : null]);
+    assert.ok(replies.length, "no automatic second request");
+    return replies.shift();
+  } });
+
+  await assert.rejects(api.updateResource("game-results", "fixture", 2, draft), error =>
+    error instanceof ApiError && error.status === 409
+  );
+  await assert.rejects(api.getResource("game-results", "fixture"), error =>
+    error instanceof ApiError && error.status === 503 && error.message === "Synthetic refresh unavailable"
+  );
+  assert.deepEqual(calls, [
+    [path, "PUT", { expected_version: 2, record: draft }],
+    [path, "GET", null]
+  ]);
+  const observed = await api.getResource("game-results", "fixture");
+  assert.deepEqual(observed, fresh);
+  assert.deepEqual(await api.updateResource("game-results", "fixture", observed.version, reviewed), saved);
+  assert.deepEqual(calls.slice(2), [
+    [path, "GET", null],
+    [path, "PUT", { expected_version: 7, record: reviewed }]
+  ]);
+  assert.equal(replies.length, 0);
+});
