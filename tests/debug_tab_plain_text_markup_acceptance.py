@@ -6,7 +6,7 @@ import re
 import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PyQt5.QtGui import QGuiApplication, QTextCharFormat, QTextCursor, QTextDocument
+from PyQt5.QtGui import QColor, QGuiApplication, QTextCharFormat, QTextCursor, QTextDocument
 
 SOURCE = Path(__file__).resolve().parents[1] / "src/tab/DebugTab.cpp"
 
@@ -43,6 +43,42 @@ class DiagnosticPlainTextTests(unittest.TestCase):
         altered = QTextDocument()
         QTextCursor(altered).insertHtml(expected[0])
         self.assertNotEqual(altered.toPlainText(), expected[0])
+
+    def test_fragment_color_does_not_bleed_into_the_next_diagnostic_record(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        begin = source.index("void DebugTab::appendVisibleEntry(QTextCursor& cursor")
+        end = source.index("void DebugTab::removeFirstVisibleEntry(", begin)
+        renderer = source[begin:end]
+        self.assertIn("if (m_visibleCount != 0) cursor.insertBlock();", renderer)
+        self.assertRegex(renderer, r"format\.setForeground\(getMessageColor\(entry\.type\)\);")
+        self.assertRegex(renderer, r"cursor\.insertText\([^;]+, format\);")
+
+        # Synthetic colors only. Check QTextDocument fragments, not visual contrast.
+        colors = {"INFO": QColor("#17496d"), "CRITICAL": QColor("#8a2237")}
+        for order in (("INFO", "CRITICAL", "INFO"), ("CRITICAL", "INFO", "CRITICAL")):
+            with self.subTest(order=order):
+                document = QTextDocument()
+                cursor = QTextCursor(document)
+                expected_texts = []
+                for i, category in enumerate(order):
+                    if i:
+                        cursor.insertBlock()
+                    style = QTextCharFormat()
+                    style.setForeground(colors[category])
+                    text = f"[11:22:33.444] [{category}] Łódź • próba {i + 1}"
+                    cursor.insertText(text, style)
+                    expected_texts.append(text)
+
+                self.assertEqual(document.blockCount(), len(order))
+                block = document.begin()
+                for category, expected in zip(order, expected_texts):
+                    self.assertTrue(block.isValid())
+                    fragment = block.begin().fragment()
+                    self.assertTrue(fragment.isValid())
+                    self.assertEqual(fragment.text(), expected)
+                    self.assertEqual(fragment.charFormat().foreground().color(), colors[category])
+                    block = block.next()
+                self.assertFalse(block.isValid())
 
 
 if __name__ == "__main__":
