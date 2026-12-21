@@ -914,8 +914,11 @@
       return orderTrainingRows(id, rows, order);
     }
     const cache = order === "title-asc" ? sortedTrainingTitles : sortedTrainingResults;
-    if (!cache.has(rows)) cache.set(rows, orderTrainingRows(id, rows, order));
-    return cache.get(rows);
+    const cached = cache.get(rows);
+    if (cached !== undefined) return cached;
+    const sorted = orderTrainingRows(id, rows, order);
+    cache.set(rows, sorted);
+    return sorted;
   }
 
   function renderTrainingHistory(onlyId = null) {
