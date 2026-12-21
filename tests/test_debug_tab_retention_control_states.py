@@ -34,6 +34,7 @@ struct Queue {
     bool isEmpty() const { return rows.empty(); }
     bool head() const { return rows.front(); }
     void dequeue() { rows.pop_front(); }
+    void clear() { rows.clear(); }
 };
 struct Label { QString text; void setText(QString value) { text = value; } };
 struct Button { bool enabled = false; void setEnabled(bool next) { enabled = next; } };
@@ -45,7 +46,17 @@ struct Terminal {
     void setPlaceholderText(QString text) { hint = text; }
     Scroll* verticalScrollBar() { return &scroll; }
 };
+struct QThread { static int currentThread() { return 0; } };
+namespace Qt { enum { QueuedConnection }; }
+struct QMetaObject {
+    template<class Callback> static void invokeMethod(void*, Callback, int) { assert(false); }
+};
 struct DebugTab {
+    int thread() const { return 0; }
+    std::mutex m_pendingMessageMutex;
+    std::deque<int> m_pendingMessages;
+    unsigned m_pendingMessageEpoch = 0;
+    int m_messageCount = 0;
     Queue m_logEntries;
     std::mutex m_messageMutex;
     int m_maxLines = 10, m_visibleCount = 1, rebuilds = 0;
@@ -63,6 +74,7 @@ struct DebugTab {
     }
     void updateLogControls();
     void setMaxLines(int);
+    void clearTerminal();
 };
 
 @CODE@
@@ -95,7 +107,31 @@ void mixed_evictions_preserve_the_last_visible_entry() {
     assert(tab.clear.enabled && tab.exportLog.enabled);
 }
 
+void clear_turns_a_filtered_empty_view_into_an_empty_log() {
+    DebugTab tab;
+    tab.m_logEntries.rows = {false};
+    tab.m_visibleCount = 0;
+    tab.m_messageCount = 1;
+    tab.updateLogControls();
+    assert(tab.label.text == "Widoczne: 0 / 1");
+    assert(tab.terminal.hint == "Żaden wpis nie pasuje do filtrów.");
+    assert(tab.clear.enabled && !tab.exportLog.enabled);
+
+    tab.clearTerminal();
+    assert(tab.m_messageCount == 0);
+    assert(tab.label.text == "Widoczne: 0 / 0");
+    assert(tab.terminal.hint == "Brak wpisów diagnostycznych.");
+    assert(!tab.clear.enabled && !tab.exportLog.enabled);
+
+    tab.m_logEntries.rows.push_back(false);  // the existing filter still has no match
+    tab.updateLogControls();
+    assert(tab.label.text == "Widoczne: 0 / 1");
+    assert(tab.terminal.hint == "Żaden wpis nie pasuje do filtrów.");
+    assert(tab.clear.enabled && !tab.exportLog.enabled);
+}
+
 int main() {
+    clear_turns_a_filtered_empty_view_into_an_empty_log();
     baseline();
     mixed_evictions_preserve_the_last_visible_entry();
 }
@@ -111,7 +147,7 @@ class DiagnosticRetentionControlTest(unittest.TestCase):
             return src[start:end]
         fragment = extract("void DebugTab::updateLogControls()") + "\n" + extract(
             "void DebugTab::setMaxLines("
-        )
+        ) + "\n" + extract("void DebugTab::clearTerminal()")
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "retention.cpp"
             binary = path.with_suffix("")
