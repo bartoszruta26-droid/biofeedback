@@ -73,6 +73,10 @@
           }
           throw error;
         }
+        if (deadlineReached) {
+          // A transport may fulfill despite abort; a late receipt cannot confirm a write.
+          throw new ApiError("API request timed out", 0, null, "REQUEST_TIMEOUT");
+        }
         let payload = null;
         if (text) {
           try { payload = JSON.parse(text); }
