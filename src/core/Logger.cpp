@@ -682,12 +682,15 @@ void Logger::rotate() {
     }
     
     if (!rotationSuccess) {
-        std::cerr << "[LOGGER] ERROR: Log rotation failed after " << MAX_ROTATION_RETRIES 
-                  << " attempts. Continuing with original file." << std::endl;
-        // Try to reopen the original file
+        // Make one final attempt to reopen the configured active path.
         m_logFile.clear();
         m_logFile.open(m_logPath, std::ios::app);
         m_initialized = m_logFile.is_open() && m_logFile.good();
+        std::cerr << "[LOGGER] ERROR: Log rotation failed after " << MAX_ROTATION_RETRIES
+                  << " attempts. "
+                  << (activeArchived ? "The previous log was archived. " : "")
+                  << (m_initialized ? "File logging resumed at the configured path."
+                                    : "File logging remains unavailable.") << std::endl;
     }
 }
 
