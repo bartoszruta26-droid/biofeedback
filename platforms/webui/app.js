@@ -630,6 +630,7 @@
         return;
       }
       const rows = [];
+      const displayNames = [];
       items.forEach((patient) => {
         const card = document.createElement("div");
         card.setAttribute("role", "listitem");
@@ -637,6 +638,7 @@
         const content = document.createElement("div");
         const title = document.createElement("h3");
         const name = patientDisplayName(patient);
+        displayNames.push(name);
         const cardLabel = name + " · ID " + patient.id;
         title.textContent = name;
         const detail = document.createElement("p");
@@ -714,7 +716,7 @@
       if (search) search.disabled = false;
       renderPatientSearch();
       setMessage("patientMessage", refreshMessage("Pobrano kart: " + items.length));
-      populatePatientSelectors(items);
+      populatePatientSelectors(items, displayNames);
     } catch {
       if (refreshId !== patientRefreshId) return;
       discardPatientSearch();
@@ -1071,15 +1073,16 @@
     });
   }
 
-  function populatePatientSelectors(patients) {
+  function populatePatientSelectors(patients, displayNames) {
     const selectors = ["trainingPatient", "gamePatient"]
       .map((id) => document.getElementById(id)).filter(Boolean);
     if (!selectors.length) return;
     const savedSelections = selectors.map(select => select.value);
     for (const select of selectors) select.replaceChildren(new Option("Wybierz pacjenta", ""));
     // Share the formatted label, not the DOM option, between selectors.
-    patients.forEach((patient) => {
-      const label = patientDisplayName(patient) + " · " + patient.id;
+    patients.forEach((patient, index) => {
+      const name = displayNames?.[index] ?? patientDisplayName(patient);
+      const label = name + " · " + patient.id;
       for (const select of selectors) select.add(new Option(label, patient.id));
     });
     let previousSelection;
