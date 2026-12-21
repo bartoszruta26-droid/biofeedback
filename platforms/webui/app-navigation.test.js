@@ -2076,3 +2076,30 @@ test("custom dashboard controls use the system focus color without changing the 
     assert.match(normal, /outline-offset:\s*2px\s*;/);
   }
 });
+
+test("a failed cross-tab preference read preserves visible contrast and keyboard focus until recovery", () => {
+  const view = loadMenu("light", "#settings");
+  view.theme.focus();
+  const focusCalls = [...view.focusCalls];
+  const getItem = view.window.localStorage.getItem;
+  view.useUnavailableStorage();
+
+  // The event arrives, but the currently saved value cannot be read yet.
+  view.receivePreference("biofeedback-theme", "dark");
+  assert.equal(view.savedTheme(), "dark");
+  assert.equal(view.themeState(), "light");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "true");
+  assert.equal(view.themeStatus.textContent, "Jasny");
+  assert.equal(view.active(), view.theme.id);
+  assert.deepEqual([...view.focusCalls], focusCalls);
+
+  view.window.localStorage.getItem = getItem;
+  // A queued notification carries the old value. Read current storage.
+  view.deliverQueuedPreference("biofeedback-theme", "light");
+  assert.equal(view.themeState(), "dark");
+  assert.equal(view.theme.getAttribute("aria-pressed"), "false");
+  assert.equal(view.themeStatus.textContent, "Ciemny");
+  assert.equal(view.active(), view.theme.id);
+  assert.deepEqual([...view.focusCalls], focusCalls);
+  assert.equal(view.themeWrites(), 0);
+});
