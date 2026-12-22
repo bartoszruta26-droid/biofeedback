@@ -40,6 +40,7 @@ class BlockedDestinationTests(unittest.TestCase):
                 result = run()
                 self.assertNotEqual(result.returncode, 0, result)
                 self.assertIn(str(blocker), result.stderr)
+                self.assertIn("Nie przygotowano katalogów instalacji i skrótu (kod 1). Nie rozpoczęto kopiowania pakietu.", result.stderr)
                 self.assertNotIn("Zainstalowano", result.stdout)
                 self.assertEqual(blocker.read_bytes(), b"previous independent file")
                 self.assertEqual(shortcut.read_bytes(), b"previous local shortcut")

@@ -28,7 +28,11 @@ for required in biofeedback run.sh uninstall.sh biofeedback.desktop.in; do
     exit 1
   fi
 done
-mkdir -p -- "$INSTALL_DIR" "$APP_DIR"
+mkdir -p -- "$INSTALL_DIR" "$APP_DIR" || {
+  directory_status=$?
+  printf 'Nie przygotowano katalogów instalacji i skrótu (kod %s). Nie rozpoczęto kopiowania pakietu.\n' "$directory_status" >&2
+  exit "$directory_status"
+}
 INSTALL_DIR="$(cd -- "$INSTALL_DIR" && pwd -P)"
 cp -a -- "$BUNDLE_DIR/." "$INSTALL_DIR/" || {
   copy_status=$?

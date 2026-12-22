@@ -52,6 +52,7 @@ class InstallerMenuDirectoryTest(unittest.TestCase):
             failed = install()
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("applications", failed.stderr)
+            self.assertIn("Nie przygotowano katalogów instalacji i skrótu (kod 1). Nie rozpoczęto kopiowania pakietu.", failed.stderr)
             self.assertNotIn("Zainstalowano Biofeedback", failed.stdout)
             self.assertEqual(apps.read_bytes(), b"synthetic directory blocker\n")
             self.assertEqual(prior.read_bytes(), b"old synthetic bytes\n")
