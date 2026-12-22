@@ -535,21 +535,21 @@ void drawDashboard(const sensor::SerialCommunication& serial, const LiveData& li
     const int panelWidth = std::max(22, (contentWidth - 3) / 2);
     const bool connected = serial.isConnected();
     drawPanel(3, left, 7, panelWidth, "STAN SYSTEMU");
-    drawText(5, left + 2, "Aplikacja: uruchomiona");
-    drawText(6, left + 2, std::string("Czujnik: ") + (connected ? "polaczony" : "rozlaczony"));
-    drawText(7, left + 2, connected ? serial.getPortName() : "Port: --");
-    drawText(8, left + 2, "Sesja: oczekiwanie na pomiar");
+    drawText(5, left + 2, "Aplikacja: uruchomiona", panelWidth - 4);
+    drawText(6, left + 2, std::string("Czujnik: ") + (connected ? "polaczony" : "rozlaczony"), panelWidth - 4);
+    drawText(7, left + 2, connected ? serial.getPortName() : "Port: --", panelWidth - 4);
+    drawText(8, left + 2, "Sesja: oczekiwanie na pomiar", panelWidth - 4);
 
     drawPanel(3, left + panelWidth + 2, 7, panelWidth, "PODGLAD POMIARU");
-    drawText(5, left + panelWidth + 4, std::string("Sila: ") + sampleValue(live, serial.isConnected()));
-    drawText(6, left + panelWidth + 4, "Probkowanie: wg konfiguracji urzadzenia");
-    drawText(7, left + panelWidth + 4, "Zrodlo: strumien szeregowy");
-    drawText(8, left + panelWidth + 4, connected ? "Dane: polaczenie aktywne" : "Dane: brak polaczenia");
+    drawText(5, left + panelWidth + 4, std::string("Sila: ") + sampleValue(live, serial.isConnected()), panelWidth - 4);
+    drawText(6, left + panelWidth + 4, "Probkowanie: wg konfiguracji urzadzenia", panelWidth - 4);
+    drawText(7, left + panelWidth + 4, "Zrodlo: strumien szeregowy", panelWidth - 4);
+    drawText(8, left + panelWidth + 4, connected ? "Dane: polaczenie aktywne" : "Dane: brak polaczenia", panelWidth - 4);
 
     drawPanel(11, left, 6, contentWidth, "SZYBKI DOSTEP");
-    drawText(13, left + 2, "Wybierz modul z menu po lewej stronie.");
-    drawText(14, left + 2, "Pomiary i trening otrzymuja probki z tego samego adaptera.");
-    drawText(15, left + 2, "Karty pacjentow nie sa tworzone ani symulowane w TUI.");
+    drawText(13, left + 2, "Wybierz modul z menu po lewej stronie.", contentWidth - 4);
+    drawText(14, left + 2, "Pomiary i trening otrzymuja probki z tego samego adaptera.", contentWidth - 4);
+    drawText(15, left + 2, "Karty pacjentow nie sa tworzone ani symulowane w TUI.", contentWidth - 4);
 }
 
 void drawModule(tui::Screen screen,
