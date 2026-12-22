@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+usage='Użycie: uninstall.sh [-h|--help]'
+if (( $# > 0 )); then
+  if (( $# == 1 )) && [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    printf '%s\n' "$usage" 'Bez argumentów usuwa pliki aplikacji i skrót. Domyślnie zachowuje dane.'
+    printf '%s\n' 'BIOFEEDBACK_REMOVE_DATA=1 wymaga osobnego potwierdzenia usunięcia danych.'
+    exit 0
+  fi
+  printf '%s\n' 'Nieobsługiwane argumenty; niczego nie usunięto.' "$usage" >&2
+  exit 2
+fi
+
 INSTALL_DIR="${BIOFEEDBACK_INSTALL_DIR:-$HOME/.local/opt/biofeedback}"
 APP_DIR="$HOME/.local/share/applications"
 DESKTOP_FILE="$APP_DIR/biofeedback.desktop"
