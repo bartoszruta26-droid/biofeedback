@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Loading the script into a shell is not a request to uninstall.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+  printf '%s\n' 'Biofeedback: uruchom uninstall.sh jako polecenie, nie przez source.' >&2
+  return 2
+fi
 set -euo pipefail
 
 INSTALL_DIR="${BIOFEEDBACK_INSTALL_DIR:-$HOME/.local/opt/biofeedback}"
