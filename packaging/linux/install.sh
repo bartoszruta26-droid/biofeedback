@@ -1,5 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if (( $# > 0 )); then
+  usage='Uzycie: bash install.sh [-h|--help]'
+  if (( $# == 1 )) && [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    printf '%s\n' "$usage"
+    printf '%s\n' 'Uruchom bez argumentow, aby skopiowac pakiet do lokalnego katalogu Biofeedback.'
+    exit 0
+  fi
+  printf '%s\n' "$usage" >&2
+  exit 2
+fi
 BUNDLE_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 INSTALL_DIR="${BIOFEEDBACK_INSTALL_DIR:-$HOME/.local/opt/biofeedback}"
 APP_DIR="$HOME/.local/share/applications"
