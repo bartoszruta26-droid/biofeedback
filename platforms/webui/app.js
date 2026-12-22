@@ -129,8 +129,12 @@
   const themeStatus = document.getElementById("themeStatus");
   function updateThemeControls() {
     const light = root.dataset.theme === "light";
-    themeButton?.setAttribute("aria-pressed", String(light));
-    if (themeStatus) themeStatus.textContent = light ? "Jasny" : "Ciemny";
+    const pressed = String(light);
+    const label = light ? "Jasny" : "Ciemny";
+    if (themeButton && themeButton.getAttribute("aria-pressed") !== pressed) {
+      themeButton.setAttribute("aria-pressed", pressed);
+    }
+    if (themeStatus && themeStatus.textContent !== label) themeStatus.textContent = label;
   }
   function toggleTheme() {
     const next = root.dataset.theme === "light" ? "dark" : "light";
