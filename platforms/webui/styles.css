@@ -291,6 +291,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .metric-top > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .metric-top > .metric-icon { flex: none; }
 
+/* Allow localized footer labels and long version IDs to wrap at large text sizes. */
+.footer { gap: .75rem; }
+.footer > span {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* Compact form ergonomics */
 @media(max-width:700px){
   .resource-form input,.resource-form select,.resource-form textarea,
