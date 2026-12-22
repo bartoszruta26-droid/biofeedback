@@ -672,7 +672,7 @@ void drawModule(tui::Screen screen,
             last = live.lastSeries;
         }
         drawText(8, x + 2, std::string("Sesja: ") + (!active ? "zakonczona / bezczynna" : (paused ? "pauza" : "aktywna")));
-        drawText(9, x + 2, "Cwiczenie: " + exerciseName);
+        drawText(9, x + 2, "Cwiczenie: " + exerciseName, width - 4);
         drawText(10, x + 2, "Cel: " + std::to_string(static_cast<int>(target)) + " N | Serie: " +
                  std::to_string(series) + "/" + std::to_string(totalSeries) +
                  " | Powtorzenia: " + std::to_string(reps) + "/" +
@@ -687,7 +687,7 @@ void drawModule(tui::Screen screen,
         drawText(16, x + 2, "Odpoczynek: " + std::to_string(restSeconds) + " s" +
                  (resting ? " | pozostalo: " + std::to_string(restRemaining) + " s" : " | gotowy"));
         drawText(17, x + 2, "Plan: [/] serie, ,/. powt., +/- cel, ;/' odpoczynek +/- 5 s.");
-        drawText(19, x + 2, message);
+        drawText(19, x + 2, message, width - 4);
         break;
     }
     case tui::Screen::Devices: {
