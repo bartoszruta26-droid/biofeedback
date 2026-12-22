@@ -396,6 +396,11 @@ void Logger::registerCallback(const LogCallback& callback, const std::string& id
         return;
     }
     
+    if (!callback) {
+        std::cerr << "[LOGGER] WARNING: Cannot register an empty callback" << std::endl;
+        return;
+    }
+
     std::lock_guard<std::mutex> lock(m_callbackMutex);
     m_callbacks[id] = callback;
 }
