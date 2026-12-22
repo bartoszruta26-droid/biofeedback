@@ -475,7 +475,23 @@ void Logger::log(LogLevel level, const std::string& message) {
         // Write to console if enabled
         if (m_consoleOutput) {
             std::ostream& os = (level >= LogLevel::WARNING) ? std::cerr : std::cout;
-            os << logLine << std::flush;
+            bool consoleWritten = false;
+            try {
+                os << logLine << std::flush;
+                consoleWritten = static_cast<bool>(os);
+            } catch (...) {
+                // A failed console must not suppress the other log destinations.
+            }
+            if (!consoleWritten) {
+                m_statistics.writeErrors.fetch_add(1);
+                if (&os != &std::cerr) {
+                    try {
+                        std::cerr << "[LOGGER] WARNING: Console log write failed" << std::endl;
+                    } catch (...) {
+                        // The independent callback still receives the event.
+                    }
+                }
+            }
         }
         
         // A callback may query or reconfigure this Logger.
