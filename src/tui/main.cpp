@@ -732,16 +732,17 @@ void drawModule(tui::Screen screen,
             duration = live.lastRepDurationMs;
             timeToPeak = live.lastTimeToPeakMs;
         }
-        drawText(8, x + 2, "Interfejs terminalowy: aktywny");
-        drawText(10, x + 2, serial.isConnected() ? "Adapter szeregowy: polaczony" : "Adapter szeregowy: rozlaczony");
-        drawText(11, x + 2, "Probki poprawne: " + std::to_string(validSamples) +
-                 " | odrzucone: " + std::to_string(invalidSamples));
-        drawText(13, x + 2, "Jakosc ostatniej probki: " + quality.toStdString());
-        drawText(15, x + 2, "Ostatnie powtorzenie: szczyt " + std::to_string(peak) +
-                 " N | srednia " + std::to_string(mean) + " N | czas " +
-                 std::to_string(duration) + " ms | do szczytu " +
-                 std::to_string(timeToPeak) + " ms");
-        drawText(16, x + 2, "Historia: wspolne repozytorium serwera danych");
+        drawText(8, x + 2, "Interfejs terminalowy: aktywny", width - 4);
+        drawText(10, x + 2, serial.isConnected() ? "Adapter szeregowy: polaczony" : "Adapter szeregowy: rozlaczony", width - 4);
+        drawText(11, x + 2, "Probki poprawne: " + std::to_string(validSamples), width - 4);
+        drawText(12, x + 2, "Probki odrzucone: " + std::to_string(invalidSamples), width - 4);
+        drawText(13, x + 2, "Jakosc ostatniej probki: " + quality.toStdString(), width - 4);
+        drawText(14, x + 2, "Ostatnie powtorzenie", width - 4);
+        drawText(15, x + 2, "Szczyt " + std::to_string(peak) + " N", width - 4);
+        drawText(16, x + 2, "Srednia " + std::to_string(mean) + " N", width - 4);
+        drawText(17, x + 2, "Czas " + std::to_string(duration) + " ms", width - 4);
+        drawText(18, x + 2, "Do szczytu " + std::to_string(timeToPeak) + " ms", width - 4);
+        drawText(19, x + 2, "Historia: repozytorium serwera danych", width - 4);
         break;
     }
     case tui::Screen::Settings:
