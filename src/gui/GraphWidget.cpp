@@ -658,8 +658,8 @@ QPointF projectGraphPoint(const QDateTime& timestamp, double value, const QRectF
     double x = area.left() + xRatio * area.width();
     double y = area.bottom() - yRatio * area.height();
 
-    // Validate result
-    if (std::isnan(x) || std::isnan(y) || std::isinf(x) || std::isinf(y)) {
+    // Both checks are pure; evaluating them together avoids a separate branch per coordinate.
+    if (!(std::isfinite(x) & std::isfinite(y))) {
 
         return QPointF(0, 0);
     }
