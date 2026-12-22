@@ -2076,3 +2076,23 @@ test("custom dashboard controls use the system focus color without changing the 
     assert.match(normal, /outline-offset:\s*2px\s*;/);
   }
 });
+
+test("reopening the active route preserves its label without DOM writes", () => {
+  const view = loadMenu();
+  let value = view.breadcrumb.textContent, writes = 0;
+  Object.defineProperty(view.breadcrumb, "textContent", {get: () => value, set: text => { value = text; writes++; }});
+  view.menu.click(); view.brand.click();
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.title(), "Pulpit | Biofeedback");
+  assert.equal(writes, 0);
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.active(), "breadcrumb");
+  view.nav.click();
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.equal(view.title(), "Pomiary | Biofeedback");
+  assert.equal(view.nav.getAttribute("aria-current"), "page");
+  assert.equal(writes, 1);
+  view.nav.click(); assert.equal(writes, 1);
+  view.restore(""); assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.title(), "Pulpit | Biofeedback"); assert.equal(writes, 2);
+});
