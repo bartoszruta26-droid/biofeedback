@@ -533,7 +533,7 @@
       container.append(empty);
       return;
     }
-    container.setAttribute("role", "list");
+    if (container.getAttribute("role") !== "list") container.setAttribute("role", "list");
     const titleId = containerId + "Title";
     if (document.getElementById(titleId)) container.setAttribute("aria-labelledby", titleId);
     items.forEach((record) => {
