@@ -618,28 +618,17 @@ void GraphWidget::drawGrid(QPainter& painter)
 
 void GraphWidget::drawAxes(QPainter& painter)
 {
-    try {
+    const QRectF area = plotArea();
+    const int left = static_cast<int>(area.left());
+    const int right = static_cast<int>(area.right());
+    const int top = static_cast<int>(area.top());
+    const int bottom = static_cast<int>(area.bottom());
 
-        QRectF area = plotArea();
-        
-        painter.setPen(QPen(m_textColor, 2));
-        
-        // Oś X
-        painter.drawLine(static_cast<int>(area.left()), static_cast<int>(area.bottom()),
-                        static_cast<int>(area.right()), static_cast<int>(area.bottom()));
-
-        // Oś Y
-        painter.drawLine(static_cast<int>(area.left()), static_cast<int>(area.top()),
-                        static_cast<int>(area.left()), static_cast<int>(area.bottom()));
-
-
-    } catch (const std::exception& e) {
-
-        throw;
-    } catch (...) {
-
-        throw;
-    }
+    // Keep the independent X and Y strokes and their order under the same pen.
+    const QLine axes[] = {QLine(left, bottom, right, bottom),
+                          QLine(left, top, left, bottom)};
+    painter.setPen(QPen(m_textColor, 2));
+    painter.drawLines(axes, static_cast<int>(std::size(axes)));
 }
 
 namespace {
