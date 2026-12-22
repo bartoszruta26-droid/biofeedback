@@ -624,7 +624,7 @@ void drawModule(tui::Screen screen,
             drawText(10, x + 2, "Brak widocznych kart pacjentow.", width - 4);
             drawText(11, x + 2, "Lista jest pusta lub brak dostepu.", width - 4);
         } else {
-            const auto capacity = static_cast<std::size_t>(std::max(0, LINES - 17));
+            const auto capacity = static_cast<std::size_t>(std::max(0, LINES - (selectionLocked ? 18 : 17)));
             const int selection = patientIds.indexOf(selectedPatientId);
             const auto first = tui::TuiModel::visibleWindowStart(patientSummaries.size(), capacity,
                                       selection < 0 ? 0 : static_cast<std::size_t>(selection));
@@ -642,9 +642,12 @@ void drawModule(tui::Screen screen,
                          std::to_string(first + 1) + "-" + std::to_string(first + visible) + "/" +
                          std::to_string(patientSummaries.size()), width - 4);
         }
-        drawText(LINES - 6, x + 2, selectionLocked
-            ? "Zmiana pacjenta zablokowana do zakonczenia i zapisu sesji."
-            : "Lewo/prawo: pacjent. A: bez przypisania.", width - 4);
+        if (selectionLocked) {
+            drawText(LINES - 7, x + 2, "Zmiana pacjenta zablokowana.", width - 4);
+            drawText(LINES - 6, x + 2, "Do zakonczenia i zapisu sesji.", width - 4);
+        } else {
+            drawText(LINES - 6, x + 2, "Lewo/prawo: pacjent. A: bez przypisania.", width - 4);
+        }
         break;
     }
     case tui::Screen::Training: {
