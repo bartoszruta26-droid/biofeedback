@@ -582,8 +582,10 @@
         ? "Nie znaleziono pasujących kart pacjentów." : "Brak kart pacjentów.");
     } else {
       container.replaceChildren();
-      container.setAttribute("role", "list");
-      container.setAttribute("aria-labelledby", "patientRecordsTitle");
+      if (container.getAttribute("role") !== "list") container.setAttribute("role", "list");
+      if (container.getAttribute("aria-labelledby") !== "patientRecordsTitle") {
+        container.setAttribute("aria-labelledby", "patientRecordsTitle");
+      }
       // Bound the variadic append while reattaching the existing card nodes.
       const batch = [];
       for (const row of shown) {
