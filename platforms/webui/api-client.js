@@ -82,13 +82,17 @@
             if (!response.ok && response.status >= 500 && response.status < 600) {
               throw new ApiError("API request failed", response.status);
             }
+            if (!response.ok && response.status === 413) {
+              throw new ApiError("Request body is too large", response.status);
+            }
             throw new ApiError("API returned invalid JSON", response.status);
           }
         }
         if (!response.ok) {
           if (response.status === 401 && path !== "/api/v1/auth/login") config.accessToken = null;
           const detail = payload?.message;
-          const message = typeof detail === "string" && detail.trim() ? detail : "API request failed";
+          const fallback = response.status === 413 ? "Request body is too large" : "API request failed";
+          const message = typeof detail === "string" && detail.trim() ? detail : fallback;
           throw new ApiError(message, response.status, payload);
         }
         return payload;
