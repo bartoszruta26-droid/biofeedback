@@ -26,8 +26,9 @@
 
   function updatePageLabel(name) {
     const title = pageNames[name];
-    breadcrumb.textContent = title;
-    document.title = title + " | Biofeedback";
+    if (breadcrumb.textContent !== title) breadcrumb.textContent = title;
+    const windowTitle = title + " | Biofeedback";
+    if (document.title !== windowTitle) document.title = windowTitle;
   }
 
   function openPage(name, { focusDestination = false } = {}) {
