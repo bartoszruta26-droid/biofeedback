@@ -590,7 +590,8 @@ void drawModule(tui::Screen screen,
         drawText(8, x + 2, !connected ? "Brak polaczenia z czujnikiem."
                      : value == "-- N" ? "Brak aktualnej poprawnej probki." : "Czujnik polaczony - odczyt na zywo.");
         drawText(10, x + 2, std::string("Sila: ") + value);
-        drawText(11, x + 2, "Sekwencja: " + std::to_string(sequence) + " | Jakosc probki: " + quality);
+        drawText(9, x + 2, "Jakosc probki: " + quality, width - 4);
+        drawText(11, x + 2, "Sekwencja: " + std::to_string(sequence), width - 4);
         drawText(12, x + 2, dropped > 0
             ? "NIEKOMPLETNY POMIAR: utracone probki " + std::to_string(dropped)
             : archiveMessage, width - 4);
