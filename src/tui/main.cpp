@@ -617,10 +617,12 @@ void drawModule(tui::Screen screen,
             selectionLocked = selectionLocked || live.trainingActive || live.sessionNeedsSave || !live.measurementSamples.isEmpty() || live.measurementDroppedCount != 0;
         }
         drawText(8, x + 2, patientListReady
-            ? "Karty ze wspolnego repozytorium. R - odswiez."
-            : "Lista nieaktualna lub niedostepna. R - ponow odczyt.", width - 4);
+            ? "Karty ze wspolnego repozytorium."
+            : "Lista nieaktualna lub niedostepna.", width - 4);
+        drawText(9, x + 2, patientListReady ? "R - odswiez." : "R - ponow odczyt.", width - 4);
         if (patientSummaries.empty()) {
-            drawText(10, x + 2, "Brak kart pacjentow lub brak uprawnien do ich odczytu.");
+            drawText(10, x + 2, "Brak widocznych kart pacjentow.", width - 4);
+            drawText(11, x + 2, "Lista jest pusta lub brak dostepu.", width - 4);
         } else {
             const auto capacity = static_cast<std::size_t>(std::max(0, LINES - 17));
             const int selection = patientIds.indexOf(selectedPatientId);
