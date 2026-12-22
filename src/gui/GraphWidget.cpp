@@ -760,48 +760,18 @@ void GraphWidget::drawDataLine(QPainter& painter)
 
 void GraphWidget::drawDataPoints(QPainter& painter, const QPointF& lastPoint)
 {
-    try {
-
-        if (m_dataPoints.isEmpty()) {
-
-            return;
+    if (m_dataPoints.isEmpty()) return;
+    painter.setBrush(m_lineColor);
+    painter.setPen(Qt::NoPen);
+    if (std::isfinite(lastPoint.x()) && std::isfinite(lastPoint.y())) {
+        painter.drawEllipse(lastPoint, 4, 4);
+    }
+    if (m_isHovering) {
+        const QPointF hoverPoint = dataToScreen(m_hoveredPoint);
+        if (std::isfinite(hoverPoint.x()) && std::isfinite(hoverPoint.y())) {
+            painter.setBrush(QColor(255, 100, 100));
+            painter.drawEllipse(hoverPoint, 6, 6);
         }
-        
-        painter.setBrush(m_lineColor);
-        painter.setPen(Qt::NoPen);
-        
-        // Rysuj tylko ostatni punkt lub punkty w pobliżu kursora
-        if (!m_dataPoints.isEmpty()) {
-            // Validate point coordinates
-            if (std::isnan(lastPoint.x()) || std::isnan(lastPoint.y()) ||
-                std::isinf(lastPoint.x()) || std::isinf(lastPoint.y())) {
-
-            } else {
-
-                painter.drawEllipse(lastPoint, 4, 4);
-            }
-        }
-        
-        // Podświetl punkt pod kursorem
-        if (m_isHovering) {
-            QPointF hoverPoint = dataToScreen(m_hoveredPoint);
-            
-            if (std::isnan(hoverPoint.x()) || std::isnan(hoverPoint.y()) ||
-                std::isinf(hoverPoint.x()) || std::isinf(hoverPoint.y())) {
-
-            } else {
-
-                painter.setBrush(QColor(255, 100, 100));
-                painter.drawEllipse(hoverPoint, 6, 6);
-            }
-        }
-
-    } catch (const std::exception& e) {
-
-        throw;
-    } catch (...) {
-
-        throw;
     }
 }
 
