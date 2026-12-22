@@ -244,6 +244,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:390px){.breadcrumbs>span,.breadcrumbs>b{display:none}.current-user{display:none}}
 
 /* Keep the archive refresh controls usable with touch and larger text. */
+#refreshPatients,
 #refreshMeasurements,
 #refreshTraining {
   min-block-size: 44px;
