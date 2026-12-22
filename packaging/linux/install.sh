@@ -35,7 +35,11 @@ cp -a -- "$BUNDLE_DIR/." "$INSTALL_DIR/" || {
   printf 'Nie ukończono kopiowania pakietu Biofeedback. Instalacja może być niepełna. Skrót nie został zaktualizowany.\n' >&2
   exit "$copy_status"
 }
-chmod +x -- "$INSTALL_DIR/run.sh" "$INSTALL_DIR/uninstall.sh"
+chmod +x -- "$INSTALL_DIR/run.sh" "$INSTALL_DIR/uninstall.sh" || {
+  launcher_setup_status=$?
+  printf 'Skopiowano pakiet, ale nie ukończono przygotowania launcherów (kod %s). Skrót nie został zaktualizowany.\n' "$launcher_setup_status" >&2
+  exit "$launcher_setup_status"
+}
 
 escaped_install_dir="$(printf '%s' "$INSTALL_DIR" | sed 's/[&|]/\\&/g')"
 sed "s|@INSTALL_DIR@|$escaped_install_dir|g" "$BUNDLE_DIR/biofeedback.desktop.in" > "$DESKTOP_FILE"
