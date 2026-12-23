@@ -790,6 +790,20 @@ file(COPY ${CMAKE_SOURCE_DIR}/data DESTINATION ${CMAKE_BINARY_DIR})
 # Static regression for bounded, low-latency Qt sensor dispatch paths.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
+    # This executable takes a fresh temporary directory from the test driver.
+    # Do not execute a cross-compiled binary directly through Python on the host.
+    if(NOT CMAKE_CROSSCOMPILING)
+        add_executable(calibration_profile_rejected_save_regression
+            tests/calibration_profile_rejected_save_readback.cpp)
+        target_link_libraries(calibration_profile_rejected_save_regression PRIVATE
+            biofeedback_sensor_protocol)
+        add_test(NAME calibration_profile_rejected_save_regression
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_SOURCE_DIR}/tests/run_calibration_readback_regression.py"
+                    "$<TARGET_FILE:calibration_profile_rejected_save_regression>")
+        set_tests_properties(calibration_profile_rejected_save_regression PROPERTIES TIMEOUT 25)
+    endif()
+
     add_test(NAME measurement_tab_lifecycle_regression
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/measurement_tab_lifecycle_regression.py)
     set_tests_properties(measurement_tab_lifecycle_regression PROPERTIES
