@@ -41,6 +41,25 @@ Uruchomienie aplikacji graficznej:
 
 W menu środowiska graficznego pojawi się pozycja Biofeedback. Pakiet instaluje również ikonę SVG i program terminalowy biofeedback_tui, jeżeli został zbudowany z obsługą ncurses.
 
+## Uruchamianie pakietu przenośnego na Ubuntu 22.04 (amd64)
+
+Pobierz artefakt `biofeedback-linux-x86_64-ubuntu22.04` ze sprawdzonego
+przebiegu CI. Zewnętrzny ZIP zawiera wewnętrzne archiwum
+`biofeedback-linux-x86_64-ubuntu22.04.tar.gz`. Rozpakuj ZIP, przejdź w
+terminalu do katalogu z plikiem `.tar.gz` i wykonaj:
+
+```sh
+tar -xzf biofeedback-linux-x86_64-ubuntu22.04.tar.gz
+cd biofeedback-linux
+./run.sh
+```
+
+Po prawidłowym rozpakowaniu `run.sh` oraz plik programu `biofeedback`
+znajdują się obok siebie w katalogu `biofeedback-linux/`. Nie przenoś
+samego skryptu poza ten katalog. Uruchomienie w tym trybie nie używa
+`install.sh`, APT ani `sudo`. Struktura archiwum nie potwierdza sama w
+sobie, że dany komputer ma wymagane biblioteki lub że działa czujnik.
+
 ## Kiedy program z pakietu przenośnego nie startuje
 
 Jeśli uruchamiasz przenośny pakiet przez dołączony `run.sh`, odczytaj komunikat w terminalu, nie tylko kod zakończenia. Komunikat „nie znaleziono programu w katalogu pakietu” wskazuje, że skrypt nie znalazł pliku `biofeedback` obok siebie. Komunikat „programu w katalogu pakietu nie można uruchomić” oznacza, że skrypt nie może wykonać programu, np. brakuje uprawnień, interpretera lub programu ładującego. Sprawdź, czy archiwum rozpakowano w całości i czy pakiet pasuje do systemu.
