@@ -797,7 +797,10 @@
       ? "Nie znaleziono pasujących sesji pomiarowych." : "Brak zapisanych sesji pomiarowych.";
     renderSimpleCollection("measurementRecords", rows, row => row.title, row => row.detail, emptyText);
     const message = total ? "Pobrano sesji: " + total : emptyText;
-    setMessage("measurementMessage", message + (total && terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : ""));
+    const statusText = message + (total && terms.length ? ". Widoczne: " + rows.length + "/" + total + "." : "");
+    const status = document.getElementById("measurementMessage");
+    // A sort or different search can leave the live status text unchanged.
+    if (status && status.textContent !== statusText) status.textContent = statusText;
     lastMeasurementRender = container ? {container, query, order} : null;
   }
 
