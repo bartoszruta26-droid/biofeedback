@@ -2439,3 +2439,28 @@ test("older measurement success cannot erase a newer failure or recovery", async
   assert.match(view.text("measurementRecords"), /recovered-record/);
   assert.equal(view.attr("measurementRecords", "aria-busy"), "false");
 });
+
+test("measurement recovery preserves the query but does not restore stale matches", async () => {
+  let load = withId("old-alpha"), calls = 0;
+  const view = page({ listResources: () => { calls++; return load(); } });
+  await view.refreshMeasurements();
+  const search = view.select("measurementSearch");
+  search.value = "alpha";
+  search.invoke("input");
+  assert.match(view.text("measurementRecords"), /old-alpha/);
+  load = failure;
+  await view.refreshMeasurements();
+  assert.equal(search.disabled, true);
+  assert.match(view.text("measurementMessage"), /Nie można pobrać/);
+  load = withId("fresh-beta");
+  await view.refreshMeasurements();
+  assert.equal(search.value, "alpha");
+  assert.equal(search.disabled, false);
+  assert.match(view.text("measurementRecords"), /Nie znaleziono pasujących sesji/);
+  assert.match(view.text("measurementMessage"), /Widoczne: 0\/1/);
+  search.value = "";
+  search.invoke("input");
+  assert.match(view.text("measurementRecords"), /fresh-beta/);
+  assert.doesNotMatch(view.text("measurementRecords"), /old-alpha/);
+  assert.equal(calls, 3);
+});
