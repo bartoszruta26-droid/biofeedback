@@ -2381,3 +2381,38 @@ test("equivalent archive searches keep rendered cards, but a new sort or snapsho
   assert.doesNotMatch(view.text("measurementRecords"), /2026-01-04|2026-01-03/);
   assert.match(view.text("measurementMessage"), /Widoczne: 1\/1/);
 });
+
+test("older measurement completion writes neither status nor busy while the newer request waits", async () => {
+  for (const failOld of [false, true]) {
+    let finishOld, rejectOld, finishCurrent, calls = 0;
+    const old = new Promise((resolve, reject) => { finishOld = resolve; rejectOld = reject; });
+    const current = new Promise((resolve) => { finishCurrent = resolve; });
+    const view = page({ listResources: () => (++calls === 1 ? old : current) });
+    const older = view.refreshMeasurements();
+    const newer = view.internalRefresh.refreshMeasurements();
+    const message = view.select("measurementMessage");
+    const records = view.select("measurementRecords");
+    const writes = trackStatusWrites(message), busy = [];
+    const setAttribute = records.setAttribute.bind(records);
+    records.setAttribute = (name, value) => {
+      if (name === "aria-busy") busy.push(value);
+      setAttribute(name, value);
+    };
+    try {
+      if (failOld) rejectOld(new Error("synthetic stale failure"));
+      else finishOld({ items: [{ id: "superseded" }] });
+      await older;
+      assert.deepEqual(writes, []);
+      assert.deepEqual(busy, []);
+      assert.equal(view.attr("measurementRecords", "aria-busy"), "true");
+      assert.equal(view.text("measurementMessage"), "Odświeżanie pomiarów…");
+    } finally {
+      finishCurrent({ items: [{ id: "current-test-only" }] });
+      await Promise.all([older, newer]);
+    }
+    assert.deepEqual(busy, ["false"]);
+    assert.match(view.text("measurementRecords"), /current-test-only/);
+    assert.doesNotMatch(view.text("measurementRecords"), /superseded/);
+    assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
+  }
+});
