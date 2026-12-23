@@ -10,7 +10,8 @@ CONFIRMATION = "USUŃ DANE POMIAROWE\n".encode()
 
 
 class UninstallDataScopeTests(unittest.TestCase):
-    def check_mode(self, remove_data):
+    def check_mode(self, flag=None):
+        remove_data = flag == "1"
         with tempfile.TemporaryDirectory(prefix="biofeedback-uninstall-") as directory:
             home = Path(directory).resolve()
             program = home / ".local/opt/biofeedback/biofeedback"
@@ -27,8 +28,8 @@ class UninstallDataScopeTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
             env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "LC_ALL": "C"}
-            if remove_data:
-                env["BIOFEEDBACK_REMOVE_DATA"] = "1"
+            if flag is not None:
+                env["BIOFEEDBACK_REMOVE_DATA"] = flag
             result = subprocess.run(
                 ["bash", str(SCRIPT)], input=CONFIRMATION, capture_output=True,
                 env=env, cwd=home, timeout=5,
@@ -45,13 +46,19 @@ class UninstallDataScopeTests(unittest.TestCase):
                 self.assertFalse(data.parent.exists())
             else:
                 self.assertIn(b"Dane pacjent", result.stdout)
+                self.assertNotIn(b"Wpisz", result.stdout)
                 self.assertEqual(data.read_bytes(), markers[data])
 
     def test_exact_confirmation_removes_fixture_only_when_opted_in(self):
-        self.check_mode(True)
+        self.check_mode("1")
 
     def test_default_preserves_fixture_even_with_confirmation_on_stdin(self):
-        self.check_mode(False)
+        self.check_mode()
+
+    def test_other_truthy_flags_never_opt_in_even_with_confirmation(self):
+        for flag in ("yes", "true", "01", " 1", "1 "):
+            with self.subTest(flag=flag):
+                self.check_mode(flag)
 
 
 if __name__ == "__main__":
