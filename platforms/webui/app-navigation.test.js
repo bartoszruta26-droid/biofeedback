@@ -2096,3 +2096,17 @@ test("reopening the active route preserves its label without DOM writes", () => 
   view.restore(""); assert.equal(view.breadcrumb.textContent, "Pulpit");
   assert.equal(view.title(), "Pulpit | Biofeedback"); assert.equal(writes, 2);
 });
+
+test("repeated routes avoid redundant aria-current calls and still restore stale values", () => {
+  const view=loadMenu(undefined,"#measurements",undefined,undefined,false,true,true);
+  const n=view.nav;
+  const set=n.setAttribute,remove=n.removeAttribute;
+  let calls=0;
+  n.setAttribute=(key,value)=>{if(key==="aria-current")calls++;return set(key,value);};
+  n.removeAttribute=key=>{if(key==="aria-current")calls++;return remove(key);};
+  view.nav.click();view.restore("#measurements");assert.equal(calls,0);
+  set("aria-current","step");view.nav.click();assert.equal(calls,1);assert.equal(n.getAttribute("aria-current"),"page");
+  view.restore("");assert.equal(calls,2);assert.equal(n.getAttribute("aria-current"),undefined);
+  view.restore("");assert.equal(calls,2);
+  view.nav.click();assert.equal(calls,3);assert.equal(n.getAttribute("aria-current"),"page");
+});
