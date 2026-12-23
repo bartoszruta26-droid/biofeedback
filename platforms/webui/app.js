@@ -935,7 +935,10 @@
           rows.length && terms.length ? "Nie znaleziono pasujących rekordów." : emptyText);
       }
     }
-    setMessage("trainingSearchMessage", terms.length ? "Widoczne: " + visible + "/" + total + " pobranych rekordów." : "");
+    const status = document.getElementById("trainingSearchMessage");
+    const message = terms.length ? "Widoczne: " + visible + "/" + total + " pobranych rekordów." : "";
+    // Ordering and equivalent filters can leave the live status text unchanged.
+    if (status && status.textContent !== message) status.textContent = message;
   }
 
   async function refreshTraining() {
