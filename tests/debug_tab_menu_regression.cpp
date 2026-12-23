@@ -34,6 +34,38 @@ int main(int argc, char** argv)
         preferences.sync();
         assert(preferences.status() == QSettings::NoError);
     }
+    // Retention must not steal focus from an independently focused filter.
+    {
+        tab::DebugTab focusTab;
+        auto* query = focusTab.findChild<QLineEdit*>("diagnosticTextFilter");
+        auto* focusLog = focusTab.findChild<QTextEdit*>("diagnosticLog");
+        auto* focusExport = focusTab.findChild<QPushButton*>("diagnosticExport");
+        auto* focusCount = focusTab.findChild<QLabel*>("diagnosticMessageCount");
+        assert(query && focusLog && focusExport && focusCount);
+        focusTab.setMaxLines(1);
+        query->setText(QStringLiteral("ALPHA"));
+        focusTab.addDebugMessage("SYNTHETIC-ALPHA", "INFO");
+        focusTab.show();
+        focusTab.activateWindow();
+        QApplication::processEvents();
+        query->setFocus();
+        query->setCursorPosition(2);
+        QApplication::processEvents();
+        assert(QApplication::focusWidget() == query);
+        assert(focusExport->isEnabled());
+        focusTab.addDebugMessage("SYNTHETIC-BETA", "INFO");
+        QApplication::processEvents();
+        assert(focusLog->toPlainText().isEmpty() && !focusExport->isEnabled());
+        assert(focusCount->text().contains("0 / 1"));
+        assert(QApplication::focusWidget() == query);
+        assert(query->text() == QStringLiteral("ALPHA") && query->cursorPosition() == 2);
+        focusTab.addDebugMessage("FRESH-ALPHA", "INFO");
+        QApplication::processEvents();
+        assert(focusLog->toPlainText().contains("FRESH-ALPHA") && focusExport->isEnabled());
+        assert(focusCount->text().contains("1 / 1"));
+        assert(QApplication::focusWidget() == query && query->cursorPosition() == 2);
+        focusTab.hide();
+    }
     tab::DebugTab tab;
     auto* filter = tab.findChild<QComboBox*>("diagnosticFilter");
     auto* log = tab.findChild<QTextEdit*>("diagnosticLog");
