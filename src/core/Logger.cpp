@@ -265,7 +265,11 @@ Logger::~Logger() {
         }
     } catch (...) {
         // Swallow exceptions in destructor - nothing we can do
-        std::cerr << "[LOGGER] WARNING: Exception in destructor" << std::endl;
+        // A failed warning stream must not escape the noexcept destructor.
+        try {
+            std::cerr << "[LOGGER] WARNING: Exception in destructor" << std::endl;
+        } catch (...) {
+        }
     }
 }
 
