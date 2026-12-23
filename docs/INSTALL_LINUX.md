@@ -41,6 +41,12 @@ Uruchomienie aplikacji graficznej:
 
 W menu środowiska graficznego pojawi się pozycja Biofeedback. Pakiet instaluje również ikonę SVG i program terminalowy biofeedback_tui, jeżeli został zbudowany z obsługą ncurses.
 
+## Kiedy program z pakietu przenośnego nie startuje
+
+Jeśli uruchamiasz przenośny pakiet przez dołączony `run.sh`, odczytaj komunikat w terminalu, nie tylko kod zakończenia. Komunikat „nie znaleziono programu w katalogu pakietu” wskazuje, że skrypt nie znalazł pliku `biofeedback` obok siebie. Komunikat „programu w katalogu pakietu nie można uruchomić” oznacza, że skrypt nie może wykonać programu, np. brakuje uprawnień, interpretera lub programu ładującego. Sprawdź, czy archiwum rozpakowano w całości i czy pakiet pasuje do systemu.
+
+Kody 126 i 127 same nie odróżniają błędu skryptu od zakończenia uruchomionej aplikacji. Jeśli aplikacja wystartowała, skrypt przekazuje jej kod i nie zamienia jej komunikatów na własny błąd. W zgłoszeniu podaj wersję systemu, architekturę, kod i tekst błędu po usunięciu danych prywatnych.
+
 ## Budowanie ze źródeł
 
 Zależności kompilacyjne:
