@@ -30,7 +30,7 @@ enum class LogLevel {
 /**
  * @brief Statistics about logging operations
  * 
- * Thread-safe statistics tracking for compliance and monitoring.
+ * Thread-safe counters for local diagnostic monitoring.
  */
 struct LoggerStatistics {
     std::atomic<uint64_t> verboseCount{0};   ///< Number of VERBOSE messages logged
@@ -140,10 +140,10 @@ struct LoggerStatistics {
 using LogCallback = std::function<void(LogLevel level, const std::string& message, const std::string& timestamp)>;
 
 /**
- * @brief Medical-grade logging system with file rotation
+ * @brief Diagnostic logging with file rotation
  * 
  * Provides thread-safe logging with multiple output destinations
- * and automatic log rotation for compliance with medical standards.
+ * and size-based rotation for local troubleshooting. This is not an audit journal.
  * 
  * @section FEATURES Features
  * - Thread-safe logging with mutex protection
@@ -152,7 +152,7 @@ using LogCallback = std::function<void(LogLevel level, const std::string& messag
  * - Configurable via ConfigManager
  * - Console output option
  * - Timestamp with millisecond precision
- * - Statistics tracking for compliance
+ * - Statistics for monitoring diagnostic output
  * - Callback support for real-time log monitoring
  * - Graceful error handling without exceptions
  * 
@@ -163,15 +163,14 @@ using LogCallback = std::function<void(LogLevel level, const std::string& messag
  * 
  * @section ERROR_HANDLING Error Handling
  * - File operation errors are logged but don't throw exceptions
- * - Rotation failures are retried with exponential backoff
+ * - Rotation retries, when applicable, use a fixed delay between attempts
  * - Invalid configurations fall back to safe defaults
  * - Write errors are tracked in statistics
  * 
- * @section COMPLIANCE Medical Compliance
- * - Audit trail through comprehensive logging
- * - Tamper-resistant design (append-only mode)
- * - Configurable retention through rotation settings
- * - Statistics for monitoring system health
+ * @section RETENTION Diagnostic File Retention
+ * - File rotation renames diagnostic logs and may discard older copies.
+ * - Appending to the current file does not make the log tamper-resistant.
+ * - Diagnostic logs do not establish compliance or provide a durable audit trail.
  */
 class Logger {
 public:
@@ -412,7 +411,7 @@ private:
      * @brief Perform log rotation
      * 
      * Renames current log file and creates a new empty one.
-     * Implements retry logic with exponential backoff on failure.
+     * Uses a fixed delay between retry attempts, when applicable.
      * Updates rotation count in statistics.
      * Thread-safe operation.
      * 
