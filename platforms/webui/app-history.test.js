@@ -200,6 +200,16 @@ test("training history distinguishes missing force from a measured zero", async 
   }
 });
 
+function trackStatusWrites(node) {
+  const values = [];
+  let text = node.textContent;
+  Object.defineProperty(node, "textContent", {
+    get: () => text,
+    set: (value) => { values.push(value); text = value; }
+  });
+  return values;
+}
+
 test("late measurement response cannot replace the latest measurement list", async () => {
   let calls = 0, releaseOld;
   const old = new Promise((resolve) => { releaseOld = resolve; });
@@ -208,8 +218,10 @@ test("late measurement response cannot replace the latest measurement list", asy
   });
   const first = view.refreshMeasurements();
   await view.internalRefresh.refreshMeasurements();
+  const writes = trackStatusWrites(view.select("measurementMessage"));
   releaseOld({ items: [{ id: "outdated-measurement" }, { id: "older-record" }] });
   await first;
+  assert.deepEqual(writes, [], "a late success must not rewrite the spoken-status text");
   assert.match(view.text("measurementRecords"), /latest-measurement/);
   assert.doesNotMatch(view.text("measurementRecords"), /outdated-measurement/);
   assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
@@ -221,8 +233,10 @@ test("late measurement error cannot replace the latest measurement status", asyn
   const view = page({ listResources: () => (++calls === 1 ? old : empty()) });
   const first = view.refreshMeasurements();
   await view.internalRefresh.refreshMeasurements();
+  const writes = trackStatusWrites(view.select("measurementMessage"));
   rejectOld(new Error("synthetic stale error"));
   await first;
+  assert.deepEqual(writes, [], "a late error must not rewrite the spoken-status text");
   assert.equal(view.text("measurementRecords"), "Brak zapisanych sesji pomiarowych.");
   assert.equal(view.text("measurementMessage"), "Brak zapisanych sesji pomiarowych.");
   assert.doesNotMatch(view.text("measurementMessage"), /synthetic stale error/);
