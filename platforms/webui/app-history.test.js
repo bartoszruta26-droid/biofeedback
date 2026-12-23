@@ -2416,3 +2416,26 @@ test("older measurement completion writes neither status nor busy while the newe
     assert.match(view.text("measurementMessage"), /Pobrano sesji: 1/);
   }
 });
+
+test("older measurement success cannot erase a newer failure or recovery", async () => {
+  let finishOld, calls = 0;
+  const old = new Promise((resolve) => { finishOld = resolve; });
+  const view = page({ listResources: () => {
+    calls += 1;
+    return calls === 1 ? old : calls === 2 ? failure() : withId("recovered-record")();
+  }});
+  const older = view.refreshMeasurements();
+  await view.internalRefresh.refreshMeasurements();
+  assert.equal(view.text("measurementMessage"), "Nie można pobrać pomiarów.");
+  assert.equal(view.attr("measurementRecords", "aria-busy"), "false");
+  const writes = trackStatusWrites(view.select("measurementMessage"));
+  finishOld({ items: [{ id: "superseded-record" }] });
+  await older;
+  assert.deepEqual(writes, []);
+  assert.match(view.text("measurementRecords"), /Nie udało się odświeżyć tej listy/);
+  assert.doesNotMatch(view.text("measurementRecords"), /superseded-record/);
+  await view.refreshMeasurements();
+  assert.equal(calls, 3);
+  assert.match(view.text("measurementRecords"), /recovered-record/);
+  assert.equal(view.attr("measurementRecords", "aria-busy"), "false");
+});
