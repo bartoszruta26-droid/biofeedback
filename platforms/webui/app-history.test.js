@@ -2464,3 +2464,33 @@ test("measurement recovery preserves the query but does not restore stale matche
   assert.doesNotMatch(view.text("measurementRecords"), /old-alpha/);
   assert.equal(calls, 3);
 });
+
+test("measurement sorting after recovery uses only the new confirmed snapshot", async () => {
+  let load = async () => ({items:[
+    {id:"old-one", started_at:"2026-01-01"},
+    {id:"old-two", started_at:"2026-01-02"}
+  ]}), calls = 0;
+  const view = page({listResources:() => { calls++; return load(); }});
+  const sort = view.select("measurementSort");
+  const order = value => { sort.value=value;sort.invoke("change"); };
+  await view.refreshMeasurements();
+  order("newest");
+  assert.match(view.text("measurementRecords"), /2026-01-02.*2026-01-01/);
+  load = failure;
+  await view.refreshMeasurements();
+  assert.equal(sort.disabled,true);
+  load = async () => ({items:[
+    {id:"fresh-one", started_at:"2026-01-03"},
+    {id:"fresh-two", started_at:"2026-01-04"}
+  ]});
+  await view.refreshMeasurements();
+  assert.equal(sort.disabled,false);
+  assert.equal(sort.value,"newest");
+  assert.match(view.text("measurementRecords"), /2026-01-04.*2026-01-03/);
+  order("oldest");
+  assert.match(view.text("measurementRecords"), /2026-01-03.*2026-01-04/);
+  order("server");
+  assert.match(view.text("measurementRecords"), /2026-01-03.*2026-01-04/);
+  assert.doesNotMatch(view.text("measurementRecords"), /2026-01-01|2026-01-02/);
+  assert.equal(calls,3);
+});
