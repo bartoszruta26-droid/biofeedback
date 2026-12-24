@@ -1142,13 +1142,14 @@
       });
       if (!isCurrentEntry()) return;
       writeStage = "result";
-      await api.createTrainingResult({
+      const result = await api.createTrainingResult({
         training_session_id: session.id, patient_id: patientId,
         exercise_name: exercise, completed_series: series,
         completed_repetitions: repetitions, target_force_n: targetForce,
         source_client: "webui", source_mode: "manual_entry"
       });
       if (!isCurrentEntry()) return;
+      if (typeof result?.id !== "string" || !result.id.trim()) throw new Error("Brak potwierdzonego identyfikatora wyniku.");
       writeStage = "complete";
       trainingEntryForm.reset();
       const historyComplete = await refreshTraining();
@@ -1204,13 +1205,14 @@
       });
       if (!isCurrentEntry()) return;
       writeStage = "result";
-      await api.createGameResult({
+      const result = await api.createGameResult({
         game_id: gameId, patient_id: patientId,
         game_session_id: session.id, score,
         exercise_name: exerciseName || gameId,
         source_client: "webui", source_mode: "manual_entry"
       });
       if (!isCurrentEntry()) return;
+      if (typeof result?.id !== "string" || !result.id.trim()) throw new Error("Brak potwierdzonego identyfikatora wyniku.");
       writeStage = "complete";
       gameEntryForm.reset();
       const historyComplete = await refreshTraining();
