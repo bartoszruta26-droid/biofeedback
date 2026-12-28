@@ -29,6 +29,7 @@ class TestGame final : public games::GameEngine {
 public:
     using GameEngine::GameEngine;
     using GameEngine::frameDue;
+    void enableGlPilot() { enableGlPresentation(); }
     void enableEdges() { m_bufferEdges = true; }
     QString gameName() const override { return QStringLiteral("TestGame"); }
     double lastInput() const { return m_sensorValue; }
@@ -72,6 +73,38 @@ static void waitForEvents(int milliseconds)
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    // Run directly on a display with BIOFEEDBACK_TEST_GL=1 (not offscreen CTest).
+    if (qgetenv("BIOFEEDBACK_TEST_GL") == "1") {
+        qputenv("BIOFEEDBACK_GAME_GL", "1");
+        TestGame gpu;
+        gpu.enableGlPilot();
+        gpu.resize(640, 480);
+        gpu.show();
+        gpu.start();
+        waitForEvents(1500);
+        const auto stats = gpu.getGameStats();
+        std::fprintf(stderr, "%s\n", qPrintable(stats));
+        REQUIRE(stats.contains(QStringLiteral("gl_state=active")));
+        REQUIRE(stats.contains(QStringLiteral("paint_engine=opengl")));
+        REQUIRE(!stats.contains(QStringLiteral("gl_renderer=unknown")));
+        gpu.stop();
+        REQUIRE(gpu.getGameStats().contains(QStringLiteral("gl_state=ready")));
+        return 0;
+    }
+    if (QGuiApplication::platformName() == QStringLiteral("offscreen")) {
+        const auto oldMode = qgetenv("BIOFEEDBACK_GAME_GL");
+        qputenv("BIOFEEDBACK_GAME_GL", "1");
+        TestGame fallback;
+        fallback.enableGlPilot();
+        fallback.start();
+        QImage frame(fallback.size(), QImage::Format_ARGB32_Premultiplied);
+        fallback.QWidget::render(&frame);
+        REQUIRE(fallback.getGameStats().contains(QStringLiteral("paint_engine=raster")));
+        REQUIRE(fallback.getGameStats().contains(QStringLiteral("gl_state=fallback")));
+        fallback.stop();
+        if (oldMode.isNull()) qunsetenv("BIOFEEDBACK_GAME_GL");
+        else qputenv("BIOFEEDBACK_GAME_GL", oldMode);
+    }
 #ifdef HAS_SIGNAL_WATCHDOG
     // BF-082: deterministic boundaries, no wall-clock sleeps.
     using Decision = games::GameSignalWatchdog::Decision;
