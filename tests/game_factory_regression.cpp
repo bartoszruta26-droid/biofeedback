@@ -1082,6 +1082,37 @@ int main(int argc, char **argv)
         QStringLiteral("submarine_pilot")
     };
 
+    // Opt-in smoke test for the actual game widgets on a graphical desktop.
+    // Run once with BIOFEEDBACK_TEST_SCENES=raster and again with =gl.
+    const auto sceneMode = qgetenv("BIOFEEDBACK_TEST_SCENES");
+    if (sceneMode == "gl" || sceneMode == "raster") {
+        const bool gl = sceneMode == "gl";
+        qputenv("BIOFEEDBACK_GAME_GL", gl ? "1" : "0");
+        int failures = 0;
+        for (const auto& id : ids) {
+            std::unique_ptr<games::GameEngine> scene(games::createGame(id));
+            REQUIRE(scene != nullptr);
+            scene->resize(960, 540);
+            scene->show();
+            scene->start();
+            const bool ready = waitForCondition([&]() {
+                const auto stats = scene->getGameStats();
+                if (!gl)
+                    return stats.contains(QStringLiteral("paint_engine=raster;")) &&
+                           stats.contains(QStringLiteral("gl_state=disabled;"));
+                return stats.contains(QStringLiteral("paint_engine=opengl;")) &&
+                       stats.contains(QStringLiteral("gl_state=active;")) &&
+                       stats.contains(QStringLiteral("gl_swaps=")) &&
+                       !stats.contains(QStringLiteral("gl_swaps=0;"));
+            }, 2000);
+            std::fprintf(stderr, "%s %s %s\n", ready ? "PASS" : "FAIL",
+                         qPrintable(id), qPrintable(scene->getGameStats()));
+            if (!ready) ++failures;
+            scene->stop();
+        }
+        return failures == 0 ? 0 : 1;
+    }
+
     // Every visible catalog entry and every historical alias must construct
     // the same game type; aliases are unique after canonicalization.
     QSet<QString> catalogIds;
