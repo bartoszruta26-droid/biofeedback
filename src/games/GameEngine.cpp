@@ -208,6 +208,7 @@ void GameEngine::pause()
     m_isPaused = true;
     
     // Emisja sygnału
+    refreshScene();
     emit gamePaused();
 }
 
@@ -414,6 +415,11 @@ void GameEngine::requestGameFrame()
         return;
     }
     ++m_frameRequests;
+    refreshScene();
+}
+
+void GameEngine::refreshScene()
+{
     if (m_glSurface && m_isRunning) {
         m_glSurface->update();
         return;
