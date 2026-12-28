@@ -58,6 +58,7 @@ PrecisionCraneGame::PrecisionCraneGame(QWidget *parent, const QString &recordsFi
     , m_status(QStringLiteral("Oczekiwanie na sygnał tensometru"))
     , m_recordsFilePath(recordsFilePath)
 {
+    enableGlPresentation();
     m_obstacles = {{0.40, 34.0, 28.0, 0.42, 0.0},
                    {0.58, 42.0, 32.0, 0.31, 2.1}};
     setFocusPolicy(Qt::NoFocus);
