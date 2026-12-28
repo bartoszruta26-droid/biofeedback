@@ -78,6 +78,7 @@ int main(int argc, char **argv)
         qputenv("BIOFEEDBACK_GAME_GL", "1");
         TestGame gpu;
         gpu.enableGlPilot();
+        REQUIRE(gpu.getGameStats().contains(QStringLiteral("gl_state=requested")));
         gpu.resize(640, 480);
         gpu.show();
         gpu.start();
@@ -87,6 +88,8 @@ int main(int argc, char **argv)
         REQUIRE(stats.contains(QStringLiteral("gl_state=active")));
         REQUIRE(stats.contains(QStringLiteral("paint_engine=opengl")));
         REQUIRE(!stats.contains(QStringLiteral("gl_renderer=unknown")));
+        REQUIRE(stats.contains(QStringLiteral("gl_swaps=")));
+        REQUIRE(!stats.contains(QStringLiteral("gl_swaps=0;")));
         gpu.pause();
         gpu.resize(800, 450);
         waitForEvents(100);
@@ -110,6 +113,7 @@ int main(int argc, char **argv)
         fallback.QWidget::render(&frame);
         REQUIRE(fallback.getGameStats().contains(QStringLiteral("paint_engine=raster")));
         REQUIRE(fallback.getGameStats().contains(QStringLiteral("gl_state=fallback")));
+        REQUIRE(fallback.getGameStats().contains(QStringLiteral("gl_swaps=0;")));
         fallback.stop();
         if (oldMode.isNull()) qunsetenv("BIOFEEDBACK_GAME_GL");
         else qputenv("BIOFEEDBACK_GAME_GL", oldMode);
