@@ -43,6 +43,7 @@ SinGame::SinGame(QWidget *parent)
     , m_serialPort(nullptr)
     , m_ownSerial(false)
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, [this]() {
         // Resume requires a new sample, not the force measured before pause.
         m_lastValidInputClock.invalidate();
@@ -143,7 +144,7 @@ void SinGame::setWaveformMode(int mode)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 int SinGame::waveformMode() const { return m_waveformMode; }
@@ -173,7 +174,7 @@ void SinGame::resizeEvent(QResizeEvent* event)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 void SinGame::refreshGeometryParameters()
