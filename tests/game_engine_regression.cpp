@@ -4,6 +4,12 @@
 #define HAS_SIGNAL_WATCHDOG 1
 #endif
 #include <QApplication>
+#include <QTemporaryFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QDateTime>
+#include <QSysInfo>
+#include <QVariant>
 #include <QEventLoop>
 #include <QImage>
 #include <QTimer>
@@ -115,6 +121,36 @@ int main(int argc, char **argv)
         REQUIRE(fallback.getGameStats().contains(QStringLiteral("gl_state=fallback")));
         REQUIRE(fallback.getGameStats().contains(QStringLiteral("gl_swaps=0;")));
         fallback.stop();
+        const auto oldProfile = qgetenv("BIOFEEDBACK_GL_PROFILE");
+        qputenv("BIOFEEDBACK_GAME_GL", "auto");
+        const auto checkProfile = [](int ageDays, int width, bool accepted) {
+            TestGame scene;
+            scene.resize(960, 540);
+            scene.setProperty("biofeedbackGameId", QVariant(QStringLiteral("sin")));
+            QTemporaryFile file;
+            REQUIRE(file.open());
+            const QJsonObject entry{{"backend", "gl"}, {"renderer", "V3D 4.2"},
+                {"platform", QGuiApplication::platformName()}, {"qt", QString::fromLatin1(qVersion())},
+                {"width", width}, {"height", 540}, {"dpr", scene.devicePixelRatioF()}};
+            const QJsonObject profile{{"schema", 1}, {"host", QSysInfo::machineHostName()},
+                {"created", double(QDateTime::currentSecsSinceEpoch() - ageDays * 86400)},
+                {"games", QJsonObject{{"sin", entry}}}};
+            const auto payload = QJsonDocument(QJsonObject{{"profile", profile}}).toJson();
+            REQUIRE(file.write(payload) == payload.size());
+            file.close();
+            qputenv("BIOFEEDBACK_GL_PROFILE", file.fileName().toLocal8Bit());
+            scene.enableGlPilot();
+            scene.start();
+            // The offscreen platform rejects the context only after profile acceptance.
+            REQUIRE(scene.getGameStats().contains(accepted ? QStringLiteral("gl_state=fallback;")
+                                                           : QStringLiteral("gl_state=raster;")));
+            scene.stop();
+        };
+        checkProfile(0, 960, true);
+        checkProfile(8, 960, false);
+        checkProfile(0, 1280, false);
+        if (oldProfile.isNull()) qunsetenv("BIOFEEDBACK_GL_PROFILE");
+        else qputenv("BIOFEEDBACK_GL_PROFILE", oldProfile);
         if (oldMode.isNull()) qunsetenv("BIOFEEDBACK_GAME_GL");
         else qputenv("BIOFEEDBACK_GAME_GL", oldMode);
     }
