@@ -29,6 +29,7 @@ class TestGame final : public games::GameEngine {
 public:
     using GameEngine::GameEngine;
     using GameEngine::frameDue;
+    void enableEdges() { m_bufferEdges = true; }
     QString gameName() const override { return QStringLiteral("TestGame"); }
     double lastInput() const { return m_sensorValue; }
     double lastDelta() const { return m_lastDelta; }
@@ -278,6 +279,16 @@ int main(int argc, char **argv)
     // Mixed producer ordering: a direct valid GUI sample must supersede
     // earlier queued worker input, but not subsequent worker input.
     TestGame orderedGame;
+    TestGame pulse;
+    pulse.enableEdges();
+    pulse.start();
+    std::thread burstThread([&]() {
+        for (int i = 0; i < 40; ++i) pulse.handleSensorInput(i);
+    });
+    burstThread.join();
+    QCoreApplication::sendPostedEvents(&pulse, QEvent::MetaCall);
+    REQUIRE(pulse.inputCount() == 32 && pulse.lastInput() == 39);
+    pulse.stop();
     orderedGame.start();
     std::thread older([&]() {
         orderedGame.handleSensorInput(10.0);
