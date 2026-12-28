@@ -41,6 +41,7 @@ RhythmForceGame::RhythmForceGame(QWidget *parent)
     , m_lastGrade(NoGrade)
     , m_status(QStringLiteral("Oczekiwanie na neutralny sygnał tensometru"))
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this,&GameEngine::gamePaused,this,&RhythmForceGame::invalidateInput);
 }
@@ -53,7 +54,7 @@ QString RhythmForceGame::gameName() const
 void RhythmForceGame::setDifficultyLevel(int level)
 {
     m_difficulty = qBound(1, level, 5);
-    QWidget::update();
+    refreshScene();
 }
 
 int RhythmForceGame::beatsPerMinute() const
