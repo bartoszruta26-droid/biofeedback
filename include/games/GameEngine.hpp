@@ -283,6 +283,7 @@ private:
     quint64 m_glSwaps{0};
     QWidget* m_glSurface{nullptr};
     QString m_glState{QStringLiteral("disabled")};
+    QString m_expectedRenderer;
     QString m_glRenderer{QStringLiteral("unknown")};
     void disableGlSurface();
     QString m_paintEngine{QStringLiteral("unknown")};
