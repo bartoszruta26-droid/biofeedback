@@ -225,6 +225,8 @@ protected:
     
     // Set during construction only for games that latch short edges.
     bool m_bufferEdges{false};
+    // Opt in only for games whose full running scene is in renderInterpolated.
+    void enableGlPresentation();
     // One request per wall-clock slot. Skip missed slots after stalls.
     static bool frameDue(qint64 ns, int fps, qint64& lastSlot)
     {
@@ -270,6 +272,11 @@ private:
     };
     Burst m_burst{};
     void requestGameFrame();
+    class GlSurface;
+    QWidget* m_glSurface{nullptr};
+    QString m_glState{QStringLiteral("disabled")};
+    QString m_glRenderer{QStringLiteral("unknown")};
+    void disableGlSurface();
     QString m_paintEngine{QStringLiteral("unknown")};
     int m_requestFps{0};
     qint64 m_lastRequestSlot{-1};
