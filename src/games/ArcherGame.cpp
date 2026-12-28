@@ -16,6 +16,7 @@ ArcherGame::ArcherGame(QWidget *parent)
     , m_gravity(260.0)
     , m_fireCooldown(2.4)
 {
+    enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; });
 }
