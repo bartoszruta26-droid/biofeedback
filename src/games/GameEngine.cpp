@@ -1,6 +1,12 @@
 #include "games/GameEngine.hpp"
 #include <QPainter>
 #include <QPaintEngine>
+#include <QGuiApplication>
+#ifndef QT_NO_OPENGL
+#include <QOpenGLWidget>
+#include <QOpenGLFunctions>
+#include <QOpenGLContext>
+#endif
 #include <QPaintEvent>
 #include <QResizeEvent>
 #include <QThread>
@@ -10,6 +16,69 @@
 #include <limits>
 
 namespace games {
+
+#ifndef QT_NO_OPENGL
+class GameEngine::GlSurface final : public QOpenGLWidget {
+    GameEngine& game;
+    bool painted{false};
+public:
+    explicit GlSurface(GameEngine& owner) : QOpenGLWidget(&owner), game(owner) {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setFocusPolicy(Qt::NoFocus);
+        hide();
+    }
+protected:
+    void showEvent(QShowEvent* event) override {
+        painted = false;
+        QOpenGLWidget::showEvent(event);
+        QTimer::singleShot(1000, this, [this] {
+            if (isVisible() && !painted) game.disableGlSurface();
+        });
+    }
+    void initializeGL() override {
+        const auto* name = context()->functions()->glGetString(GL_RENDERER);
+        game.m_glRenderer = name ? QString::fromLatin1(reinterpret_cast<const char*>(name))
+                                      .replace(';', ',') : QStringLiteral("unknown");
+    }
+    void paintGL() override {
+        if (!game.isRunning() || game.m_glSurface != this) return;
+        QPainter painter(this);
+        if (!painter.isActive()) {
+            QTimer::singleShot(0, this, [this] { game.disableGlSurface(); });
+            return;
+        }
+        painter.setRenderHint(QPainter::TextAntialiasing, false);
+        game.renderMeasured(painter, game.renderInterpolationAlpha());
+        painted = true;
+        game.m_glState = QStringLiteral("active");
+    }
+};
+#endif
+
+void GameEngine::enableGlPresentation()
+{
+    if (qgetenv("BIOFEEDBACK_GAME_GL") != "1" || m_glSurface) return;
+    m_glState = QStringLiteral("fallback");
+#ifndef QT_NO_OPENGL
+    const auto platform = QGuiApplication::platformName();
+    if (platform == QStringLiteral("offscreen") || platform == QStringLiteral("minimal")) return;
+    QOpenGLContext probe;
+    if (!probe.create() || !probe.isValid()) return;
+    m_glSurface = new GlSurface(*this);
+    m_glState = QStringLiteral("ready");
+#endif
+}
+
+void GameEngine::disableGlSurface()
+{
+    if (!m_glSurface) return;
+    auto* surface = m_glSurface;
+    m_glSurface = nullptr;
+    m_glState = QStringLiteral("fallback");
+    surface->hide();
+    surface->deleteLater();
+    QWidget::update();
+}
 
 GameEngine::GameEngine(QWidget *parent)
     : QWidget(parent)
@@ -80,6 +149,10 @@ void GameEngine::start()
     m_lastFrameTime = 0;
     m_simulationAccumulator = 0.0;
     
+    if (m_glSurface) {
+        m_glSurface->setGeometry(rect());
+        m_glSurface->show();
+    }
     // Uruchomienie timera
     m_gameTimer->start();
     
@@ -109,6 +182,11 @@ void GameEngine::stop()
     m_isPaused = false;
     
     // Emisja sygnału z końcowym wynikiem
+    if (m_glSurface) {
+        m_glSurface->hide();
+        m_glState = QStringLiteral("ready");
+        QWidget::update();
+    }
     emit gameEnded(m_score);
 }
 
@@ -180,7 +258,7 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_renderer=%25")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
@@ -193,7 +271,7 @@ QString GameEngine::getGameStats() const
         .arg(m_renderFrameCount > 0 ? m_renderTotalNs / static_cast<qint64>(m_renderFrameCount) : 0)
         .arg(m_timerPumpCount > 0 ? m_simulationTotalNs / static_cast<qint64>(m_timerPumpCount) : 0)
         .arg(m_frameCount ? m_simulationTotalNs / static_cast<qint64>(m_frameCount) : 0)
-        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine);
+        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine).arg(m_glState).arg(m_glRenderer);
 }
 
 void GameEngine::resetGameStats()
@@ -238,6 +316,11 @@ void GameEngine::reset()
     // Reset stanu
     m_isRunning = false;
     m_isPaused = false;
+    if (m_glSurface) {
+        m_glSurface->hide();
+        m_glState = QStringLiteral("ready");
+    }
+    m_paintEngine = QStringLiteral("unknown");
     const int previousScore = m_score;
     m_score = 0;
     m_sensorValue = 0.0;
@@ -331,6 +414,10 @@ void GameEngine::requestGameFrame()
         return;
     }
     ++m_frameRequests;
+    if (m_glSurface && m_isRunning) {
+        m_glSurface->update();
+        return;
+    }
     QWidget::update();
 }
 
@@ -466,6 +553,7 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
 void GameEngine::paintEvent(QPaintEvent* event)
 {
     Q_UNUSED(event);
+    if (m_isRunning && m_glSurface && m_glSurface->isVisible()) return;
     
     // Tworzenie obiektu malującego
     QPainter painter(this);
@@ -493,6 +581,7 @@ void GameEngine::paintEvent(QPaintEvent* event)
 void GameEngine::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
+    if (m_glSurface) m_glSurface->setGeometry(rect());
     
     // Odświeżenie widoku po zmianie rozmiaru
     if (m_isRunning) {
