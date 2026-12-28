@@ -87,8 +87,17 @@ int main(int argc, char **argv)
         REQUIRE(stats.contains(QStringLiteral("gl_state=active")));
         REQUIRE(stats.contains(QStringLiteral("paint_engine=opengl")));
         REQUIRE(!stats.contains(QStringLiteral("gl_renderer=unknown")));
+        gpu.pause();
+        gpu.resize(800, 450);
+        waitForEvents(100);
+        REQUIRE(gpu.getGameStats().contains(QStringLiteral("gl_state=active")));
+        gpu.resume();
         gpu.stop();
         REQUIRE(gpu.getGameStats().contains(QStringLiteral("gl_state=ready")));
+        gpu.start();
+        waitForEvents(1200);
+        REQUIRE(gpu.getGameStats().contains(QStringLiteral("gl_state=active")));
+        gpu.stop();
         return 0;
     }
     if (QGuiApplication::platformName() == QStringLiteral("offscreen")) {
