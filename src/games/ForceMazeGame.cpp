@@ -43,6 +43,7 @@ ForceMazeGame::ForceMazeGame(QWidget *parent)
     , m_leftHanded(false)
     , m_status(QStringLiteral("Zwolnij tensometr do strefy neutralnej"))
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this,&GameEngine::gamePaused,this,[this]() {m_inputClock.invalidate();m_awaitingNeutral=true;});
 }
