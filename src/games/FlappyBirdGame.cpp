@@ -36,6 +36,7 @@ FlappyBirdGame::FlappyBirdGame(QWidget *parent)
     , m_obstaclesPassed(0)
 {
     m_bufferEdges = true;
+    enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, &FlappyBirdGame::cancelStaleFlap);
 }
