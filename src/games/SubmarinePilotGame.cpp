@@ -19,6 +19,7 @@ constexpr double kTreasureRadius = 0.055;
 
 SubmarinePilotGame::SubmarinePilotGame(QWidget* parent) : GameEngine(parent)
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this, &GameEngine::gamePaused, this, &SubmarinePilotGame::invalidateInput);
 }
@@ -155,6 +156,7 @@ void SubmarinePilotGame::renderInterpolated(QPainter& painter, double alpha)
 
 void SubmarinePilotGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
     if (isRunning()) renderMeasured(painter, renderInterpolationAlpha());
