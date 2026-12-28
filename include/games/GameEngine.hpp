@@ -221,6 +221,17 @@ protected:
     double m_simulationAccumulator;
     double m_renderInterpolationAlpha;
     
+    // One request per wall-clock slot. Skip missed slots after stalls.
+    static bool frameDue(qint64 ns, int fps, qint64& lastSlot)
+    {
+        if (fps <= 0) return true;
+        constexpr qint64 second = 1000000000;
+        const qint64 slot = (ns / second) * fps + (ns % second) * fps / second;
+        if (slot == lastSlot) return false;
+        lastSlot = slot;
+        return true;
+    }
+
     quint64 m_frameCount;
     quint64 m_renderFrameCount{0};
     quint64 m_timerPumpCount{0};
@@ -243,6 +254,11 @@ protected:
     std::atomic<quint64> m_sensorDispatchGeneration{0};
 
 private:
+    void requestGameFrame();
+    int m_requestFps{0};
+    qint64 m_lastRequestSlot{-1};
+    quint64 m_frameRequests{0};
+    quint64 m_suppressedRequests{0};
     // GUI-thread revision: an interrupted pump must not mutate reset timing state.
     quint64 m_simulationRevision{0};
     // Protect admission and generation changes as a single transaction.

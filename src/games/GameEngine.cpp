@@ -24,9 +24,10 @@ GameEngine::GameEngine(QWidget *parent)
     , m_invalidInputCount(0)
     , m_sensorValue(0.0)
 {
-    // Pump the fixed-step simulation at approximately 240 Hz. This keeps the
-    // accumulator close to each 1/240 s physics boundary and reduces timer
-    // quantization before Qt coalesces paint requests to the display cadence.
+    // Opt in per process for A/B tests. Zero preserves legacy behavior.
+    const int fps = qEnvironmentVariableIntValue("BIOFEEDBACK_GAME_FPS");
+    if (fps == 30 || fps == 60 || fps == 90 || fps == 120)
+        m_requestFps = fps;
     // Every game paints an opaque full-frame background. Let Qt skip the
     // implicit background erase and compositor blending for this widget.
     setAttribute(Qt::WA_OpaquePaintEvent, true);
@@ -42,9 +43,6 @@ GameEngine::GameEngine(QWidget *parent)
     // Ustawienie fokusa dla obsługi klawiatury
     setFocusPolicy(Qt::NoFocus);
     
-    // The game paints every pixel itself; avoid an extra QWidget background pass.
-    setAttribute(Qt::WA_OpaquePaintEvent, true);
-    setAutoFillBackground(false);
 }
 
 GameEngine::~GameEngine()
@@ -140,6 +138,7 @@ void GameEngine::resume()
         return; // Gra nie trwa lub nie jest spauzowana
     }
     
+    m_lastRequestSlot = -1;
     ++m_simulationRevision;
     // Aktualizacja czasu ostatniej klatki
     m_monotonicClock.start();
@@ -180,7 +179,7 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
@@ -191,7 +190,9 @@ QString GameEngine::getGameStats() const
         .arg(m_renderTotalNs).arg(m_renderMaxNs)
         .arg(m_simulationTotalNs).arg(m_simulationMaxNs)
         .arg(m_renderFrameCount > 0 ? m_renderTotalNs / static_cast<qint64>(m_renderFrameCount) : 0)
-        .arg(m_timerPumpCount > 0 ? m_simulationTotalNs / static_cast<qint64>(m_timerPumpCount) : 0);
+        .arg(m_timerPumpCount > 0 ? m_simulationTotalNs / static_cast<qint64>(m_timerPumpCount) : 0)
+        .arg(m_frameCount ? m_simulationTotalNs / static_cast<qint64>(m_frameCount) : 0)
+        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests);
 }
 
 void GameEngine::resetGameStats()
@@ -200,6 +201,9 @@ void GameEngine::resetGameStats()
     setScore(0);
     m_accumulatedSessionMs = 0;
     m_frameCount = 0;
+    m_lastRequestSlot = -1;
+    m_frameRequests = 0;
+    m_suppressedRequests = 0;
     m_renderFrameCount = 0;
     m_timerPumpCount = 0;
     m_discardedCatchupSteps = 0;
@@ -242,6 +246,9 @@ void GameEngine::reset()
     m_simulationAccumulator = 0.0;
     m_renderInterpolationAlpha = 0.0;
     m_frameCount = 0;
+    m_lastRequestSlot = -1;
+    m_frameRequests = 0;
+    m_suppressedRequests = 0;
     m_renderFrameCount = 0;
     m_timerPumpCount = 0;
     m_discardedCatchupSteps = 0;
@@ -312,6 +319,17 @@ void GameEngine::gameLoop()
     // previous and current fixed-step states, avoiding stepped motion when
     // presentation runs at 120 Hz and simulation at 240 Hz.
     m_renderInterpolationAlpha = qBound(0.0, m_simulationAccumulator / fixedStep, 1.0);
+    requestGameFrame();
+}
+
+void GameEngine::requestGameFrame()
+{
+    if (m_requestFps && m_isRunning && !m_isPaused && m_monotonicClock.isValid()
+        && !frameDue(m_monotonicClock.nsecsElapsed(), m_requestFps, m_lastRequestSlot)) {
+        ++m_suppressedRequests;
+        return;
+    }
+    ++m_frameRequests;
     QWidget::update();
 }
 
@@ -386,7 +404,7 @@ void GameEngine::deliverSensorInput(double value)
     // inactive-session samples. Nonfinite input remains a separate metric.
     if (!handleInput(value) && m_rejectedInputCount < std::numeric_limits<quint64>::max())
         ++m_rejectedInputCount;
-    QWidget::update();
+    requestGameFrame();
 }
 
 void GameEngine::setScore(int score)
@@ -436,7 +454,7 @@ void GameEngine::paintEvent(QPaintEvent* event)
     painter.setRenderHint(QPainter::TextAntialiasing, false);
 
     // Running games render an opaque background themselves. Avoid a second
-    // full-window fill on every presentation frame (up to 120 Hz requested).
+    // full-window fill on every presentation frame.
     if (m_isRunning) {
         renderMeasured(painter, renderInterpolationAlpha());
     } else {
