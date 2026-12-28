@@ -2,6 +2,7 @@
 #define GAMES_GAMEFACTORY_HPP
 
 #include "games/GameCatalog.hpp"
+#include <QVariant>
 #include "games/ArcherGame.hpp"
 #include "games/CarRaceGame.hpp"
 #include "games/ScorchedEarthGame.hpp"
@@ -25,9 +26,9 @@ namespace games {
 
 // Zwraca nowy widget gry dla identyfikatora używanego przez TrainingTab
 // lub OutlineTab. Własność obiektu przejmuje wywołujący.
-inline GameEngine* createGame(const QString& gameId, QWidget* parent = nullptr)
+namespace detail {
+inline GameEngine* constructScene(const QString& id, QWidget* parent)
 {
-    const QString id = canonicalGameId(gameId);
 
     if (id == QStringLiteral("pong"))
         return new PongGame(parent);
@@ -90,6 +91,16 @@ inline GameEngine* createGame(const QString& gameId, QWidget* parent = nullptr)
         return new SubmarinePilotGame(parent);
 
     return nullptr;
+}
+
+} // namespace detail
+
+inline GameEngine* createGame(const QString& gameId, QWidget* parent = nullptr)
+{
+    const QString id = canonicalGameId(gameId);
+    auto* game = detail::constructScene(id, parent);
+    if (game) game->setProperty("biofeedbackGameId", QVariant(id));
+    return game;
 }
 
 } // namespace games
