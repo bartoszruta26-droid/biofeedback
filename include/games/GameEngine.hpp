@@ -7,6 +7,8 @@
 #include <QString>
 #include <atomic>
 #include <mutex>
+#include <array>
+#include <chrono>
 #include "core/DebugManager.hpp"
 
 namespace games {
@@ -221,6 +223,8 @@ protected:
     double m_simulationAccumulator;
     double m_renderInterpolationAlpha;
     
+    // Set during construction only for games that latch short edges.
+    bool m_bufferEdges{false};
     // One request per wall-clock slot. Skip missed slots after stalls.
     static bool frameDue(qint64 ns, int fps, qint64& lastSlot)
     {
@@ -254,7 +258,19 @@ protected:
     std::atomic<quint64> m_sensorDispatchGeneration{0};
 
 private:
+    struct Sample { double value; std::chrono::steady_clock::time_point at; };
+    struct Burst {
+        std::array<Sample, 32> data;
+        unsigned head{0}, count{0};
+        void push(double value) {
+            data[(head + count) % data.size()] = {value, std::chrono::steady_clock::now()};
+            if (count < data.size()) ++count;
+            else head = (head + 1) % data.size();
+        }
+    };
+    Burst m_burst{};
     void requestGameFrame();
+    QString m_paintEngine{QStringLiteral("unknown")};
     int m_requestFps{0};
     qint64 m_lastRequestSlot{-1};
     quint64 m_frameRequests{0};
