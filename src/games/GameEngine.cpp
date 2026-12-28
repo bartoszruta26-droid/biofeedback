@@ -1,5 +1,12 @@
 #include "games/GameEngine.hpp"
 #include <QPainter>
+#include <QDateTime>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSysInfo>
+#include <QVariant>
 #include <QPaintEngine>
 #include <QGuiApplication>
 #ifndef QT_NO_OPENGL
@@ -47,6 +54,10 @@ protected:
     }
     void paintGL() override {
         if (!game.isRunning() || game.m_glSurface != this) return;
+        if (!game.m_expectedRenderer.isEmpty() && game.m_glRenderer != game.m_expectedRenderer) {
+            QTimer::singleShot(0, this, [this] { game.disableGlSurface(); });
+            return;
+        }
         QPainter painter(this);
         if (!painter.isActive()) {
             QTimer::singleShot(0, this, [this] { game.disableGlSurface(); });
@@ -60,14 +71,47 @@ protected:
 };
 #endif
 
+// Only explicit auto mode reads the local report, once per scene instance.
+static QString measuredRenderer(const QWidget& scene)
+{
+    const QString id = scene.property("biofeedbackGameId").toString();
+    const QString path = qEnvironmentVariable("BIOFEEDBACK_GL_PROFILE");
+    if (id.isEmpty() || path.isEmpty() || !QFileInfo(path).isFile()) return {};
+    QFile file(path);
+    constexpr int limit = 1024 * 1024;
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const auto data = file.read(limit + 1);
+    if (data.size() > limit) return {};
+    const auto profile = QJsonDocument::fromJson(data).object().value("profile").toObject();
+    const auto created = profile.value("created").toDouble();
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    if (profile.value("schema").toInt() != 1 || created > now || now - created > 7 * 86400 ||
+        profile.value("host").toString() != QSysInfo::machineHostName()) return {};
+    const auto entry = profile.value("games").toObject().value(id).toObject();
+    if (entry.value("backend").toString() != QStringLiteral("gl") ||
+        entry.value("qt").toString() != QString::fromLatin1(qVersion()) ||
+        entry.value("platform").toString() != QGuiApplication::platformName() ||
+        entry.value("width").toInt() != scene.width() || entry.value("height").toInt() != scene.height() ||
+        !qFuzzyCompare(entry.value("dpr").toDouble(), double(scene.devicePixelRatioF()))) return {};
+    const auto renderer = entry.value("renderer").toString();
+    return renderer.startsWith(QStringLiteral("V3D"), Qt::CaseInsensitive) ? renderer : QString();
+}
+
 void GameEngine::enableGlPresentation()
 {
-    if (qgetenv("BIOFEEDBACK_GAME_GL") == "1" && !m_glSurface)
+    if (m_glSurface) return;
+    if (qgetenv("BIOFEEDBACK_GAME_GL") == "auto")
+        m_glState = QStringLiteral("auto");
+    else if (qgetenv("BIOFEEDBACK_GAME_GL") == "1")
         m_glState = QStringLiteral("requested");
 }
 
 void GameEngine::prepareGlSurface()
 {
+    if (m_glState == QStringLiteral("auto")) {
+        m_expectedRenderer = measuredRenderer(*this);
+        m_glState = m_expectedRenderer.isEmpty() ? QStringLiteral("raster") : QStringLiteral("requested");
+    }
     if (m_glState != QStringLiteral("requested")) return;
     m_glState = QStringLiteral("fallback");
 #ifndef QT_NO_OPENGL
