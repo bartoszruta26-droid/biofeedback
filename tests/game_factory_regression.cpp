@@ -19,6 +19,8 @@
 #include "games/BalanceTowerGame.hpp"
 #include "games/ReactionForceGame.hpp"
 #include <QApplication>
+#include <ctime>
+#include <QPointer>
 #include <QTemporaryDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -1090,6 +1092,8 @@ int main(int argc, char **argv)
         qputenv("BIOFEEDBACK_GAME_GL", gl ? "1" : "0");
         int failures = 0;
         for (const auto& id : ids) {
+            if (qgetenv("BIOFEEDBACK_BENCH_MARIO") == "1" && id != QStringLiteral("mario"))
+                continue;
             std::unique_ptr<games::GameEngine> scene(games::createGame(id));
             REQUIRE(scene != nullptr);
             scene->resize(960, 540);
@@ -1108,6 +1112,60 @@ int main(int argc, char **argv)
             std::fprintf(stderr, "%s %s %s\n", ready ? "PASS" : "FAIL",
                          qPrintable(id), qPrintable(scene->getGameStats()));
             if (!ready) ++failures;
+            if (ready && qgetenv("BIOFEEDBACK_BENCH") == "1") {
+                scene->pause();
+                QWidget* target = gl
+                    ? scene->findChild<QWidget*>(QStringLiteral("biofeedbackGlScene"))
+                    : static_cast<QWidget*>(scene.get());
+                REQUIRE(target && target->isVisible());
+                QPointer<QWidget> surface(target);
+                QTimer pump;
+                pump.setTimerType(Qt::PreciseTimer);
+                QObject::connect(&pump, &QTimer::timeout, &pump, [surface]() {
+                    if (surface) surface->update();
+                });
+                pump.start(16);
+                waitForEvents(300);
+                const auto field = [](const QString& stats, const QString& name) -> qint64 {
+                    for (const auto& part : stats.split(QStringLiteral("; "))) {
+                        if (part.startsWith(name + QStringLiteral("="))) {
+                            bool ok = false;
+                            const auto value = part.mid(name.size() + 1).toLongLong(&ok);
+                            REQUIRE(ok);
+                            return value;
+                        }
+                    }
+                    REQUIRE(false);
+                    return -1;
+                };
+                const auto before = scene->getGameStats();
+                QElapsedTimer wall;
+                wall.start();
+                const auto cpu = std::clock();
+                waitForEvents(1500);
+                const auto endCpu = std::clock();
+                const auto ns = wall.nsecsElapsed();
+                pump.stop();
+                const auto after = scene->getGameStats();
+                const auto delta = [&](const QString& name) {
+                    return field(after, name) - field(before, name);
+                };
+                const auto frames = delta(QStringLiteral("render_frames"));
+                const auto swaps = delta(QStringLiteral("gl_swaps"));
+                REQUIRE(cpu != std::clock_t(-1) && endCpu >= cpu && frames > 0 && ns > 0);
+                REQUIRE(surface && scene->isPaused());
+                REQUIRE(!gl || (swaps > 0 && after.contains(QStringLiteral("gl_state=active;"))));
+                QJsonObject row;
+                row.insert(QStringLiteral("game"), id);
+                row.insert(QStringLiteral("mode"), QString::fromLatin1(sceneMode));
+                row.insert(QStringLiteral("paint_hz"), frames * 1e9 / ns);
+                row.insert(QStringLiteral("swap_hz"), swaps * 1e9 / ns);
+                row.insert(QStringLiteral("cpu_us_per_paint"), (endCpu - cpu) * 1e6 / CLOCKS_PER_SEC / frames);
+                row.insert(QStringLiteral("draw_us"), delta(QStringLiteral("render_total_ns")) / 1000.0 / frames);
+                row.insert(QStringLiteral("renderer"), after.section(QStringLiteral("gl_renderer="), -1));
+                std::fprintf(stdout, "BENCH %s\n", QJsonDocument(row).toJson(QJsonDocument::Compact).constData());
+                std::fflush(stdout);
+            }
             scene->stop();
         }
         return failures == 0 ? 0 : 1;
