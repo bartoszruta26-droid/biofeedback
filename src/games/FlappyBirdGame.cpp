@@ -35,6 +35,7 @@ FlappyBirdGame::FlappyBirdGame(QWidget *parent)
     , m_wasFlapping(false)
     , m_obstaclesPassed(0)
 {
+    m_bufferEdges = true;
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, &FlappyBirdGame::cancelStaleFlap);
 }
@@ -320,7 +321,6 @@ void FlappyBirdGame::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, false);
-    painter.fillRect(rect(), Qt::black);
     render(painter);
 }
 
@@ -472,23 +472,16 @@ void FlappyBirdGame::update(double deltaTime) {
 void FlappyBirdGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    const QPointF currentBird = m_birdPos;
-    const auto currentObstacles = m_obstacles;
-    m_birdPos = m_previousBirdPos + (currentBird - m_previousBirdPos) * alpha;
-    for (std::size_t i = 0; i < m_obstacles.size(); ++i) {
-        const auto prior = previousEntity(m_previousObstacles,m_obstacles[i]);
-        if (prior == m_previousObstacles.cend()) continue;
-        m_obstacles[i].xPosition = static_cast<float>(prior->xPosition +
-            (currentObstacles[i].xPosition - prior->xPosition) * alpha);
-        m_obstacles[i].gapY = static_cast<float>(prior->gapY +
-            (currentObstacles[i].gapY - prior->gapY) * alpha);
-    }
-    render(painter);
-    m_birdPos = currentBird;
-    m_obstacles = currentObstacles;
+    drawFrame(painter, alpha);
 }
 
 void FlappyBirdGame::render(QPainter &painter) {
+    drawFrame(painter, 1.0);
+}
+
+void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
+    const QPointF bird = alpha == 1.0 ? m_birdPos
+        : m_previousBirdPos + (m_birdPos - m_previousBirdPos) * alpha;
     painter.setRenderHint(QPainter::Antialiasing, true);
     
     int w = width();
@@ -506,7 +499,15 @@ void FlappyBirdGame::render(QPainter &painter) {
     painter.drawEllipse(w * 0.75, h * 0.17, 55, 28);
     
     // 3. Przeszkody (gałęzie drzew)
-    for (const auto& obs : m_obstacles) {
+    for (const auto& current : m_obstacles) {
+        auto obs = current;
+        if (alpha < 1.0) {
+            const auto prior = previousEntity(m_previousObstacles, current);
+            if (prior != m_previousObstacles.cend()) {
+                obs.xPosition = static_cast<float>(prior->xPosition + (current.xPosition - prior->xPosition) * alpha);
+                obs.gapY = static_cast<float>(prior->gapY + (current.gapY - prior->gapY) * alpha);
+            }
+        }
         // Kolor zależny od trudności
         QColor obstacleColor = getDifficultyColor().darker(110);
         painter.setBrush(QBrush(obstacleColor));
@@ -534,16 +535,16 @@ void FlappyBirdGame::render(QPainter &painter) {
     // 4. Ptak
     painter.setBrush(QBrush(QColor(240, 205, 70)));
     painter.setPen(QPen(QColor(180, 115, 35), 2));
-    painter.drawEllipse(m_birdPos, m_birdRadius, m_birdRadius);
+    painter.drawEllipse(bird, m_birdRadius, m_birdRadius);
     
     // Oczy ptaka
     painter.setBrush(QBrush(Qt::black));
-    QPointF eyePos(m_birdPos.x() + m_birdRadius/2, m_birdPos.y() - m_birdRadius/3);
+    QPointF eyePos(bird.x() + m_birdRadius/2, bird.y() - m_birdRadius/3);
     painter.drawEllipse(eyePos, m_birdRadius/4, m_birdRadius/4);
     
     // Dziób
     painter.setBrush(QBrush(Qt::red));
-    QPointF beakPos(m_birdPos.x() + m_birdRadius, m_birdPos.y());
+    QPointF beakPos(bird.x() + m_birdRadius, bird.y());
     painter.drawEllipse(beakPos, m_birdRadius/2, m_birdRadius/3);
     
     // 5. Wynik
