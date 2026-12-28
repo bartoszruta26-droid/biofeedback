@@ -1,5 +1,6 @@
 #include "games/GameEngine.hpp"
 #include <QPainter>
+#include <QPaintEngine>
 #include <QPaintEvent>
 #include <QResizeEvent>
 #include <QThread>
@@ -179,7 +180,7 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
@@ -192,7 +193,7 @@ QString GameEngine::getGameStats() const
         .arg(m_renderFrameCount > 0 ? m_renderTotalNs / static_cast<qint64>(m_renderFrameCount) : 0)
         .arg(m_timerPumpCount > 0 ? m_simulationTotalNs / static_cast<qint64>(m_timerPumpCount) : 0)
         .arg(m_frameCount ? m_simulationTotalNs / static_cast<qint64>(m_frameCount) : 0)
-        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests);
+        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine);
 }
 
 void GameEngine::resetGameStats()
@@ -336,6 +337,7 @@ void GameEngine::requestGameFrame()
 void GameEngine::setSensorAdmission(bool enabled)
 {
     std::lock_guard<std::mutex> lock(m_sensorMailboxMutex);
+    m_burst.head = m_burst.count = 0;
     m_acceptSensorInput = enabled;
     m_sensorDispatchGeneration.fetch_add(1, std::memory_order_acq_rel);
     m_sensorDispatchQueued.store(false, std::memory_order_release);
@@ -352,6 +354,7 @@ void GameEngine::handleSensorInput(double value)
             // A direct valid sample supersedes older worker samples already
             // admitted to the mailbox, not future samples or invalid counters.
             std::lock_guard<std::mutex> lock(m_sensorMailboxMutex);
+            m_burst.head = m_burst.count = 0;
             m_pendingSensorValueAvailable.store(false, std::memory_order_relaxed);
         }
         deliverSensorInput(value);
@@ -363,6 +366,7 @@ void GameEngine::handleSensorInput(double value)
     std::lock_guard<std::mutex> lock(m_sensorMailboxMutex);
     if (!m_acceptSensorInput) return;
     if (std::isfinite(value)) {
+        if (m_bufferEdges) m_burst.push(value);
         m_pendingSensorValue.store(value, std::memory_order_relaxed);
         m_pendingSensorValueAvailable.store(true, std::memory_order_relaxed);
     } else {
@@ -375,6 +379,7 @@ void GameEngine::handleSensorInput(double value)
         if (!guard) return;
         bool available = false;
         double pending = 0.0;
+        Burst batch;
         {
             std::lock_guard<std::mutex> lock(guard->m_sensorMailboxMutex);
             if (!guard->m_acceptSensorInput ||
@@ -384,9 +389,20 @@ void GameEngine::handleSensorInput(double value)
             guard->m_invalidInputCount += guard->m_pendingInvalidInputCount.exchange(
                 0, std::memory_order_relaxed);
             available = guard->m_pendingSensorValueAvailable.exchange(false, std::memory_order_relaxed);
+            if (guard->m_bufferEdges) {
+                batch = guard->m_burst;
+                guard->m_burst.head = guard->m_burst.count = 0;
+                available = false;
+            }
             pending = guard->m_pendingSensorValue.load(std::memory_order_relaxed);
         }
         // Never hold the mailbox mutex while running derived game code.
+        for (unsigned i = 0; i < batch.count; ++i) {
+            if (!guard || guard->m_sensorDispatchGeneration.load() != generation) return;
+            const auto& sample = batch.data[(batch.head + i) % batch.data.size()];
+            if (std::chrono::steady_clock::now() - sample.at <= std::chrono::milliseconds(100))
+                guard->deliverSensorInput(sample.value);
+        }
         if (available) guard->deliverSensorInput(pending);
     }, Qt::QueuedConnection);
     if (!queued) m_sensorDispatchQueued.store(false, std::memory_order_relaxed);
@@ -432,6 +448,12 @@ void GameEngine::renderInterpolated(QPainter& painter, double alpha)
 
 void GameEngine::renderMeasured(QPainter& painter, double alpha)
 {
+    if (auto* engine = painter.paintEngine()) {
+        const auto type = engine->type();
+        m_paintEngine = type == QPaintEngine::Raster ? QStringLiteral("raster")
+            : (type == QPaintEngine::OpenGL2 || type == QPaintEngine::OpenGL)
+                ? QStringLiteral("opengl") : QStringLiteral("other");
+    }
     QElapsedTimer renderTimer;
     renderTimer.start();
     renderInterpolated(painter, alpha);
