@@ -45,6 +45,7 @@ PongGame::PongGame(QWidget *parent)
     , m_hasSensorSample(false)
     , m_serveDelayRemaining(kServeDelaySeconds)
 {
+    enableGlPresentation();
     setMinimumSize(180, 120);
     connect(this, &GameEngine::gamePaused, this, [this]() {
         m_hasSensorSample = false;
@@ -52,7 +53,7 @@ PongGame::PongGame(QWidget *parent)
         m_previousBallPos = m_ballPos;
         m_previousLeftPaddleY = m_leftPaddleY;
         m_previousRightPaddleY = m_rightPaddleY;
-        QWidget::update();
+        refreshScene();
     });
 }
 
@@ -93,7 +94,7 @@ void PongGame::setDifficultyLevel(int level)
     m_ballSpeed = (200.0f + static_cast<float>(m_difficultyLevel) * 25.0f) * scale;
     // New speed settings apply to the AI and future serves/bounces.
     // Only initialize() resets the match; a difficulty change is not a new game.
-    QWidget::update();
+    refreshScene();
 }
 
 int PongGame::getDifficultyLevel() const
@@ -275,7 +276,7 @@ void PongGame::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     adaptToSize();
-    QWidget::update();
+    refreshScene();
 }
 
 void PongGame::resetBall(int horizontalDirection)
