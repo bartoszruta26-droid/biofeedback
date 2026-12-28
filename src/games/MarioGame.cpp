@@ -5,6 +5,10 @@
 #include <QResizeEvent>
 #include <QPolygonF>
 #include <cmath>
+#include <array>
+#include <QPixmapCache>
+#include <QPaintEngine>
+#include <QPixmap>
 
 namespace games {
 
@@ -1101,24 +1105,61 @@ void MarioGame::renderBackground(QPainter& painter)
     // Solid-color bands keep the arcade renderer inexpensive on low-power
     // devices while retaining the sky's top-to-horizon color progression.
     constexpr int skyBands = 12;
-    const QColor skyTop(0x36, 0x76, 0xD8);
-    const QColor skyMiddle(0x8C, 0xD8, 0xF4);
-    const QColor skyBottom(0xD5, 0xF2, 0xFF);
-    for (int band = 0; band < skyBands; ++band) {
-        const double position = (static_cast<double>(band) + 0.5) / skyBands;
-        const QColor color = position < 0.68
-            ? QColor::fromRgbF(
-                  skyTop.redF() + (skyMiddle.redF() - skyTop.redF()) * (position / 0.68),
-                  skyTop.greenF() + (skyMiddle.greenF() - skyTop.greenF()) * (position / 0.68),
-                  skyTop.blueF() + (skyMiddle.blueF() - skyTop.blueF()) * (position / 0.68))
-            : QColor::fromRgbF(
-                  skyMiddle.redF() + (skyBottom.redF() - skyMiddle.redF()) * ((position - 0.68) / 0.32),
-                  skyMiddle.greenF() + (skyBottom.greenF() - skyMiddle.greenF()) * ((position - 0.68) / 0.32),
-                  skyMiddle.blueF() + (skyBottom.blueF() - skyMiddle.blueF()) * ((position - 0.68) / 0.32));
-        const int top = (band * height()) / skyBands;
-        const int bottom = ((band + 1) * height()) / skyBands;
-        painter.fillRect(QRect(0, top, width(), bottom - top), color);
+    static const auto palette = [] {
+        std::array<QColor, skyBands> colors;
+        const QColor skyTop(0x36, 0x76, 0xD8);
+        const QColor skyMiddle(0x8C, 0xD8, 0xF4);
+        const QColor skyBottom(0xD5, 0xF2, 0xFF);
+        for (int band = 0; band < skyBands; ++band) {
+            const double position = (static_cast<double>(band) + 0.5) / skyBands;
+            colors[band] = position < 0.68
+                ? QColor::fromRgbF(
+                      skyTop.redF() + (skyMiddle.redF() - skyTop.redF()) * (position / 0.68),
+                      skyTop.greenF() + (skyMiddle.greenF() - skyTop.greenF()) * (position / 0.68),
+                      skyTop.blueF() + (skyMiddle.blueF() - skyTop.blueF()) * (position / 0.68))
+                : QColor::fromRgbF(
+                      skyMiddle.redF() + (skyBottom.redF() - skyMiddle.redF()) * ((position - 0.68) / 0.32),
+                      skyMiddle.greenF() + (skyBottom.greenF() - skyMiddle.greenF()) * ((position - 0.68) / 0.32),
+                      skyMiddle.blueF() + (skyBottom.blueF() - skyMiddle.blueF()) * ((position - 0.68) / 0.32));
+        }
+        return colors;
+    }();
+    const auto fillBands = [&](QPainter& target, int span) {
+        for (int band = 0; band < skyBands; ++band) {
+            const int top = band * height() / skyBands;
+            const int bottom = (band + 1) * height() / skyBands;
+            target.fillRect(QRect(0, top, span, bottom - top), palette[band]);
+        }
+    };
+    // Keep the 12 exact band boundaries. Only stretch horizontally.
+    static const bool cacheSky = qgetenv("BIOFEEDBACK_CACHE_SKY") == "1";
+    bool drawn = false;
+    if (cacheSky && height() > 0 && height() <= 4096 && painter.paintEngine() &&
+        painter.paintEngine()->type() == QPaintEngine::OpenGL2) {
+        const QString key = QStringLiteral("biofeedback.sky.v1.%1").arg(height());
+        QPixmap strip;
+        if (!QPixmapCache::find(key, &strip)) {
+            strip = QPixmap(1, height());
+            if (!strip.isNull()) {
+                QPainter build(&strip);
+                if (build.isActive()) {
+                    fillBands(build, 1);
+                    build.end();
+                    QPixmapCache::insert(key, strip);
+                } else {
+                    strip = QPixmap();
+                }
+            }
+        }
+        if (!strip.isNull()) {
+            painter.save();
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+            painter.drawPixmap(rect(), strip, strip.rect());
+            painter.restore();
+            drawn = true;
+        }
     }
+    if (!drawn) fillBands(painter, width());
 
     // Sun glow and pixel-style sun give the scene depth without external assets.
     painter.setPen(Qt::NoPen);
