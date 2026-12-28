@@ -18,6 +18,7 @@ double smoothClamp(double value) { return std::tanh(value * 1.35); }
 FunctionTrackGame::FunctionTrackGame(Mode mode, QWidget* parent)
     : GameEngine(parent), m_mode(mode)
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, [this]() {
         // A sample from before pause cannot authorize a resumed simulation.
         m_lastValidInputClock.invalidate();
@@ -214,7 +215,7 @@ void FunctionTrackGame::synchronizePresentationGeometry()
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 void FunctionTrackGame::update(double deltaTime)
