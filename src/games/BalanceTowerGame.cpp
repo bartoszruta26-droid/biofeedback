@@ -17,6 +17,7 @@ namespace games {
 
 BalanceTowerGame::BalanceTowerGame(QWidget *parent) : GameEngine(parent)
 {
+    enableGlPresentation();
     setMinimumSize(360, 280);
     connect(this,&GameEngine::gamePaused,this,[this]() {
         m_inputClock.invalidate(); m_awaitingNeutral=true; m_gestureActive=false; m_gestureDuration=0.0;
