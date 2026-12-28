@@ -20,6 +20,7 @@ ScorchedEarthGame::ScorchedEarthGame(QWidget *parent)
     , m_round(1)
     , m_playerTurn(true)
 {
+    enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; });
 }
