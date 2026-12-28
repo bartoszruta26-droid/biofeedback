@@ -25,6 +25,10 @@ public:
     explicit GlSurface(GameEngine& owner) : QOpenGLWidget(&owner), game(owner) {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setFocusPolicy(Qt::NoFocus);
+        connect(this, &QOpenGLWidget::frameSwapped, this, [this] {
+            if (painted && game.m_glSurface == this && game.isRunning() && isVisible())
+                ++game.m_glSwaps;
+        });
         hide();
     }
 protected:
@@ -57,7 +61,13 @@ protected:
 
 void GameEngine::enableGlPresentation()
 {
-    if (qgetenv("BIOFEEDBACK_GAME_GL") != "1" || m_glSurface) return;
+    if (qgetenv("BIOFEEDBACK_GAME_GL") == "1" && !m_glSurface)
+        m_glState = QStringLiteral("requested");
+}
+
+void GameEngine::prepareGlSurface()
+{
+    if (m_glState != QStringLiteral("requested")) return;
     m_glState = QStringLiteral("fallback");
 #ifndef QT_NO_OPENGL
     const auto platform = QGuiApplication::platformName();
@@ -141,11 +151,12 @@ void GameEngine::start()
     // reset() initializes the derived game state after clearing the base state.
     // Keep initialization in one place to avoid running it twice on start().
     
+    // Do not probe a GL context for games that never start.
+    prepareGlSurface();
     // Aktualizacja stanu
     m_isRunning = true;
     m_isPaused = false;
     setSensorAdmission(true);
-    m_monotonicClock.start();
     m_lastFrameTime = 0;
     m_simulationAccumulator = 0.0;
     
@@ -153,6 +164,7 @@ void GameEngine::start()
         m_glSurface->setGeometry(rect());
         m_glSurface->show();
     }
+    m_monotonicClock.start();
     // Uruchomienie timera
     m_gameTimer->start();
     
@@ -259,7 +271,7 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_renderer=%25")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_swaps=%25; gl_renderer=%26")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
@@ -272,7 +284,7 @@ QString GameEngine::getGameStats() const
         .arg(m_renderFrameCount > 0 ? m_renderTotalNs / static_cast<qint64>(m_renderFrameCount) : 0)
         .arg(m_timerPumpCount > 0 ? m_simulationTotalNs / static_cast<qint64>(m_timerPumpCount) : 0)
         .arg(m_frameCount ? m_simulationTotalNs / static_cast<qint64>(m_frameCount) : 0)
-        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine).arg(m_glState).arg(m_glRenderer);
+        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine).arg(m_glState).arg(m_glSwaps).arg(m_glRenderer);
 }
 
 void GameEngine::resetGameStats()
@@ -285,6 +297,7 @@ void GameEngine::resetGameStats()
     m_frameRequests = 0;
     m_suppressedRequests = 0;
     m_renderFrameCount = 0;
+    m_glSwaps = 0;
     m_timerPumpCount = 0;
     m_discardedCatchupSteps = 0;
     m_renderTotalNs = 0;
@@ -335,6 +348,7 @@ void GameEngine::reset()
     m_frameRequests = 0;
     m_suppressedRequests = 0;
     m_renderFrameCount = 0;
+    m_glSwaps = 0;
     m_timerPumpCount = 0;
     m_discardedCatchupSteps = 0;
     m_renderTotalNs = 0;
@@ -559,7 +573,7 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
 void GameEngine::paintEvent(QPaintEvent* event)
 {
     Q_UNUSED(event);
-    if (m_isRunning && m_glSurface && m_glSurface->isVisible()) return;
+    if (glSceneVisible()) return;
     
     // Tworzenie obiektu malującego
     QPainter painter(this);
