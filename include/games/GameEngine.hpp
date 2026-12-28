@@ -227,6 +227,9 @@ protected:
     bool m_bufferEdges{false};
     // Opt in only for games whose full running scene is in renderInterpolated.
     void enableGlPresentation();
+    bool glSceneVisible() const {
+        return m_isRunning && m_glSurface && m_glSurface->isVisible();
+    }
     // Explicit redraws (settings, pause) must reach the visible surface even
     // when the simulation timer is stopped or its frame slot is occupied.
     void refreshScene();
@@ -276,6 +279,8 @@ private:
     Burst m_burst{};
     void requestGameFrame();
     class GlSurface;
+    void prepareGlSurface();
+    quint64 m_glSwaps{0};
     QWidget* m_glSurface{nullptr};
     QString m_glState{QStringLiteral("disabled")};
     QString m_glRenderer{QStringLiteral("unknown")};
