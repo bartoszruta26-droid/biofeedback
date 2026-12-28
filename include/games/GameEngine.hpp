@@ -227,6 +227,9 @@ protected:
     bool m_bufferEdges{false};
     // Opt in only for games whose full running scene is in renderInterpolated.
     void enableGlPresentation();
+    // Explicit redraws (settings, pause) must reach the visible surface even
+    // when the simulation timer is stopped or its frame slot is occupied.
+    void refreshScene();
     // One request per wall-clock slot. Skip missed slots after stalls.
     static bool frameDue(qint64 ns, int fps, qint64& lastSlot)
     {
