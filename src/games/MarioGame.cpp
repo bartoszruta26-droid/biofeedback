@@ -19,6 +19,7 @@ MarioGame::MarioGame(QWidget *parent)
     , m_serialPort(nullptr)
     , m_ownSerial(false)
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, &MarioGame::cancelJumpGesture);
     // Inicjalizacja chmurek dekoracyjnych
     for (int i = 0; i < 5; ++i) {
@@ -375,6 +376,7 @@ void MarioGame::renderParallaxBackground(QPainter& painter)
 
 void MarioGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
@@ -839,6 +841,10 @@ bool MarioGame::handleInput(double value)
 void MarioGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
+    if (alpha == 1.0) {
+        render(painter);
+        return;
+    }
     const Player currentPlayer = m_player;
     const double currentWorldDistance = m_worldDistance;
     const auto currentObstacles = m_obstacles;
@@ -855,7 +861,9 @@ void MarioGame::renderInterpolated(QPainter& painter, double alpha)
 
     const auto interpolateRects = [alpha](auto& current, const auto& previous) {
         for (int i = 0; i < current.size(); ++i) {
-            const auto prior = previousEntity(previous,current[i]);
+            const auto prior = i < previous.size() && current[i].renderId != 0 &&
+                               previous[i].renderId == current[i].renderId
+                ? previous.cbegin() + i : previousEntity(previous, current[i]);
             if (prior == previous.cend()) continue;
             const QRectF now = current[i].rect;
             const QRectF before = prior->rect;
