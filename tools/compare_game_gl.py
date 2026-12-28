@@ -10,6 +10,9 @@ from pathlib import Path
 from statistics import median
 import subprocess
 import sys
+import re
+import socket
+import time
 
 
 def run(binary, mode, sky):
@@ -36,6 +39,32 @@ def run(binary, mode, sky):
     return results
 
 
+def select_backend(data, game, pair):
+    rows = [run[game] for mode in ("gl", "raster") for run in data[mode]]
+    keys = ("canonical", "width", "height", "dpr", "qt", "platform")
+    metadata = {k: rows[0][k] for k in keys}
+    decision = dict(metadata, backend="raster")
+    base, gl = pair["raster"], pair["gl"]
+    names = pair["renderers"]
+    if len(data["gl"]) < 3:
+        reason = "insufficient_repeats"
+    elif any(row[k] != metadata[k] for row in rows for k in keys):
+        reason = "different_scene_settings"
+    elif len(names) != 1 or pair["software_gl_detected"] or not names[0].upper().startswith("V3D"):
+        reason = "unverified_renderer"
+    elif any(row["cpu_us_per_paint"] <= 0 for row in rows):
+        reason = "invalid_cpu_sample"
+    elif gl["cpu_us_per_paint"] > 0.90 * base["cpu_us_per_paint"]:
+        reason = "small_cpu_gain"
+    elif min(gl["paint_hz"], gl["swap_hz"]) < 0.95 * base["paint_hz"]:
+        reason = "slower_presentation"
+    else:
+        reason = "measured_cpu_gain"
+        decision.update(backend="gl", renderer=names[0])
+    decision["reason"] = reason
+    return decision
+
+
 def compare(binary, repeats, sky):
     modes = ("gl", "cached") if sky else ("raster", "gl")
     data = {mode: [] for mode in modes}
@@ -56,7 +85,17 @@ def compare(binary, repeats, sky):
         pair["software_gl_detected"] = any(token in name.lower() for name in pair["renderers"]
                                            for token in ("llvmpipe", "softpipe", "swrast", "software rasterizer", "swiftshader"))
         summary[game] = pair
-    return {"summary": summary, "runs": data}
+    report = {"summary": summary, "runs": data}
+    if not sky:
+        games = {}
+        for game, pair in summary.items():
+            decision = select_backend(data, game, pair)
+            key = decision.pop("canonical")
+            if not key or key in games:
+                raise ValueError("Invalid canonical game id: " + key)
+            games[key] = decision
+        report["profile"] = dict(schema=1, created=int(time.time()), host=socket.gethostname(), games=games)
+    return report
 
 
 if __name__ == "__main__":
@@ -64,7 +103,11 @@ if __name__ == "__main__":
     parser.add_argument("binary", type=Path)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--sky", action="store_true")
+    parser.add_argument("--size", metavar="WIDTHxHEIGHT", default="960x540")
     args = parser.parse_args()
+    if not re.fullmatch(r"[1-9][0-9]{0,3}x[1-9][0-9]{0,3}", args.size) or max(map(int, args.size.split("x"))) > 4096:
+        parser.error("--size requires WIDTHxHEIGHT up to 4096 pixels per side")
+    os.environ["BIOFEEDBACK_BENCH_WIDTH"], os.environ["BIOFEEDBACK_BENCH_HEIGHT"] = args.size.split("x")
     if args.repeats < 1:
         parser.error("--repeats must be positive")
     print(json.dumps(compare(str(args.binary.resolve(strict=True)), args.repeats, args.sky), indent=2))
