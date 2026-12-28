@@ -23,6 +23,7 @@ class GameEngine::GlSurface final : public QOpenGLWidget {
     bool painted{false};
 public:
     explicit GlSurface(GameEngine& owner) : QOpenGLWidget(&owner), game(owner) {
+        setObjectName(QStringLiteral("biofeedbackGlScene"));
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setFocusPolicy(Qt::NoFocus);
         connect(this, &QOpenGLWidget::frameSwapped, this, [this] {
