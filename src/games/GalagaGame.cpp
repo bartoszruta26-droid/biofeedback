@@ -40,6 +40,7 @@ GalagaGame::GalagaGame(QWidget *parent)
     , m_specialGestureActive(false)
     , m_sensorInputValid(false)
 {
+    enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, &GalagaGame::invalidateSignal);
 }
@@ -512,48 +513,24 @@ void GalagaGame::update(double deltaTime)
     }
 }
 
+void GalagaGame::render(QPainter& painter)
+{
+    renderInterpolated(painter, 1.0);
+}
+
 void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    const QRectF player = m_player;
-    const auto projectiles = m_projectiles;
-    const auto enemies = m_enemies;
-    const auto powerUps = m_powerUps;
-    const double background = m_backgroundOffset;
-    const double elapsed = m_elapsed;
-
-    const auto interpolateRect = [alpha](QRectF& current, const QRectF& previous) {
-        current = QRectF(
-            previous.x() + (current.x() - previous.x()) * alpha,
-            previous.y() + (current.y() - previous.y()) * alpha,
-            current.width(), current.height());
+    const auto blend = [alpha](const QRectF& current, const QRectF& previous) {
+        if (alpha == 1.0) return current;
+        return QRectF(previous.x() + (current.x() - previous.x()) * alpha,
+                      previous.y() + (current.y() - previous.y()) * alpha,
+                      current.width(), current.height());
     };
-    interpolateRect(m_player, m_previousPlayer);
-    if (m_projectiles.size() == m_previousProjectiles.size())
-        for (int i = 0; i < m_projectiles.size(); ++i)
-            interpolateRect(m_projectiles[i].rect, m_previousProjectiles[i].rect);
-    if (m_enemies.size() == m_previousEnemies.size())
-        for (int i = 0; i < m_enemies.size(); ++i)
-            interpolateRect(m_enemies[i].rect, m_previousEnemies[i].rect);
-    if (m_powerUps.size() == m_previousPowerUps.size())
-        for (int i = 0; i < m_powerUps.size(); ++i)
-            interpolateRect(m_powerUps[i].rect, m_previousPowerUps[i].rect);
-    m_backgroundOffset = m_previousBackgroundOffset +
-        (background - m_previousBackgroundOffset) * alpha;
-    m_elapsed = m_previousElapsed + (elapsed - m_previousElapsed) * alpha;
+    const QRectF player = blend(m_player, m_previousPlayer);
+    const double background = alpha == 1.0 ? m_backgroundOffset :
+        m_previousBackgroundOffset + (m_backgroundOffset - m_previousBackgroundOffset) * alpha;
 
-    render(painter);
-
-    m_player = player;
-    m_projectiles = projectiles;
-    m_enemies = enemies;
-    m_powerUps = powerUps;
-    m_backgroundOffset = background;
-    m_elapsed = elapsed;
-}
-
-void GalagaGame::render(QPainter& painter)
-{
     painter.save();
     painter.fillRect(rect(), QColor(4, 7, 22));
     painter.setRenderHint(QPainter::Antialiasing, true);
@@ -563,7 +540,7 @@ void GalagaGame::render(QPainter& painter)
     for (int i = 0; i < 46; ++i) {
         const double x = std::fmod(i * 97.0 + 31.0, qMax(1, width()));
         const double speed = 0.55 + (i % 4) * 0.45;
-        const double y = std::fmod(i * 53.0 + m_backgroundOffset * speed, qMax(1, height()));
+        const double y = std::fmod(i * 53.0 + background * speed, qMax(1, height()));
         const double radius = i % 9 == 0 ? 2.0 : (i % 3 == 0 ? 1.25 : 0.7);
         painter.setBrush(i % 5 == 0 ? QColor(120, 205, 255, 190) : QColor(115, 135, 185, 145));
         painter.drawEllipse(QPointF(x, y), radius, radius);
@@ -572,63 +549,72 @@ void GalagaGame::render(QPainter& painter)
     // Ship silhouette, with a visible shield ring when protected.
     if (m_hitCooldown <= 0.0 || static_cast<int>(m_hitCooldown * 12.0) % 2 == 0) {
         QPolygonF ship;
-        ship << QPointF(m_player.center().x(), m_player.top() - 8.0)
-             << QPointF(m_player.left(), m_player.bottom())
-             << QPointF(m_player.center().x(), m_player.bottom() - 5.0)
-             << QPointF(m_player.right(), m_player.bottom());
+        ship << QPointF(player.center().x(), player.top() - 8.0)
+             << QPointF(player.left(), player.bottom())
+             << QPointF(player.center().x(), player.bottom() - 5.0)
+             << QPointF(player.right(), player.bottom());
         painter.setBrush(QColor(55, 195, 245));
         painter.setPen(QPen(QColor(190, 245, 255), 1.5));
         painter.drawPolygon(ship);
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(255, 175, 75));
-        painter.drawEllipse(QPointF(m_player.center().x(), m_player.bottom() + 2.0), 4.0, 7.0);
+        painter.drawEllipse(QPointF(player.center().x(), player.bottom() + 2.0), 4.0, 7.0);
     }
     if (m_shieldRemaining > 0.0) {
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(QColor(90, 235, 255, 190), 2.0));
-        painter.drawEllipse(m_player.adjusted(-7.0, -8.0, 7.0, 8.0));
+        painter.drawEllipse(player.adjusted(-7.0, -8.0, 7.0, 8.0));
     }
 
-    for (const Enemy& enemy : m_enemies) {
+    for (int i = 0; i < m_enemies.size(); ++i) {
+        const auto& enemy = m_enemies.at(i);
+        const QRectF bounds = m_enemies.size() == m_previousEnemies.size()
+            ? blend(enemy.rect, m_previousEnemies.at(i).rect) : enemy.rect;
         if (!enemy.active)
             continue;
         const QColor body = enemy.hitPoints >= 3 ? QColor(185, 105, 255)
             : (enemy.hitPoints == 2 ? QColor(255, 185, 65) : QColor(235, 70, 105));
         painter.setBrush(body);
         painter.setPen(QPen(body.lighter(150), 1.0));
-        painter.drawRoundedRect(enemy.rect, 5.0, 5.0);
+        painter.drawRoundedRect(bounds, 5.0, 5.0);
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(255, 235, 245));
-        painter.drawEllipse(QPointF(enemy.rect.center().x() - enemy.rect.width() * 0.2,
-                                    enemy.rect.center().y()), 1.5, 1.5);
-        painter.drawEllipse(QPointF(enemy.rect.center().x() + enemy.rect.width() * 0.2,
-                                    enemy.rect.center().y()), 1.5, 1.5);
+        painter.drawEllipse(QPointF(bounds.center().x() - bounds.width() * 0.2,
+                                    bounds.center().y()), 1.5, 1.5);
+        painter.drawEllipse(QPointF(bounds.center().x() + bounds.width() * 0.2,
+                                    bounds.center().y()), 1.5, 1.5);
     }
 
-    for (const Projectile& shot : m_projectiles) {
-        if (shot.rect.isEmpty())
+    for (int i = 0; i < m_projectiles.size(); ++i) {
+        const auto& shot = m_projectiles.at(i);
+        const QRectF bounds = m_projectiles.size() == m_previousProjectiles.size()
+            ? blend(shot.rect, m_previousProjectiles.at(i).rect) : shot.rect;
+        if (bounds.isEmpty())
             continue;
         painter.setBrush(shot.fromPlayer ? QColor(90, 240, 255) : QColor(255, 90, 115));
         painter.setPen(Qt::NoPen);
-        painter.drawRoundedRect(shot.rect, 2.5, 2.5);
+        painter.drawRoundedRect(bounds, 2.5, 2.5);
         if (shot.fromPlayer) {
             painter.setPen(QPen(QColor(90, 240, 255, 75), 2.0));
-            painter.drawLine(QPointF(shot.rect.center().x(), shot.rect.bottom()),
-                             QPointF(shot.rect.center().x(), shot.rect.bottom() + 9.0));
+            painter.drawLine(QPointF(bounds.center().x(), bounds.bottom()),
+                             QPointF(bounds.center().x(), bounds.bottom() + 9.0));
         }
     }
 
-    for (const PowerUp& item : m_powerUps) {
+    for (int i = 0; i < m_powerUps.size(); ++i) {
+        const auto& item = m_powerUps.at(i);
+        const QRectF bounds = m_powerUps.size() == m_previousPowerUps.size()
+            ? blend(item.rect, m_previousPowerUps.at(i).rect) : item.rect;
         const QColor color = item.type == 0 ? QColor(90, 235, 255)
             : (item.type == 1 ? QColor(100, 245, 155) : QColor(255, 205, 80));
         painter.setBrush(color);
         painter.setPen(QPen(Qt::white, 1.0));
-        painter.drawEllipse(item.rect);
+        painter.drawEllipse(bounds);
         painter.setPen(QPen(QColor(15, 25, 40), 2.0));
-        painter.drawLine(item.rect.center().x(), item.rect.top() + 4.0,
-                         item.rect.center().x(), item.rect.bottom() - 4.0);
-        painter.drawLine(item.rect.left() + 4.0, item.rect.center().y(),
-                         item.rect.right() - 4.0, item.rect.center().y());
+        painter.drawLine(bounds.center().x(), bounds.top() + 4.0,
+                         bounds.center().x(), bounds.bottom() - 4.0);
+        painter.drawLine(bounds.left() + 4.0, bounds.center().y(),
+                         bounds.right() - 4.0, bounds.center().y());
     }
 
     painter.setPen(Qt::white);
