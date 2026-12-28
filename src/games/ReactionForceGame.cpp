@@ -43,6 +43,7 @@ ReactionForceGame::ReactionForceGame(QWidget* parent)
     , m_lastGrade(NoGrade)
     , m_status(QStringLiteral("Zwolnij tensometr do strefy neutralnej"))
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this,&GameEngine::gamePaused,this,&ReactionForceGame::invalidateInput);
 }
@@ -55,7 +56,7 @@ QString ReactionForceGame::gameName() const
 void ReactionForceGame::setDifficultyLevel(int level)
 {
     m_difficulty = qBound(1, level, 5);
-    QWidget::update();
+    refreshScene();
 }
 
 double ReactionForceGame::delayForTrial(int trial) const
@@ -423,6 +424,7 @@ void ReactionForceGame::renderInterpolated(QPainter& painter, double alpha)
 
 void ReactionForceGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
     if (isRunning())
