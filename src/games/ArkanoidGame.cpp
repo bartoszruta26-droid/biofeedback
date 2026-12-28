@@ -9,7 +9,9 @@
 #include <cmath>
 #include <utility>
 namespace games {
-ArkanoidGame::ArkanoidGame(QWidget *parent) : GameEngine(parent), m_currentForce(0.5), m_ballRadius(8.0), m_ballSpeed(245.0), m_paddleWidth(130.0), m_paddleHeight(14.0), m_difficultyLevel(1), m_level(1), m_lives(3) { setFocusPolicy(Qt::NoFocus); connect(this,&GameEngine::gamePaused,this,[this](){m_inputClock.invalidate();}); }
+ArkanoidGame::ArkanoidGame(QWidget *parent) : GameEngine(parent), m_currentForce(0.5), m_ballRadius(8.0), m_ballSpeed(245.0), m_paddleWidth(130.0), m_paddleHeight(14.0), m_difficultyLevel(1), m_level(1), m_lives(3) {
+    enableGlPresentation();
+    setFocusPolicy(Qt::NoFocus); connect(this,&GameEngine::gamePaused,this,[this](){m_inputClock.invalidate();}); }
 QString ArkanoidGame::gameName() const { return QStringLiteral("Arkanoid Force Trainer"); }
 void ArkanoidGame::initialize() {
  m_inputClock.invalidate();
