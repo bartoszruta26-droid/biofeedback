@@ -39,6 +39,7 @@ CarRaceGame::CarRaceGame(QWidget *parent)
     , m_spawnCount(0)
     , m_boostGestureActive(false)
 {
+    enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, &CarRaceGame::invalidateSignal);
 }
@@ -229,7 +230,7 @@ void CarRaceGame::loseLife()
     --m_lives;
     m_collisionTimer = kCollisionProtection;
     if (m_lives <= 0) {
-        QWidget::update();
+        refreshScene();
         stop();
     }
 }
