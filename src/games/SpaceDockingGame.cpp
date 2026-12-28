@@ -17,6 +17,7 @@ constexpr int kMissionCount = 5;
 
 SpaceDockingGame::SpaceDockingGame(QWidget* parent) : GameEngine(parent)
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this, &GameEngine::gamePaused, this, &SpaceDockingGame::invalidateInput);
 }
@@ -170,6 +171,7 @@ void SpaceDockingGame::renderInterpolated(QPainter& painter, double alpha)
 
 void SpaceDockingGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
     if (isRunning()) renderMeasured(painter, renderInterpolationAlpha());
