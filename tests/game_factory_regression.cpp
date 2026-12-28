@@ -1096,7 +1096,9 @@ int main(int argc, char **argv)
                 continue;
             std::unique_ptr<games::GameEngine> scene(games::createGame(id));
             REQUIRE(scene != nullptr);
-            scene->resize(960, 540);
+            const int w = qEnvironmentVariableIntValue("BIOFEEDBACK_BENCH_WIDTH");
+            const int h = qEnvironmentVariableIntValue("BIOFEEDBACK_BENCH_HEIGHT");
+            scene->resize(w > 0 ? w : 960, h > 0 ? h : 540);
             scene->show();
             scene->start();
             const bool ready = waitForCondition([&]() {
@@ -1157,6 +1159,12 @@ int main(int argc, char **argv)
                 REQUIRE(!gl || (swaps > 0 && after.contains(QStringLiteral("gl_state=active;"))));
                 QJsonObject row;
                 row.insert(QStringLiteral("game"), id);
+                row.insert(QStringLiteral("canonical"), games::canonicalGameId(id));
+                row.insert(QStringLiteral("width"), scene->width());
+                row.insert(QStringLiteral("height"), scene->height());
+                row.insert(QStringLiteral("dpr"), scene->devicePixelRatioF());
+                row.insert(QStringLiteral("qt"), QString::fromLatin1(qVersion()));
+                row.insert(QStringLiteral("platform"), QGuiApplication::platformName());
                 row.insert(QStringLiteral("mode"), QString::fromLatin1(sceneMode));
                 row.insert(QStringLiteral("paint_hz"), frames * 1e9 / ns);
                 row.insert(QStringLiteral("swap_hz"), swaps * 1e9 / ns);
