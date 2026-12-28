@@ -131,6 +131,7 @@ protected:
     void renderInterpolated(QPainter& painter, double alpha) override;
 
 private:
+    void drawFrame(QPainter& painter, double alpha);
     // Struktura reprezentująca przeszkodę (gałęzie drzewa)
     struct Obstacle {
         float xPosition;          ///< Pozycja X przeszkody
