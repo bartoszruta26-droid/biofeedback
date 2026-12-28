@@ -69,6 +69,7 @@ TanGame::TanGame(QWidget *parent)
     , m_combo(0)
     , m_feedbackText(QStringLiteral("Oczekiwanie na sygnał z czujnika"))
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, [this]() {
         // Resume requires a new sample, not the force measured before pause.
         m_lastValidInputClock.invalidate();
@@ -176,7 +177,7 @@ void TanGame::setTangentSharpness(double sharpness)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 double TanGame::tangentSharpness() const { return m_tangentSharpness; }
 
@@ -202,7 +203,7 @@ void TanGame::resizeEvent(QResizeEvent* event)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 bool TanGame::inputStale() const
