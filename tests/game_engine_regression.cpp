@@ -28,6 +28,7 @@
 class TestGame final : public games::GameEngine {
 public:
     using GameEngine::GameEngine;
+    using GameEngine::frameDue;
     QString gameName() const override { return QStringLiteral("TestGame"); }
     double lastInput() const { return m_sensorValue; }
     double lastDelta() const { return m_lastDelta; }
@@ -322,6 +323,17 @@ int main(int argc, char **argv)
         }
         return -1;
     };
+    qint64 requestSlot = -1;
+    REQUIRE(TestGame::frameDue(0, 60, requestSlot));
+    REQUIRE(!TestGame::frameDue(16666666, 60, requestSlot));
+    REQUIRE(TestGame::frameDue(16666667, 60, requestSlot));
+    REQUIRE(TestGame::frameDue(350000000, 60, requestSlot));
+    REQUIRE(!TestGame::frameDue(350000001, 60, requestSlot));
+    REQUIRE(TestGame::frameDue(350000001, 0, requestSlot));
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_steps")) > 0);
+    REQUIRE(readStat(clockStats, QStringLiteral("simulation_step_avg_ns")) ==
+            readStat(clockStats, QStringLiteral("simulation_total_ns")) /
+            readStat(clockStats, QStringLiteral("simulation_steps")));
     REQUIRE(readStat(clockStats, QStringLiteral("elapsed_ms")) >= 300);
     REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) >= 90);
     REQUIRE(readStat(clockStats, QStringLiteral("simulation_ms")) <= 100);
@@ -342,7 +354,7 @@ int main(int argc, char **argv)
             readStat(clockStats, QStringLiteral("simulation_total_ns")) /
                 readStat(clockStats, QStringLiteral("timer_pumps")));
     clockGame.resetGameStats();
-    for (const auto* key : {"simulation_steps", "render_avg_ns", "simulation_avg_ns", "timer_pumps", "render_frames", "simulation_total_ns", "simulation_max_ns", "render_total_ns", "render_max_ns", "discarded_catchup_steps"}) {
+    for (const auto* key : {"frame_requests", "suppressed_requests", "simulation_step_avg_ns", "simulation_steps", "render_avg_ns", "simulation_avg_ns", "timer_pumps", "render_frames", "simulation_total_ns", "simulation_max_ns", "render_total_ns", "render_max_ns", "discarded_catchup_steps"}) {
         REQUIRE(readStat(clockGame.getGameStats(), QString::fromLatin1(key)) == 0);
     }
     REQUIRE(readStat(clockGame.getGameStats(), QStringLiteral("simulation_ms")) == 0);
