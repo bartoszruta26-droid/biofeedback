@@ -412,17 +412,18 @@ void SinGame::render(QPainter& painter)
     const double gateX = widthD * 0.72;
     const double band = m_tolerance;
 
-    painter.fillRect(rect(), QColor(13, 20, 32));
+    drawBackdrop(painter, QStringLiteral("SinGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(13, 20, 32));
 
-    // Subtle grid and force scale make the direction of control obvious.
-    painter.setPen(QPen(QColor(42, 55, 72), 1, Qt::DotLine));
-    for (int i = 1; i < 4; ++i) {
-        const int y = h * i / 4;
-        painter.drawLine(0, y, w, y);
-    }
-    painter.setPen(QPen(QColor(74, 91, 112), 1));
-    painter.drawLine(0, static_cast<int>(centerY), w, static_cast<int>(centerY));
-
+        // Subtle grid and force scale make the direction of control obvious.
+        layer.setPen(QPen(QColor(42, 55, 72), 1, Qt::DotLine));
+        for (int i = 1; i < 4; ++i) {
+            const int y = h * i / 4;
+            layer.drawLine(0, y, w, y);
+        }
+        layer.setPen(QPen(QColor(74, 91, 112), 1));
+        layer.drawLine(0, static_cast<int>(centerY), w, static_cast<int>(centerY));
+    });
     QPainterPath targetPath;
     QPainterPath targetBand;
     bool first = true;
