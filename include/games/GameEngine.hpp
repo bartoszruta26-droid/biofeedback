@@ -2,10 +2,12 @@
 #define GAMES_GAMEENGINE_HPP
 
 #include <QWidget>
+#include "games/GameVisualPolicy.hpp"
 #include <QPixmap>
 #include <QFont>
 #include <QColor>
 #include <vector>
+#include <functional>
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QString>
@@ -232,6 +234,13 @@ protected:
     // Opt in only for games whose full running scene is in renderInterpolated.
     void drawHud(QPainter&, const QRectF&, int flags, const QString&);
     void drawHud(QPainter&, int x, int y, const QString&);
+    QPointF blendPosition(const QPointF& from, const QPointF& to, double alpha) const
+    {
+        const auto point = visual::interpolate(from.x(), from.y(), to.x(), to.y(), alpha, m_vectorWaves);
+        return QPointF(point.x, point.y);
+    }
+    void drawBackdrop(QPainter& painter, const QString& id,
+                      const std::function<void(QPainter&)>& paint);
     bool vectorWaves() const { return m_vectorWaves; }
     std::vector<double> m_waveSamples;
     int graphicsReduction() const { return m_graphicsReduction; }
@@ -309,7 +318,7 @@ private:
     QRect m_labelBounds;
     Qt::LayoutDirection m_labelDirection{Qt::LeftToRight};
     int m_labelFlags{0}, m_labelHints{0};
-    quint64 m_labelHits{0};
+    quint64 m_labelHits{0}, m_backdropHits{0};
     QString m_temperaturePath;
     bool m_adaptiveGraphics{false};
     bool m_monitorTemperature{false};
