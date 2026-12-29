@@ -482,23 +482,25 @@ void FlappyBirdGame::render(QPainter &painter) {
 
 void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
     const QPointF bird = alpha == 1.0 ? m_birdPos
-        : m_previousBirdPos + (m_birdPos - m_previousBirdPos) * alpha;
+        : blendPosition(m_previousBirdPos, m_birdPos, alpha);
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     
     int w = width();
     int h = height();
     
     // 1. Tło - gradient niebieski (niebo)
-    painter.fillRect(rect(), QColor(105, 174, 215));
-    
-    // 2. Chmury (dekoracyjne)
-    painter.setBrush(QColor(255, 255, 255, 150));
+    drawBackdrop(painter, QStringLiteral("FlappyBirdGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(105, 174, 215));
+
+        // 2. Chmury (dekoracyjne)
+        layer.setBrush(QColor(255, 255, 255, 150));
+        layer.setPen(Qt::NoPen);
+        layer.drawEllipse(w * 0.2, h * 0.15, 60, 30);
+        layer.drawEllipse(w * 0.25, h * 0.12, 50, 25);
+        layer.drawEllipse(w * 0.7, h * 0.2, 70, 35);
+        layer.drawEllipse(w * 0.75, h * 0.17, 55, 28);
+    });
     painter.setPen(Qt::NoPen);
-    painter.drawEllipse(w * 0.2, h * 0.15, 60, 30);
-    painter.drawEllipse(w * 0.25, h * 0.12, 50, 25);
-    painter.drawEllipse(w * 0.7, h * 0.2, 70, 35);
-    painter.drawEllipse(w * 0.75, h * 0.17, 55, 28);
-    
     // 3. Przeszkody (gałęzie drzew)
     for (const auto& current : m_obstacles) {
         auto obs = current;
