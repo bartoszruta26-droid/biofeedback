@@ -2,6 +2,10 @@
 #define GAMES_GAMEENGINE_HPP
 
 #include <QWidget>
+#include <QPixmap>
+#include <QFont>
+#include <QColor>
+#include <vector>
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QString>
@@ -226,6 +230,10 @@ protected:
     // Set during construction only for games that latch short edges.
     bool m_bufferEdges{false};
     // Opt in only for games whose full running scene is in renderInterpolated.
+    void drawHud(QPainter&, const QRectF&, int flags, const QString&);
+    void drawHud(QPainter&, int x, int y, const QString&);
+    bool vectorWaves() const { return m_vectorWaves; }
+    std::vector<double> m_waveSamples;
     int graphicsReduction() const { return m_graphicsReduction; }
     void enableGlPresentation();
     bool glSceneVisible() const {
@@ -289,6 +297,19 @@ private:
     void disableGlSurface();
     QString m_paintEngine{QStringLiteral("unknown")};
     void sampleGraphicsTemperature();
+    void updateGraphicsLevel();
+    int m_heatLevel{0}, m_loadLevel{0}, m_windowFrames{0};
+    qint64 m_windowNs{0};
+    bool m_vectorWaves{false}, m_cacheHud{false};
+    QPixmap m_labelTexture;
+    QString m_labelText;
+    QFont m_labelFont;
+    QColor m_labelColor;
+    QRectF m_labelBox;
+    QRect m_labelBounds;
+    Qt::LayoutDirection m_labelDirection{Qt::LeftToRight};
+    int m_labelFlags{0}, m_labelHints{0};
+    quint64 m_labelHits{0};
     QString m_temperaturePath;
     bool m_adaptiveGraphics{false};
     bool m_monitorTemperature{false};
