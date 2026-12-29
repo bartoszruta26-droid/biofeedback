@@ -1,4 +1,5 @@
 #include "games/GalagaGame.hpp"
+#include "games/GameVisualPolicy.hpp"
 #include "games/ForceInputSmoothing.hpp"
 #include <QResizeEvent>
 #include <QPainter>
@@ -537,10 +538,17 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setPen(Qt::NoPen);
 
     // Layered star field with different parallax speeds.
-    for (int i = 0; i < 46; ++i) {
+    const int count = graphicsReduction() == 2 ? 16 : graphicsReduction() == 1 ? 30 : 46;
+#if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__GNUC__) || defined(__clang__))
+    static const bool vectorize = qgetenv("BIOFEEDBACK_NEON") == "1";
+#else
+    constexpr bool vectorize = false;
+#endif
+    double positions[46];
+    visual::starPositions(positions, count, background, vectorize);
+    for (int i = 0; i < count; ++i) {
         const double x = std::fmod(i * 97.0 + 31.0, qMax(1, width()));
-        const double speed = 0.55 + (i % 4) * 0.45;
-        const double y = std::fmod(i * 53.0 + background * speed, qMax(1, height()));
+        const double y = std::fmod(positions[i], qMax(1, height()));
         const double radius = i % 9 == 0 ? 2.0 : (i % 3 == 0 ? 1.25 : 0.7);
         painter.setBrush(i % 5 == 0 ? QColor(120, 205, 255, 190) : QColor(115, 135, 185, 145));
         painter.drawEllipse(QPointF(x, y), radius, radius);
