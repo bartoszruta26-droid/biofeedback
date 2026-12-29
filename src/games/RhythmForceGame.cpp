@@ -398,7 +398,7 @@ void RhythmForceGame::render(QPainter &painter)
     const int w = width();
     const int h = height();
     painter.fillRect(rect(), QColor(8, 19, 37));
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const QPointF horizon(w * 0.5, h * 0.34);
     painter.setPen(QPen(QColor(74, 154, 202, 35), 1));
     for (int i = -5; i <= 5; ++i)
@@ -413,7 +413,7 @@ void RhythmForceGame::render(QPainter &painter)
     const int titleSize = qBound(12, h / 22, 24);
     painter.setPen(QColor(240, 244, 255));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), titleSize, QFont::DemiBold));
-    painter.drawText(QRect(margin, margin, w - 2 * margin, titleSize + 8),
+    drawHud(painter, QRect(margin, margin, w - 2 * margin, titleSize + 8),
                      Qt::AlignLeft, QStringLiteral("RHYTHM FORCE"));
 
     const int hudSize = qBound(8, h / 42, 13);
