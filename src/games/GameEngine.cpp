@@ -1,4 +1,6 @@
 #include "games/GameEngine.hpp"
+#include "games/GameVisualPolicy.hpp"
+#include <QDir>
 #include <QPainter>
 #include <QDateTime>
 #include <QFile>
@@ -159,6 +161,8 @@ GameEngine::GameEngine(QWidget *parent)
     setAttribute(Qt::WA_NoSystemBackground, true);
     setAutoFillBackground(false);
 
+    m_adaptiveGraphics = qgetenv("BIOFEEDBACK_ADAPTIVE_GRAPHICS") == "1";
+    m_monitorTemperature = m_adaptiveGraphics || qgetenv("BIOFEEDBACK_MONITOR_TEMP") == "1";
     m_gameTimer->setInterval(4);
     m_gameTimer->setTimerType(Qt::PreciseTimer);
     
@@ -316,7 +320,7 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_swaps=%25; gl_renderer=%26")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_swaps=%25; cpu_millic=%26; graphics_reduction=%27; effective_fps=%28; gl_renderer=%29")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
@@ -329,7 +333,9 @@ QString GameEngine::getGameStats() const
         .arg(m_renderFrameCount > 0 ? m_renderTotalNs / static_cast<qint64>(m_renderFrameCount) : 0)
         .arg(m_timerPumpCount > 0 ? m_simulationTotalNs / static_cast<qint64>(m_timerPumpCount) : 0)
         .arg(m_frameCount ? m_simulationTotalNs / static_cast<qint64>(m_frameCount) : 0)
-        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine).arg(m_glState).arg(m_glSwaps).arg(m_glRenderer);
+        .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine).arg(m_glState).arg(m_glSwaps)
+        .arg(m_cpuMilliC).arg(m_graphicsReduction)
+        .arg(visual::effectiveFps(m_requestFps, m_graphicsReduction)).arg(m_glRenderer);
 }
 
 void GameEngine::resetGameStats()
@@ -424,6 +430,10 @@ void GameEngine::gameLoop()
     // Use nanosecond monotonic time: millisecond quantization causes visible
     // cadence jitter at 90/120 Hz, especially when 8 ms timer ticks alternate.
     const qint64 currentTime = m_monotonicClock.nsecsElapsed();
+    if (m_monitorTemperature && (m_lastFrameTime == 0 || currentTime >= m_nextTemperatureNs)) {
+        m_nextTemperatureNs = currentTime + 2000000000LL;
+        sampleGraphicsTemperature();
+    }
     double deltaTime = static_cast<double>(currentTime - m_lastFrameTime) / 1.0e9;
     m_lastFrameTime = currentTime;
 
@@ -466,10 +476,44 @@ void GameEngine::gameLoop()
     requestGameFrame();
 }
 
+void GameEngine::sampleGraphicsTemperature()
+{
+    if (m_temperaturePath.isEmpty()) {
+        const QDir thermal(QStringLiteral("/sys/class/thermal"));
+        const auto zones = thermal.entryList(QStringList{QStringLiteral("thermal_zone*")},
+                                             QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const auto& zone : zones) {
+            const QString base = thermal.filePath(zone);
+            QFile type(base + QStringLiteral("/type"));
+            if (!type.open(QIODevice::ReadOnly)) continue;
+            const auto name = type.read(64).trimmed();
+            if (name == "cpu-thermal" || name == "cpu_thermal" || name == "cpu") {
+                m_temperaturePath = base + QStringLiteral("/temp");
+                break;
+            }
+        }
+    }
+    m_cpuMilliC = -1;
+    if (!m_temperaturePath.isEmpty()) {
+        QFile sensor(m_temperaturePath);
+        if (sensor.open(QIODevice::ReadOnly)) {
+            bool ok = false;
+            const int value = sensor.read(64).trimmed().toInt(&ok);
+            if (ok && value >= 0 && value <= 125000) m_cpuMilliC = value;
+        } else {
+            m_temperaturePath.clear();
+        }
+    }
+    const int next = visual::qualityLevel(m_graphicsReduction, m_cpuMilliC, m_adaptiveGraphics);
+    if (next != m_graphicsReduction) m_lastRequestSlot = -1;
+    m_graphicsReduction = next;
+}
+
 void GameEngine::requestGameFrame()
 {
-    if (m_requestFps && m_isRunning && !m_isPaused && m_monotonicClock.isValid()
-        && !frameDue(m_monotonicClock.nsecsElapsed(), m_requestFps, m_lastRequestSlot)) {
+    const int fps = visual::effectiveFps(m_requestFps, m_graphicsReduction);
+    if (fps && m_isRunning && !m_isPaused && m_monotonicClock.isValid()
+        && !frameDue(m_monotonicClock.nsecsElapsed(), fps, m_lastRequestSlot)) {
         ++m_suppressedRequests;
         return;
     }
