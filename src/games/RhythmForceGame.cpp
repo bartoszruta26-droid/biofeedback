@@ -424,8 +424,8 @@ void RhythmForceGame::render(QPainter &painter)
     painter.setPen(QColor(180, 195, 220));
     const QString stats = QStringLiteral("%1 BPM   •   Wynik %2   •   Seria %3   •   Trafienia %4   •   Pudła %5")
         .arg(beatsPerMinute()).arg(getScore()).arg(m_combo).arg(m_hits).arg(m_misses);
-    painter.drawText(QRect(margin, margin + titleSize + 10, w - 2 * margin, hudSize + 8),
-                     Qt::AlignLeft, stats);
+    drawHud(painter, QRect(margin, margin + titleSize + 10, w - 2 * margin, hudSize + 8),
+                     Qt::AlignLeft, stats, true);
 
     const QRectF lane(margin, h * 0.37, w - 2.0 * margin, h * 0.28);
     QPolygonF runway;
