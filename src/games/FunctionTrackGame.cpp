@@ -264,8 +264,10 @@ void FunctionTrackGame::renderInterpolated(QPainter& painter, double alpha)
     double phaseDelta = std::fmod(phase - m_previousPhase + 2.0 * kPi, 2.0 * kPi);
     if (phaseDelta < 0.0) phaseDelta += 2.0 * kPi;
     m_phase = std::fmod(m_previousPhase + phaseDelta * alpha, 2.0 * kPi);
-    m_cursorY = m_previousCursorY + (cursor - m_previousCursorY) * alpha;
-    m_targetY = m_previousTargetY + (target - m_previousTargetY) * alpha;
+    const auto blended = visual::interpolate(m_previousCursorY, m_previousTargetY,
+        cursor, target, alpha, vectorWaves());
+    m_cursorY = blended.x;
+    m_targetY = blended.y;
     render(painter);
     m_phase = phase; m_cursorY = cursor; m_targetY = target;
 }
