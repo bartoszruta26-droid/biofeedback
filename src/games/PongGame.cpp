@@ -508,8 +508,8 @@ void PongGame::render(QPainter &painter)
     painter.setFont(QFont(QStringLiteral("Sans Serif"), scoreFont, QFont::DemiBold));
     drawHud(painter, QRect(8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
                      QString::number(m_playerScore));
-    painter.drawText(QRect(w / 2 + 8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
-                     QString::number(m_aiScore));
+    drawHud(painter, QRect(w / 2 + 8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
+                     QString::number(m_aiScore), true);
 
     const int hudFont = qBound(7, h / 35, 11);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), hudFont));
