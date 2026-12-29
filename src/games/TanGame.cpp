@@ -1,3 +1,4 @@
+#include "games/GameVisualPolicy.hpp"
 #include "games/TanGame.hpp"
 
 #include <QPainter>
@@ -361,7 +362,7 @@ void TanGame::renderInterpolated(QPainter& painter, double alpha)
 void TanGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     const int w = width();
     const int h = height();
@@ -388,11 +389,16 @@ void TanGame::render(QPainter& painter)
 
     QPainterPath tangentPath;
     bool hasPrevious = false;
+    m_waveSamples.resize(w + 1);
     for (int x = 0; x <= w; ++x) {
         const double angle = std::remainder(
             static_cast<double>(x) * m_frequency + m_phase, 2.0 * kPi);
         const double normalized = qBound(-1.0, tangentWave(angle, m_tangentSharpness), 1.0);
-        const double y = centerY - normalized * amplitude;
+        m_waveSamples[x] = normalized;
+    }
+    visual::mapWave(m_waveSamples.data(), w + 1, centerY, -amplitude, vectorWaves());
+    for (int x = 0; x <= w; ++x) {
+        const double y = m_waveSamples[x];
 
         // The bounded cyclic curve is continuous across former asymptotes.
         if (!hasPrevious) tangentPath.moveTo(x, y);
@@ -439,7 +445,7 @@ void TanGame::render(QPainter& painter)
     const int margin = qMax(14, w / 80);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));
-    painter.drawText(QRect(margin, margin, w - 2 * margin, 34),
+    drawHud(painter, QRect(margin, margin, w - 2 * margin, 34),
         Qt::AlignLeft | Qt::AlignVCenter,
         QStringLiteral("TANGENS FORCE  •  POZIOM %1").arg(m_difficultyLevel));
 
