@@ -633,7 +633,7 @@ void PrecisionCraneGame::render(QPainter& painter)
             .arg(m_cargoMassKg, 0, 'f', 1).arg(m_bestScore));
 
     painter.setPen(QColor(255, 245, 218));
-    painter.drawText(QRectF(16.0, h - 34.0, w - 32.0, 24.0), Qt::AlignCenter, m_status);
+    drawHud(painter, QRectF(16.0, h - 34.0, w - 32.0, 24.0), Qt::AlignCenter, m_status, true);
     painter.restore();
 }
 
