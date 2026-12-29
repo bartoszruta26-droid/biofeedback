@@ -158,9 +158,7 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
                             qMax(m_ballRadius,width()-m_ballRadius)));
  m_ballPosition.setY(qBound(m_ballRadius,m_ballPosition.y(),
                             qMax(m_ballRadius,height()-m_ballRadius)));
- m_paddle=QRectF(m_previousPaddle.x()+(currentPaddle.x()-m_previousPaddle.x())*alpha,
-                 m_previousPaddle.y()+(currentPaddle.y()-m_previousPaddle.y())*alpha,
-                 currentPaddle.width(),currentPaddle.height());
+ m_paddle=QRectF(blendPosition(m_previousPaddle.topLeft(), currentPaddle.topLeft(), alpha), currentPaddle.size());
  render(p);
  m_ballPosition=currentBall;
  m_paddle=currentPaddle;
