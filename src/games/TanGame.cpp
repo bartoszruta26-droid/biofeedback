@@ -454,8 +454,8 @@ void TanGame::render(QPainter& painter)
     painter.setPen(stale ? QColor(255, 190, 90)
         : (m_nearAsymptote ? QColor(255, 190, 90)
                            : (m_isHit ? QColor(90, 245, 165) : QColor(255, 205, 105))));
-    painter.drawText(QRect(margin, margin + 38, w - 2 * margin, 30),
-                     Qt::AlignLeft | Qt::AlignVCenter, m_feedbackText);
+    drawHud(painter, QRect(margin, margin + 38, w - 2 * margin, 30),
+                     Qt::AlignLeft | Qt::AlignVCenter, m_feedbackText, true);
 
     painter.setPen(QColor(210, 220, 235));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, h / 52)));
