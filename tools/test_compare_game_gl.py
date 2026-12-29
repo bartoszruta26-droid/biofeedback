@@ -74,3 +74,14 @@ class ProfileTest(unittest.TestCase):
         output = "\n".join("BENCH " + bench.json.dumps(row) for row in rows)
         with patch.object(bench.subprocess, "check_output", return_value=output):
             self.assertEqual(len(bench.run("unused", "neon", False)), 20)
+
+    def test_sprites_select_only_two_scenes(self):
+        rows = [dict(sample("gl")["sin_game"], game=name, mode="gl")
+                for name in ("mario", "car_race")]
+        output = "\n".join("BENCH " + bench.json.dumps(row) for row in rows)
+        with patch.object(bench.subprocess, "check_output", return_value=output) as mock:
+            report = bench.compare("unused", 1, False, "sprites")
+            self.assertEqual(set(report["summary"]), {"mario", "car_race"})
+            self.assertNotIn("profile", report)
+            self.assertEqual([call.kwargs["env"]["BIOFEEDBACK_CACHE_SPRITES"]
+                              for call in mock.call_args_list], ["0", "1"])
