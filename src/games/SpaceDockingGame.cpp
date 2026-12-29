@@ -167,9 +167,9 @@ void SpaceDockingGame::render(QPainter& painter)
 void SpaceDockingGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    drawScene(painter,
-        m_previousDistance + (m_distance - m_previousDistance) * alpha,
-        m_previousOffset + (m_offset - m_previousOffset) * alpha);
+    const auto pose = visual::interpolate(m_previousDistance, m_previousOffset,
+        m_distance, m_offset, alpha, vectorWaves());
+    drawScene(painter, pose.x, pose.y);
 }
 
 void SpaceDockingGame::paintEvent(QPaintEvent* event)
