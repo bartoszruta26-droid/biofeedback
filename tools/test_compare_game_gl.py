@@ -42,3 +42,20 @@ class ProfileTest(unittest.TestCase):
         with patch.object(bench.subprocess, "check_output", return_value=""):
             with self.assertRaises(ValueError):
                 bench.run("unused", "gl", False)
+
+    def test_feature_runs_do_not_overwrite_renderer_profile(self):
+        def simulate(_, mode, sky):
+            return sample("gl", hud_hits=45 if mode == "hud" else 0)
+        with patch.object(bench, "run", simulate):
+            hud = bench.compare("unused", 3, False, "hud")
+            self.assertEqual(hud["summary"]["sin_game"]["hud_hits"], 45)
+            self.assertNotIn("profile", hud)
+            neon = bench.compare("unused", 3, False, "neon")
+            self.assertIn("sin_game", neon["summary"])
+            self.assertNotIn("profile", neon)
+
+    def test_non_arm_build_rejected(self):
+        row = dict(sample("gl")["sin_game"], game="sin_game", mode="gl", neon_build=False)
+        with patch.object(bench.subprocess, "check_output", return_value="BENCH " + bench.json.dumps(row)):
+            with self.assertRaisesRegex(ValueError, "AArch64"):
+                bench.run("unused", "neon", False)
