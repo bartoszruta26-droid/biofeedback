@@ -330,10 +330,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     const double currentDistance = m_distance;
     const double currentVisualLane = m_visualLane;
 
-    m_player = QRectF(
-        m_previousPlayer.x() + (currentPlayer.x() - m_previousPlayer.x()) * alpha,
-        m_previousPlayer.y() + (currentPlayer.y() - m_previousPlayer.y()) * alpha,
-        currentPlayer.width(), currentPlayer.height());
+    m_player = QRectF(blendPosition(m_previousPlayer.topLeft(), currentPlayer.topLeft(), alpha), currentPlayer.size());
     // Spawn IDs increase monotonically; surviving obstacles preserve their order.
     // Merge the two ordered lists in O(n), never pairing a new obstacle with
     // a removed one even when lane, sprite and position look identical.
@@ -349,10 +346,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         const QRectF& before = m_previousObstacles[previousIndex].rect;
         const QRectF& now = current.rect;
         if (before.isEmpty()) continue;
-        m_obstacles[i].rect = QRectF(
-            before.x() + (now.x() - before.x()) * alpha,
-            before.y() + (now.y() - before.y()) * alpha,
-            now.width(), now.height());
+        m_obstacles[i].rect = QRectF(blendPosition(before.topLeft(), now.topLeft(), alpha), now.size());
     }
     m_distance = m_previousDistance + (currentDistance - m_previousDistance) * alpha;
     m_visualLane = m_previousVisualLane +
