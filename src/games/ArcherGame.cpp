@@ -260,7 +260,7 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
 void ArcherGame::render(QPainter& painter)
 {
     painter.fillRect(rect(), QColor(28, 42, 34));
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double scaleX = qMax(0.25, width() / 640.0);
     const double scaleY = qMax(0.25, height() / 480.0);
     const QPointF origin(width() * 0.11, height() * 0.85);
@@ -287,7 +287,7 @@ void ArcherGame::render(QPainter& painter)
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), 14, QFont::Bold));
-    painter.drawText(14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
+    drawHud(painter, 14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
     painter.drawText(14, 46, QStringLiteral("Celowanie: %1°")
         .arg(qRound(m_aimAngle * 180.0 / 3.14159265358979323846)));
     painter.drawText(14, 68, QStringLiteral("Strzały: %1 | Trafienia: %2 | Pudła: %3")
