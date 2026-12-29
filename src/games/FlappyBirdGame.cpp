@@ -558,7 +558,7 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
     
     // 6. Informacje
     painter.setFont(QFont("Arial", 8));
-    painter.drawText(10, 20, "Steruj siłą nacisku");
+    drawHud(painter, 10, 20, "Steruj siłą nacisku", true);
     painter.drawText(10, 40, QString("Siła: %1%").arg(static_cast<int>(m_currentForce * 100)));
     painter.drawText(10, 60, QString("Poziom: %1").arg(m_difficultyLevel));
     painter.drawText(10, 80, QString("Prędkość: x%1").arg(m_gameSpeed, 0, 'f', 1));
