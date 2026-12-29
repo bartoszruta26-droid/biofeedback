@@ -307,29 +307,16 @@ void ScorchedEarthGame::update(double deltaTime)
         [](const Projectile& projectile) { return !projectile.active; }), m_projectiles.end());
 }
 
-void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
-{
-    alpha = qBound(0.0, alpha, 1.0);
-    if (m_previousProjectilePositions.size() != m_projectiles.size()) {
-        render(painter);
-        return;
-    }
 
-    QVector<QPointF> currentPositions;
-    currentPositions.reserve(m_projectiles.size());
-    for (int i = 0; i < m_projectiles.size(); ++i) {
-        currentPositions.push_back(m_projectiles[i].position);
-        m_projectiles[i].position = blendPosition(m_previousProjectilePositions[i], currentPositions[i], alpha);
-    }
-
-    render(painter);
-
-    for (int i = 0; i < m_projectiles.size(); ++i)
-        m_projectiles[i].position = currentPositions[i];
-}
 
 void ScorchedEarthGame::render(QPainter& painter)
 {
+    renderInterpolated(painter, 1.0);
+}
+
+void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
+{
+    alpha = qBound(0.0, alpha, 1.0);
     painter.fillRect(rect(), QColor(55, 88, 125));
     painter.fillRect(QRect(0, height() / 2, width(), height() / 2),
                      QColor(202, 133, 83));
@@ -355,8 +342,12 @@ void ScorchedEarthGame::render(QPainter& painter)
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(Qt::white);
-    for (const Projectile& projectile : m_projectiles)
-        painter.drawEllipse(projectile.position, 4.0, 4.0);
+    const bool blendShots = alpha < 1.0 && m_previousProjectilePositions.size() == m_projectiles.size();
+    for (int i = 0; i < m_projectiles.size(); ++i) {
+        const auto& pos = m_projectiles.at(i).position;
+        painter.drawEllipse(blendShots ? blendPosition(m_previousProjectilePositions.at(i), pos, alpha)
+                                       : pos, 4.0, 4.0);
+    }
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(13.0 * scaleY)), QFont::Bold));
