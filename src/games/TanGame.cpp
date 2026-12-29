@@ -377,16 +377,17 @@ void TanGame::render(QPainter& painter)
     const double amplitude = heightD * 0.38;
     const double gateX = widthD * 0.72;
 
-    painter.fillRect(rect(), QColor(18, 20, 35));
+    drawBackdrop(painter, QStringLiteral("TanGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(18, 20, 35));
 
-    painter.setPen(QPen(QColor(48, 58, 78), 1, Qt::DotLine));
-    for (int i = 1; i < 4; ++i) {
-        const int y = h * i / 4;
-        painter.drawLine(0, y, w, y);
-    }
-    painter.setPen(QPen(QColor(78, 91, 112), 1));
-    painter.drawLine(0, h / 2, w, h / 2);
-
+        layer.setPen(QPen(QColor(48, 58, 78), 1, Qt::DotLine));
+        for (int i = 1; i < 4; ++i) {
+            const int y = h * i / 4;
+            layer.drawLine(0, y, w, y);
+        }
+        layer.setPen(QPen(QColor(78, 91, 112), 1));
+        layer.drawLine(0, h / 2, w, h / 2);
+    });
     QPainterPath tangentPath;
     bool hasPrevious = false;
     m_waveSamples.resize(w + 1);
