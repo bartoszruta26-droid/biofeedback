@@ -1092,6 +1092,9 @@ int main(int argc, char **argv)
         qputenv("BIOFEEDBACK_GAME_GL", gl ? "1" : "0");
         int failures = 0;
         for (const auto& id : ids) {
+            if (qgetenv("BIOFEEDBACK_BENCH_VECTOR") == "1" &&
+                id != QStringLiteral("sin_game") && id != QStringLiteral("tan_game") &&
+                id != QStringLiteral("galaga")) continue;
             if (qgetenv("BIOFEEDBACK_BENCH_MARIO") == "1" && id != QStringLiteral("mario"))
                 continue;
             std::unique_ptr<games::GameEngine> scene(games::createGame(id));
@@ -1166,6 +1169,12 @@ int main(int argc, char **argv)
                 row.insert(QStringLiteral("qt"), QString::fromLatin1(qVersion()));
                 row.insert(QStringLiteral("platform"), QGuiApplication::platformName());
                 row.insert(QStringLiteral("mode"), QString::fromLatin1(sceneMode));
+                row.insert(QStringLiteral("hud_hits"), double(delta(QStringLiteral("hud_hits"))));
+#if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__GNUC__) || defined(__clang__))
+                row.insert(QStringLiteral("neon_build"), true);
+#else
+                row.insert(QStringLiteral("neon_build"), false);
+#endif
                 row.insert(QStringLiteral("paint_hz"), frames * 1e9 / ns);
                 row.insert(QStringLiteral("swap_hz"), swaps * 1e9 / ns);
                 row.insert(QStringLiteral("cpu_us_per_paint"), (endCpu - cpu) * 1e6 / CLOCKS_PER_SEC / frames);
