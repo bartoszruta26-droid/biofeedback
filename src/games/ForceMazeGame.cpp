@@ -535,11 +535,11 @@ void ForceMazeGame::render(QPainter &painter)
     drawHud(painter, QRectF(margin, 8, width() - 2 * margin, 22),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("FORCE MAZE   •   POZIOM %1/%2").arg(m_level).arg(kCampaignLevels));
-    painter.drawText(QRectF(margin, 30, width() - 2 * margin, 22),
+    drawHud(painter, QRectF(margin, 30, width() - 2 * margin, 22),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("Wynik %1    Kryształy %2/%3    Życia %4    Punkty kontrolne %5")
                          .arg(getScore()).arg(m_crystals).arg(m_totalCrystals)
-                         .arg(m_lives).arg(m_checkpoints));
+                         .arg(m_lives).arg(m_checkpoints), true);
     const QRectF forceTrack(margin, 54, width() - 2 * margin, 5);
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(45, 67, 78));
