@@ -534,7 +534,7 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
 
     painter.save();
     painter.fillRect(rect(), QColor(4, 7, 22));
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     painter.setPen(Qt::NoPen);
 
     // Layered star field with different parallax speeds.
@@ -628,7 +628,7 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setPen(Qt::white);
     const int hudSize = qBound(9, height() / 30, 14);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), hudSize, QFont::DemiBold));
-    painter.drawText(QRect(8, 5, width() / 3, hudSize + 10), Qt::AlignLeft | Qt::AlignVCenter,
+    drawHud(painter, QRect(8, 5, width() / 3, hudSize + 10), Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("Wynik: %1").arg(getScore()));
     painter.drawText(QRect(width() / 3, 5, width() / 3, hudSize + 10), Qt::AlignHCenter | Qt::AlignVCenter,
                      QStringLiteral("Fala: %1").arg(m_wave));
