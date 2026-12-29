@@ -488,7 +488,7 @@ void PongGame::render(QPainter &painter)
     const int h = height();
     painter.fillRect(rect(), QColor(10, 16, 30));
     // Preserve sub-pixel ball and paddle geometry on high-refresh displays.
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     painter.setPen(QPen(QColor(85, 105, 135), 1, Qt::DashLine));
     painter.drawLine(w / 2, 8, w / 2, h - 8);
@@ -505,7 +505,7 @@ void PongGame::render(QPainter &painter)
     const int scoreFont = qBound(10, h / 17, 22);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), scoreFont, QFont::DemiBold));
-    painter.drawText(QRect(8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
+    drawHud(painter, QRect(8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
                      QString::number(m_playerScore));
     painter.drawText(QRect(w / 2 + 8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
                      QString::number(m_aiScore));
