@@ -399,7 +399,7 @@ void ForceMazeGame::renderInterpolated(QPainter& painter, double alpha)
 
 void ForceMazeGame::render(QPainter &painter)
 {
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const QRectF bounds = rect();
     painter.fillRect(bounds, QColor(11, 28, 43));
     painter.save();
@@ -532,7 +532,7 @@ void ForceMazeGame::render(QPainter &painter)
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(8, height() / 42), QFont::DemiBold));
-    painter.drawText(QRectF(margin, 8, width() - 2 * margin, 22),
+    drawHud(painter, QRectF(margin, 8, width() - 2 * margin, 22),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("FORCE MAZE   •   POZIOM %1/%2").arg(m_level).arg(kCampaignLevels));
     painter.drawText(QRectF(margin, 30, width() - 2 * margin, 22),
