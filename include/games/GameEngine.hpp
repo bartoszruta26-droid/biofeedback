@@ -226,6 +226,7 @@ protected:
     // Set during construction only for games that latch short edges.
     bool m_bufferEdges{false};
     // Opt in only for games whose full running scene is in renderInterpolated.
+    int graphicsReduction() const { return m_graphicsReduction; }
     void enableGlPresentation();
     bool glSceneVisible() const {
         return m_isRunning && m_glSurface && m_glSurface->isVisible();
@@ -287,6 +288,13 @@ private:
     QString m_glRenderer{QStringLiteral("unknown")};
     void disableGlSurface();
     QString m_paintEngine{QStringLiteral("unknown")};
+    void sampleGraphicsTemperature();
+    QString m_temperaturePath;
+    bool m_adaptiveGraphics{false};
+    bool m_monitorTemperature{false};
+    int m_cpuMilliC{-1};
+    int m_graphicsReduction{0};
+    qint64 m_nextTemperatureNs{0};
     int m_requestFps{0};
     qint64 m_lastRequestSlot{-1};
     quint64 m_frameRequests{0};
