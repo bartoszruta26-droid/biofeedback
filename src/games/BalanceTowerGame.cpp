@@ -350,7 +350,7 @@ void BalanceTowerGame::render(QPainter &painter)
 {
     const QRectF bounds = rect();
     painter.fillRect(bounds, QColor(18, 39, 58));
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const qreal scale = qMin(width() * 0.31, height() * 0.055);
     const qreal baseX = width() * 0.5;
     const qreal baseY = height() * 0.79;
@@ -386,7 +386,7 @@ void BalanceTowerGame::render(QPainter &painter)
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(9, height()/42), QFont::DemiBold));
-    painter.drawText(QRectF(14, 8, width()-28, 24), Qt::AlignLeft,
+    drawHud(painter, QRectF(14, 8, width()-28, 24), Qt::AlignLeft,
         QStringLiteral("BALANCE TOWER  •  POZIOM %1/3").arg(m_round));
     painter.drawText(QRectF(14, 32, width()-28, 22), Qt::AlignLeft,
         QStringLiteral("Wynik %1   Elementy %2/%3   Życia %4   Seria %5")
