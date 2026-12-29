@@ -334,7 +334,7 @@ void ScorchedEarthGame::render(QPainter& painter)
     painter.fillRect(rect(), QColor(55, 88, 125));
     painter.fillRect(QRect(0, height() / 2, width(), height() / 2),
                      QColor(202, 133, 83));
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     QPolygonF ground = m_terrain;
     ground << QPointF(width(), height()) << QPointF(0.0, height());
@@ -361,7 +361,7 @@ void ScorchedEarthGame::render(QPainter& painter)
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(13.0 * scaleY)), QFont::Bold));
-    painter.drawText(14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
+    drawHud(painter, 14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
     painter.drawText(14, 46, QStringLiteral("Twoje HP: %1").arg(m_playerHealth));
     painter.drawText(width() - 150, 24, QStringLiteral("Wróg HP: %1").arg(m_enemyHealth));
     painter.drawText(width() - 150, 46, QStringLiteral("Runda: %1").arg(m_round));
