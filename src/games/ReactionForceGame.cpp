@@ -470,8 +470,8 @@ void ReactionForceGame::render(QPainter& painter)
         .arg(qMin(m_trialIndex + 1, kTotalTrials)).arg(kTotalTrials)
         .arg(getScore()).arg(m_combo).arg(m_hits);
     const QRectF statsRect(margin, header.bottom() + h * 0.004, w - 2.0 * margin, h * 0.055);
-    painter.drawText(statsRect, Qt::AlignLeft | Qt::AlignVCenter,
-        QFontMetrics(painter.font()).elidedText(stats, Qt::ElideRight, qMax(1, qRound(statsRect.width()))));
+    drawHud(painter, statsRect, Qt::AlignLeft | Qt::AlignVCenter,
+        QFontMetrics(painter.font()).elidedText(stats, Qt::ElideRight, qMax(1, qRound(statsRect.width()))), true);
 
     // 2.5D arena with a converging horizon and perspective floor grid.
     const QRectF arena(margin, h * 0.19, w - 2.0 * margin, h * 0.445);
