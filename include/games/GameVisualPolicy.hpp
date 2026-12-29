@@ -25,6 +25,24 @@ inline int drawLevel(int previous, long long meanNs)
     return 0;
 }
 
+struct Coordinates { double x, y; };
+
+inline Coordinates interpolate(double x, double y, double nextX, double nextY,
+                               double alpha, bool vectorize)
+{
+#if defined(__GNUC__) || defined(__clang__)
+    if (vectorize) {
+        using Pair = double __attribute__((vector_size(16)));
+        const Pair start{x, y};
+        const Pair result = start + (Pair{nextX, nextY} - start) * Pair{alpha, alpha};
+        return {result[0], result[1]};
+    }
+#else
+    (void)vectorize;
+#endif
+    return {x + (nextX - x) * alpha, y + (nextY - y) * alpha};
+}
+
 inline void mapWave(double* values, int n, double center, double scale, bool vectorize)
 {
     int i = 0;
