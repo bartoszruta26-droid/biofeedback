@@ -486,9 +486,10 @@ void ReactionForceGame::render(QPainter& painter)
                      QColor(25, 105, 150, 24));
     painter.setPen(QPen(QColor(58, 133, 174, 76), line * 0.8));
     for (int i = -6; i <= 6; ++i) {
-        const qreal bottomX = centerX + arena.width() * i * 0.115;
-        painter.drawLine(QPointF(centerX + i * arena.width() * 0.012, horizonY),
-                         QPointF(bottomX, arena.bottom()));
+        const auto ends = visual::interpolate(0.0, 0.0, 0.012, 0.115,
+            arena.width() * i, vectorWaves());
+        painter.drawLine(QPointF(centerX + ends.x, horizonY),
+                         QPointF(centerX + ends.y, arena.bottom()));
     }
     for (int row = 0; row < 7; ++row) {
         const qreal t = static_cast<qreal>(row + 1) / 7.0;
