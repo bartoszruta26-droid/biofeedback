@@ -1,5 +1,6 @@
 """Run on the Pi desktop: python3 tools/compare_game_gl.py ./game_factory_regression
 Use --sky to compare Mario OpenGL with/without the cached sky.
+Use --hud for repeated label textures, --neon for three vectorized games.
 Results are paused-scene throughput and process CPU time, not display latency.
 """
 import argparse
@@ -16,9 +17,13 @@ import time
 
 
 def run(binary, mode, sky):
-    backend = "gl" if mode == "cached" else mode
+    backend = "gl" if mode in ("cached", "hud", "neon", "scalar") else mode
     env = dict(os.environ, BIOFEEDBACK_TEST_SCENES=backend, BIOFEEDBACK_BENCH="1",
                BIOFEEDBACK_BENCH_MARIO=str(int(sky)), BIOFEEDBACK_CACHE_SKY=str(int(mode == "cached")))
+    env.update(BIOFEEDBACK_ADAPTIVE_GRAPHICS="0", BIOFEEDBACK_CACHE_STARS="0",
+               BIOFEEDBACK_CACHE_HUD=str(int(mode == "hud")),
+               BIOFEEDBACK_NEON=str(int(mode == "neon")))
+    env["BIOFEEDBACK_BENCH_VECTOR"] = str(int(mode in ("scalar", "neon")))
     output = subprocess.check_output([binary], env=env, text=True, timeout=180)
     results = {}
     for line in output.splitlines():
@@ -33,7 +38,15 @@ def run(binary, mode, sky):
                 raise ValueError(key)
         if not row["paint_hz"] or (backend == "gl" and not row["swap_hz"]):
             raise ValueError("No frames: " + game)
+        if mode == "neon" and not row.get("neon_build"):
+            raise ValueError("NEON comparison requires an AArch64 SIMD build")
+        if mode == "hud" and "hud_hits" not in row:
+            raise ValueError("Rebuild game_factory_regression for HUD counters")
         results[game] = row
+    if mode in ("scalar", "neon"):
+        if set(results) != {"sin_game", "tan_game", "galaga"}:
+            raise ValueError("Incomplete SIMD comparison")
+        return results
     if len(results) != (1 if sky else 20) or (sky and "mario" not in results):
         raise ValueError("Incomplete game benchmark")
     return results
@@ -65,8 +78,10 @@ def select_backend(data, game, pair):
     return decision
 
 
-def compare(binary, repeats, sky):
+def compare(binary, repeats, sky, feature=None):
     modes = ("gl", "cached") if sky else ("raster", "gl")
+    if feature:
+        modes = ("scalar" if feature == "neon" else "gl", feature)
     data = {mode: [] for mode in modes}
     for i in range(repeats):
         for mode in (modes if i % 2 == 0 else modes[::-1]):
@@ -81,12 +96,16 @@ def compare(binary, repeats, sky):
         baseline, candidate = [pair[m] for m in modes]
         cost = baseline["cpu_us_per_paint"]
         pair["cpu_saving_percent"] = round(100 * (1 - candidate["cpu_us_per_paint"] / cost), 2) if cost else None
-        pair["renderers"] = sorted({r[game]["renderer"] for r in data["gl"]})
+        pair["renderers"] = sorted({r[game]["renderer"] for r in data[modes[0] if feature else "gl"]})
         pair["software_gl_detected"] = any(token in name.lower() for name in pair["renderers"]
                                            for token in ("llvmpipe", "softpipe", "swrast", "software rasterizer", "swiftshader"))
+        if feature == "hud":
+            pair["hud_hits"] = median(run[game]["hud_hits"] for run in data["hud"])
+        if feature == "neon" and game not in ("sin_game", "tan_game", "galaga"):
+            continue
         summary[game] = pair
     report = {"summary": summary, "runs": data}
-    if not sky:
+    if not sky and not feature:
         games = {}
         for game, pair in summary.items():
             decision = select_backend(data, game, pair)
@@ -102,7 +121,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--repeats", type=int, default=3)
-    parser.add_argument("--sky", action="store_true")
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--sky", action="store_true")
+    variants.add_argument("--hud", dest="feature", action="store_const", const="hud")
+    variants.add_argument("--neon", dest="feature", action="store_const", const="neon")
     parser.add_argument("--size", metavar="WIDTHxHEIGHT", default="960x540")
     args = parser.parse_args()
     if not re.fullmatch(r"[1-9][0-9]{0,3}x[1-9][0-9]{0,3}", args.size) or max(map(int, args.size.split("x"))) > 4096:
@@ -110,4 +132,4 @@ if __name__ == "__main__":
     os.environ["BIOFEEDBACK_BENCH_WIDTH"], os.environ["BIOFEEDBACK_BENCH_HEIGHT"] = args.size.split("x")
     if args.repeats < 1:
         parser.error("--repeats must be positive")
-    print(json.dumps(compare(str(args.binary.resolve(strict=True)), args.repeats, args.sky), indent=2))
+    print(json.dumps(compare(str(args.binary.resolve(strict=True)), args.repeats, args.sky, args.feature), indent=2))
