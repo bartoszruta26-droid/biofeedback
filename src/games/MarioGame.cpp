@@ -856,14 +856,11 @@ void MarioGame::renderInterpolated(QPainter& painter, double alpha)
     const auto currentCollectibles = m_collectibles;
     const auto currentClouds = m_clouds;
 
-    m_player.body = QRectF(
-        m_previousPlayerBody.x() + (currentPlayer.body.x() - m_previousPlayerBody.x()) * alpha,
-        m_previousPlayerBody.y() + (currentPlayer.body.y() - m_previousPlayerBody.y()) * alpha,
-        currentPlayer.body.width(), currentPlayer.body.height());
+    m_player.body = QRectF(blendPosition(m_previousPlayerBody.topLeft(), currentPlayer.body.topLeft(), alpha), currentPlayer.body.size());
     m_worldDistance = m_previousWorldDistance +
         (currentWorldDistance - m_previousWorldDistance) * alpha;
 
-    const auto interpolateRects = [alpha](auto& current, const auto& previous) {
+    const auto interpolateRects = [this, alpha](auto& current, const auto& previous) {
         for (int i = 0; i < current.size(); ++i) {
             const auto prior = i < previous.size() && current[i].renderId != 0 &&
                                previous[i].renderId == current[i].renderId
@@ -871,10 +868,7 @@ void MarioGame::renderInterpolated(QPainter& painter, double alpha)
             if (prior == previous.cend()) continue;
             const QRectF now = current[i].rect;
             const QRectF before = prior->rect;
-            current[i].rect = QRectF(
-                before.x() + (now.x() - before.x()) * alpha,
-                before.y() + (now.y() - before.y()) * alpha,
-                now.width(), now.height());
+            current[i].rect = QRectF(blendPosition(before.topLeft(), now.topLeft(), alpha), now.size());
         }
     };
     interpolateRects(m_obstacles, m_previousObstacles);
