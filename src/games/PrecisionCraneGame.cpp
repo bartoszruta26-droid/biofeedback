@@ -522,7 +522,7 @@ void PrecisionCraneGame::renderInterpolated(QPainter& painter, double alpha)
 void PrecisionCraneGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double w = width(), h = height();
     const double ground = floorY();
 
@@ -622,7 +622,7 @@ void PrecisionCraneGame::render(QPainter& painter)
             .arg(static_cast<int>(std::round(m_force * 100.0))).arg(m_combo)
             .arg(m_lastPrecisionBonus));
     painter.setPen(QColor(210, 230, 238));
-    painter.drawText(QRectF(16.0, 94.0, w - 32.0, 18.0), Qt::AlignCenter,
+    drawHud(painter, QRectF(16.0, 94.0, w - 32.0, 18.0), Qt::AlignCenter,
         QStringLiteral("MISJA %1/5 • ŁADUNEK %2 • MASA %3 kg • REKORD %4")
             .arg(qMin(5, m_missionIndex + 1))
             .arg(m_cargoType == LightCargo ? QStringLiteral("LEKKI") :
