@@ -150,8 +150,9 @@ void SubmarinePilotGame::render(QPainter& painter)
 void SubmarinePilotGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    drawScene(painter, m_previousProgress + (m_progress - m_previousProgress) * alpha,
-        m_previousDepth + (m_depth - m_previousDepth) * alpha);
+    const auto pose = visual::interpolate(m_previousProgress, m_previousDepth,
+        m_progress, m_depth, alpha, vectorWaves());
+    drawScene(painter, pose.x, pose.y);
 }
 
 void SubmarinePilotGame::paintEvent(QPaintEvent* event)
