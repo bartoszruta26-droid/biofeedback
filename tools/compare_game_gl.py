@@ -1,7 +1,8 @@
 """Run on the Pi desktop: python3 tools/compare_game_gl.py ./game_factory_regression
 Use --sky to compare Mario OpenGL with/without the cached sky.
-Use --hud for repeated label textures, --neon for three vectorized games.
-Results are paused-scene throughput and process CPU time, not display latency.
+Use --hud for repeated label textures, --neon for all 20 modes.
+Use --backdrops for texture reuse or --live for an active synthetic force ramp.
+Other runs use paused scenes. CPU timings are not display latency.
 """
 import argparse
 import json
@@ -17,13 +18,18 @@ import time
 
 
 def run(binary, mode, sky):
-    backend = "gl" if mode in ("cached", "hud", "neon", "scalar") else mode
+    backend = "gl" if mode in ("cached", "hud", "neon", "scalar", "backdrops", "live") else mode
     env = dict(os.environ, BIOFEEDBACK_TEST_SCENES=backend, BIOFEEDBACK_BENCH="1",
                BIOFEEDBACK_BENCH_MARIO=str(int(sky)), BIOFEEDBACK_CACHE_SKY=str(int(mode == "cached")))
     env.update(BIOFEEDBACK_ADAPTIVE_GRAPHICS="0", BIOFEEDBACK_CACHE_STARS="0",
                BIOFEEDBACK_CACHE_HUD=str(int(mode == "hud")),
                BIOFEEDBACK_NEON=str(int(mode == "neon")))
-    env["BIOFEEDBACK_BENCH_VECTOR"] = str(int(mode in ("scalar", "neon")))
+    env["BIOFEEDBACK_CACHE_BACKDROPS"] = str(int(mode == "backdrops"))
+    env["BIOFEEDBACK_BENCH_LIVE"] = str(int(mode in ("live", "live_raster")))
+    if mode == "live_raster":
+        backend = env["BIOFEEDBACK_TEST_SCENES"] = "raster"
+    if mode in ("live", "live_raster"):
+        env["BIOFEEDBACK_GAME_FPS"] = "60"
     output = subprocess.check_output([binary], env=env, text=True, timeout=180)
     results = {}
     for line in output.splitlines():
@@ -42,11 +48,9 @@ def run(binary, mode, sky):
             raise ValueError("NEON comparison requires an AArch64 SIMD build")
         if mode == "hud" and "hud_hits" not in row:
             raise ValueError("Rebuild game_factory_regression for HUD counters")
+        if mode in ("live", "live_raster") and not row.get("live"):
+            raise ValueError("Rebuild game_factory_regression for active profiling")
         results[game] = row
-    if mode in ("scalar", "neon"):
-        if set(results) != {"sin_game", "tan_game", "galaga"}:
-            raise ValueError("Incomplete SIMD comparison")
-        return results
     if len(results) != (1 if sky else 20) or (sky and "mario" not in results):
         raise ValueError("Incomplete game benchmark")
     return results
@@ -82,6 +86,8 @@ def compare(binary, repeats, sky, feature=None):
     modes = ("gl", "cached") if sky else ("raster", "gl")
     if feature:
         modes = ("scalar" if feature == "neon" else "gl", feature)
+    if feature == "live":
+        modes = ("live_raster", "live")
     data = {mode: [] for mode in modes}
     for i in range(repeats):
         for mode in (modes if i % 2 == 0 else modes[::-1]):
@@ -96,13 +102,21 @@ def compare(binary, repeats, sky, feature=None):
         baseline, candidate = [pair[m] for m in modes]
         cost = baseline["cpu_us_per_paint"]
         pair["cpu_saving_percent"] = round(100 * (1 - candidate["cpu_us_per_paint"] / cost), 2) if cost else None
-        pair["renderers"] = sorted({r[game]["renderer"] for r in data[modes[0] if feature else "gl"]})
+        pair["renderers"] = sorted({r[game]["renderer"] for r in data["live" if feature == "live" else modes[0] if feature else "gl"]})
         pair["software_gl_detected"] = any(token in name.lower() for name in pair["renderers"]
                                            for token in ("llvmpipe", "softpipe", "swrast", "software rasterizer", "swiftshader"))
         if feature == "hud":
             pair["hud_hits"] = median(run[game]["hud_hits"] for run in data["hud"])
-        if feature == "neon" and game not in ("sin_game", "tan_game", "galaga"):
-            continue
+        if feature == "backdrops":
+            pair["backdrop_hits"] = median(run[game]["backdrop_hits"] for run in data["backdrops"])
+        if feature == "live":
+            for mode in modes:
+                for key in ("step_us", "steps", "clamped_ms"):
+                    pair[mode][key] = median(run[game][key] for run in data[mode])
+            if any(run[game]["finished_early"] or not run[game]["steps"]
+                   for runs in data.values() for run in runs):
+                pair["cpu_saving_percent"] = None
+                pair["warning"] = "incomplete_simulation"
         summary[game] = pair
     report = {"summary": summary, "runs": data}
     if not sky and not feature:
@@ -125,6 +139,8 @@ if __name__ == "__main__":
     variants.add_argument("--sky", action="store_true")
     variants.add_argument("--hud", dest="feature", action="store_const", const="hud")
     variants.add_argument("--neon", dest="feature", action="store_const", const="neon")
+    variants.add_argument("--backdrops", dest="feature", action="store_const", const="backdrops")
+    variants.add_argument("--live", dest="feature", action="store_const", const="live")
     parser.add_argument("--size", metavar="WIDTHxHEIGHT", default="960x540")
     args = parser.parse_args()
     if not re.fullmatch(r"[1-9][0-9]{0,3}x[1-9][0-9]{0,3}", args.size) or max(map(int, args.size.split("x"))) > 4096:
