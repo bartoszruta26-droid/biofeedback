@@ -435,7 +435,7 @@ void ReactionForceGame::paintEvent(QPaintEvent* event)
 
 void ReactionForceGame::render(QPainter& painter)
 {
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const qreal w = width(), h = height();
     if (w <= 0.0 || h <= 0.0) return;
     const qreal unit = qMin(w / 960.0, h / 540.0);
@@ -463,7 +463,7 @@ void ReactionForceGame::render(QPainter& painter)
     const QRectF header(margin, margin * 0.55, w - 2.0 * margin, h * 0.105);
     painter.setPen(QColor(239, 247, 255));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), titleSize, QFont::Black));
-    painter.drawText(header, Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("REACTION FORCE"));
+    drawHud(painter, header, Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("REACTION FORCE"));
     painter.setPen(QColor(115, 194, 225));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), bodySize, QFont::DemiBold));
     const QString stats = QStringLiteral("PRÓBA %1/%2   •   WYNIK %3   •   SERIA %4   •   %5/%2 TRAFIEŃ")
