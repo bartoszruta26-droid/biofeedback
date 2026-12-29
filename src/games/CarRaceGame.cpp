@@ -350,7 +350,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         displayLane = frame.y;
     }
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     const double w = width(), h = height();
     const double roadWidth = w * kRoadWidthRatio;
     const double roadLeft = (w - roadWidth) / 2.0;

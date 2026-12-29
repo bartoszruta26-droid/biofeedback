@@ -399,7 +399,7 @@ void RhythmForceGame::render(QPainter &painter)
 {
     const int w = width();
     const int h = height();
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     drawBackdrop(painter, QStringLiteral("RhythmForceGame"), [&](QPainter& layer) {
         layer.fillRect(rect(), QColor(8, 19, 37));
         const QPointF horizon(w * 0.5, h * 0.34);

@@ -166,7 +166,7 @@ void SubmarinePilotGame::paintEvent(QPaintEvent* event)
 
 void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double depth)
 {
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     painter.fillRect(rect(), QColor(8, 39, 68));
     const double w = width(), h = height();
     if (w <= 0 || h <= 0) return;

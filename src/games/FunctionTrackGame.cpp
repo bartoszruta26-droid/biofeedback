@@ -275,7 +275,7 @@ void FunctionTrackGame::renderInterpolated(QPainter& painter, double alpha)
 void FunctionTrackGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     const int w = width(), h = height();
     if (w <= 0 || h <= 0) { painter.restore(); return; }
     painter.fillRect(rect(), QColor(15, 22, 36));

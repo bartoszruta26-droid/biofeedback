@@ -534,7 +534,7 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
 
     painter.save();
     painter.fillRect(rect(), QColor(4, 7, 22));
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(Qt::NoPen);
 
     // Layered star field with different parallax speeds.

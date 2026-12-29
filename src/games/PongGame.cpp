@@ -486,7 +486,7 @@ void PongGame::render(QPainter &painter)
     adaptToSize();
     const int w = width();
     const int h = height();
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     drawBackdrop(painter, QStringLiteral("PongGame"), [&](QPainter& layer) {
         layer.fillRect(rect(), QColor(10, 16, 30));
         // Preserve sub-pixel ball and paddle geometry on high-refresh displays.

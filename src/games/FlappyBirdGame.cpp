@@ -320,7 +320,7 @@ void FlappyBirdGame::paintEvent(QPaintEvent* event) {
     }
     Q_UNUSED(event);
     QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, false);
     render(painter);
 }
@@ -483,7 +483,7 @@ void FlappyBirdGame::render(QPainter &painter) {
 void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
     const QPointF bird = alpha == 1.0 ? m_birdPos
         : blendPosition(m_previousBirdPos, m_birdPos, alpha);
-    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    painter.setRenderHint(QPainter::Antialiasing, true);
     
     int w = width();
     int h = height();

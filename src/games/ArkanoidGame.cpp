@@ -164,7 +164,7 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
  m_paddle=currentPaddle;
 }
 void ArkanoidGame::render(QPainter& p){
- p.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);p.fillRect(rect(),QColor(12,18,32));
+ p.setRenderHint(QPainter::Antialiasing, true);p.fillRect(rect(),QColor(12,18,32));
  if(!hasPlayableGeometry()){
   p.setPen(Qt::white);p.drawText(rect(),Qt::AlignCenter|Qt::TextWordWrap,QStringLiteral("Powiększ widok — gra wstrzymana"));return;
  }
