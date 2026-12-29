@@ -41,6 +41,7 @@ RhythmForceGame::RhythmForceGame(QWidget *parent)
     , m_lastGrade(NoGrade)
     , m_status(QStringLiteral("Oczekiwanie na neutralny sygnał tensometru"))
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this,&GameEngine::gamePaused,this,&RhythmForceGame::invalidateInput);
 }
@@ -53,7 +54,7 @@ QString RhythmForceGame::gameName() const
 void RhythmForceGame::setDifficultyLevel(int level)
 {
     m_difficulty = qBound(1, level, 5);
-    QWidget::update();
+    refreshScene();
 }
 
 int RhythmForceGame::beatsPerMinute() const
@@ -385,8 +386,10 @@ void RhythmForceGame::renderInterpolated(QPainter& painter, double alpha)
     alpha = qBound(0.0, alpha, 1.0);
     const double songTime = m_songTime;
     const double visualTime = m_visualTime;
-    m_songTime = m_previousSongTime + (songTime - m_previousSongTime) * alpha;
-    m_visualTime = m_previousVisualTime + (visualTime - m_previousVisualTime) * alpha;
+    const auto blended = visual::interpolate(m_previousSongTime, m_previousVisualTime,
+        songTime, visualTime, alpha, vectorWaves());
+    m_songTime = blended.x;
+    m_visualTime = blended.y;
     render(painter);
     m_songTime = songTime;
     m_visualTime = visualTime;
@@ -396,23 +399,24 @@ void RhythmForceGame::render(QPainter &painter)
 {
     const int w = width();
     const int h = height();
-    painter.fillRect(rect(), QColor(8, 19, 37));
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    const QPointF horizon(w * 0.5, h * 0.34);
-    painter.setPen(QPen(QColor(74, 154, 202, 35), 1));
-    for (int i = -5; i <= 5; ++i)
-        painter.drawLine(horizon, QPointF(w * 0.5 + i * w * 0.13, h));
-    for (int i = 1; i <= 5; ++i) {
-        const double t = i / 5.0;
-        const double y = horizon.y() + (h - horizon.y()) * t * t;
-        painter.drawLine(QPointF(0, y), QPointF(w, y));
-    }
-
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    drawBackdrop(painter, QStringLiteral("RhythmForceGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(8, 19, 37));
+        const QPointF horizon(w * 0.5, h * 0.34);
+        layer.setPen(QPen(QColor(74, 154, 202, 35), 1));
+        for (int i = -5; i <= 5; ++i)
+            layer.drawLine(horizon, QPointF(w * 0.5 + i * w * 0.13, h));
+        for (int i = 1; i <= 5; ++i) {
+            const double t = i / 5.0;
+            const double y = horizon.y() + (h - horizon.y()) * t * t;
+            layer.drawLine(QPointF(0, y), QPointF(w, y));
+        }
+    });
     const int margin = qBound(12, w / 28, 28);
     const int titleSize = qBound(12, h / 22, 24);
     painter.setPen(QColor(240, 244, 255));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), titleSize, QFont::DemiBold));
-    painter.drawText(QRect(margin, margin, w - 2 * margin, titleSize + 8),
+    drawHud(painter, QRect(margin, margin, w - 2 * margin, titleSize + 8),
                      Qt::AlignLeft, QStringLiteral("RHYTHM FORCE"));
 
     const int hudSize = qBound(8, h / 42, 13);

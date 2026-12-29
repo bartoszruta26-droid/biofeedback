@@ -19,6 +19,8 @@
 #include "games/BalanceTowerGame.hpp"
 #include "games/ReactionForceGame.hpp"
 #include <QApplication>
+#include <ctime>
+#include <QPointer>
 #include <QTemporaryDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -1081,6 +1083,130 @@ int main(int argc, char **argv)
         QStringLiteral("space_docking"),
         QStringLiteral("submarine_pilot")
     };
+
+    // Opt-in smoke test for the actual game widgets on a graphical desktop.
+    // Run once with BIOFEEDBACK_TEST_SCENES=raster and again with =gl.
+    const auto sceneMode = qgetenv("BIOFEEDBACK_TEST_SCENES");
+    if (sceneMode == "gl" || sceneMode == "raster") {
+        const bool gl = sceneMode == "gl";
+        qputenv("BIOFEEDBACK_GAME_GL", gl ? "1" : "0");
+        int failures = 0;
+        for (const auto& id : ids) {
+
+            if (qgetenv("BIOFEEDBACK_BENCH_MARIO") == "1" && id != QStringLiteral("mario"))
+                continue;
+            std::unique_ptr<games::GameEngine> scene(games::createGame(id));
+            REQUIRE(scene != nullptr);
+            const int w = qEnvironmentVariableIntValue("BIOFEEDBACK_BENCH_WIDTH");
+            const int h = qEnvironmentVariableIntValue("BIOFEEDBACK_BENCH_HEIGHT");
+            scene->resize(w > 0 ? w : 960, h > 0 ? h : 540);
+            scene->show();
+            scene->start();
+            const bool ready = waitForCondition([&]() {
+                const auto stats = scene->getGameStats();
+                if (!gl)
+                    return stats.contains(QStringLiteral("paint_engine=raster;")) &&
+                           stats.contains(QStringLiteral("gl_state=disabled;"));
+                return stats.contains(QStringLiteral("paint_engine=opengl;")) &&
+                       stats.contains(QStringLiteral("gl_state=active;")) &&
+                       stats.contains(QStringLiteral("gl_swaps=")) &&
+                       !stats.contains(QStringLiteral("gl_swaps=0;"));
+            }, 2000);
+            std::fprintf(stderr, "%s %s %s\n", ready ? "PASS" : "FAIL",
+                         qPrintable(id), qPrintable(scene->getGameStats()));
+            if (!ready) ++failures;
+            if (ready && qgetenv("BIOFEEDBACK_BENCH") == "1") {
+                const bool live = qgetenv("BIOFEEDBACK_BENCH_LIVE") == "1";
+                if (!live) scene->pause();
+                QWidget* target = gl
+                    ? scene->findChild<QWidget*>(QStringLiteral("biofeedbackGlScene"))
+                    : static_cast<QWidget*>(scene.get());
+                REQUIRE(target && target->isVisible());
+                QPointer<QWidget> surface(target);
+                QTimer pump;
+                pump.setTimerType(Qt::PreciseTimer);
+                QObject::connect(&pump, &QTimer::timeout, &pump, [surface]() {
+                    if (surface) surface->update();
+                });
+                int sampleIndex = 0;
+                QTimer replay;
+                replay.setTimerType(Qt::PreciseTimer);
+                QObject::connect(&replay, &QTimer::timeout, &replay, [&]() {
+                    // Repeating synthetic force ramp with a neutral interval.
+                    const int phase = sampleIndex++ % 80;
+                    scene->handleSensorInput(phase < 10 ? 0.0 :
+                        (phase < 45 ? phase - 10 : 80 - phase) * 2.0);
+                });
+                if (live) replay.start(10);
+                else pump.start(16);
+                waitForEvents(300);
+                const auto field = [](const QString& stats, const QString& name) -> qint64 {
+                    for (const auto& part : stats.split(QStringLiteral("; "))) {
+                        if (part.startsWith(name + QStringLiteral("="))) {
+                            bool ok = false;
+                            const auto value = part.mid(name.size() + 1).toLongLong(&ok);
+                            REQUIRE(ok);
+                            return value;
+                        }
+                    }
+                    REQUIRE(false);
+                    return -1;
+                };
+                const auto before = scene->getGameStats();
+                QElapsedTimer wall;
+                wall.start();
+                const auto cpu = std::clock();
+                waitForEvents(1500);
+                const auto endCpu = std::clock();
+                const auto ns = wall.nsecsElapsed();
+                pump.stop();
+                replay.stop();
+                const auto after = scene->getGameStats();
+                const auto delta = [&](const QString& name) {
+                    return field(after, name) - field(before, name);
+                };
+                const auto frames = delta(QStringLiteral("render_frames"));
+                const auto swaps = delta(QStringLiteral("gl_swaps"));
+                REQUIRE(cpu != std::clock_t(-1) && endCpu >= cpu && frames > 0 && ns > 0);
+                REQUIRE(surface && (live || scene->isPaused()));
+                const bool ended = live && !scene->isRunning();
+                REQUIRE(!gl || (swaps > 0 && (after.contains(QStringLiteral("gl_state=active;")) ||
+                    (ended && after.contains(QStringLiteral("gl_state=ready;"))))));
+                QJsonObject row;
+                row.insert(QStringLiteral("game"), id);
+                row.insert(QStringLiteral("canonical"), games::canonicalGameId(id));
+                row.insert(QStringLiteral("width"), scene->width());
+                row.insert(QStringLiteral("height"), scene->height());
+                row.insert(QStringLiteral("dpr"), scene->devicePixelRatioF());
+                row.insert(QStringLiteral("qt"), QString::fromLatin1(qVersion()));
+                row.insert(QStringLiteral("platform"), QGuiApplication::platformName());
+                row.insert(QStringLiteral("mode"), QString::fromLatin1(sceneMode));
+                const auto steps = delta(QStringLiteral("simulation_steps"));
+                row.insert(QStringLiteral("live"), live);
+                row.insert(QStringLiteral("finished_early"), live && !scene->isRunning());
+                row.insert(QStringLiteral("steps"), double(steps));
+                row.insert(QStringLiteral("step_us"), steps > 0 ?
+                    delta(QStringLiteral("simulation_total_ns")) / 1000.0 / steps : 0.0);
+                row.insert(QStringLiteral("clamped_ms"), double(delta(QStringLiteral("clamped_ms"))));
+                row.insert(QStringLiteral("backdrop_hits"), double(delta(QStringLiteral("backdrop_hits"))));
+                row.insert(QStringLiteral("hud_hits"), double(delta(QStringLiteral("hud_hits"))));
+#if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__GNUC__) || defined(__clang__))
+                row.insert(QStringLiteral("neon_build"), true);
+#else
+                row.insert(QStringLiteral("neon_build"), false);
+#endif
+                row.insert(QStringLiteral("paint_hz"), frames * 1e9 / ns);
+                row.insert(QStringLiteral("swap_hz"), swaps * 1e9 / ns);
+                row.insert(QStringLiteral("cpu_us_per_paint"), (endCpu - cpu) * 1e6 / CLOCKS_PER_SEC / frames);
+                row.insert(QStringLiteral("draw_us"), delta(QStringLiteral("render_total_ns")) / 1000.0 / frames);
+                row.insert(QStringLiteral("renderer"), after.section(QStringLiteral("gl_renderer="), -1));
+                std::fprintf(stdout, "BENCH %s\n", QJsonDocument(row).toJson(QJsonDocument::Compact).constData());
+                std::fflush(stdout);
+            }
+            scene->stop();
+        }
+        return failures == 0 ? 0 : 1;
+    }
 
     // Every visible catalog entry and every historical alias must construct
     // the same game type; aliases are unique after canonicalization.

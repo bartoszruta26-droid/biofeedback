@@ -9,7 +9,9 @@
 #include <cmath>
 #include <utility>
 namespace games {
-ArkanoidGame::ArkanoidGame(QWidget *parent) : GameEngine(parent), m_currentForce(0.5), m_ballRadius(8.0), m_ballSpeed(245.0), m_paddleWidth(130.0), m_paddleHeight(14.0), m_difficultyLevel(1), m_level(1), m_lives(3) { setFocusPolicy(Qt::NoFocus); connect(this,&GameEngine::gamePaused,this,[this](){m_inputClock.invalidate();}); }
+ArkanoidGame::ArkanoidGame(QWidget *parent) : GameEngine(parent), m_currentForce(0.5), m_ballRadius(8.0), m_ballSpeed(245.0), m_paddleWidth(130.0), m_paddleHeight(14.0), m_difficultyLevel(1), m_level(1), m_lives(3) {
+    enableGlPresentation();
+    setFocusPolicy(Qt::NoFocus); connect(this,&GameEngine::gamePaused,this,[this](){m_inputClock.invalidate();}); }
 QString ArkanoidGame::gameName() const { return QStringLiteral("Arkanoid Force Trainer"); }
 void ArkanoidGame::initialize() {
  m_inputClock.invalidate();
@@ -156,15 +158,13 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
                             qMax(m_ballRadius,width()-m_ballRadius)));
  m_ballPosition.setY(qBound(m_ballRadius,m_ballPosition.y(),
                             qMax(m_ballRadius,height()-m_ballRadius)));
- m_paddle=QRectF(m_previousPaddle.x()+(currentPaddle.x()-m_previousPaddle.x())*alpha,
-                 m_previousPaddle.y()+(currentPaddle.y()-m_previousPaddle.y())*alpha,
-                 currentPaddle.width(),currentPaddle.height());
+ m_paddle=QRectF(blendPosition(m_previousPaddle.topLeft(), currentPaddle.topLeft(), alpha), currentPaddle.size());
  render(p);
  m_ballPosition=currentBall;
  m_paddle=currentPaddle;
 }
 void ArkanoidGame::render(QPainter& p){
- p.setRenderHint(QPainter::Antialiasing, true);p.fillRect(rect(),QColor(12,18,32));
+ p.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);p.fillRect(rect(),QColor(12,18,32));
  if(!hasPlayableGeometry()){
   p.setPen(Qt::white);p.drawText(rect(),Qt::AlignCenter|Qt::TextWordWrap,QStringLiteral("Powiększ widok — gra wstrzymana"));return;
  }
@@ -174,7 +174,7 @@ void ArkanoidGame::render(QPainter& p){
  p.setPen(Qt::NoPen);p.setBrush(QColor(90,210,235,35));p.drawRoundedRect(m_paddle.adjusted(-4,-3,4,3),8,8);p.setBrush(QColor(90,210,235));p.drawRoundedRect(m_paddle,6,6);
  for(int i=m_ballTrail.size()-1;i>=0;--i){const int alpha=18+(m_ballTrail.size()-i)*17;const double radius=m_ballRadius*(0.35+0.07*(m_ballTrail.size()-i));p.setBrush(QColor(120,220,255,alpha));p.drawEllipse(m_ballTrail.at(i),radius,radius);}
  p.setBrush(Qt::white);p.drawEllipse(m_ballPosition,m_ballRadius,m_ballRadius);p.setPen(Qt::white);p.setFont(QFont(QStringLiteral("Arial"),14,QFont::Bold));
- p.drawText(18,28,QStringLiteral("Wynik: %1").arg(getScore()));p.drawText(18,50,QStringLiteral("Poziom: %1").arg(m_level));p.drawText(width()-130,28,QStringLiteral("Życia: %1").arg(m_lives));
+ drawHud(p, 18,28,QStringLiteral("Wynik: %1").arg(getScore()));p.drawText(18,50,QStringLiteral("Poziom: %1").arg(m_level));p.drawText(width()-130,28,QStringLiteral("Życia: %1").arg(m_lives));
  if(m_combo>=2){p.setPen(QColor(255,220,100));p.drawText(width()/2-65,28,QStringLiteral("SERIA x%1").arg(qBound(1,1+(m_combo-1)/4,5)));}
  p.setPen(QColor(185,205,225));p.setFont(QFont(QStringLiteral("Arial"),9));p.drawText(18,height()-12,QStringLiteral("Tensometr: położenie paletki"));p.drawText(width()-150,height()-12,QStringLiteral("Trudność: %1").arg(m_difficultyLevel));
  if(!hasFreshInput()||(m_serialPort&&!m_serialPort->isConnected())){p.setPen(Qt::red);p.setFont(QFont(QStringLiteral("Arial"),12,QFont::Bold));p.drawText(rect(),Qt::AlignTop|Qt::AlignHCenter,QStringLiteral("BRAK POŁĄCZENIA Z CZUJNIKIEM"));}

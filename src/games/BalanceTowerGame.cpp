@@ -17,6 +17,7 @@ namespace games {
 
 BalanceTowerGame::BalanceTowerGame(QWidget *parent) : GameEngine(parent)
 {
+    enableGlPresentation();
     setMinimumSize(360, 280);
     connect(this,&GameEngine::gamePaused,this,[this]() {
         m_inputClock.invalidate(); m_awaitingNeutral=true; m_gestureActive=false; m_gestureDuration=0.0;
@@ -327,10 +328,10 @@ void BalanceTowerGame::renderInterpolated(QPainter& painter, double alpha)
     const double stability = m_stability;
     const double visualTime = m_visualTime;
 
-    m_targetPosition = m_previousTargetPosition +
-        (targetPosition - m_previousTargetPosition) * alpha;
-    m_targetDepth = m_previousTargetDepth +
-        (targetDepth - m_previousTargetDepth) * alpha;
+    const auto blended = visual::interpolate(m_previousTargetPosition, m_previousTargetDepth,
+        targetPosition, targetDepth, alpha, vectorWaves());
+    m_targetPosition = blended.x;
+    m_targetDepth = blended.y;
     m_tilt = m_previousTilt + (tilt - m_previousTilt) * alpha;
     m_stability = m_previousStability + (stability - m_previousStability) * alpha;
     m_visualTime = m_previousVisualTime +
@@ -349,7 +350,7 @@ void BalanceTowerGame::render(QPainter &painter)
 {
     const QRectF bounds = rect();
     painter.fillRect(bounds, QColor(18, 39, 58));
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const qreal scale = qMin(width() * 0.31, height() * 0.055);
     const qreal baseX = width() * 0.5;
     const qreal baseY = height() * 0.79;
@@ -385,7 +386,7 @@ void BalanceTowerGame::render(QPainter &painter)
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(9, height()/42), QFont::DemiBold));
-    painter.drawText(QRectF(14, 8, width()-28, 24), Qt::AlignLeft,
+    drawHud(painter, QRectF(14, 8, width()-28, 24), Qt::AlignLeft,
         QStringLiteral("BALANCE TOWER  •  POZIOM %1/3").arg(m_round));
     painter.drawText(QRectF(14, 32, width()-28, 22), Qt::AlignLeft,
         QStringLiteral("Wynik %1   Elementy %2/%3   Życia %4   Seria %5")

@@ -39,6 +39,7 @@ CarRaceGame::CarRaceGame(QWidget *parent)
     , m_spawnCount(0)
     , m_boostGestureActive(false)
 {
+    enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, &CarRaceGame::invalidateSignal);
 }
@@ -229,7 +230,7 @@ void CarRaceGame::loseLife()
     --m_lives;
     m_collisionTimer = kCollisionProtection;
     if (m_lives <= 0) {
-        QWidget::update();
+        refreshScene();
         stop();
     }
 }
@@ -329,10 +330,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     const double currentDistance = m_distance;
     const double currentVisualLane = m_visualLane;
 
-    m_player = QRectF(
-        m_previousPlayer.x() + (currentPlayer.x() - m_previousPlayer.x()) * alpha,
-        m_previousPlayer.y() + (currentPlayer.y() - m_previousPlayer.y()) * alpha,
-        currentPlayer.width(), currentPlayer.height());
+    m_player = QRectF(blendPosition(m_previousPlayer.topLeft(), currentPlayer.topLeft(), alpha), currentPlayer.size());
     // Spawn IDs increase monotonically; surviving obstacles preserve their order.
     // Merge the two ordered lists in O(n), never pairing a new obstacle with
     // a removed one even when lane, sprite and position look identical.
@@ -348,10 +346,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         const QRectF& before = m_previousObstacles[previousIndex].rect;
         const QRectF& now = current.rect;
         if (before.isEmpty()) continue;
-        m_obstacles[i].rect = QRectF(
-            before.x() + (now.x() - before.x()) * alpha,
-            before.y() + (now.y() - before.y()) * alpha,
-            now.width(), now.height());
+        m_obstacles[i].rect = QRectF(blendPosition(before.topLeft(), now.topLeft(), alpha), now.size());
     }
     m_distance = m_previousDistance + (currentDistance - m_previousDistance) * alpha;
     m_visualLane = m_previousVisualLane +
@@ -380,7 +375,7 @@ void CarRaceGame::render(QPainter& painter)
 {
     if (width() <= 0 || height() <= 0) return;
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double w = width(), h = height();
     const double roadWidth = w * kRoadWidthRatio;
     const double roadLeft = (w - roadWidth) / 2.0;
@@ -553,7 +548,13 @@ void CarRaceGame::render(QPainter& painter)
     const int column = qMax(0, width() / 2 - 14);
     const QFontMetrics metrics(hud);
     const auto stat = [&](int row, bool right, const QString& value) {
-        painter.drawText(QRect(right ? width() - column - 8 : 8, 4 + row * 20, column, 20),
+        if (row != 0 || right) {
+            painter.drawText(QRect(right ? width() - column - 8 : 8, 4 + row * 20, column, 20),
+                             Qt::AlignVCenter | (right ? Qt::AlignRight : Qt::AlignLeft),
+                             metrics.elidedText(value, Qt::ElideRight, column));
+            return;
+        }
+        drawHud(painter, QRect(right ? width() - column - 8 : 8, 4 + row * 20, column, 20),
                          Qt::AlignVCenter | (right ? Qt::AlignRight : Qt::AlignLeft),
                          metrics.elidedText(value, Qt::ElideRight, column));
     };

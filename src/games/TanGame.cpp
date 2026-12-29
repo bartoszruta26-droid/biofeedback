@@ -1,3 +1,4 @@
+#include "games/GameVisualPolicy.hpp"
 #include "games/TanGame.hpp"
 
 #include <QPainter>
@@ -69,6 +70,7 @@ TanGame::TanGame(QWidget *parent)
     , m_combo(0)
     , m_feedbackText(QStringLiteral("Oczekiwanie na sygnał z czujnika"))
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, [this]() {
         // Resume requires a new sample, not the force measured before pause.
         m_lastValidInputClock.invalidate();
@@ -176,7 +178,7 @@ void TanGame::setTangentSharpness(double sharpness)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 double TanGame::tangentSharpness() const { return m_tangentSharpness; }
 
@@ -202,7 +204,7 @@ void TanGame::resizeEvent(QResizeEvent* event)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 bool TanGame::inputStale() const
@@ -360,7 +362,7 @@ void TanGame::renderInterpolated(QPainter& painter, double alpha)
 void TanGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     const int w = width();
     const int h = height();
@@ -375,23 +377,29 @@ void TanGame::render(QPainter& painter)
     const double amplitude = heightD * 0.38;
     const double gateX = widthD * 0.72;
 
-    painter.fillRect(rect(), QColor(18, 20, 35));
+    drawBackdrop(painter, QStringLiteral("TanGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(18, 20, 35));
 
-    painter.setPen(QPen(QColor(48, 58, 78), 1, Qt::DotLine));
-    for (int i = 1; i < 4; ++i) {
-        const int y = h * i / 4;
-        painter.drawLine(0, y, w, y);
-    }
-    painter.setPen(QPen(QColor(78, 91, 112), 1));
-    painter.drawLine(0, h / 2, w, h / 2);
-
+        layer.setPen(QPen(QColor(48, 58, 78), 1, Qt::DotLine));
+        for (int i = 1; i < 4; ++i) {
+            const int y = h * i / 4;
+            layer.drawLine(0, y, w, y);
+        }
+        layer.setPen(QPen(QColor(78, 91, 112), 1));
+        layer.drawLine(0, h / 2, w, h / 2);
+    });
     QPainterPath tangentPath;
     bool hasPrevious = false;
+    m_waveSamples.resize(w + 1);
     for (int x = 0; x <= w; ++x) {
         const double angle = std::remainder(
             static_cast<double>(x) * m_frequency + m_phase, 2.0 * kPi);
         const double normalized = qBound(-1.0, tangentWave(angle, m_tangentSharpness), 1.0);
-        const double y = centerY - normalized * amplitude;
+        m_waveSamples[x] = normalized;
+    }
+    visual::mapWave(m_waveSamples.data(), w + 1, centerY, -amplitude, vectorWaves());
+    for (int x = 0; x <= w; ++x) {
+        const double y = m_waveSamples[x];
 
         // The bounded cyclic curve is continuous across former asymptotes.
         if (!hasPrevious) tangentPath.moveTo(x, y);
@@ -438,7 +446,7 @@ void TanGame::render(QPainter& painter)
     const int margin = qMax(14, w / 80);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));
-    painter.drawText(QRect(margin, margin, w - 2 * margin, 34),
+    drawHud(painter, QRect(margin, margin, w - 2 * margin, 34),
         Qt::AlignLeft | Qt::AlignVCenter,
         QStringLiteral("TANGENS FORCE  •  POZIOM %1").arg(m_difficultyLevel));
 

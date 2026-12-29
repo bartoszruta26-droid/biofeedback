@@ -43,6 +43,7 @@ ReactionForceGame::ReactionForceGame(QWidget* parent)
     , m_lastGrade(NoGrade)
     , m_status(QStringLiteral("Zwolnij tensometr do strefy neutralnej"))
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this,&GameEngine::gamePaused,this,&ReactionForceGame::invalidateInput);
 }
@@ -55,7 +56,7 @@ QString ReactionForceGame::gameName() const
 void ReactionForceGame::setDifficultyLevel(int level)
 {
     m_difficulty = qBound(1, level, 5);
-    QWidget::update();
+    refreshScene();
 }
 
 double ReactionForceGame::delayForTrial(int trial) const
@@ -423,6 +424,7 @@ void ReactionForceGame::renderInterpolated(QPainter& painter, double alpha)
 
 void ReactionForceGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
     if (isRunning())
@@ -433,7 +435,7 @@ void ReactionForceGame::paintEvent(QPaintEvent* event)
 
 void ReactionForceGame::render(QPainter& painter)
 {
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const qreal w = width(), h = height();
     if (w <= 0.0 || h <= 0.0) return;
     const qreal unit = qMin(w / 960.0, h / 540.0);
@@ -461,7 +463,7 @@ void ReactionForceGame::render(QPainter& painter)
     const QRectF header(margin, margin * 0.55, w - 2.0 * margin, h * 0.105);
     painter.setPen(QColor(239, 247, 255));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), titleSize, QFont::Black));
-    painter.drawText(header, Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("REACTION FORCE"));
+    drawHud(painter, header, Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("REACTION FORCE"));
     painter.setPen(QColor(115, 194, 225));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), bodySize, QFont::DemiBold));
     const QString stats = QStringLiteral("PRÓBA %1/%2   •   WYNIK %3   •   SERIA %4   •   %5/%2 TRAFIEŃ")
@@ -484,9 +486,10 @@ void ReactionForceGame::render(QPainter& painter)
                      QColor(25, 105, 150, 24));
     painter.setPen(QPen(QColor(58, 133, 174, 76), line * 0.8));
     for (int i = -6; i <= 6; ++i) {
-        const qreal bottomX = centerX + arena.width() * i * 0.115;
-        painter.drawLine(QPointF(centerX + i * arena.width() * 0.012, horizonY),
-                         QPointF(bottomX, arena.bottom()));
+        const auto ends = visual::interpolate(0.0, 0.0, 0.012, 0.115,
+            arena.width() * i, vectorWaves());
+        painter.drawLine(QPointF(centerX + ends.x, horizonY),
+                         QPointF(centerX + ends.y, arena.bottom()));
     }
     for (int row = 0; row < 7; ++row) {
         const qreal t = static_cast<qreal>(row + 1) / 7.0;

@@ -43,6 +43,7 @@ ForceMazeGame::ForceMazeGame(QWidget *parent)
     , m_leftHanded(false)
     , m_status(QStringLiteral("Zwolnij tensometr do strefy neutralnej"))
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this,&GameEngine::gamePaused,this,[this]() {m_inputClock.invalidate();m_awaitingNeutral=true;});
 }
@@ -381,10 +382,10 @@ void ForceMazeGame::renderInterpolated(QPainter& painter, double alpha)
     const double player = m_playerColumn;
     const double visual = m_visualTime;
     const double shake = m_cameraShake;
-    m_progressRows = m_previousProgressRows +
-        (progress - m_previousProgressRows) * alpha;
-    m_playerColumn = m_previousPlayerColumn +
-        (player - m_previousPlayerColumn) * alpha;
+    const auto blended = visual::interpolate(m_previousProgressRows, m_previousPlayerColumn,
+        progress, player, alpha, vectorWaves());
+    m_progressRows = blended.x;
+    m_playerColumn = blended.y;
     m_visualTime = m_previousVisualTime +
         (visual - m_previousVisualTime) * alpha;
     m_cameraShake = m_previousCameraShake +
@@ -398,7 +399,7 @@ void ForceMazeGame::renderInterpolated(QPainter& painter, double alpha)
 
 void ForceMazeGame::render(QPainter &painter)
 {
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const QRectF bounds = rect();
     painter.fillRect(bounds, QColor(11, 28, 43));
     painter.save();
@@ -531,7 +532,7 @@ void ForceMazeGame::render(QPainter &painter)
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(8, height() / 42), QFont::DemiBold));
-    painter.drawText(QRectF(margin, 8, width() - 2 * margin, 22),
+    drawHud(painter, QRectF(margin, 8, width() - 2 * margin, 22),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("FORCE MAZE   •   POZIOM %1/%2").arg(m_level).arg(kCampaignLevels));
     painter.drawText(QRectF(margin, 30, width() - 2 * margin, 22),

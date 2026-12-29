@@ -19,6 +19,7 @@ constexpr double kTreasureRadius = 0.055;
 
 SubmarinePilotGame::SubmarinePilotGame(QWidget* parent) : GameEngine(parent)
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this, &GameEngine::gamePaused, this, &SubmarinePilotGame::invalidateInput);
 }
@@ -149,12 +150,14 @@ void SubmarinePilotGame::render(QPainter& painter)
 void SubmarinePilotGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    drawScene(painter, m_previousProgress + (m_progress - m_previousProgress) * alpha,
-        m_previousDepth + (m_depth - m_previousDepth) * alpha);
+    const auto pose = visual::interpolate(m_previousProgress, m_previousDepth,
+        m_progress, m_depth, alpha, vectorWaves());
+    drawScene(painter, pose.x, pose.y);
 }
 
 void SubmarinePilotGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
     if (isRunning()) renderMeasured(painter, renderInterpolationAlpha());
@@ -163,7 +166,7 @@ void SubmarinePilotGame::paintEvent(QPaintEvent* event)
 
 void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double depth)
 {
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     painter.fillRect(rect(), QColor(8, 39, 68));
     const double w = width(), h = height();
     if (w <= 0 || h <= 0) return;
@@ -221,7 +224,7 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10,qRound(13*u)), QFont::Bold));
-    painter.drawText(QRectF(8, 4, w-16, 28*u), Qt::AlignVCenter|Qt::AlignLeft,
+    drawHud(painter, QRectF(8, 4, w-16, 28*u), Qt::AlignVCenter|Qt::AlignLeft,
         QStringLiteral("SUBMARINE PILOT  •  %1/5  •  Życia %2").arg(sector()).arg(m_lives));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9,qRound(11*u))));
     painter.drawText(QRectF(8, 32*u, w-16, 24*u), Qt::AlignVCenter|Qt::AlignLeft,

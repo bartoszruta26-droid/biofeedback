@@ -2,6 +2,12 @@
 #define GAMES_GAMEENGINE_HPP
 
 #include <QWidget>
+#include "games/GameVisualPolicy.hpp"
+#include <QPixmap>
+#include <QFont>
+#include <QColor>
+#include <vector>
+#include <functional>
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QString>
@@ -225,6 +231,26 @@ protected:
     
     // Set during construction only for games that latch short edges.
     bool m_bufferEdges{false};
+    // Opt in only for games whose full running scene is in renderInterpolated.
+    void drawHud(QPainter&, const QRectF&, int flags, const QString&);
+    void drawHud(QPainter&, int x, int y, const QString&);
+    QPointF blendPosition(const QPointF& from, const QPointF& to, double alpha) const
+    {
+        const auto point = visual::interpolate(from.x(), from.y(), to.x(), to.y(), alpha, m_vectorWaves);
+        return QPointF(point.x, point.y);
+    }
+    void drawBackdrop(QPainter& painter, const QString& id,
+                      const std::function<void(QPainter&)>& paint);
+    bool vectorWaves() const { return m_vectorWaves; }
+    std::vector<double> m_waveSamples;
+    int graphicsReduction() const { return m_graphicsReduction; }
+    void enableGlPresentation();
+    bool glSceneVisible() const {
+        return m_isRunning && m_glSurface && m_glSurface->isVisible();
+    }
+    // Explicit redraws (settings, pause) must reach the visible surface even
+    // when the simulation timer is stopped or its frame slot is occupied.
+    void refreshScene();
     // One request per wall-clock slot. Skip missed slots after stalls.
     static bool frameDue(qint64 ns, int fps, qint64& lastSlot)
     {
@@ -270,7 +296,35 @@ private:
     };
     Burst m_burst{};
     void requestGameFrame();
+    class GlSurface;
+    void prepareGlSurface();
+    quint64 m_glSwaps{0};
+    QWidget* m_glSurface{nullptr};
+    QString m_glState{QStringLiteral("disabled")};
+    QString m_expectedRenderer;
+    QString m_glRenderer{QStringLiteral("unknown")};
+    void disableGlSurface();
     QString m_paintEngine{QStringLiteral("unknown")};
+    void sampleGraphicsTemperature();
+    void updateGraphicsLevel();
+    int m_heatLevel{0}, m_loadLevel{0}, m_windowFrames{0};
+    qint64 m_windowNs{0};
+    bool m_vectorWaves{false}, m_cacheHud{false};
+    QPixmap m_labelTexture;
+    QString m_labelText;
+    QFont m_labelFont;
+    QColor m_labelColor;
+    QRectF m_labelBox;
+    QRect m_labelBounds;
+    Qt::LayoutDirection m_labelDirection{Qt::LeftToRight};
+    int m_labelFlags{0}, m_labelHints{0};
+    quint64 m_labelHits{0}, m_backdropHits{0};
+    QString m_temperaturePath;
+    bool m_adaptiveGraphics{false};
+    bool m_monitorTemperature{false};
+    int m_cpuMilliC{-1};
+    int m_graphicsReduction{0};
+    qint64 m_nextTemperatureNs{0};
     int m_requestFps{0};
     qint64 m_lastRequestSlot{-1};
     quint64 m_frameRequests{0};

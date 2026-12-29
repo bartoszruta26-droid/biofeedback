@@ -1,6 +1,9 @@
 #include "games/SpaceDockingGame.hpp"
 
 #include <QPainter>
+#include <QPixmap>
+#include <QPixmapCache>
+#include <QPaintEngine>
 #include <QPaintEvent>
 #include <QPolygonF>
 #include <QFont>
@@ -17,6 +20,7 @@ constexpr int kMissionCount = 5;
 
 SpaceDockingGame::SpaceDockingGame(QWidget* parent) : GameEngine(parent)
 {
+    enableGlPresentation();
     setMinimumSize(320, 240);
     connect(this, &GameEngine::gamePaused, this, &SpaceDockingGame::invalidateInput);
 }
@@ -163,13 +167,14 @@ void SpaceDockingGame::render(QPainter& painter)
 void SpaceDockingGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    drawScene(painter,
-        m_previousDistance + (m_distance - m_previousDistance) * alpha,
-        m_previousOffset + (m_offset - m_previousOffset) * alpha);
+    const auto pose = visual::interpolate(m_previousDistance, m_previousOffset,
+        m_distance, m_offset, alpha, vectorWaves());
+    drawScene(painter, pose.x, pose.y);
 }
 
 void SpaceDockingGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
     if (isRunning()) renderMeasured(painter, renderInterpolationAlpha());
@@ -178,19 +183,51 @@ void SpaceDockingGame::paintEvent(QPaintEvent* event)
 
 void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offset)
 {
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.fillRect(rect(), QColor(9, 19, 39));
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double w = width(), h = height();
     if (w <= 0 || h <= 0) return;
     const double u = qMin(w / 640.0, h / 480.0);
     const QPointF port(w * 0.80, h * 0.52);
     const QPointF ship(port.x() - distance * w * 0.66, port.y() + offset * h * 0.60);
-    painter.setPen(Qt::NoPen);
+    const int stars = graphicsReduction() == 2 ? 12 : graphicsReduction() == 1 ? 24 : 36;
+    const auto background = [&](QPainter& target) {
+        target.fillRect(rect(), QColor(9, 19, 39));
+        target.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+        target.setPen(Qt::NoPen);
+        target.setBrush(QColor(144, 178, 215));
+        for (int i = 0; i < stars; ++i)
+            target.drawEllipse(QPointF(w * ((i * 73 + 19) % 211) / 211.0,
+                                       h * ((i * 97 + 31) % 197) / 197.0),
+                               qMax(1.0, u), qMax(1.0, u));
+    };
+    static const bool cache = qgetenv("BIOFEEDBACK_CACHE_STARS") == "1";
+    bool drawn = false;
+    if (cache && w * h <= 1920.0 * 1080 && devicePixelRatioF() == 1.0 &&
+        painter.paintEngine() && painter.paintEngine()->type() == QPaintEngine::OpenGL2 &&
+        QPixmapCache::cacheLimit() * 1024.0 >= w * h * 4) {
+        const auto key = QStringLiteral("biofeedback.docking.v1.%1.%2.%3")
+            .arg(width()).arg(height()).arg(stars);
+        QPixmap layer;
+        if (!QPixmapCache::find(key, &layer)) {
+            layer = QPixmap(size());
+            if (!layer.isNull()) {
+                QPainter build(&layer);
+                if (build.isActive()) {
+                    background(build);
+                    build.end();
+                    QPixmapCache::insert(key, layer);
+                } else {
+                    layer = QPixmap();
+                }
+            }
+        }
+        if (!layer.isNull()) {
+            painter.drawPixmap(0, 0, layer);
+            drawn = true;
+        }
+    }
+    if (!drawn) background(painter);
     painter.setBrush(QColor(144, 178, 215));
-    for (int i = 0; i < 36; ++i)
-        painter.drawEllipse(QPointF(w * ((i * 73 + 19) % 211) / 211.0,
-                                    h * ((i * 97 + 31) % 197) / 197.0),
-                            qMax(1.0, u), qMax(1.0, u));
     painter.setPen(QPen(QColor(75, 181, 190, 130), 1.0, Qt::DashLine));
     const double corridor = tolerance() * h * 0.60;
     painter.drawLine(QPointF(w * 0.10, port.y() - corridor), QPointF(port.x(), port.y() - corridor));
@@ -217,7 +254,7 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
 
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, qRound(13*u)), QFont::Bold));
     painter.setPen(Qt::white);
-    painter.drawText(QRectF(8, 4, w-16, 28*u), Qt::AlignLeft|Qt::AlignVCenter,
+    drawHud(painter, QRectF(8, 4, w-16, 28*u), Qt::AlignLeft|Qt::AlignVCenter,
         QStringLiteral("SPACE DOCKING  •  %1/5  •  Życia %2  •  %3 pkt").arg(m_docked).arg(m_lives).arg(getScore()));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(11*u))));
     painter.drawText(QRectF(8, 32*u, w-16, 25*u), Qt::AlignLeft|Qt::AlignVCenter,

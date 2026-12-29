@@ -1,3 +1,4 @@
+#include "games/GameVisualPolicy.hpp"
 #include "games/SinGame.hpp"
 
 #include <QPainter>
@@ -43,6 +44,7 @@ SinGame::SinGame(QWidget *parent)
     , m_serialPort(nullptr)
     , m_ownSerial(false)
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, [this]() {
         // Resume requires a new sample, not the force measured before pause.
         m_lastValidInputClock.invalidate();
@@ -143,7 +145,7 @@ void SinGame::setWaveformMode(int mode)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 int SinGame::waveformMode() const { return m_waveformMode; }
@@ -173,7 +175,7 @@ void SinGame::resizeEvent(QResizeEvent* event)
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 void SinGame::refreshGeometryParameters()
@@ -394,7 +396,7 @@ void SinGame::renderInterpolated(QPainter& painter, double alpha)
 void SinGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     const int w = width();
     const int h = height();
@@ -410,23 +412,27 @@ void SinGame::render(QPainter& painter)
     const double gateX = widthD * 0.72;
     const double band = m_tolerance;
 
-    painter.fillRect(rect(), QColor(13, 20, 32));
+    drawBackdrop(painter, QStringLiteral("SinGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(13, 20, 32));
 
-    // Subtle grid and force scale make the direction of control obvious.
-    painter.setPen(QPen(QColor(42, 55, 72), 1, Qt::DotLine));
-    for (int i = 1; i < 4; ++i) {
-        const int y = h * i / 4;
-        painter.drawLine(0, y, w, y);
-    }
-    painter.setPen(QPen(QColor(74, 91, 112), 1));
-    painter.drawLine(0, static_cast<int>(centerY), w, static_cast<int>(centerY));
-
+        // Subtle grid and force scale make the direction of control obvious.
+        layer.setPen(QPen(QColor(42, 55, 72), 1, Qt::DotLine));
+        for (int i = 1; i < 4; ++i) {
+            const int y = h * i / 4;
+            layer.drawLine(0, y, w, y);
+        }
+        layer.setPen(QPen(QColor(74, 91, 112), 1));
+        layer.drawLine(0, static_cast<int>(centerY), w, static_cast<int>(centerY));
+    });
     QPainterPath targetPath;
     QPainterPath targetBand;
     bool first = true;
+    m_waveSamples.resize(w + 1);
+    for (int x = 0; x <= w; ++x)
+        m_waveSamples[x] = waveformValue(static_cast<double>(x) * m_frequency + m_phase);
+    visual::mapWave(m_waveSamples.data(), w + 1, centerY, amplitude, vectorWaves());
     for (int x = 0; x <= w; ++x) {
-        const double target = centerY +
-            waveformValue(static_cast<double>(x) * m_frequency + m_phase) * amplitude;
+        const double target = m_waveSamples[x];
         if (first) {
             targetPath.moveTo(x, target);
             targetBand.moveTo(x, target - band);
@@ -437,8 +443,7 @@ void SinGame::render(QPainter& painter)
         }
     }
     for (int x = w; x >= 0; --x) {
-        const double target = centerY +
-            waveformValue(static_cast<double>(x) * m_frequency + m_phase) * amplitude;
+        const double target = m_waveSamples[x];
         targetBand.lineTo(x, target + band);
     }
     targetBand.closeSubpath();
@@ -472,7 +477,7 @@ void SinGame::render(QPainter& painter)
     const int margin = qMax(14, w / 80);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));
-    painter.drawText(QRect(margin, margin, w - 2 * margin, 34),
+    drawHud(painter, QRect(margin, margin, w - 2 * margin, 34),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("SINUS FORCE  •  POZIOM %1").arg(m_difficultyLevel));
 

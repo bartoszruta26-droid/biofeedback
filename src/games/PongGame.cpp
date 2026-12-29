@@ -45,6 +45,7 @@ PongGame::PongGame(QWidget *parent)
     , m_hasSensorSample(false)
     , m_serveDelayRemaining(kServeDelaySeconds)
 {
+    enableGlPresentation();
     setMinimumSize(180, 120);
     connect(this, &GameEngine::gamePaused, this, [this]() {
         m_hasSensorSample = false;
@@ -52,7 +53,7 @@ PongGame::PongGame(QWidget *parent)
         m_previousBallPos = m_ballPos;
         m_previousLeftPaddleY = m_leftPaddleY;
         m_previousRightPaddleY = m_rightPaddleY;
-        QWidget::update();
+        refreshScene();
     });
 }
 
@@ -93,7 +94,7 @@ void PongGame::setDifficultyLevel(int level)
     m_ballSpeed = (200.0f + static_cast<float>(m_difficultyLevel) * 25.0f) * scale;
     // New speed settings apply to the AI and future serves/bounces.
     // Only initialize() resets the match; a difficulty change is not a new game.
-    QWidget::update();
+    refreshScene();
 }
 
 int PongGame::getDifficultyLevel() const
@@ -275,7 +276,7 @@ void PongGame::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     adaptToSize();
-    QWidget::update();
+    refreshScene();
 }
 
 void PongGame::resetBall(int horizontalDirection)
@@ -464,10 +465,10 @@ void PongGame::renderInterpolated(QPainter& painter, double alpha)
                               qMax(radius, static_cast<double>(height()) - radius)));
     }
 
-    m_leftPaddleY = static_cast<float>(
-        m_previousLeftPaddleY + (currentLeft - m_previousLeftPaddleY) * alpha);
-    m_rightPaddleY = static_cast<float>(
-        m_previousRightPaddleY + (currentRight - m_previousRightPaddleY) * alpha);
+    const auto blended = visual::interpolate(m_previousLeftPaddleY, m_previousRightPaddleY,
+        currentLeft, currentRight, alpha, vectorWaves());
+    m_leftPaddleY = static_cast<float>(blended.x);
+    m_rightPaddleY = static_cast<float>(blended.y);
     m_leftPaddle.moveTop(m_leftPaddleY);
     m_rightPaddle.moveTop(m_rightPaddleY);
 
@@ -485,13 +486,14 @@ void PongGame::render(QPainter &painter)
     adaptToSize();
     const int w = width();
     const int h = height();
-    painter.fillRect(rect(), QColor(10, 16, 30));
-    // Preserve sub-pixel ball and paddle geometry on high-refresh displays.
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+    drawBackdrop(painter, QStringLiteral("PongGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(10, 16, 30));
+        // Preserve sub-pixel ball and paddle geometry on high-refresh displays.
 
-    painter.setPen(QPen(QColor(85, 105, 135), 1, Qt::DashLine));
-    painter.drawLine(w / 2, 8, w / 2, h - 8);
-
+        layer.setPen(QPen(QColor(85, 105, 135), 1, Qt::DashLine));
+        layer.drawLine(w / 2, 8, w / 2, h - 8);
+    });
     painter.setPen(Qt::NoPen);
     painter.setBrush(getDifficultyColor());
     painter.drawRoundedRect(m_leftPaddle, 4, 4);
@@ -504,7 +506,7 @@ void PongGame::render(QPainter &painter)
     const int scoreFont = qBound(10, h / 17, 22);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), scoreFont, QFont::DemiBold));
-    painter.drawText(QRect(8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
+    drawHud(painter, QRect(8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
                      QString::number(m_playerScore));
     painter.drawText(QRect(w / 2 + 8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
                      QString::number(m_aiScore));

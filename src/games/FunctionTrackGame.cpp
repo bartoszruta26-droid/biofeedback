@@ -18,6 +18,7 @@ double smoothClamp(double value) { return std::tanh(value * 1.35); }
 FunctionTrackGame::FunctionTrackGame(Mode mode, QWidget* parent)
     : GameEngine(parent), m_mode(mode)
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, [this]() {
         // A sample from before pause cannot authorize a resumed simulation.
         m_lastValidInputClock.invalidate();
@@ -214,7 +215,7 @@ void FunctionTrackGame::synchronizePresentationGeometry()
     m_previousPhase = m_phase;
     m_previousCursorY = m_cursorY;
     m_previousTargetY = m_targetY;
-    QWidget::update();
+    refreshScene();
 }
 
 void FunctionTrackGame::update(double deltaTime)
@@ -263,8 +264,10 @@ void FunctionTrackGame::renderInterpolated(QPainter& painter, double alpha)
     double phaseDelta = std::fmod(phase - m_previousPhase + 2.0 * kPi, 2.0 * kPi);
     if (phaseDelta < 0.0) phaseDelta += 2.0 * kPi;
     m_phase = std::fmod(m_previousPhase + phaseDelta * alpha, 2.0 * kPi);
-    m_cursorY = m_previousCursorY + (cursor - m_previousCursorY) * alpha;
-    m_targetY = m_previousTargetY + (target - m_previousTargetY) * alpha;
+    const auto blended = visual::interpolate(m_previousCursorY, m_previousTargetY,
+        cursor, target, alpha, vectorWaves());
+    m_cursorY = blended.x;
+    m_targetY = blended.y;
     render(painter);
     m_phase = phase; m_cursorY = cursor; m_targetY = target;
 }
@@ -272,7 +275,7 @@ void FunctionTrackGame::renderInterpolated(QPainter& painter, double alpha)
 void FunctionTrackGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const int w = width(), h = height();
     if (w <= 0 || h <= 0) { painter.restore(); return; }
     painter.fillRect(rect(), QColor(15, 22, 36));
@@ -306,7 +309,7 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));
-    painter.drawText(QRect(16, 14, w - 32, 32), Qt::AlignLeft | Qt::AlignVCenter, gameName());
+    drawHud(painter, QRect(16, 14, w - 32, 32), Qt::AlignLeft | Qt::AlignVCenter, gameName());
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(11, h / 42)));
     painter.setPen(stale ? QColor(255,190,90) : QColor(170,235,205));
     painter.drawText(QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter, m_feedback);

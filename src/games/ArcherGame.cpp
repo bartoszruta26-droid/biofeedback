@@ -16,6 +16,7 @@ ArcherGame::ArcherGame(QWidget *parent)
     , m_gravity(260.0)
     , m_fireCooldown(2.4)
 {
+    enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
     connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; });
 }
@@ -230,36 +231,18 @@ void ArcherGame::update(double deltaTime)
         m_previousArrowPositions.clear();
 }
 
-void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
-{
-    alpha = qBound(0.0, alpha, 1.0);
-    const QRectF currentTarget = m_target;
-    m_target = QRectF(
-        m_previousTarget.x() + (currentTarget.x() - m_previousTarget.x()) * alpha,
-        m_previousTarget.y() + (currentTarget.y() - m_previousTarget.y()) * alpha,
-        currentTarget.width(), currentTarget.height());
 
-    QVector<QPointF> currentArrowPositions;
-    currentArrowPositions.reserve(m_arrows.size());
-    for (const Arrow& arrow : m_arrows)
-        currentArrowPositions.push_back(arrow.position);
-    if (m_previousArrowPositions.size() == m_arrows.size()) {
-        for (int i = 0; i < m_arrows.size(); ++i)
-            m_arrows[i].position = m_previousArrowPositions[i] +
-                (currentArrowPositions[i] - m_previousArrowPositions[i]) * alpha;
-    }
-
-    render(painter);
-
-    m_target = currentTarget;
-    for (int i = 0; i < m_arrows.size() && i < currentArrowPositions.size(); ++i)
-        m_arrows[i].position = currentArrowPositions[i];
-}
 
 void ArcherGame::render(QPainter& painter)
 {
+    renderInterpolated(painter, 1.0);
+}
+
+void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
+{
+    alpha = qBound(0.0, alpha, 1.0);
     painter.fillRect(rect(), QColor(28, 42, 34));
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double scaleX = qMax(0.25, width() / 640.0);
     const double scaleY = qMax(0.25, height() / 480.0);
     const QPointF origin(width() * 0.11, height() * 0.85);
@@ -270,23 +253,28 @@ void ArcherGame::render(QPainter& painter)
 
     painter.setPen(QPen(QColor(235, 225, 190), 2));
     painter.setBrush(QColor(210, 70, 65));
-    painter.drawEllipse(m_target);
+    const QRectF displayTarget = alpha == 1.0 ? m_target :
+        QRectF(blendPosition(m_previousTarget.topLeft(), m_target.topLeft(), alpha), m_target.size());
+    painter.drawEllipse(displayTarget);
     painter.setBrush(QColor(235, 205, 90));
-    painter.drawEllipse(m_target.center(), m_target.width() * 0.275, m_target.height() * 0.275);
+    painter.drawEllipse(displayTarget.center(), displayTarget.width() * 0.275, displayTarget.height() * 0.275);
     painter.setBrush(QColor(235, 245, 245));
-    painter.drawEllipse(m_target.center(), m_target.width() * 0.11, m_target.height() * 0.11);
+    painter.drawEllipse(displayTarget.center(), displayTarget.width() * 0.11, displayTarget.height() * 0.11);
     painter.setBrush(QColor(55, 70, 90));
-    painter.drawEllipse(m_target.center(), 3.0, 3.0);
+    painter.drawEllipse(displayTarget.center(), 3.0, 3.0);
 
     painter.setPen(QPen(QColor(235, 220, 180), 3));
-    for (const Arrow& arrow : m_arrows) {
-        const QPointF tail = arrow.position - arrow.velocity / 24.0;
-        painter.drawLine(tail, arrow.position);
+    const bool blendArrows = alpha < 1.0 && m_previousArrowPositions.size() == m_arrows.size();
+    for (int i = 0; i < m_arrows.size(); ++i) {
+        const auto& arrow = m_arrows.at(i);
+        const auto pos = blendArrows ? blendPosition(m_previousArrowPositions.at(i), arrow.position, alpha)
+                                     : arrow.position;
+        painter.drawLine(pos - arrow.velocity / 24.0, pos);
     }
 
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), 14, QFont::Bold));
-    painter.drawText(14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
+    drawHud(painter, 14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
     painter.drawText(14, 46, QStringLiteral("Celowanie: %1°")
         .arg(qRound(m_aimAngle * 180.0 / 3.14159265358979323846)));
     painter.drawText(14, 68, QStringLiteral("Strzały: %1 | Trafienia: %2 | Pudła: %3")

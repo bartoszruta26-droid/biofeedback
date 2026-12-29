@@ -58,6 +58,7 @@ PrecisionCraneGame::PrecisionCraneGame(QWidget *parent, const QString &recordsFi
     , m_status(QStringLiteral("Oczekiwanie na sygnał tensometru"))
     , m_recordsFilePath(recordsFilePath)
 {
+    enableGlPresentation();
     m_obstacles = {{0.40, 34.0, 28.0, 0.42, 0.0},
                    {0.58, 42.0, 32.0, 0.31, 2.1}};
     setFocusPolicy(Qt::NoFocus);
@@ -505,9 +506,10 @@ void PrecisionCraneGame::renderInterpolated(QPainter& painter, double alpha)
     const double hook = m_hookY;
     const double sway = m_sway;
     const double obstacleClock = m_obstacleClock;
-    m_carriageX = m_renderPreviousCarriageX +
-        (carriage - m_renderPreviousCarriageX) * alpha;
-    m_hookY = m_previousHookY + (hook - m_previousHookY) * alpha;
+    const auto blended = visual::interpolate(m_renderPreviousCarriageX, m_previousHookY,
+        carriage, hook, alpha, vectorWaves());
+    m_carriageX = blended.x;
+    m_hookY = blended.y;
     m_sway = m_previousSway + (sway - m_previousSway) * alpha;
     m_obstacleClock = m_previousObstacleClock +
         (obstacleClock - m_previousObstacleClock) * alpha;
@@ -521,22 +523,24 @@ void PrecisionCraneGame::renderInterpolated(QPainter& painter, double alpha)
 void PrecisionCraneGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double w = width(), h = height();
     const double ground = floorY();
 
-    painter.fillRect(rect(), QColor(18, 51, 72));
+    drawBackdrop(painter, QStringLiteral("PrecisionCraneGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(18, 51, 72));
 
-    // Distant harbour skyline and water.
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(35, 68, 83));
-    for (int i = 0; i < 7; ++i) {
-        const double x = i * w / 7.0;
-        const double bw = w / 11.0;
-        const double bh = h * (0.10 + (i % 3) * 0.035);
-        painter.drawRect(QRectF(x, ground - bh - 22.0, bw, bh));
-    }
-    painter.fillRect(QRectF(0, ground, w, h - ground), QColor(17, 62, 83));
+        // Distant harbour skyline and water.
+        layer.setPen(Qt::NoPen);
+        layer.setBrush(QColor(35, 68, 83));
+        for (int i = 0; i < 7; ++i) {
+            const double x = i * w / 7.0;
+            const double bw = w / 11.0;
+            const double bh = h * (0.10 + (i % 3) * 0.035);
+            layer.drawRect(QRectF(x, ground - bh - 22.0, bw, bh));
+        }
+        layer.fillRect(QRectF(0, ground, w, h - ground), QColor(17, 62, 83));
+    });
     painter.setPen(QPen(QColor(86, 178, 190, 120), 1.0));
     for (int i = 0; i < 8; ++i) {
         const double y = ground + 12.0 + i * 8.0;
@@ -621,7 +625,7 @@ void PrecisionCraneGame::render(QPainter& painter)
             .arg(static_cast<int>(std::round(m_force * 100.0))).arg(m_combo)
             .arg(m_lastPrecisionBonus));
     painter.setPen(QColor(210, 230, 238));
-    painter.drawText(QRectF(16.0, 94.0, w - 32.0, 18.0), Qt::AlignCenter,
+    drawHud(painter, QRectF(16.0, 94.0, w - 32.0, 18.0), Qt::AlignCenter,
         QStringLiteral("MISJA %1/5 • ŁADUNEK %2 • MASA %3 kg • REKORD %4")
             .arg(qMin(5, m_missionIndex + 1))
             .arg(m_cargoType == LightCargo ? QStringLiteral("LEKKI") :

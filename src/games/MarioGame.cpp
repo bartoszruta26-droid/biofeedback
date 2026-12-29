@@ -5,6 +5,10 @@
 #include <QResizeEvent>
 #include <QPolygonF>
 #include <cmath>
+#include <array>
+#include <QPixmapCache>
+#include <QPaintEngine>
+#include <QPixmap>
 
 namespace games {
 
@@ -19,6 +23,7 @@ MarioGame::MarioGame(QWidget *parent)
     , m_serialPort(nullptr)
     , m_ownSerial(false)
 {
+    enableGlPresentation();
     connect(this, &GameEngine::gamePaused, this, &MarioGame::cancelJumpGesture);
     // Inicjalizacja chmurek dekoracyjnych
     for (int i = 0; i < 5; ++i) {
@@ -375,9 +380,10 @@ void MarioGame::renderParallaxBackground(QPainter& painter)
 
 void MarioGame::paintEvent(QPaintEvent* event)
 {
+    if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     painter.setRenderHint(QPainter::TextAntialiasing, false);
     if (isRunning())
         renderMeasured(painter, renderInterpolationAlpha());
@@ -839,6 +845,10 @@ bool MarioGame::handleInput(double value)
 void MarioGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
+    if (alpha == 1.0) {
+        render(painter);
+        return;
+    }
     const Player currentPlayer = m_player;
     const double currentWorldDistance = m_worldDistance;
     const auto currentObstacles = m_obstacles;
@@ -846,23 +856,19 @@ void MarioGame::renderInterpolated(QPainter& painter, double alpha)
     const auto currentCollectibles = m_collectibles;
     const auto currentClouds = m_clouds;
 
-    m_player.body = QRectF(
-        m_previousPlayerBody.x() + (currentPlayer.body.x() - m_previousPlayerBody.x()) * alpha,
-        m_previousPlayerBody.y() + (currentPlayer.body.y() - m_previousPlayerBody.y()) * alpha,
-        currentPlayer.body.width(), currentPlayer.body.height());
+    m_player.body = QRectF(blendPosition(m_previousPlayerBody.topLeft(), currentPlayer.body.topLeft(), alpha), currentPlayer.body.size());
     m_worldDistance = m_previousWorldDistance +
         (currentWorldDistance - m_previousWorldDistance) * alpha;
 
-    const auto interpolateRects = [alpha](auto& current, const auto& previous) {
+    const auto interpolateRects = [this, alpha](auto& current, const auto& previous) {
         for (int i = 0; i < current.size(); ++i) {
-            const auto prior = previousEntity(previous,current[i]);
+            const auto prior = i < previous.size() && current[i].renderId != 0 &&
+                               previous[i].renderId == current[i].renderId
+                ? previous.cbegin() + i : previousEntity(previous, current[i]);
             if (prior == previous.cend()) continue;
             const QRectF now = current[i].rect;
             const QRectF before = prior->rect;
-            current[i].rect = QRectF(
-                before.x() + (now.x() - before.x()) * alpha,
-                before.y() + (now.y() - before.y()) * alpha,
-                now.width(), now.height());
+            current[i].rect = QRectF(blendPosition(before.topLeft(), now.topLeft(), alpha), now.size());
         }
     };
     interpolateRects(m_obstacles, m_previousObstacles);
@@ -913,7 +919,7 @@ void MarioGame::renderPlayer(QPainter& painter, const Player& player)
     };
 
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     // Ground shadow gives the sprite a clear sense of height while jumping.
     painter.setPen(Qt::NoPen);
@@ -1093,24 +1099,61 @@ void MarioGame::renderBackground(QPainter& painter)
     // Solid-color bands keep the arcade renderer inexpensive on low-power
     // devices while retaining the sky's top-to-horizon color progression.
     constexpr int skyBands = 12;
-    const QColor skyTop(0x36, 0x76, 0xD8);
-    const QColor skyMiddle(0x8C, 0xD8, 0xF4);
-    const QColor skyBottom(0xD5, 0xF2, 0xFF);
-    for (int band = 0; band < skyBands; ++band) {
-        const double position = (static_cast<double>(band) + 0.5) / skyBands;
-        const QColor color = position < 0.68
-            ? QColor::fromRgbF(
-                  skyTop.redF() + (skyMiddle.redF() - skyTop.redF()) * (position / 0.68),
-                  skyTop.greenF() + (skyMiddle.greenF() - skyTop.greenF()) * (position / 0.68),
-                  skyTop.blueF() + (skyMiddle.blueF() - skyTop.blueF()) * (position / 0.68))
-            : QColor::fromRgbF(
-                  skyMiddle.redF() + (skyBottom.redF() - skyMiddle.redF()) * ((position - 0.68) / 0.32),
-                  skyMiddle.greenF() + (skyBottom.greenF() - skyMiddle.greenF()) * ((position - 0.68) / 0.32),
-                  skyMiddle.blueF() + (skyBottom.blueF() - skyMiddle.blueF()) * ((position - 0.68) / 0.32));
-        const int top = (band * height()) / skyBands;
-        const int bottom = ((band + 1) * height()) / skyBands;
-        painter.fillRect(QRect(0, top, width(), bottom - top), color);
+    static const auto palette = [] {
+        std::array<QColor, skyBands> colors;
+        const QColor skyTop(0x36, 0x76, 0xD8);
+        const QColor skyMiddle(0x8C, 0xD8, 0xF4);
+        const QColor skyBottom(0xD5, 0xF2, 0xFF);
+        for (int band = 0; band < skyBands; ++band) {
+            const double position = (static_cast<double>(band) + 0.5) / skyBands;
+            colors[band] = position < 0.68
+                ? QColor::fromRgbF(
+                      skyTop.redF() + (skyMiddle.redF() - skyTop.redF()) * (position / 0.68),
+                      skyTop.greenF() + (skyMiddle.greenF() - skyTop.greenF()) * (position / 0.68),
+                      skyTop.blueF() + (skyMiddle.blueF() - skyTop.blueF()) * (position / 0.68))
+                : QColor::fromRgbF(
+                      skyMiddle.redF() + (skyBottom.redF() - skyMiddle.redF()) * ((position - 0.68) / 0.32),
+                      skyMiddle.greenF() + (skyBottom.greenF() - skyMiddle.greenF()) * ((position - 0.68) / 0.32),
+                      skyMiddle.blueF() + (skyBottom.blueF() - skyMiddle.blueF()) * ((position - 0.68) / 0.32));
+        }
+        return colors;
+    }();
+    const auto fillBands = [&](QPainter& target, int span) {
+        for (int band = 0; band < skyBands; ++band) {
+            const int top = band * height() / skyBands;
+            const int bottom = (band + 1) * height() / skyBands;
+            target.fillRect(QRect(0, top, span, bottom - top), palette[band]);
+        }
+    };
+    // Keep the 12 exact band boundaries. Only stretch horizontally.
+    static const bool cacheSky = qgetenv("BIOFEEDBACK_CACHE_SKY") == "1";
+    bool drawn = false;
+    if (cacheSky && height() > 0 && height() <= 4096 && painter.paintEngine() &&
+        painter.paintEngine()->type() == QPaintEngine::OpenGL2) {
+        const QString key = QStringLiteral("biofeedback.sky.v1.%1").arg(height());
+        QPixmap strip;
+        if (!QPixmapCache::find(key, &strip)) {
+            strip = QPixmap(1, height());
+            if (!strip.isNull()) {
+                QPainter build(&strip);
+                if (build.isActive()) {
+                    fillBands(build, 1);
+                    build.end();
+                    QPixmapCache::insert(key, strip);
+                } else {
+                    strip = QPixmap();
+                }
+            }
+        }
+        if (!strip.isNull()) {
+            painter.save();
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+            painter.drawPixmap(rect(), strip, strip.rect());
+            painter.restore();
+            drawn = true;
+        }
     }
+    if (!drawn) fillBands(painter, width());
 
     // Sun glow and pixel-style sun give the scene depth without external assets.
     painter.setPen(Qt::NoPen);
@@ -1154,7 +1197,7 @@ void MarioGame::renderUI(QPainter& painter)
     painter.fillRect(QRectF(10, 8, 190, 116), QColor(0, 0, 0, 105));
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 10, QFont::Bold));
-    painter.drawText(20, 30, QString("Wynik: %1").arg(m_score));
+    drawHud(painter, 20, 30, QString("Wynik: %1").arg(m_score));
     painter.drawText(20, 48, QString("Życia: %1   Monety: %2").arg(m_lives).arg(m_coinsCollected));
     if (m_invulnerabilityRemaining > 0.0) {
         painter.setPen(QColor(0x90, 0xED, 0xFF));
