@@ -227,8 +227,8 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     drawHud(painter, QRectF(8, 4, w-16, 28*u), Qt::AlignVCenter|Qt::AlignLeft,
         QStringLiteral("SUBMARINE PILOT  •  %1/5  •  Życia %2").arg(sector()).arg(m_lives));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9,qRound(11*u))));
-    painter.drawText(QRectF(8, 32*u, w-16, 24*u), Qt::AlignVCenter|Qt::AlignLeft,
-        QStringLiteral("Przejścia %1/15  |  Skarby %2  |  Punkty %3").arg(m_passed).arg(m_treasures).arg(getScore()));
+    drawHud(painter, QRectF(8, 32*u, w-16, 24*u), Qt::AlignVCenter|Qt::AlignLeft,
+        QStringLiteral("Przejścia %1/15  |  Skarby %2  |  Punkty %3").arg(m_passed).arg(m_treasures).arg(getScore()), true);
     const QString status = m_lives <= 0 ? QStringLiteral("KONIEC WYPRAWY") :
         m_passed >= kTotalGates ? QStringLiteral("WYPRAWA UKOŃCZONA") :
         !hasFreshSignal() ? QStringLiteral("Wstrzymano — zwolnij nacisk do 18%") : m_feedback;
