@@ -381,7 +381,7 @@ void CarRaceGame::render(QPainter& painter)
 {
     if (width() <= 0 || height() <= 0) return;
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double w = width(), h = height();
     const double roadWidth = w * kRoadWidthRatio;
     const double roadLeft = (w - roadWidth) / 2.0;
@@ -554,7 +554,13 @@ void CarRaceGame::render(QPainter& painter)
     const int column = qMax(0, width() / 2 - 14);
     const QFontMetrics metrics(hud);
     const auto stat = [&](int row, bool right, const QString& value) {
-        painter.drawText(QRect(right ? width() - column - 8 : 8, 4 + row * 20, column, 20),
+        if (row != 0 || right) {
+            painter.drawText(QRect(right ? width() - column - 8 : 8, 4 + row * 20, column, 20),
+                             Qt::AlignVCenter | (right ? Qt::AlignRight : Qt::AlignLeft),
+                             metrics.elidedText(value, Qt::ElideRight, column));
+            return;
+        }
+        drawHud(painter, QRect(right ? width() - column - 8 : 8, 4 + row * 20, column, 20),
                          Qt::AlignVCenter | (right ? Qt::AlignRight : Qt::AlignLeft),
                          metrics.elidedText(value, Qt::ElideRight, column));
     };
