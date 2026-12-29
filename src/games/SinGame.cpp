@@ -1,3 +1,4 @@
+#include "games/GameVisualPolicy.hpp"
 #include "games/SinGame.hpp"
 
 #include <QPainter>
@@ -395,7 +396,7 @@ void SinGame::renderInterpolated(QPainter& painter, double alpha)
 void SinGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     const int w = width();
     const int h = height();
@@ -425,9 +426,12 @@ void SinGame::render(QPainter& painter)
     QPainterPath targetPath;
     QPainterPath targetBand;
     bool first = true;
+    m_waveSamples.resize(w + 1);
+    for (int x = 0; x <= w; ++x)
+        m_waveSamples[x] = waveformValue(static_cast<double>(x) * m_frequency + m_phase);
+    visual::mapWave(m_waveSamples.data(), w + 1, centerY, amplitude, vectorWaves());
     for (int x = 0; x <= w; ++x) {
-        const double target = centerY +
-            waveformValue(static_cast<double>(x) * m_frequency + m_phase) * amplitude;
+        const double target = m_waveSamples[x];
         if (first) {
             targetPath.moveTo(x, target);
             targetBand.moveTo(x, target - band);
@@ -438,8 +442,7 @@ void SinGame::render(QPainter& painter)
         }
     }
     for (int x = w; x >= 0; --x) {
-        const double target = centerY +
-            waveformValue(static_cast<double>(x) * m_frequency + m_phase) * amplitude;
+        const double target = m_waveSamples[x];
         targetBand.lineTo(x, target + band);
     }
     targetBand.closeSubpath();
@@ -473,7 +476,7 @@ void SinGame::render(QPainter& painter)
     const int margin = qMax(14, w / 80);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));
-    painter.drawText(QRect(margin, margin, w - 2 * margin, 34),
+    drawHud(painter, QRect(margin, margin, w - 2 * margin, 34),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("SINUS FORCE  •  POZIOM %1").arg(m_difficultyLevel));
 
