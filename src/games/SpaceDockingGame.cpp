@@ -183,7 +183,7 @@ void SpaceDockingGame::paintEvent(QPaintEvent* event)
 
 void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offset)
 {
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double w = width(), h = height();
     if (w <= 0 || h <= 0) return;
     const double u = qMin(w / 640.0, h / 480.0);
@@ -192,7 +192,7 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
     const int stars = graphicsReduction() == 2 ? 12 : graphicsReduction() == 1 ? 24 : 36;
     const auto background = [&](QPainter& target) {
         target.fillRect(rect(), QColor(9, 19, 39));
-        target.setRenderHint(QPainter::Antialiasing, true);
+        target.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
         target.setPen(Qt::NoPen);
         target.setBrush(QColor(144, 178, 215));
         for (int i = 0; i < stars; ++i)
@@ -254,7 +254,7 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
 
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, qRound(13*u)), QFont::Bold));
     painter.setPen(Qt::white);
-    painter.drawText(QRectF(8, 4, w-16, 28*u), Qt::AlignLeft|Qt::AlignVCenter,
+    drawHud(painter, QRectF(8, 4, w-16, 28*u), Qt::AlignLeft|Qt::AlignVCenter,
         QStringLiteral("SPACE DOCKING  •  %1/5  •  Życia %2  •  %3 pkt").arg(m_docked).arg(m_lives).arg(getScore()));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(11*u))));
     painter.drawText(QRectF(8, 32*u, w-16, 25*u), Qt::AlignLeft|Qt::AlignVCenter,
