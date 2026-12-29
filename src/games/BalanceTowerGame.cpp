@@ -388,9 +388,9 @@ void BalanceTowerGame::render(QPainter &painter)
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(9, height()/42), QFont::DemiBold));
     drawHud(painter, QRectF(14, 8, width()-28, 24), Qt::AlignLeft,
         QStringLiteral("BALANCE TOWER  •  POZIOM %1/3").arg(m_round));
-    painter.drawText(QRectF(14, 32, width()-28, 22), Qt::AlignLeft,
+    drawHud(painter, QRectF(14, 32, width()-28, 22), Qt::AlignLeft,
         QStringLiteral("Wynik %1   Elementy %2/%3   Życia %4   Seria %5")
-            .arg(getScore()).arg(m_blocks.size()-1).arg(kBlocksPerRound).arg(m_lives).arg(m_combo));
+            .arg(getScore()).arg(m_blocks.size()-1).arg(kBlocksPerRound).arg(m_lives).arg(m_combo), true);
 
     QRectF meter(18, height()-50, width()-36, 7);
     painter.setPen(Qt::NoPen);
