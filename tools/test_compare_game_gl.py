@@ -59,3 +59,18 @@ class ProfileTest(unittest.TestCase):
         with patch.object(bench.subprocess, "check_output", return_value="BENCH " + bench.json.dumps(row)):
             with self.assertRaisesRegex(ValueError, "AArch64"):
                 bench.run("unused", "neon", False)
+
+    def test_incomplete_live_scene(self):
+        def simulate(_, mode, sky):
+            return sample("gl", step_us=5, steps=350, clamped_ms=0, finished_early=mode == "live")
+        with patch.object(bench, "run", simulate):
+            report = bench.compare("unused", 2, False, "live")
+            self.assertIsNone(report["summary"]["sin_game"]["cpu_saving_percent"])
+            self.assertNotIn("profile", report)
+
+    def test_all_vector_modes(self):
+        rows = [dict(sample("gl")["sin_game"], game=str(i), mode="gl", neon_build=True)
+                for i in range(20)]
+        output = "\n".join("BENCH " + bench.json.dumps(row) for row in rows)
+        with patch.object(bench.subprocess, "check_output", return_value=output):
+            self.assertEqual(len(bench.run("unused", "neon", False)), 20)
