@@ -2,6 +2,7 @@
 #include "games/GameVisualPolicy.hpp"
 #include <QDir>
 #include <QPainter>
+#include <QFontMetricsF>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
@@ -161,6 +162,10 @@ GameEngine::GameEngine(QWidget *parent)
     setAttribute(Qt::WA_NoSystemBackground, true);
     setAutoFillBackground(false);
 
+    m_cacheHud = qgetenv("BIOFEEDBACK_CACHE_HUD") == "1";
+#if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__GNUC__) || defined(__clang__))
+    m_vectorWaves = qgetenv("BIOFEEDBACK_NEON") == "1";
+#endif
     m_adaptiveGraphics = qgetenv("BIOFEEDBACK_ADAPTIVE_GRAPHICS") == "1";
     m_monitorTemperature = m_adaptiveGraphics || qgetenv("BIOFEEDBACK_MONITOR_TEMP") == "1";
     m_gameTimer->setInterval(4);
@@ -320,7 +325,7 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_swaps=%25; cpu_millic=%26; graphics_reduction=%27; effective_fps=%28; gl_renderer=%29")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_swaps=%25; cpu_millic=%26; graphics_reduction=%27; effective_fps=%28; hud_hits=%29; load_level=%30; gl_renderer=%31")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
@@ -335,7 +340,7 @@ QString GameEngine::getGameStats() const
         .arg(m_frameCount ? m_simulationTotalNs / static_cast<qint64>(m_frameCount) : 0)
         .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine).arg(m_glState).arg(m_glSwaps)
         .arg(m_cpuMilliC).arg(m_graphicsReduction)
-        .arg(visual::effectiveFps(m_requestFps, m_graphicsReduction)).arg(m_glRenderer);
+        .arg(visual::effectiveFps(m_requestFps, m_graphicsReduction)).arg(m_labelHits).arg(m_loadLevel).arg(m_glRenderer);
 }
 
 void GameEngine::resetGameStats()
@@ -347,6 +352,10 @@ void GameEngine::resetGameStats()
     m_lastRequestSlot = -1;
     m_frameRequests = 0;
     m_suppressedRequests = 0;
+    m_labelHits = 0;
+    m_loadLevel = m_windowFrames = 0;
+    m_windowNs = 0;
+    updateGraphicsLevel();
     m_renderFrameCount = 0;
     m_glSwaps = 0;
     m_timerPumpCount = 0;
@@ -398,6 +407,10 @@ void GameEngine::reset()
     m_lastRequestSlot = -1;
     m_frameRequests = 0;
     m_suppressedRequests = 0;
+    m_labelHits = 0;
+    m_loadLevel = m_windowFrames = 0;
+    m_windowNs = 0;
+    updateGraphicsLevel();
     m_renderFrameCount = 0;
     m_glSwaps = 0;
     m_timerPumpCount = 0;
@@ -504,7 +517,13 @@ void GameEngine::sampleGraphicsTemperature()
             m_temperaturePath.clear();
         }
     }
-    const int next = visual::qualityLevel(m_graphicsReduction, m_cpuMilliC, m_adaptiveGraphics);
+    m_heatLevel = visual::qualityLevel(m_heatLevel, m_cpuMilliC, m_adaptiveGraphics);
+    updateGraphicsLevel();
+}
+
+void GameEngine::updateGraphicsLevel()
+{
+    const int next = qMax(m_heatLevel, m_loadLevel);
     if (next != m_graphicsReduction) m_lastRequestSlot = -1;
     m_graphicsReduction = next;
 }
@@ -642,6 +661,72 @@ void GameEngine::renderInterpolated(QPainter& painter, double alpha)
     render(painter);
 }
 
+void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text)
+{
+    drawHud(painter, QRectF(x, y, 0, 0), -1, text);
+}
+
+void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const QString& text)
+{
+    const auto draw = [&](QPainter& target) {
+        if (flags == -1) target.drawText(box.topLeft(), text);
+        else target.drawText(box, flags, text);
+    };
+    if (!m_cacheHud || m_paintEngine != QStringLiteral("opengl") ||
+        devicePixelRatioF() != 1.0 || !painter.worldTransform().isIdentity() ||
+        painter.pen().brush().style() != Qt::SolidPattern ||
+        painter.backgroundMode() != Qt::TransparentMode || text.isEmpty()) {
+        draw(painter);
+        return;
+    }
+    const auto color = painter.pen().color();
+    const int hints = int(painter.renderHints());
+    const bool match = m_labelText == text && m_labelFont == painter.font() &&
+        m_labelColor == color && m_labelBox == box && m_labelFlags == flags &&
+        m_labelHints == hints && m_labelDirection == painter.layoutDirection();
+    if (!match) {
+        // Wait for a repeat before paying for an upload. One slot per game.
+        m_labelTexture = QPixmap();
+        m_labelText = text;
+        m_labelFont = painter.font();
+        m_labelColor = color;
+        m_labelBox = box;
+        m_labelFlags = flags;
+        m_labelHints = hints;
+        m_labelDirection = painter.layoutDirection();
+        draw(painter);
+        return;
+    }
+    if (!m_labelTexture.isNull()) {
+        ++m_labelHits;
+        painter.drawPixmap(m_labelBounds.topLeft(), m_labelTexture);
+        return;
+    }
+    const QRect bounds = (flags == -1
+        ? QFontMetricsF(painter.font(), painter.device()).boundingRect(text).translated(box.topLeft())
+        : box).toAlignedRect().adjusted(-3, -3, 3, 3);
+    if (bounds.isEmpty() || bounds.width() > 4096 || bounds.height() > 160 ||
+        bounds.width() * bounds.height() > 262144) {
+        draw(painter);
+        return;
+    }
+    m_labelBounds = bounds;
+    {
+        m_labelTexture = QPixmap(bounds.size());
+        if (m_labelTexture.isNull()) { draw(painter); return; }
+        m_labelTexture.fill(Qt::transparent);
+        QPainter target(&m_labelTexture);
+        if (!target.isActive()) { m_labelTexture = QPixmap(); draw(painter); return; }
+        target.setFont(painter.font());
+        target.setPen(painter.pen());
+        target.setLayoutDirection(painter.layoutDirection());
+        target.setRenderHint(QPainter::TextAntialiasing, painter.testRenderHint(QPainter::TextAntialiasing));
+        target.translate(-bounds.topLeft());
+        draw(target);
+    }
+    painter.drawPixmap(bounds.topLeft(), m_labelTexture);
+}
+
 void GameEngine::renderMeasured(QPainter& painter, double alpha)
 {
     if (auto* engine = painter.paintEngine()) {
@@ -654,6 +739,14 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
     renderTimer.start();
     renderInterpolated(painter, alpha);
     const qint64 renderNs = renderTimer.nsecsElapsed();
+    if (m_adaptiveGraphics && m_isRunning && !m_isPaused) {
+        m_windowNs += renderNs;
+        if (++m_windowFrames == 60) {
+            m_loadLevel = visual::drawLevel(m_loadLevel, m_windowNs / m_windowFrames);
+            m_windowNs = m_windowFrames = 0;
+            updateGraphicsLevel();
+        }
+    }
     ++m_renderFrameCount;
     m_renderTotalNs += renderNs;
     m_renderMaxNs = qMax(m_renderMaxNs, renderNs);
