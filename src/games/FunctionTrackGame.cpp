@@ -273,7 +273,7 @@ void FunctionTrackGame::renderInterpolated(QPainter& painter, double alpha)
 void FunctionTrackGame::render(QPainter& painter)
 {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const int w = width(), h = height();
     if (w <= 0 || h <= 0) { painter.restore(); return; }
     painter.fillRect(rect(), QColor(15, 22, 36));
@@ -307,7 +307,7 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));
-    painter.drawText(QRect(16, 14, w - 32, 32), Qt::AlignLeft | Qt::AlignVCenter, gameName());
+    drawHud(painter, QRect(16, 14, w - 32, 32), Qt::AlignLeft | Qt::AlignVCenter, gameName());
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(11, h / 42)));
     painter.setPen(stale ? QColor(255,190,90) : QColor(170,235,205));
     painter.drawText(QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter, m_feedback);
