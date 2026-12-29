@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/GalagaGame.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -533,7 +534,7 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
         m_previousBackgroundOffset + (m_backgroundOffset - m_previousBackgroundOffset) * alpha;
 
     painter.save();
-    painter.fillRect(rect(), QColor(4, 7, 22));
+    art::orbit(painter, rect(), graphicsReduction());
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(Qt::NoPen);
 

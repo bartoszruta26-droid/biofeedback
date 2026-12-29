@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/FlappyBirdGame.hpp"
 #include "games/RenderIdentity.hpp"
 #include <QPainter>
@@ -490,8 +491,10 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
     
     // 1. Tło - gradient niebieski (niebo)
     drawBackdrop(painter, QStringLiteral("FlappyBirdGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(105, 174, 215));
+        art::sky(layer, rect(), QColor(105, 174, 215), QColor(246, 228, 185), graphicsReduction());
 
+        if (graphicsReduction() == 0)
+            art::glow(layer, QPointF(w*.83, h*.22), h*.33, QColor(255, 241, 161, 206));
         // 2. Chmury (dekoracyjne)
         layer.setBrush(QColor(255, 255, 255, 150));
         layer.setPen(Qt::NoPen);

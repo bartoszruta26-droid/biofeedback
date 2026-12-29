@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/ScorchedEarthGame.hpp"
 #include <QResizeEvent>
 #include <QPainter>
@@ -317,7 +318,7 @@ void ScorchedEarthGame::render(QPainter& painter)
 void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    painter.fillRect(rect(), QColor(55, 88, 125));
+    art::sky(painter, rect(), QColor(55, 88, 125), QColor(219, 152, 108), graphicsReduction());
     painter.fillRect(QRect(0, height() / 2, width(), height() / 2),
                      QColor(202, 133, 83));
     painter.setRenderHint(QPainter::Antialiasing, true);

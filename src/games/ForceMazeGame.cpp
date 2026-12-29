@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/ForceMazeGame.hpp"
 
 #include <QPainter>
@@ -401,7 +402,7 @@ void ForceMazeGame::render(QPainter &painter)
 {
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QRectF bounds = rect();
-    painter.fillRect(bounds, QColor(11, 28, 43));
+    art::sky(painter, bounds, QColor(11, 28, 43), QColor(12, 49, 64), graphicsReduction());
     painter.save();
     if (m_cameraShake > 0.0) {
         const qreal shake = m_cameraShake * 9.0;

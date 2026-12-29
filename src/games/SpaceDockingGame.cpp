@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/SpaceDockingGame.hpp"
 
 #include <QPainter>
@@ -191,7 +192,7 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
     const QPointF ship(port.x() - distance * w * 0.66, port.y() + offset * h * 0.60);
     const int stars = graphicsReduction() == 2 ? 12 : graphicsReduction() == 1 ? 24 : 36;
     const auto background = [&](QPainter& target) {
-        target.fillRect(rect(), QColor(9, 19, 39));
+        art::orbit(target, rect(), graphicsReduction());
         target.setRenderHint(QPainter::Antialiasing, true);
         target.setPen(Qt::NoPen);
         target.setBrush(QColor(144, 178, 215));

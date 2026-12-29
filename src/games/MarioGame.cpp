@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/SceneSprite.hpp"
 #include <QVarLengthArray>
 #include "games/MarioGame.hpp"
@@ -1082,6 +1083,9 @@ void MarioGame::renderObstacles(QPainter& painter, double alpha)
     
     // Rysowanie ziemi (z przerwami na dziury)
     painter.fillRect(QRectF(0, groundY, width(), height() - groundY), COLOR_GROUND);
+    painter.fillRect(QRectF(0, groundY, width(), 10), QColor(48, 113, 56));
+    painter.fillRect(QRectF(0, groundY, width(), 7), QColor(106, 192, 61));
+    painter.fillRect(QRectF(0, groundY, width(), 2), QColor(210, 243, 107));
     // Narysuj otwory ponownie po podłożu, aby pozostały widoczne.
     for (const auto& gap : gaps) painter.fillRect(gap, Qt::black);
 
@@ -1097,8 +1101,11 @@ void MarioGame::renderObstacles(QPainter& painter, double alpha)
                     break;
                 }
             }
-            if (!intersectsGap)
-                painter.fillRect(tile, QColor(0xA0, 0x30, 0x00));
+            if (!intersectsGap) {
+                painter.fillRect(tile, QColor(158, 66, 29));
+                if (graphicsReduction() == 0)
+                    painter.fillRect(QRectF(x, y, 30, 3), QColor(215, 114, 55));
+            }
         }
     }
 }
@@ -1166,12 +1173,13 @@ void MarioGame::renderBackground(QPainter& painter, double alpha)
 
     // Sun glow and pixel-style sun give the scene depth without external assets.
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(0xFF, 0xF0, 0xA0, 80));
-    painter.drawEllipse(QRectF(width() * 0.76, height() * 0.08, 100, 100));
+
     const double sunPulse = 1.0 + 0.045 * std::sin(m_animationTime * 1.4);
     const QRectF sunRect(width() * 0.80 - 17.0 * (sunPulse - 1.0),
                          height() * 0.12 - 17.0 * (sunPulse - 1.0),
                          34.0 * sunPulse, 34.0 * sunPulse);
+    if (graphicsReduction() < 2)
+        art::glow(painter, sunRect.center(), 102, QColor(255, 235, 152, 205));
     painter.setBrush(QColor(0xFF, 0xE6, 0x75));
     painter.drawRect(sunRect);
 
@@ -1203,7 +1211,11 @@ void MarioGame::renderUI(QPainter& painter, const Player& player)
     }
     
     // Wynik i status postaci: translucent panel keeps text readable over scenery.
-    painter.fillRect(QRectF(10, 8, 190, 116), QColor(0, 0, 0, 105));
+    painter.save();
+    painter.setPen(QPen(QColor(192, 233, 255, 160), 1));
+    painter.setBrush(QColor(9, 29, 59, 208));
+    painter.drawRoundedRect(QRectF(10, 8, 190, 116), 11, 11);
+    painter.restore();
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 10, QFont::Bold));
     drawHud(painter, 20, 30, QString("Wynik: %1").arg(m_score));
@@ -1222,7 +1234,7 @@ void MarioGame::renderUI(QPainter& painter, const Player& player)
     int progressHeight = 10;
     double progress = static_cast<double>(m_obstaclesPassed) / m_obstaclesToNextLevel;
     painter.fillRect(QRectF(20, 94, progressWidth, progressHeight), Qt::darkGray);
-    painter.fillRect(QRectF(20, 94, progressWidth * progress, progressHeight), Qt::green);
+    painter.fillRect(QRectF(20, 94, progressWidth * progress, progressHeight), QColor(75, 235, 172));
     painter.setPen(Qt::white);
     painter.drawRect(QRectF(20, 94, progressWidth, progressHeight));
     painter.setFont(QFont("Arial", 7));

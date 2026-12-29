@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include "games/TanGame.hpp"
 
@@ -378,7 +379,7 @@ void TanGame::render(QPainter& painter)
     const double gateX = widthD * 0.72;
 
     drawBackdrop(painter, QStringLiteral("TanGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(18, 20, 35));
+        art::sky(layer, rect(), QColor(18, 20, 35), QColor(35, 29, 59), graphicsReduction());
 
         layer.setPen(QPen(QColor(48, 58, 78), 1, Qt::DotLine));
         for (int i = 1; i < 4; ++i) {
@@ -438,6 +439,8 @@ void TanGame::render(QPainter& painter)
     painter.drawLine(QPointF(0, m_cursorY), QPointF(widthD, m_cursorY));
     painter.setBrush(cursorColor);
     painter.setPen(QPen(Qt::white, 2));
+    if (graphicsReduction() == 0)
+        art::glow(painter, QPointF(gateX, m_cursorY), 28, QColor(101, 223, 255, 150));
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(255, 255, 255, 190), 1.5));

@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/PrecisionCraneGame.hpp"
 
 #include <QPainter>
@@ -528,7 +529,7 @@ void PrecisionCraneGame::render(QPainter& painter)
     const double ground = floorY();
 
     drawBackdrop(painter, QStringLiteral("PrecisionCraneGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(18, 51, 72));
+        art::sky(layer, rect(), QColor(18, 51, 72), QColor(76, 127, 149), graphicsReduction());
 
         // Distant harbour skyline and water.
         layer.setPen(Qt::NoPen);

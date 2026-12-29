@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/RhythmForceGame.hpp"
 
 #include <QFont>
@@ -401,7 +402,7 @@ void RhythmForceGame::render(QPainter &painter)
     const int h = height();
     painter.setRenderHint(QPainter::Antialiasing, true);
     drawBackdrop(painter, QStringLiteral("RhythmForceGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(8, 19, 37));
+        art::sky(layer, rect(), QColor(8, 19, 37), QColor(44, 23, 71), graphicsReduction());
         const QPointF horizon(w * 0.5, h * 0.34);
         layer.setPen(QPen(QColor(74, 154, 202, 35), 1));
         for (int i = -5; i <= 5; ++i)

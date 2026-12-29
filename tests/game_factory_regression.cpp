@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/GameFactory.hpp"
 #include "games/RenderIdentity.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -1092,6 +1093,31 @@ struct SpaceDockingGameTestAccess {
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+
+    // Check the real paint output before and after a cache hit and eviction.
+    {
+        const QColor top(7, 19, 38), bottom(40, 88, 140);
+        const auto frame = [&](int reduction) {
+            QImage image(96, 96, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter p(&image);
+            games::art::sky(p, image.rect(), top, bottom, reduction);
+            if (!reduction)
+                games::art::glow(p, QPointF(48, 48), 24, QColor(120, 239, 255, 220));
+            p.end();
+            return image;
+        };
+        const QImage cold = frame(0);
+        const QImage warm = frame(0);
+        QPixmapCache::clear();
+        if (cold != warm || cold != frame(0) ||
+            cold.pixelColor(4, 4) == cold.pixelColor(4, 90) ||
+            cold.pixelColor(48, 48).green() <= frame(1).pixelColor(48, 48).green() ||
+            frame(2).pixelColor(4, 90) != top) {
+            qCritical("Arcade texture rendering failed");
+            return EXIT_FAILURE;
+        }
+    }
 
     const QStringList ids = {
         QStringLiteral("sin_game"),

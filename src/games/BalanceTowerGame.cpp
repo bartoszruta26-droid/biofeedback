@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/BalanceTowerGame.hpp"
 
 #include <QPainter>
@@ -349,7 +350,7 @@ void BalanceTowerGame::renderInterpolated(QPainter& painter, double alpha)
 void BalanceTowerGame::render(QPainter &painter)
 {
     const QRectF bounds = rect();
-    painter.fillRect(bounds, QColor(18, 39, 58));
+    art::sky(painter, bounds, QColor(18, 39, 58), QColor(48, 83, 107), graphicsReduction());
     painter.setRenderHint(QPainter::Antialiasing, true);
     const qreal scale = qMin(width() * 0.31, height() * 0.055);
     const qreal baseX = width() * 0.5;

@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/SubmarinePilotGame.hpp"
 
 #include <QPainter>
@@ -177,10 +178,17 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     painter.save();
     painter.setClipRect(QRectF(0, top, w, seaHeight));
     painter.setPen(Qt::NoPen);
-    painter.fillRect(QRectF(0, top, w, seaHeight), QColor(15, 80, 107));
-    for (int band = 0; band < 5; ++band)
-        painter.fillRect(QRectF(0, top + band * seaHeight / 5.0, w, seaHeight / 5.0),
-            QColor(13, 88 - band * 11, 120 - band * 9));
+    art::sky(painter, QRectF(0, top, w, seaHeight), QColor(13, 105, 135),
+             QColor(7, 34, 73), graphicsReduction());
+    if (graphicsReduction() == 0) {
+        painter.setBrush(QColor(168, 251, 250, 23));
+        for (int i = 0; i < 6; ++i) {
+            const double x = w * (.12 + i*.18);
+            const QPointF beam[] = {{x, top}, {x+w*.05, top},
+                                    {x-w*.07, top+seaHeight*.66}, {x-w*.21, top+seaHeight*.66}};
+            painter.drawConvexPolygon(beam, 4);
+        }
+    }
     painter.setBrush(QColor(119, 190, 188, 100));
     for (int i = 0; i < 13; ++i) {
         const double x = w * std::fmod(1.0 + ((i*19+3)%37)/37.0 -

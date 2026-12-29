@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/SceneSprite.hpp"
 #include "games/CarRaceGame.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -368,7 +369,14 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
                       qRound(a.blue() + mix * (b.blue() - a.blue())));
     };
     const QColor sky = palette(skies), grass = palette(fields);
-    painter.fillRect(rect(), sky);
+    painter.fillRect(QRectF(0, 0, w, h * 0.34 + 1), sky);
+    if (graphicsReduction() == 0) {
+        const QPointF sun(roadLeft * .5, h * .255);
+        art::glow(painter, sun, roadLeft * .62, QColor(255, 207, 123, 194));
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(255, 241, 184));
+        painter.drawEllipse(sun, h * .036, h * .036);
+    }
     painter.fillRect(QRectF(0.0, h * 0.34, w, h * 0.66), grass);
 
     // Dalekie wzgórza i bliższa roślinność poruszają się z różną prędkością.
@@ -408,6 +416,15 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
 
     // Linie pasów, drzewa i znaczniki pobocza wzmacniają efekt głębi.
     const double laneMarkerOffset = std::fmod(displayDistance * 0.88, 66.0);
+    if (graphicsReduction() < 2) {
+        for (double edge : {roadLeft - 6.0, roadLeft + roadWidth}) {
+            for (double y = laneMarkerOffset - 66; y < h; y += 66)
+                painter.fillRect(QRectF(edge, y, 6, 33), QColor(245, 240, 218));
+        }
+        for (int lane = 0; lane < 3; ++lane)
+            painter.fillRect(QRectF(roadLeft + (lane + .19)*laneWidth, 0,
+                                    laneWidth*.62, h), QColor(255, 255, 255, 9));
+    }
     painter.setBrush(QColor(224, 229, 221, 210));
     for (int divider = 1; divider <= 2; ++divider) {
         const double x = roadLeft + laneWidth * divider;
@@ -517,10 +534,33 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setPen(Qt::NoPen);
     painter.setBrush(m_collisionTimer > 0.0
                          ? QColor(155, 210, 255) : QColor(55, 157, 245));
+    if (graphicsReduction() == 0)
+        art::glow(painter, car.center(), car.height()*.91, QColor(0, 0, 0, 165));
     painter.drawRoundedRect(car, 9.0, 9.0);
     painter.setBrush(QColor(170, 224, 250));
     painter.drawRoundedRect(QRectF(car.left() + car.width() * 0.17, car.top() + car.height() * 0.16,
                                    car.width() * 0.66, car.height() * 0.27), 4.0, 4.0);
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.translate(car.topLeft());
+        painter.scale(car.width(), car.height());
+        painter.setBrush(QColor(18, 54, 91));
+        painter.drawRoundedRect(QRectF(.21, .19, .58, .21), .08, .045);
+        painter.drawRoundedRect(QRectF(.22, .67, .56, .13), .06, .04);
+        painter.fillRect(QRectF(.25, .21, .49, .04), QColor(139, 232, 255));
+        for (double x : {.14, .66}) {
+            painter.setBrush(QColor(255, 251, 207));
+            painter.drawRoundedRect(QRectF(x, .065, .20, .068), .035, .02);
+            painter.setBrush(QColor(255, 63, 55));
+            painter.drawRoundedRect(QRectF(x, .865, .20, .07), .035, .02);
+        }
+        for (double x : {.41, .53}) {
+            painter.fillRect(QRectF(x, .025, .06, .12), Qt::white);
+            painter.fillRect(QRectF(x, .44, .06, .20), Qt::white);
+            painter.fillRect(QRectF(x, .83, .06, .14), Qt::white);
+        }
+        painter.restore();
+    }
     painter.setBrush(QColor(22, 27, 33));
     const double wheelW = qMax(2.0, car.width() * 0.12);
     const double wheelHeight = car.height() * .22;
@@ -534,7 +574,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
 
     // Keep the widget painter's pen, font and brush unchanged for callers.
     painter.save();
-    painter.fillRect(QRectF(0.0, 0.0, w, 90.0), QColor(15, 23, 32, 165));
+    painter.fillRect(QRectF(0.0, 0.0, w, 90.0), QColor(8, 21, 40, 211));
     painter.setPen(Qt::white);
     const bool small = race::compact(width());
     QFont hud(QStringLiteral("Arial"));

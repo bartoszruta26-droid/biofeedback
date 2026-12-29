@@ -75,7 +75,7 @@ protected:
 };
 #endif
 
-// Only explicit auto mode reads the local report, once per scene instance.
+// Automatic selection requires a local V3D report and a matching scene.
 static QString measuredRenderer(const QWidget& scene)
 {
     const QString id = scene.property("biofeedbackGameId").toString();
@@ -104,9 +104,10 @@ static QString measuredRenderer(const QWidget& scene)
 void GameEngine::enableGlPresentation()
 {
     if (m_glSurface) return;
-    if (qgetenv("BIOFEEDBACK_GAME_GL") == "auto")
+    const auto mode = qgetenv("BIOFEEDBACK_GAME_GL");
+    if (mode == "auto" || (mode.isNull() && !qgetenv("BIOFEEDBACK_GL_PROFILE").isEmpty()))
         m_glState = QStringLiteral("auto");
-    else if (qgetenv("BIOFEEDBACK_GAME_GL") == "1")
+    else if (mode == "1")
         m_glState = QStringLiteral("requested");
 }
 

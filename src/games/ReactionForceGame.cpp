@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/ReactionForceGame.hpp"
 
 #include <QFont>
@@ -447,7 +448,7 @@ void ReactionForceGame::render(QPainter& painter)
     painter.save();
     painter.setRenderHint(QPainter::TextAntialiasing, true);
 
-    painter.fillRect(rect(), QColor(8, 19, 38));
+    art::sky(painter, rect(), QColor(8, 19, 38), QColor(11, 51, 75), graphicsReduction());
     // Low-cost animated light pools use a small fixed number of translucent
     // solid ellipses instead of per-frame gradient shader work.
     const QPointF glowA(w * (0.18 + 0.025 * std::sin(m_visualTime * 0.31)), h * 0.18);

@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/ArcherGame.hpp"
 #include <QResizeEvent>
 #include <QPainter>
@@ -241,7 +242,7 @@ void ArcherGame::render(QPainter& painter)
 void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    painter.fillRect(rect(), QColor(28, 42, 34));
+    art::sky(painter, rect(), QColor(28, 42, 34), QColor(55, 87, 67), graphicsReduction());
     painter.setRenderHint(QPainter::Antialiasing, true);
     const double scaleX = qMax(0.25, width() / 640.0);
     const double scaleY = qMax(0.25, height() / 480.0);
