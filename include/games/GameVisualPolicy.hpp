@@ -17,6 +17,33 @@ inline int effectiveFps(int manual, int level)
     return manual > 0 && manual < cap ? manual : cap;
 }
 
+// Adjust only after a sustained window; never change simulation timing.
+inline int drawLevel(int previous, long long meanNs)
+{
+    if (meanNs >= 24000000 || (previous == 2 && meanNs >= 16000000)) return 2;
+    if (meanNs >= 13000000 || (previous >= 1 && meanNs >= 9000000)) return 1;
+    return 0;
+}
+
+inline void mapWave(double* values, int n, double center, double scale, bool vectorize)
+{
+    int i = 0;
+#if defined(__GNUC__) || defined(__clang__)
+    if (vectorize) {
+        using Pair = double __attribute__((vector_size(16)));
+        for (; i + 1 < n; i += 2) {
+            const Pair v{values[i], values[i + 1]};
+            const Pair y = Pair{center, center} + v * Pair{scale, scale};
+            values[i] = y[0];
+            values[i + 1] = y[1];
+        }
+    }
+#else
+    (void)vectorize;
+#endif
+    for (; i < n; ++i) values[i] = center + values[i] * scale;
+}
+
 // AArch64 GCC/Clang lower these two double lanes to Advanced SIMD.
 // Keep wrapping scalar to preserve fmod semantics.
 inline void starPositions(double* out, int count, double offset, bool vectorize)
