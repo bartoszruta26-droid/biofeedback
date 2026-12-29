@@ -697,12 +697,12 @@ void GameEngine::drawBackdrop(QPainter& painter, const QString& id,
     painter.restore();
 }
 
-void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text)
+void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text, bool secondary)
 {
-    drawHud(painter, QRectF(x, y, 0, 0), -1, text);
+    drawHud(painter, QRectF(x, y, 0, 0), -1, text, secondary);
 }
 
-void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const QString& text)
+void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const QString& text, bool secondary)
 {
     const auto draw = [&](QPainter& target) {
         if (flags == -1) target.drawText(box.topLeft(), text);
@@ -715,27 +715,28 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         draw(painter);
         return;
     }
+    auto& label = m_labels[secondary ? 1 : 0];
     const auto color = painter.pen().color();
     const int hints = int(painter.renderHints());
-    const bool match = m_labelText == text && m_labelFont == painter.font() &&
-        m_labelColor == color && m_labelBox == box && m_labelFlags == flags &&
-        m_labelHints == hints && m_labelDirection == painter.layoutDirection();
+    const bool match = label.cachedText == text && label.cachedFont == painter.font() &&
+        label.cachedColor == color && label.cachedBox == box && label.cachedFlags == flags &&
+        label.cachedHints == hints && label.cachedDirection == painter.layoutDirection();
     if (!match) {
-        // Wait for a repeat before paying for an upload. One slot per game.
-        m_labelTexture = QPixmap();
-        m_labelText = text;
-        m_labelFont = painter.font();
-        m_labelColor = color;
-        m_labelBox = box;
-        m_labelFlags = flags;
-        m_labelHints = hints;
-        m_labelDirection = painter.layoutDirection();
+        // Wait for a repeat before paying for an upload. Independent slots for the title and status.
+        label.cachedTexture = QPixmap();
+        label.cachedText = text;
+        label.cachedFont = painter.font();
+        label.cachedColor = color;
+        label.cachedBox = box;
+        label.cachedFlags = flags;
+        label.cachedHints = hints;
+        label.cachedDirection = painter.layoutDirection();
         draw(painter);
         return;
     }
-    if (!m_labelTexture.isNull()) {
+    if (!label.cachedTexture.isNull()) {
         ++m_labelHits;
-        painter.drawPixmap(m_labelBounds.topLeft(), m_labelTexture);
+        painter.drawPixmap(label.cachedBounds.topLeft(), label.cachedTexture);
         return;
     }
     const QRect bounds = (flags == -1
@@ -746,13 +747,13 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         draw(painter);
         return;
     }
-    m_labelBounds = bounds;
+    label.cachedBounds = bounds;
     {
-        m_labelTexture = QPixmap(bounds.size());
-        if (m_labelTexture.isNull()) { draw(painter); return; }
-        m_labelTexture.fill(Qt::transparent);
-        QPainter target(&m_labelTexture);
-        if (!target.isActive()) { m_labelTexture = QPixmap(); draw(painter); return; }
+        label.cachedTexture = QPixmap(bounds.size());
+        if (label.cachedTexture.isNull()) { draw(painter); return; }
+        label.cachedTexture.fill(Qt::transparent);
+        QPainter target(&label.cachedTexture);
+        if (!target.isActive()) { label.cachedTexture = QPixmap(); draw(painter); return; }
         target.setFont(painter.font());
         target.setPen(painter.pen());
         target.setLayoutDirection(painter.layoutDirection());
@@ -760,7 +761,7 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         target.translate(-bounds.topLeft());
         draw(target);
     }
-    painter.drawPixmap(bounds.topLeft(), m_labelTexture);
+    painter.drawPixmap(bounds.topLeft(), label.cachedTexture);
 }
 
 void GameEngine::renderMeasured(QPainter& painter, double alpha)
