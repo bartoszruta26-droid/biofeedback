@@ -277,8 +277,8 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
     drawHud(painter, 14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
     painter.drawText(14, 46, QStringLiteral("Celowanie: %1°")
         .arg(qRound(m_aimAngle * 180.0 / 3.14159265358979323846)));
-    painter.drawText(14, 68, QStringLiteral("Strzały: %1 | Trafienia: %2 | Pudła: %3")
-        .arg(m_shotsFired).arg(m_successfulHits).arg(m_missedShots));
+    drawHud(painter, 14, 68, QStringLiteral("Strzały: %1 | Trafienia: %2 | Pudła: %3")
+        .arg(m_shotsFired).arg(m_successfulHits).arg(m_missedShots), true);
     painter.drawText(width() - 150, 24, QStringLiteral("W locie: %1").arg(activeArrowCount()));
     const QPointF initialVelocity(std::cos(m_aimAngle) * 780.0 * scaleX,
                                   std::sin(m_aimAngle) * 780.0 * scaleY);
