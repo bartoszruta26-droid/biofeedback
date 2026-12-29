@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QPainter>
 #include <QFontMetricsF>
+#include <QPixmapCache>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
@@ -325,7 +326,7 @@ QString GameEngine::getGameStats() const
         elapsed += m_monotonicClock.elapsed();
     const QString state = !m_isRunning ? QStringLiteral("stopped")
         : (m_isPaused ? QStringLiteral("paused") : QStringLiteral("running"));
-    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_swaps=%25; cpu_millic=%26; graphics_reduction=%27; effective_fps=%28; hud_hits=%29; load_level=%30; gl_renderer=%31")
+    return QStringLiteral("game=%1; state=%2; score=%3; elapsed_ms=%4; frames=%5; invalid_inputs=%6; rejected_inputs=%7; simulation_ms=%8; clamped_ms=%9; render_frames=%10; timer_pumps=%11; discarded_catchup_steps=%12; render_total_ns=%13; render_max_ns=%14; simulation_total_ns=%15; simulation_max_ns=%16; simulation_steps=%5; render_avg_ns=%17; simulation_avg_ns=%18; simulation_step_avg_ns=%19; request_fps=%20; frame_requests=%21; suppressed_requests=%22; paint_engine=%23; gl_state=%24; gl_swaps=%25; cpu_millic=%26; graphics_reduction=%27; effective_fps=%28; hud_hits=%29; load_level=%30; backdrop_hits=%31; gl_renderer=%32")
         .arg(gameName()).arg(state).arg(m_score).arg(elapsed)
         .arg(static_cast<qulonglong>(m_frameCount))
         .arg(static_cast<qulonglong>(m_invalidInputCount))
@@ -340,7 +341,7 @@ QString GameEngine::getGameStats() const
         .arg(m_frameCount ? m_simulationTotalNs / static_cast<qint64>(m_frameCount) : 0)
         .arg(m_requestFps).arg(m_frameRequests).arg(m_suppressedRequests).arg(m_paintEngine).arg(m_glState).arg(m_glSwaps)
         .arg(m_cpuMilliC).arg(m_graphicsReduction)
-        .arg(visual::effectiveFps(m_requestFps, m_graphicsReduction)).arg(m_labelHits).arg(m_loadLevel).arg(m_glRenderer);
+        .arg(visual::effectiveFps(m_requestFps, m_graphicsReduction)).arg(m_labelHits).arg(m_loadLevel).arg(m_backdropHits).arg(m_glRenderer);
 }
 
 void GameEngine::resetGameStats()
@@ -352,7 +353,7 @@ void GameEngine::resetGameStats()
     m_lastRequestSlot = -1;
     m_frameRequests = 0;
     m_suppressedRequests = 0;
-    m_labelHits = 0;
+    m_labelHits = m_backdropHits = 0;
     m_loadLevel = m_windowFrames = 0;
     m_windowNs = 0;
     updateGraphicsLevel();
@@ -407,7 +408,7 @@ void GameEngine::reset()
     m_lastRequestSlot = -1;
     m_frameRequests = 0;
     m_suppressedRequests = 0;
-    m_labelHits = 0;
+    m_labelHits = m_backdropHits = 0;
     m_loadLevel = m_windowFrames = 0;
     m_windowNs = 0;
     updateGraphicsLevel();
@@ -659,6 +660,41 @@ void GameEngine::renderInterpolated(QPainter& painter, double alpha)
 {
     Q_UNUSED(alpha);
     render(painter);
+}
+
+void GameEngine::drawBackdrop(QPainter& painter, const QString& id,
+                              const std::function<void(QPainter&)>& paint)
+{
+    static const bool enabled = qgetenv("BIOFEEDBACK_CACHE_BACKDROPS") == "1";
+    const qint64 pixels = qint64(width()) * height();
+    if (enabled && isRunning() && devicePixelRatioF() == 1.0 && pixels > 0 &&
+        pixels <= 1920 * 1080 && pixels * 4 <= qint64(QPixmapCache::cacheLimit()) * 1024 &&
+        painter.paintEngine() && painter.paintEngine()->type() == QPaintEngine::OpenGL2 &&
+        painter.worldTransform().isIdentity()) {
+        const auto key = QStringLiteral("biofeedback.scene.v1.%1.%2.%3.%4")
+            .arg(id).arg(width()).arg(height()).arg(graphicsReduction());
+        QPixmap layer;
+        if (QPixmapCache::find(key, &layer)) {
+            ++m_backdropHits;
+            painter.drawPixmap(0, 0, layer);
+            return;
+        }
+        layer = QPixmap(size());
+        if (!layer.isNull()) {
+            QPainter build(&layer);
+            if (build.isActive()) {
+                build.setRenderHint(QPainter::Antialiasing, painter.testRenderHint(QPainter::Antialiasing));
+                paint(build);
+                build.end();
+                QPixmapCache::insert(key, layer);
+                painter.drawPixmap(0, 0, layer);
+                return;
+            }
+        }
+    }
+    painter.save();
+    paint(painter);
+    painter.restore();
 }
 
 void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text)
