@@ -1,6 +1,7 @@
 """Run on the Pi desktop: python3 tools/compare_game_gl.py ./game_factory_regression
 Use --sky to compare Mario OpenGL with/without the cached sky.
 Use --hud for repeated label textures, --neon for all 20 modes.
+Use --sprites to compare moving clouds and trees in Mario and Car Race.
 Use --backdrops for texture reuse or --live for an active synthetic force ramp.
 Other runs use paused scenes. CPU timings are not display latency.
 """
@@ -18,12 +19,14 @@ import time
 
 
 def run(binary, mode, sky):
-    backend = "gl" if mode in ("cached", "hud", "neon", "scalar", "backdrops", "live") else mode
+    backend = "gl" if mode in ("cached", "hud", "neon", "scalar", "backdrops", "live", "plain", "sprites") else mode
     env = dict(os.environ, BIOFEEDBACK_TEST_SCENES=backend, BIOFEEDBACK_BENCH="1",
                BIOFEEDBACK_BENCH_MARIO=str(int(sky)), BIOFEEDBACK_CACHE_SKY=str(int(mode == "cached")))
     env.update(BIOFEEDBACK_ADAPTIVE_GRAPHICS="0", BIOFEEDBACK_CACHE_STARS="0",
                BIOFEEDBACK_CACHE_HUD=str(int(mode == "hud")),
                BIOFEEDBACK_NEON=str(int(mode == "neon")))
+    env["BIOFEEDBACK_CACHE_SPRITES"] = str(int(mode == "sprites"))
+    env["BIOFEEDBACK_BENCH_SPRITES"] = str(int(mode in ("plain", "sprites")))
     env["BIOFEEDBACK_CACHE_BACKDROPS"] = str(int(mode == "backdrops"))
     env["BIOFEEDBACK_BENCH_LIVE"] = str(int(mode in ("live", "live_raster")))
     if mode == "live_raster":
@@ -51,6 +54,10 @@ def run(binary, mode, sky):
         if mode in ("live", "live_raster") and not row.get("live"):
             raise ValueError("Rebuild game_factory_regression for active profiling")
         results[game] = row
+    if mode in ("plain", "sprites"):
+        if set(results) != {"mario", "car_race"}:
+            raise ValueError("Incomplete sprite benchmark")
+        return results
     if len(results) != (1 if sky else 20) or (sky and "mario" not in results):
         raise ValueError("Incomplete game benchmark")
     return results
@@ -86,6 +93,8 @@ def compare(binary, repeats, sky, feature=None):
     modes = ("gl", "cached") if sky else ("raster", "gl")
     if feature:
         modes = ("scalar" if feature == "neon" else "gl", feature)
+    if feature == "sprites":
+        modes = ("plain", "sprites")
     if feature == "live":
         modes = ("live_raster", "live")
     data = {mode: [] for mode in modes}
@@ -139,6 +148,7 @@ if __name__ == "__main__":
     variants.add_argument("--sky", action="store_true")
     variants.add_argument("--hud", dest="feature", action="store_const", const="hud")
     variants.add_argument("--neon", dest="feature", action="store_const", const="neon")
+    variants.add_argument("--sprites", dest="feature", action="store_const", const="sprites")
     variants.add_argument("--backdrops", dest="feature", action="store_const", const="backdrops")
     variants.add_argument("--live", dest="feature", action="store_const", const="live")
     parser.add_argument("--size", metavar="WIDTHxHEIGHT", default="960x540")
