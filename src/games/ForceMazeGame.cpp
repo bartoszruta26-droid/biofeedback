@@ -382,10 +382,10 @@ void ForceMazeGame::renderInterpolated(QPainter& painter, double alpha)
     const double player = m_playerColumn;
     const double visual = m_visualTime;
     const double shake = m_cameraShake;
-    m_progressRows = m_previousProgressRows +
-        (progress - m_previousProgressRows) * alpha;
-    m_playerColumn = m_previousPlayerColumn +
-        (player - m_previousPlayerColumn) * alpha;
+    const auto blended = visual::interpolate(m_previousProgressRows, m_previousPlayerColumn,
+        progress, player, alpha, vectorWaves());
+    m_progressRows = blended.x;
+    m_playerColumn = blended.y;
     m_visualTime = m_previousVisualTime +
         (visual - m_previousVisualTime) * alpha;
     m_cameraShake = m_previousCameraShake +
