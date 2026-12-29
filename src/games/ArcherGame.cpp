@@ -235,10 +235,7 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
     const QRectF currentTarget = m_target;
-    m_target = QRectF(
-        m_previousTarget.x() + (currentTarget.x() - m_previousTarget.x()) * alpha,
-        m_previousTarget.y() + (currentTarget.y() - m_previousTarget.y()) * alpha,
-        currentTarget.width(), currentTarget.height());
+    m_target = QRectF(blendPosition(m_previousTarget.topLeft(), currentTarget.topLeft(), alpha), currentTarget.size());
 
     QVector<QPointF> currentArrowPositions;
     currentArrowPositions.reserve(m_arrows.size());
@@ -246,8 +243,7 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
         currentArrowPositions.push_back(arrow.position);
     if (m_previousArrowPositions.size() == m_arrows.size()) {
         for (int i = 0; i < m_arrows.size(); ++i)
-            m_arrows[i].position = m_previousArrowPositions[i] +
-                (currentArrowPositions[i] - m_previousArrowPositions[i]) * alpha;
+            m_arrows[i].position = blendPosition(m_previousArrowPositions[i], currentArrowPositions[i], alpha);
     }
 
     render(painter);
