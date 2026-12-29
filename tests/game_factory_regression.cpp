@@ -369,6 +369,38 @@ struct FunctionTrackGameTestAccess
 
 struct MarioGameTestAccess
 {
+    static bool interpolatedObjects(MarioGame& game)
+    {
+        using Obstacle = MarioGame::Obstacle;
+        const Obstacle removed{QRectF(25, 160, 20, 40), Obstacle::SPIKE, false, 1};
+        const Obstacle oldPipe{QRectF(280, 160, 30, 60), Obstacle::PIPE, false, 2};
+        const Obstacle pipe{QRectF(240, 160, 30, 60), Obstacle::PIPE, false, 2};
+        const Obstacle gap{QRectF(450, 350, 50, 130), Obstacle::GAP, false, 3};
+        game.m_previousObstacles = {removed, oldPipe};
+        game.m_obstacles = {pipe, gap};
+        game.m_previousClouds = {{QPointF(10, 52), 1.0, 40, 4}};
+        game.m_clouds = {{QPointF(540, 52), 1.0, 40, 4}};
+        const auto snapshot = [&](double alpha) {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            QPainter painter(&frame);
+            game.renderClouds(painter, alpha);
+            game.renderObstacles(painter, alpha);
+            painter.end();
+            return frame;
+        };
+        for (double alpha : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+            const auto actual = snapshot(alpha);
+            if (game.m_obstacles.at(0).rect != pipe.rect ||
+                game.m_obstacles.at(1).rect != gap.rect ||
+                game.m_clouds.at(0).pos != QPointF(540, 52)) return false;
+            game.m_obstacles[0].rect.moveLeft(280 - 40 * alpha);
+            const auto expected = snapshot(1.0);
+            game.m_obstacles[0] = pipe;
+            if (actual != expected) return false;
+        }
+        return true;
+    }
     static double spawnInterval(const MarioGame& game) { return game.m_obstacleSpawnInterval; }
     static void levelUp(MarioGame& game) { game.increaseDifficulty(); }
     static bool directInput(MarioGame& game, double force) { return game.handleInput(force); }
@@ -1093,6 +1125,8 @@ int main(int argc, char **argv)
         int failures = 0;
         for (const auto& id : ids) {
 
+            if (qgetenv("BIOFEEDBACK_BENCH_SPRITES") == "1" &&
+                id != QStringLiteral("mario") && id != QStringLiteral("car_race")) continue;
             if (qgetenv("BIOFEEDBACK_BENCH_MARIO") == "1" && id != QStringLiteral("mario"))
                 continue;
             std::unique_ptr<games::GameEngine> scene(games::createGame(id));
@@ -1677,6 +1711,9 @@ int main(int argc, char **argv)
 
     // BF-122/123/124/126: phase boundaries, consistent scene scaling and
     // progression, and no enemy motion after the fatal obstacle collision.
+    games::MarioGame interpolationMario;
+    interpolationMario.resize(640, 480);
+    REQUIRE(games::MarioGameTestAccess::interpolatedObjects(interpolationMario));
     games::MarioGame arcadeMario;
     arcadeMario.resize(640, 480);
     REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
