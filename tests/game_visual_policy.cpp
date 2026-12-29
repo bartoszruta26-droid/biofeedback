@@ -5,6 +5,13 @@
 int main()
 {
     using namespace games::visual;
+    for (int i = 0; i <= 4096; ++i) {
+        const double alpha = i / 4096.0;
+        const auto plain = interpolate(-0.2 * i, 73.5, 147.1, -22.7 * i, alpha, false);
+        const auto simd = interpolate(-0.2 * i, 73.5, 147.1, -22.7 * i, alpha, true);
+        assert(std::abs(plain.x - simd.x) < 1e-10);
+        assert(std::abs(plain.y - simd.y) < 1e-10);
+    }
     assert(qualityLevel(0, 74999, true) == 0);
     assert(qualityLevel(0, 75000, true) == 1);
     assert(qualityLevel(1, 80000, true) == 2);
