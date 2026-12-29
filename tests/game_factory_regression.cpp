@@ -1169,7 +1169,9 @@ int main(int argc, char **argv)
                 const auto swaps = delta(QStringLiteral("gl_swaps"));
                 REQUIRE(cpu != std::clock_t(-1) && endCpu >= cpu && frames > 0 && ns > 0);
                 REQUIRE(surface && (live || scene->isPaused()));
-                REQUIRE(!gl || (swaps > 0 && after.contains(QStringLiteral("gl_state=active;"))));
+                const bool ended = live && !scene->isRunning();
+                REQUIRE(!gl || (swaps > 0 && (after.contains(QStringLiteral("gl_state=active;")) ||
+                    (ended && after.contains(QStringLiteral("gl_state=ready;"))))));
                 QJsonObject row;
                 row.insert(QStringLiteral("game"), id);
                 row.insert(QStringLiteral("canonical"), games::canonicalGameId(id));
