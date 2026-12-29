@@ -319,8 +319,7 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     currentPositions.reserve(m_projectiles.size());
     for (int i = 0; i < m_projectiles.size(); ++i) {
         currentPositions.push_back(m_projectiles[i].position);
-        m_projectiles[i].position = m_previousProjectilePositions[i] +
-            (currentPositions[i] - m_previousProjectilePositions[i]) * alpha;
+        m_projectiles[i].position = blendPosition(m_previousProjectilePositions[i], currentPositions[i], alpha);
     }
 
     render(painter);
