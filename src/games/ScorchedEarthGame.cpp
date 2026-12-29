@@ -352,7 +352,7 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(13.0 * scaleY)), QFont::Bold));
     drawHud(painter, 14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
-    painter.drawText(14, 46, QStringLiteral("Twoje HP: %1").arg(m_playerHealth));
+    drawHud(painter, 14, 46, QStringLiteral("Twoje HP: %1").arg(m_playerHealth), true);
     painter.drawText(width() - 150, 24, QStringLiteral("Wróg HP: %1").arg(m_enemyHealth));
     painter.drawText(width() - 150, 46, QStringLiteral("Runda: %1").arg(m_round));
     painter.drawText(width() / 2 - 65, 24, QStringLiteral("Moc: %1%").arg(qRound(m_power * 100.0)));
