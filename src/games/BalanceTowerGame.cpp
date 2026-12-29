@@ -328,10 +328,10 @@ void BalanceTowerGame::renderInterpolated(QPainter& painter, double alpha)
     const double stability = m_stability;
     const double visualTime = m_visualTime;
 
-    m_targetPosition = m_previousTargetPosition +
-        (targetPosition - m_previousTargetPosition) * alpha;
-    m_targetDepth = m_previousTargetDepth +
-        (targetDepth - m_previousTargetDepth) * alpha;
+    const auto blended = visual::interpolate(m_previousTargetPosition, m_previousTargetDepth,
+        targetPosition, targetDepth, alpha, vectorWaves());
+    m_targetPosition = blended.x;
+    m_targetDepth = blended.y;
     m_tilt = m_previousTilt + (tilt - m_previousTilt) * alpha;
     m_stability = m_previousStability + (stability - m_previousStability) * alpha;
     m_visualTime = m_previousVisualTime +
