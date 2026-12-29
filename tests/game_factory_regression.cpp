@@ -1092,9 +1092,7 @@ int main(int argc, char **argv)
         qputenv("BIOFEEDBACK_GAME_GL", gl ? "1" : "0");
         int failures = 0;
         for (const auto& id : ids) {
-            if (qgetenv("BIOFEEDBACK_BENCH_VECTOR") == "1" &&
-                id != QStringLiteral("sin_game") && id != QStringLiteral("tan_game") &&
-                id != QStringLiteral("galaga")) continue;
+
             if (qgetenv("BIOFEEDBACK_BENCH_MARIO") == "1" && id != QStringLiteral("mario"))
                 continue;
             std::unique_ptr<games::GameEngine> scene(games::createGame(id));
@@ -1118,7 +1116,8 @@ int main(int argc, char **argv)
                          qPrintable(id), qPrintable(scene->getGameStats()));
             if (!ready) ++failures;
             if (ready && qgetenv("BIOFEEDBACK_BENCH") == "1") {
-                scene->pause();
+                const bool live = qgetenv("BIOFEEDBACK_BENCH_LIVE") == "1";
+                if (!live) scene->pause();
                 QWidget* target = gl
                     ? scene->findChild<QWidget*>(QStringLiteral("biofeedbackGlScene"))
                     : static_cast<QWidget*>(scene.get());
@@ -1129,7 +1128,17 @@ int main(int argc, char **argv)
                 QObject::connect(&pump, &QTimer::timeout, &pump, [surface]() {
                     if (surface) surface->update();
                 });
-                pump.start(16);
+                int sampleIndex = 0;
+                QTimer replay;
+                replay.setTimerType(Qt::PreciseTimer);
+                QObject::connect(&replay, &QTimer::timeout, &replay, [&]() {
+                    // Repeating synthetic force ramp with a neutral interval.
+                    const int phase = sampleIndex++ % 80;
+                    scene->handleSensorInput(phase < 10 ? 0.0 :
+                        (phase < 45 ? phase - 10 : 80 - phase) * 2.0);
+                });
+                if (live) replay.start(10);
+                else pump.start(16);
                 waitForEvents(300);
                 const auto field = [](const QString& stats, const QString& name) -> qint64 {
                     for (const auto& part : stats.split(QStringLiteral("; "))) {
@@ -1151,6 +1160,7 @@ int main(int argc, char **argv)
                 const auto endCpu = std::clock();
                 const auto ns = wall.nsecsElapsed();
                 pump.stop();
+                replay.stop();
                 const auto after = scene->getGameStats();
                 const auto delta = [&](const QString& name) {
                     return field(after, name) - field(before, name);
@@ -1158,7 +1168,7 @@ int main(int argc, char **argv)
                 const auto frames = delta(QStringLiteral("render_frames"));
                 const auto swaps = delta(QStringLiteral("gl_swaps"));
                 REQUIRE(cpu != std::clock_t(-1) && endCpu >= cpu && frames > 0 && ns > 0);
-                REQUIRE(surface && scene->isPaused());
+                REQUIRE(surface && (live || scene->isPaused()));
                 REQUIRE(!gl || (swaps > 0 && after.contains(QStringLiteral("gl_state=active;"))));
                 QJsonObject row;
                 row.insert(QStringLiteral("game"), id);
@@ -1169,6 +1179,14 @@ int main(int argc, char **argv)
                 row.insert(QStringLiteral("qt"), QString::fromLatin1(qVersion()));
                 row.insert(QStringLiteral("platform"), QGuiApplication::platformName());
                 row.insert(QStringLiteral("mode"), QString::fromLatin1(sceneMode));
+                const auto steps = delta(QStringLiteral("simulation_steps"));
+                row.insert(QStringLiteral("live"), live);
+                row.insert(QStringLiteral("finished_early"), live && !scene->isRunning());
+                row.insert(QStringLiteral("steps"), double(steps));
+                row.insert(QStringLiteral("step_us"), steps > 0 ?
+                    delta(QStringLiteral("simulation_total_ns")) / 1000.0 / steps : 0.0);
+                row.insert(QStringLiteral("clamped_ms"), double(delta(QStringLiteral("clamped_ms"))));
+                row.insert(QStringLiteral("backdrop_hits"), double(delta(QStringLiteral("backdrop_hits"))));
                 row.insert(QStringLiteral("hud_hits"), double(delta(QStringLiteral("hud_hits"))));
 #if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__GNUC__) || defined(__clang__))
                 row.insert(QStringLiteral("neon_build"), true);
