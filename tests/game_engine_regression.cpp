@@ -60,7 +60,9 @@ protected:
             start();
         }
     }
-    void render(QPainter&) override {}
+    void render(QPainter& painter) override {
+        drawHud(painter, QRectF(8, 8, 180, 32), Qt::AlignCenter, QStringLiteral("HUD probe"));
+    }
     bool handleInput(double value) override { ++m_inputCount; return value != -123.0; }
 private:
     double m_lastDelta = 0.0;
@@ -82,6 +84,7 @@ int main(int argc, char **argv)
     // Run directly on a display with BIOFEEDBACK_TEST_GL=1 (not offscreen CTest).
     if (qgetenv("BIOFEEDBACK_TEST_GL") == "1") {
         qputenv("BIOFEEDBACK_GAME_GL", "1");
+        qputenv("BIOFEEDBACK_CACHE_HUD", "1");
         TestGame gpu;
         gpu.enableGlPilot();
         REQUIRE(gpu.getGameStats().contains(QStringLiteral("gl_state=requested")));
@@ -96,6 +99,10 @@ int main(int argc, char **argv)
         REQUIRE(!stats.contains(QStringLiteral("gl_renderer=unknown")));
         REQUIRE(stats.contains(QStringLiteral("gl_swaps=")));
         REQUIRE(!stats.contains(QStringLiteral("gl_swaps=0;")));
+        if (gpu.devicePixelRatioF() == 1.0) {
+            REQUIRE(stats.contains(QStringLiteral("hud_hits=")));
+            REQUIRE(!stats.contains(QStringLiteral("hud_hits=0;")));
+        }
         gpu.pause();
         gpu.resize(800, 450);
         waitForEvents(100);
