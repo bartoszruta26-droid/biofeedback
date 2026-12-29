@@ -257,10 +257,10 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
     drawHud(painter, QRectF(8, 4, w-16, 28*u), Qt::AlignLeft|Qt::AlignVCenter,
         QStringLiteral("SPACE DOCKING  •  %1/5  •  Życia %2  •  %3 pkt").arg(m_docked).arg(m_lives).arg(getScore()));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(11*u))));
-    painter.drawText(QRectF(8, 32*u, w-16, 25*u), Qt::AlignLeft|Qt::AlignVCenter,
+    drawHud(painter, QRectF(8, 32*u, w-16, 25*u), Qt::AlignLeft|Qt::AlignVCenter,
         QStringLiteral("Oś: %1  |  Dystans: %2%  |  Prędkość: %3 / %4")
             .arg(m_axis == Axis::Alignment ? QStringLiteral("wyrównanie") : QStringLiteral("podejście"))
-            .arg(qRound(distance * 100)).arg(m_approachSpeed, 0, 'f', 2).arg(speedLimit(), 0, 'f', 2));
+            .arg(qRound(distance * 100)).arg(m_approachSpeed, 0, 'f', 2).arg(speedLimit(), 0, 'f', 2), true);
     const QString status = m_docked >= kMissionCount ? QStringLiteral("MISJA UKOŃCZONA") :
         m_lives <= 0 ? QStringLiteral("KONIEC MISJI") :
         !hasFreshSignal() ? QStringLiteral("Wstrzymano — zwolnij nacisk do 18%") :
