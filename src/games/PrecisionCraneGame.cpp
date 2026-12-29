@@ -506,9 +506,10 @@ void PrecisionCraneGame::renderInterpolated(QPainter& painter, double alpha)
     const double hook = m_hookY;
     const double sway = m_sway;
     const double obstacleClock = m_obstacleClock;
-    m_carriageX = m_renderPreviousCarriageX +
-        (carriage - m_renderPreviousCarriageX) * alpha;
-    m_hookY = m_previousHookY + (hook - m_previousHookY) * alpha;
+    const auto blended = visual::interpolate(m_renderPreviousCarriageX, m_previousHookY,
+        carriage, hook, alpha, vectorWaves());
+    m_carriageX = blended.x;
+    m_hookY = blended.y;
     m_sway = m_previousSway + (sway - m_previousSway) * alpha;
     m_obstacleClock = m_previousObstacleClock +
         (obstacleClock - m_previousObstacleClock) * alpha;
@@ -526,18 +527,20 @@ void PrecisionCraneGame::render(QPainter& painter)
     const double w = width(), h = height();
     const double ground = floorY();
 
-    painter.fillRect(rect(), QColor(18, 51, 72));
+    drawBackdrop(painter, QStringLiteral("PrecisionCraneGame"), [&](QPainter& layer) {
+        layer.fillRect(rect(), QColor(18, 51, 72));
 
-    // Distant harbour skyline and water.
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(35, 68, 83));
-    for (int i = 0; i < 7; ++i) {
-        const double x = i * w / 7.0;
-        const double bw = w / 11.0;
-        const double bh = h * (0.10 + (i % 3) * 0.035);
-        painter.drawRect(QRectF(x, ground - bh - 22.0, bw, bh));
-    }
-    painter.fillRect(QRectF(0, ground, w, h - ground), QColor(17, 62, 83));
+        // Distant harbour skyline and water.
+        layer.setPen(Qt::NoPen);
+        layer.setBrush(QColor(35, 68, 83));
+        for (int i = 0; i < 7; ++i) {
+            const double x = i * w / 7.0;
+            const double bw = w / 11.0;
+            const double bh = h * (0.10 + (i % 3) * 0.035);
+            layer.drawRect(QRectF(x, ground - bh - 22.0, bw, bh));
+        }
+        layer.fillRect(QRectF(0, ground, w, h - ground), QColor(17, 62, 83));
+    });
     painter.setPen(QPen(QColor(86, 178, 190, 120), 1.0));
     for (int i = 0; i < 8; ++i) {
         const double y = ground + 12.0 + i * 8.0;
