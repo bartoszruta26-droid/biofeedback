@@ -383,7 +383,7 @@ void MarioGame::paintEvent(QPaintEvent* event)
     if (glSceneVisible()) return;
     Q_UNUSED(event);
     QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     painter.setRenderHint(QPainter::TextAntialiasing, false);
     if (isRunning())
         renderMeasured(painter, renderInterpolationAlpha());
@@ -925,7 +925,7 @@ void MarioGame::renderPlayer(QPainter& painter, const Player& player)
     };
 
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
     // Ground shadow gives the sprite a clear sense of height while jumping.
     painter.setPen(Qt::NoPen);
@@ -1203,7 +1203,7 @@ void MarioGame::renderUI(QPainter& painter)
     painter.fillRect(QRectF(10, 8, 190, 116), QColor(0, 0, 0, 105));
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 10, QFont::Bold));
-    painter.drawText(20, 30, QString("Wynik: %1").arg(m_score));
+    drawHud(painter, 20, 30, QString("Wynik: %1").arg(m_score));
     painter.drawText(20, 48, QString("Życia: %1   Monety: %2").arg(m_lives).arg(m_coinsCollected));
     if (m_invulnerabilityRemaining > 0.0) {
         painter.setPen(QColor(0x90, 0xED, 0xFF));
