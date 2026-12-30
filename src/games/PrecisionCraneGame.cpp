@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/PrecisionCraneGame.hpp"
 
 #include <QPainter>
@@ -284,7 +285,7 @@ void PrecisionCraneGame::deliverOrDropLoad()
         if (m_delivered >= 15) {
             m_campaignCompleted = true;
             m_status = QStringLiteral("Kampania ukończona! Dostarczono 15 ładunków.");
-            stop();
+            finishSession(true);
             return;
         }
         resetRound();
@@ -296,7 +297,7 @@ void PrecisionCraneGame::deliverOrDropLoad()
         m_status = QStringLiteral("Ładunek odłożony poza celem — pozostało prób: %1")
                        .arg(m_mistakesRemaining);
         if (m_mistakesRemaining <= 0) {
-            stop();
+            finishSession(false);
             return;
         }
     }
@@ -413,7 +414,7 @@ bool PrecisionCraneGame::processObstacleCollision()
     m_status = QStringLiteral("Kolizja z przeszkodą portową — pozostało prób: %1")
                    .arg(m_mistakesRemaining);
     if (m_mistakesRemaining <= 0)
-        stop();
+        finishSession(false);
     return true;
 }
 
@@ -528,7 +529,7 @@ void PrecisionCraneGame::render(QPainter& painter)
     const double ground = floorY();
 
     drawBackdrop(painter, QStringLiteral("PrecisionCraneGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(18, 51, 72));
+        art::sky(layer, rect(), QColor(18, 51, 72), QColor(76, 127, 149), graphicsReduction());
 
         // Distant harbour skyline and water.
         layer.setPen(Qt::NoPen);
@@ -633,7 +634,7 @@ void PrecisionCraneGame::render(QPainter& painter)
             .arg(m_cargoMassKg, 0, 'f', 1).arg(m_bestScore));
 
     painter.setPen(QColor(255, 245, 218));
-    painter.drawText(QRectF(16.0, h - 34.0, w - 32.0, 24.0), Qt::AlignCenter, m_status);
+    drawHud(painter, QRectF(16.0, h - 34.0, w - 32.0, 24.0), Qt::AlignCenter, m_status, true);
     painter.restore();
 }
 

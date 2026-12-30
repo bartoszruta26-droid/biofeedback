@@ -75,7 +75,7 @@ protected:
 };
 #endif
 
-// Only explicit auto mode reads the local report, once per scene instance.
+// Automatic selection requires a local V3D report and a matching scene.
 static QString measuredRenderer(const QWidget& scene)
 {
     const QString id = scene.property("biofeedbackGameId").toString();
@@ -104,9 +104,10 @@ static QString measuredRenderer(const QWidget& scene)
 void GameEngine::enableGlPresentation()
 {
     if (m_glSurface) return;
-    if (qgetenv("BIOFEEDBACK_GAME_GL") == "auto")
+    const auto mode = qgetenv("BIOFEEDBACK_GAME_GL");
+    if (mode == "auto" || (mode.isNull() && !qgetenv("BIOFEEDBACK_GL_PROFILE").isEmpty()))
         m_glState = QStringLiteral("auto");
-    else if (qgetenv("BIOFEEDBACK_GAME_GL") == "1")
+    else if (mode == "1")
         m_glState = QStringLiteral("requested");
 }
 
@@ -227,6 +228,23 @@ void GameEngine::start()
     emit gameStarted();
 }
 
+QString GameEngine::endHeading() const
+{
+    switch (m_result) {
+    case SessionState::Completed: return tr("Gra ukończona");
+    case SessionState::Lost: return tr("Przegrana");
+    case SessionState::Interrupted: return tr("Gra przerwana");
+    default: return tr("Koniec gry");
+    }
+}
+
+void GameEngine::finishSession(bool success)
+{
+    if (!m_isRunning) return;
+    m_result = success ? SessionState::Completed : SessionState::Lost;
+    stop();
+}
+
 void GameEngine::stop()
 {
     if (!m_isRunning) {
@@ -254,7 +272,9 @@ void GameEngine::stop()
         m_glState = QStringLiteral("ready");
         QWidget::update();
     }
+    if (m_result == SessionState::Ready) m_result = SessionState::Interrupted;
     m_finished = true;
+    QWidget::update();
     QWidget::update();
     emit gameEnded(m_score);
 }
@@ -398,6 +418,7 @@ void GameEngine::reset()
         m_glState = QStringLiteral("ready");
     }
     m_paintEngine = QStringLiteral("unknown");
+    m_result = SessionState::Ready;
     m_finished = false;
     const int previousScore = m_score;
     m_score = 0;
@@ -700,12 +721,12 @@ void GameEngine::drawBackdrop(QPainter& painter, const QString& id,
     painter.restore();
 }
 
-void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text)
+void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text, bool secondary)
 {
-    drawHud(painter, QRectF(x, y, 0, 0), -1, text);
+    drawHud(painter, QRectF(x, y, 0, 0), -1, text, secondary);
 }
 
-void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const QString& text)
+void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const QString& text, bool secondary)
 {
     const auto draw = [&](QPainter& target) {
         if (flags == -1) target.drawText(box.topLeft(), text);
@@ -718,27 +739,28 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         draw(painter);
         return;
     }
+    auto& label = m_labels[secondary ? 1 : 0];
     const auto color = painter.pen().color();
     const int hints = int(painter.renderHints());
-    const bool match = m_labelText == text && m_labelFont == painter.font() &&
-        m_labelColor == color && m_labelBox == box && m_labelFlags == flags &&
-        m_labelHints == hints && m_labelDirection == painter.layoutDirection();
+    const bool match = label.cachedText == text && label.cachedFont == painter.font() &&
+        label.cachedColor == color && label.cachedBox == box && label.cachedFlags == flags &&
+        label.cachedHints == hints && label.cachedDirection == painter.layoutDirection();
     if (!match) {
-        // Wait for a repeat before paying for an upload. One slot per game.
-        m_labelTexture = QPixmap();
-        m_labelText = text;
-        m_labelFont = painter.font();
-        m_labelColor = color;
-        m_labelBox = box;
-        m_labelFlags = flags;
-        m_labelHints = hints;
-        m_labelDirection = painter.layoutDirection();
+        // Wait for a repeat before paying for an upload. Independent slots for the title and status.
+        label.cachedTexture = QPixmap();
+        label.cachedText = text;
+        label.cachedFont = painter.font();
+        label.cachedColor = color;
+        label.cachedBox = box;
+        label.cachedFlags = flags;
+        label.cachedHints = hints;
+        label.cachedDirection = painter.layoutDirection();
         draw(painter);
         return;
     }
-    if (!m_labelTexture.isNull()) {
+    if (!label.cachedTexture.isNull()) {
         ++m_labelHits;
-        painter.drawPixmap(m_labelBounds.topLeft(), m_labelTexture);
+        painter.drawPixmap(label.cachedBounds.topLeft(), label.cachedTexture);
         return;
     }
     const QRect bounds = (flags == -1
@@ -749,13 +771,13 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         draw(painter);
         return;
     }
-    m_labelBounds = bounds;
+    label.cachedBounds = bounds;
     {
-        m_labelTexture = QPixmap(bounds.size());
-        if (m_labelTexture.isNull()) { draw(painter); return; }
-        m_labelTexture.fill(Qt::transparent);
-        QPainter target(&m_labelTexture);
-        if (!target.isActive()) { m_labelTexture = QPixmap(); draw(painter); return; }
+        label.cachedTexture = QPixmap(bounds.size());
+        if (label.cachedTexture.isNull()) { draw(painter); return; }
+        label.cachedTexture.fill(Qt::transparent);
+        QPainter target(&label.cachedTexture);
+        if (!target.isActive()) { label.cachedTexture = QPixmap(); draw(painter); return; }
         target.setFont(painter.font());
         target.setPen(painter.pen());
         target.setLayoutDirection(painter.layoutDirection());
@@ -763,7 +785,7 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         target.translate(-bounds.topLeft());
         draw(target);
     }
-    painter.drawPixmap(bounds.topLeft(), m_labelTexture);
+    painter.drawPixmap(bounds.topLeft(), label.cachedTexture);
 }
 
 void GameEngine::renderMeasured(QPainter& painter, double alpha)
@@ -814,7 +836,7 @@ void GameEngine::paintEvent(QPaintEvent* event)
         painter.setPen(Qt::white);
         painter.setFont(QFont("Arial", 12, QFont::Bold));
         painter.drawText(rect(), Qt::AlignCenter, 
-                        m_finished ? QString("Koniec Gry!\nWynik: %1").arg(m_score)
+                        m_finished ? tr("%1\nWynik: %2").arg(endHeading()).arg(m_score)
                                     : "Naciśnij Start aby rozpocząć");
     }
 }

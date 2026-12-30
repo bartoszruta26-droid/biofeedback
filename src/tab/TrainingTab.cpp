@@ -1,3 +1,5 @@
+#include <QSettings>
+#include <QSignalBlocker>
 #include "games/GameForce.hpp"
 #include "tab/TrainingTab.hpp"
 #include "gui/NavigationStyle.hpp"
@@ -658,8 +660,22 @@ void TrainingTab::setupUI()
     m_mathTangentWidthSpin = makeMathWidthControl(QStringLiteral("Szerokość tangens/kotangens: "), 32);
     m_mathTrapezoidWidthSpin = makeMathWidthControl(QStringLiteral("Szerokość trapezu: "), 38);
 
-    const auto updateSinusOptionsVisibility = [this](int) {
+    // Persist only the user's starting level, never an in-game promotion.
+    const auto difficultyKey = [](const QString& id) {
+        return QStringLiteral("games/%1/trainingDifficulty").arg(games::canonicalGameId(id));
+    };
+    const auto rememberDifficulty = [this, difficultyKey](int level) {
+        const auto id = m_gameTypeCombo->currentData().toString();
+        if (!games::canonicalGameId(id).isEmpty())
+            QSettings("Biofeedback", "Biofeedback").setValue(difficultyKey(id), level);
+    };
+    for (auto* spin : {m_sinusDifficultySpin, m_reactionForceDifficultySpin})
+        connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, rememberDifficulty);
+    const auto updateSinusOptionsVisibility = [this, difficultyKey](int) {
         const QString selected = m_gameTypeCombo->currentData().toString();
+        auto* level = selected == "reaction_force" ? m_reactionForceDifficultySpin : m_sinusDifficultySpin;
+        const QSignalBlocker blockLevel(level);
+        level->setValue(QSettings("Biofeedback", "Biofeedback").value(difficultyKey(selected), 1).toInt());
         const bool showSin = selected == QStringLiteral("sin");
         m_sinusWaveformCombo->setVisible(showSin);
         m_sinusDifficultySpin->setVisible(showSin || selected == "tan" || selected == "cotangent" ||
@@ -1343,28 +1359,29 @@ void TrainingTab::configureGameForExercise()
         addDebugMessage(QString("Nieznany typ gry w planie treningowym: %1").arg(type), "WARNING");
         return;
     }
+    const auto levelKey = QStringLiteral("games/%1/trainingDifficulty").arg(games::canonicalGameId(type));
+    const int initialLevel = qBound(1, QSettings("Biofeedback", "Biofeedback").value(levelKey, 1).toInt(), 5);
     if (auto* sinusGame = dynamic_cast<games::SinGame*>(selectedGame)) {
         sinusGame->setWaveformMode(m_sinusWaveformCombo ? m_sinusWaveformCombo->currentData().toInt() : 0);
-        sinusGame->setDifficultyLevel(m_sinusDifficultySpin ? m_sinusDifficultySpin->value() : 1);
+        sinusGame->setDifficultyLevel(initialLevel);
         sinusGame->setAutomaticDifficulty(m_sinusAutoDifficultyCheck &&
                                           m_sinusAutoDifficultyCheck->isChecked());
     }
     if (auto* functionGame = dynamic_cast<games::FunctionTrackGame*>(selectedGame)) {
-        functionGame->setDifficultyLevel(m_sinusDifficultySpin->value());
+        functionGame->setDifficultyLevel(initialLevel);
         functionGame->setSinusWidth((m_mathSinusWidthSpin ? m_mathSinusWidthSpin->value() : 25) / 100.0);
         functionGame->setTangentWidth((m_mathTangentWidthSpin ? m_mathTangentWidthSpin->value() : 32) / 100.0);
         functionGame->setTrapezoidWidth((m_mathTrapezoidWidthSpin ? m_mathTrapezoidWidthSpin->value() : 38) / 100.0);
     }
     if (auto* reactionGame = dynamic_cast<games::ReactionForceGame*>(selectedGame)) {
-        reactionGame->setDifficultyLevel(
-            m_reactionForceDifficultySpin ? m_reactionForceDifficultySpin->value() : 1);
+        reactionGame->setDifficultyLevel(initialLevel);
     }
-    if (auto* scene = dynamic_cast<games::TanGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
-    if (auto* scene = dynamic_cast<games::PongGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
-    if (auto* scene = dynamic_cast<games::ArkanoidGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
-    if (auto* scene = dynamic_cast<games::FlappyBirdGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
-    if (auto* scene = dynamic_cast<games::PrecisionCraneGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
-    if (auto* scene = dynamic_cast<games::RhythmForceGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
+    if (auto* scene = dynamic_cast<games::TanGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
+    if (auto* scene = dynamic_cast<games::PongGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
+    if (auto* scene = dynamic_cast<games::ArkanoidGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
+    if (auto* scene = dynamic_cast<games::FlappyBirdGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
+    if (auto* scene = dynamic_cast<games::PrecisionCraneGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
+    if (auto* scene = dynamic_cast<games::RhythmForceGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
     setGameEngine(selectedGame);
 }
 

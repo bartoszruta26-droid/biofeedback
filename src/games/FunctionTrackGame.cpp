@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/FunctionTrackGame.hpp"
 #include <QPainter>
 #include <QPainterPath>
@@ -278,7 +279,7 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const int w = width(), h = height();
     if (w <= 0 || h <= 0) { painter.restore(); return; }
-    painter.fillRect(rect(), QColor(15, 22, 36));
+    art::sky(painter, rect(), QColor(15, 22, 36), QColor(17, 47, 57), graphicsReduction());
     QPainterPath path;
     for (int x = 0; x <= w; ++x) {
         const double y = targetAt(x);
@@ -306,13 +307,15 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.setPen(QPen(QColor(cursor.red(), cursor.green(), cursor.blue(), 100), 1));
     painter.drawLine(QPointF(0, m_cursorY), QPointF(w, m_cursorY));
     painter.setBrush(cursor); painter.setPen(QPen(Qt::white, 2));
+    if (graphicsReduction() == 0)
+        art::glow(painter, QPointF(gateX, m_cursorY), 28, QColor(101, 223, 255, 150));
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));
     drawHud(painter, QRect(16, 14, w - 32, 32), Qt::AlignLeft | Qt::AlignVCenter, gameName());
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(11, h / 42)));
     painter.setPen(stale ? QColor(255,190,90) : QColor(170,235,205));
-    painter.drawText(QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter, m_feedback);
+    drawHud(painter, QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter, m_feedback, true);
     painter.setPen(QColor(210,220,235));
     painter.drawText(QRect(16, h - 38, w - 32, 24), Qt::AlignLeft | Qt::AlignVCenter,
         QStringLiteral("Siła: %1   Wynik: %2   Tolerancja ±%3% wysokości   Poziom: %4")

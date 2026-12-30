@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/ForceMazeGame.hpp"
 
 #include <QPainter>
@@ -9,6 +10,11 @@
 #include <cmath>
 
 namespace games {
+namespace {
+constexpr double ballHalfWidth = 0.19;
+constexpr double gemHalfWidth = 0.07;
+}
+
 
 ForceMazeGame::ForceMazeGame(QWidget *parent)
     : GameEngine(parent)
@@ -255,7 +261,7 @@ void ForceMazeGame::hitWall(int row)
     m_status = QStringLiteral("Uderzenie w ścianę — powrót do punktu kontrolnego");
     if (m_lives <= 0) {
         saveRecords();
-        stop();
+        finishSession(false);
     }
 }
 
@@ -279,7 +285,7 @@ void ForceMazeGame::processRowCrossing(int row)
     }
 
     // Crystal locations are deterministic and lie inside the safe corridor.
-    if ((row + m_level * 2) % 3 == 1 && std::abs(m_playerColumn - center) <= 0.45)
+    if ((row + m_level * 2) % 3 == 1 && std::abs(m_playerColumn - center) <= ballHalfWidth + gemHalfWidth)
         collectCrystal(row);
     if (row > 0 && row % 5 == 0)
         reachCheckpoint(row);
@@ -325,7 +331,7 @@ void ForceMazeGame::finishCampaign()
         unlockAchievement(QStringLiteral("crystal_master"));
     saveRecords();
     m_status = QStringLiteral("Kampania ukończona");
-    stop();
+    finishSession(true);
 }
 
 void ForceMazeGame::update(double deltaTime)
@@ -401,7 +407,7 @@ void ForceMazeGame::render(QPainter &painter)
 {
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const QRectF bounds = rect();
-    painter.fillRect(bounds, QColor(11, 28, 43));
+    art::sky(painter, bounds, QColor(11, 28, 43), QColor(12, 49, 64), graphicsReduction());
     painter.save();
     if (m_cameraShake > 0.0) {
         const qreal shake = m_cameraShake * 9.0;
@@ -424,14 +430,16 @@ void ForceMazeGame::render(QPainter &painter)
     // Row depth controls tile width, horizontal spacing, vertical spacing,
     // lighting and object scale to create an actual pseudo-3D corridor.
     const int baseRow = static_cast<int>(std::floor(m_progressRows));
-    const double fractional = m_progressRows - baseRow;
     const qreal horizonX = board.center().x();
     const qreal horizonY = board.top() + board.height() * 0.08;
-    for (int visible = 0; visible < 10; ++visible) {
+    constexpr qreal playerDepth = 0.72;
+    for (int visible = 9; visible >= 0; --visible) {
         const int row = baseRow + visible - 2;
         if (row < 0 || row >= kRowsPerLevel)
             continue;
-        const qreal depth = qBound<qreal>(0.12, (static_cast<qreal>(visible) + 0.2 - fractional) / 8.0, 1.0);
+        // Crossing a row projects its centre onto the player's plane.
+        const qreal depth = playerDepth - (row - m_progressRows) / 9.0;
+        if (depth < 0.03 || depth > 1.0) continue;
         const qreal perspective = 0.34 + 0.66 * depth;
         const qreal y = horizonY + (board.bottom() - horizonY) * depth;
         const qreal rowHeight = cellH * perspective;
@@ -455,8 +463,8 @@ void ForceMazeGame::render(QPainter &painter)
         }
 
         if ((row + m_level * 2) % 3 == 1 && !m_collectedCrystals.contains(row)) {
-            const QPointF crystal(rowCenterX + 0.5 * tileW, y);
-            const qreal radius = (3.0 + 5.0 * depth) * (1.0 + 0.12 * std::sin(m_visualTime * 5.0 + row));
+            const QPointF crystal(rowCenterX, y);
+            const qreal radius = tileW * gemHalfWidth / 0.65;
             painter.setPen(Qt::NoPen);
             painter.setBrush(QColor(62, 225, 244, static_cast<int>(40 + 65 * depth)));
             painter.drawEllipse(crystal, radius * 1.8, radius * 1.8);
@@ -501,11 +509,11 @@ void ForceMazeGame::render(QPainter &painter)
 
     // Player is anchored near the foreground; its perspective-scaled glow,
     // rolling highlight and short trailing particles react to movement.
-    const qreal playerDepth = 0.92;
+
     const qreal playerScale = 0.34 + 0.66 * playerDepth;
     const qreal playerX = horizonX + (m_playerColumn - 4.0) * cellW * playerScale;
-    const qreal playerY = horizonY + (board.bottom() - horizonY) * 0.72;
-    const qreal ballRadius = qMax<qreal>(7.0, cellW * 0.19 * playerScale);
+    const qreal playerY = horizonY + (board.bottom() - horizonY) * playerDepth;
+    const qreal ballRadius = cellW * ballHalfWidth * playerScale;
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(52, 218, 205, 35));
     painter.drawEllipse(QPointF(playerX, playerY), ballRadius * 2.2, ballRadius * 2.2);
@@ -535,11 +543,11 @@ void ForceMazeGame::render(QPainter &painter)
     drawHud(painter, QRectF(margin, 8, width() - 2 * margin, 22),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("FORCE MAZE   •   POZIOM %1/%2").arg(m_level).arg(kCampaignLevels));
-    painter.drawText(QRectF(margin, 30, width() - 2 * margin, 22),
+    drawHud(painter, QRectF(margin, 30, width() - 2 * margin, 22),
                      Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("Wynik %1    Kryształy %2/%3    Życia %4    Punkty kontrolne %5")
                          .arg(getScore()).arg(m_crystals).arg(m_totalCrystals)
-                         .arg(m_lives).arg(m_checkpoints));
+                         .arg(m_lives).arg(m_checkpoints), true);
     const QRectF forceTrack(margin, 54, width() - 2 * margin, 5);
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(45, 67, 78));

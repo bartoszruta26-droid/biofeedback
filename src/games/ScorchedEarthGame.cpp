@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/ScorchedEarthGame.hpp"
 #include <QResizeEvent>
 #include <QPainter>
@@ -292,7 +293,7 @@ void ScorchedEarthGame::update(double deltaTime)
                     // Finalize the scene before gameEnded observers read it.
                     m_projectiles.clear();
                     m_previousProjectilePositions.clear();
-                    stop();
+                    finishSession(false);
                     return;
                 }
                 impacted = true;
@@ -318,7 +319,7 @@ void ScorchedEarthGame::render(QPainter& painter)
 void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    painter.fillRect(rect(), QColor(55, 88, 125));
+    art::sky(painter, rect(), QColor(55, 88, 125), QColor(219, 152, 108), graphicsReduction());
     painter.fillRect(QRect(0, height() / 2, width(), height() / 2),
                      QColor(202, 133, 83));
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
@@ -353,7 +354,7 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(13.0 * scaleY)), QFont::Bold));
     drawHud(painter, 14, 24, QStringLiteral("Wynik: %1").arg(getScore()));
-    painter.drawText(14, 46, QStringLiteral("Twoje HP: %1").arg(m_playerHealth));
+    drawHud(painter, 14, 46, QStringLiteral("Twoje HP: %1").arg(m_playerHealth), true);
     painter.drawText(width() - 150, 24, QStringLiteral("Wróg HP: %1").arg(m_enemyHealth));
     painter.drawText(width() - 150, 46, QStringLiteral("Runda: %1").arg(m_round));
     painter.drawText(width() / 2 - 65, 24, QStringLiteral("Moc: %1%").arg(qRound(m_power * 100.0)));

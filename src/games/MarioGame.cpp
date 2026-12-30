@@ -1,3 +1,6 @@
+#include "games/ArcadeArt.hpp"
+#include "games/SceneSprite.hpp"
+#include <QVarLengthArray>
 #include "games/MarioGame.hpp"
 #include "games/RenderIdentity.hpp"
 #include "sensor/SerialCommunication.hpp"
@@ -143,10 +146,27 @@ void MarioGame::updateEnemies(double deltaTime)
     }
 }
 
-void MarioGame::renderEnemies(QPainter& painter)
+namespace {
+template<class T>
+const T* priorObject(const QVector<T>& previous, const T& current, int index)
+{
+    if (!current.renderId) return nullptr;
+    if (index < previous.size() && previous.at(index).renderId == current.renderId)
+        return &previous.at(index);
+    const auto match = previousEntity(previous, current);
+    return match == previous.cend() ? nullptr : &*match;
+}
+}
+
+void MarioGame::renderEnemies(QPainter& painter, double alpha)
 {
     painter.save();
-    for (const Enemy& enemy : m_enemies) {
+    for (int index = 0; index < m_enemies.size(); ++index) {
+        auto enemy = m_enemies.at(index);
+        if (alpha < 1.0) {
+            if (const auto* prior = priorObject(m_previousEnemies, enemy, index))
+                enemy.rect.moveTopLeft(blendPosition(prior->rect.topLeft(), enemy.rect.topLeft(), alpha));
+        }
         if (!enemy.alive) continue;
         const QRectF r = enemy.rect;
         if (enemy.type == Enemy::GOOMBA) {
@@ -208,7 +228,7 @@ void MarioGame::applyDamage()
     --m_lives;
     m_coinStreak = 0;
     if (m_lives <= 0) {
-        stop();
+        finishSession(false);
         return;
     }
     m_invulnerabilityRemaining = HIT_PROTECTION_TIME;
@@ -245,10 +265,15 @@ void MarioGame::updateCollectibles(double deltaTime)
     }
 }
 
-void MarioGame::renderCollectibles(QPainter& painter)
+void MarioGame::renderCollectibles(QPainter& painter, double alpha)
 {
     painter.save();
-    for (const Collectible& item : m_collectibles) {
+    for (int index = 0; index < m_collectibles.size(); ++index) {
+        auto item = m_collectibles.at(index);
+        if (alpha < 1.0) {
+            if (const auto* prior = priorObject(m_previousCollectibles, item, index))
+                item.rect.moveTopLeft(blendPosition(prior->rect.topLeft(), item.rect.topLeft(), alpha));
+        }
         const double bob = std::sin(item.phase) * 3.0;
         const double spin = 0.78 + 0.22 * std::abs(std::sin(item.phase * 1.7));
         const QRectF r = item.rect.translated(0.0, bob);
@@ -282,15 +307,33 @@ void MarioGame::renderCollectibles(QPainter& painter)
     painter.restore();
 }
 
-void MarioGame::renderClouds(QPainter& painter)
+void MarioGame::renderClouds(QPainter& painter, double alpha)
 {
     painter.save();
     for (int i = 0; i < m_clouds.size(); ++i) {
-        const Cloud& cloud = m_clouds[i];
+        auto cloud = m_clouds.at(i);
+        if (alpha < 1.0) {
+            const auto* prior = priorObject(m_previousClouds, cloud, i);
+            if (prior && cloud.pos.x() <= prior->pos.x())
+                cloud.pos = blendPosition(prior->pos, cloud.pos, alpha);
+        }
         const double scale = qMax(0.55, cloud.size / 42.0);
         const double bob = std::sin(m_animationTime * (0.7 + scale * 0.18) + i * 1.7) * 2.8 * scale;
         const double x = cloud.pos.x();
         const double y = cloud.pos.y() + bob;
+        if (graphicsReduction() < 2 && visual::sprite(painter, QStringLiteral("biofeedback.cloud.v1"), QSize(136, 92),
+                QRectF(x - 29 * scale, y - 21 * scale, 68 * scale, 46 * scale),
+                [](QPainter& layer) {
+                    layer.scale(2, 2);
+                    layer.translate(29, 21);
+                    layer.setBrush(QColor(0x65, 0xA8, 0xD4, 80));
+                    layer.drawRoundedRect(QRectF(-27, -3, 58, 25), 12, 12);
+                    layer.setBrush(Qt::white);
+                    layer.drawEllipse(QRectF(-23, -9, 28, 26));
+                    layer.drawEllipse(QRectF(-7, -19, 35, 34));
+                    layer.drawEllipse(QRectF(10, -7, 27, 24));
+                    layer.fillRect(QRectF(-20, 2, 48, 10), Qt::white);
+                })) continue;
         const QRectF shadow(x - 27 * scale, y - 3 * scale, 58 * scale, 25 * scale);
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(0x65, 0xA8, 0xD4, 80));
@@ -304,10 +347,11 @@ void MarioGame::renderClouds(QPainter& painter)
     painter.restore();
 }
 
-void MarioGame::renderParallaxBackground(QPainter& painter)
+void MarioGame::renderParallaxBackground(QPainter& painter, double alpha)
 {
     const double groundY = height() * GROUND_Y_RATIO;
-    const double world = m_worldDistance;
+    const double world = alpha == 1.0 ? m_worldDistance :
+        m_previousWorldDistance + (m_worldDistance - m_previousWorldDistance) * alpha;
     painter.save();
     painter.setPen(Qt::NoPen);
 
@@ -396,7 +440,7 @@ void MarioGame::paintEvent(QPaintEvent* event)
         painter.fillRect(panel, QColor(0, 0, 0, 175));
         painter.setPen(Qt::white);
         painter.setFont(QFont("Arial", qMax(14, height() / 22), QFont::Bold));
-        const QString heading = getScore() > 0 ? QStringLiteral("KONIEC GRY")
+        const QString heading = m_finished ? endHeading()
                                                : QStringLiteral("MARIO RUN");
         painter.drawText(QRectF(panel.left() + 8, panel.top() + 8,
                                 panel.width() - 16, panel.height() * 0.40),
@@ -842,64 +886,26 @@ bool MarioGame::handleInput(double value)
     return m_sensorPressed && m_player.isCharging;
 }
 
+void MarioGame::render(QPainter& painter)
+{
+    renderInterpolated(painter, 1.0);
+}
+
 void MarioGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
-    if (alpha == 1.0) {
-        render(painter);
-        return;
-    }
-    const Player currentPlayer = m_player;
-    const double currentWorldDistance = m_worldDistance;
-    const auto currentObstacles = m_obstacles;
-    const auto currentEnemies = m_enemies;
-    const auto currentCollectibles = m_collectibles;
-    const auto currentClouds = m_clouds;
-
-    m_player.body = QRectF(blendPosition(m_previousPlayerBody.topLeft(), currentPlayer.body.topLeft(), alpha), currentPlayer.body.size());
-    m_worldDistance = m_previousWorldDistance +
-        (currentWorldDistance - m_previousWorldDistance) * alpha;
-
-    const auto interpolateRects = [this, alpha](auto& current, const auto& previous) {
-        for (int i = 0; i < current.size(); ++i) {
-            const auto prior = i < previous.size() && current[i].renderId != 0 &&
-                               previous[i].renderId == current[i].renderId
-                ? previous.cbegin() + i : previousEntity(previous, current[i]);
-            if (prior == previous.cend()) continue;
-            const QRectF now = current[i].rect;
-            const QRectF before = prior->rect;
-            current[i].rect = QRectF(blendPosition(before.topLeft(), now.topLeft(), alpha), now.size());
-        }
-    };
-    interpolateRects(m_obstacles, m_previousObstacles);
-    interpolateRects(m_enemies, m_previousEnemies);
-    interpolateRects(m_collectibles, m_previousCollectibles);
-    for (int i = 0; i < m_clouds.size(); ++i) {
-        const auto prior = previousEntity(m_previousClouds,m_clouds[i]);
-        if (prior == m_previousClouds.cend() || currentClouds[i].pos.x() > prior->pos.x()) continue;
-        m_clouds[i].pos = prior->pos + (currentClouds[i].pos - prior->pos) * alpha;
-    }
-
-    render(painter);
-
-    m_player = currentPlayer;
-    m_worldDistance = currentWorldDistance;
-    m_obstacles = currentObstacles;
-    m_enemies = currentEnemies;
-    m_collectibles = currentCollectibles;
-    m_clouds = currentClouds;
-}
-
-void MarioGame::render(QPainter& painter)
-{
-    renderBackground(painter);
-    renderObstacles(painter);
-    renderEnemies(painter);
-    renderCollectibles(painter);
+    Player player = m_player;
+    if (alpha < 1.0)
+        player.body.moveTopLeft(blendPosition(m_previousPlayerBody.topLeft(),
+                                              m_player.body.topLeft(), alpha));
+    renderBackground(painter, alpha);
+    renderObstacles(painter, alpha);
+    renderEnemies(painter, alpha);
+    renderCollectibles(painter, alpha);
     if (m_invulnerabilityRemaining <= 0.0 ||
         (static_cast<int>(m_invulnerabilityRemaining * 12.0) % 2 == 0))
-        renderPlayer(painter, m_player);
-    renderUI(painter);
+        renderPlayer(painter, player);
+    renderUI(painter, player);
 }
 
 void MarioGame::renderPlayer(QPainter& painter, const Player& player)
@@ -1016,11 +1022,17 @@ void MarioGame::renderPlayer(QPainter& painter, const Player& player)
     painter.restore();
 }
 
-void MarioGame::renderObstacles(QPainter& painter)
+void MarioGame::renderObstacles(QPainter& painter, double alpha)
 {
     double groundY = height() * GROUND_Y_RATIO;
     
-    for (const auto& obs : m_obstacles) {
+    QVarLengthArray<QRectF, 16> gaps;
+    for (int index = 0; index < m_obstacles.size(); ++index) {
+        auto obs = m_obstacles.at(index);
+        if (alpha < 1.0) {
+            if (const auto* prior = priorObject(m_previousObstacles, obs, index))
+                obs.rect.moveTopLeft(blendPosition(prior->rect.topLeft(), obs.rect.topLeft(), alpha));
+        }
         switch (obs.type) {
             case Obstacle::SPIKE:
                 // Trójkątne kolce (styl 4-bitowy)
@@ -1061,6 +1073,7 @@ void MarioGame::renderObstacles(QPainter& painter)
                 break;
                 
             case Obstacle::GAP:
+                gaps.append(obs.rect);
                 // Dziura - nie rysujemy niczego, to brak ziemi
                 // Można dodać czarne tło dla lepszej widoczności
                 painter.fillRect(obs.rect, Qt::black);
@@ -1070,11 +1083,11 @@ void MarioGame::renderObstacles(QPainter& painter)
     
     // Rysowanie ziemi (z przerwami na dziury)
     painter.fillRect(QRectF(0, groundY, width(), height() - groundY), COLOR_GROUND);
+    painter.fillRect(QRectF(0, groundY, width(), 10), QColor(48, 113, 56));
+    painter.fillRect(QRectF(0, groundY, width(), 7), QColor(106, 192, 61));
+    painter.fillRect(QRectF(0, groundY, width(), 2), QColor(210, 243, 107));
     // Narysuj otwory ponownie po podłożu, aby pozostały widoczne.
-    for (const auto& obs : m_obstacles) {
-        if (obs.type == Obstacle::GAP)
-            painter.fillRect(obs.rect, Qt::black);
-    }
+    for (const auto& gap : gaps) painter.fillRect(gap, Qt::black);
 
     // Detale ziemi (prosty wzór)
     painter.setPen(QColor(0xA0, 0x30, 0x00));
@@ -1082,19 +1095,22 @@ void MarioGame::renderObstacles(QPainter& painter)
         for (double y = groundY + 10; y < height(); y += 30) {
             const QRectF tile(x, y, 30, 20);
             bool intersectsGap = false;
-            for (const auto& obs : m_obstacles) {
-                if (obs.type == Obstacle::GAP && tile.intersects(obs.rect)) {
+            for (const auto& gap : gaps) {
+                if (tile.intersects(gap)) {
                     intersectsGap = true;
                     break;
                 }
             }
-            if (!intersectsGap)
-                painter.fillRect(tile, QColor(0xA0, 0x30, 0x00));
+            if (!intersectsGap) {
+                painter.fillRect(tile, QColor(158, 66, 29));
+                if (graphicsReduction() == 0)
+                    painter.fillRect(QRectF(x, y, 30, 3), QColor(215, 114, 55));
+            }
         }
     }
 }
 
-void MarioGame::renderBackground(QPainter& painter)
+void MarioGame::renderBackground(QPainter& painter, double alpha)
 {
     // Solid-color bands keep the arcade renderer inexpensive on low-power
     // devices while retaining the sky's top-to-horizon color progression.
@@ -1157,35 +1173,36 @@ void MarioGame::renderBackground(QPainter& painter)
 
     // Sun glow and pixel-style sun give the scene depth without external assets.
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(0xFF, 0xF0, 0xA0, 80));
-    painter.drawEllipse(QRectF(width() * 0.76, height() * 0.08, 100, 100));
+
     const double sunPulse = 1.0 + 0.045 * std::sin(m_animationTime * 1.4);
     const QRectF sunRect(width() * 0.80 - 17.0 * (sunPulse - 1.0),
                          height() * 0.12 - 17.0 * (sunPulse - 1.0),
                          34.0 * sunPulse, 34.0 * sunPulse);
+    if (graphicsReduction() < 2)
+        art::glow(painter, sunRect.center(), 102, QColor(255, 235, 152, 205));
     painter.setBrush(QColor(0xFF, 0xE6, 0x75));
     painter.drawRect(sunRect);
 
-    renderParallaxBackground(painter);
-    renderClouds(painter);
+    renderParallaxBackground(painter, alpha);
+    renderClouds(painter, alpha);
 }
 
-void MarioGame::renderUI(QPainter& painter)
+void MarioGame::renderUI(QPainter& painter, const Player& player)
 {
     // Pasek ładowania skoku
-    if (m_player.isCharging) {
+    if (player.isCharging) {
         int barWidth = 100;
         int barHeight = 15;
-        int x = m_player.body.x();
-        int y = m_player.body.top() - 25;
+        int x = player.body.x();
+        int y = player.body.top() - 25;
         
         // Tło paska
         painter.fillRect(QRectF(x, y, barWidth, barHeight), COLOR_CHARGE_EMPTY);
         
         // Poziom naładowania
-        int fillWidth = static_cast<int>(barWidth * m_player.chargeLevel);
-        QColor chargeColor = m_player.chargeLevel < 0.5 ? COLOR_CHARGE_EMPTY : 
-                            (m_player.chargeLevel < 0.8 ? QColor(0xFC, 0xC8, 0x00) : COLOR_CHARGE_FULL);
+        int fillWidth = static_cast<int>(barWidth * player.chargeLevel);
+        QColor chargeColor = player.chargeLevel < 0.5 ? COLOR_CHARGE_EMPTY : 
+                            (player.chargeLevel < 0.8 ? QColor(0xFC, 0xC8, 0x00) : COLOR_CHARGE_FULL);
         painter.fillRect(QRectF(x, y, fillWidth, barHeight), chargeColor);
         
         // Obramowanie
@@ -1194,11 +1211,15 @@ void MarioGame::renderUI(QPainter& painter)
     }
     
     // Wynik i status postaci: translucent panel keeps text readable over scenery.
-    painter.fillRect(QRectF(10, 8, 190, 116), QColor(0, 0, 0, 105));
+    painter.save();
+    painter.setPen(QPen(QColor(192, 233, 255, 160), 1));
+    painter.setBrush(QColor(9, 29, 59, 208));
+    painter.drawRoundedRect(QRectF(10, 8, 190, 116), 11, 11);
+    painter.restore();
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 10, QFont::Bold));
     drawHud(painter, 20, 30, QString("Wynik: %1").arg(m_score));
-    painter.drawText(20, 48, QString("Życia: %1   Monety: %2").arg(m_lives).arg(m_coinsCollected));
+    drawHud(painter, 20, 48, QString("Życia: %1   Monety: %2").arg(m_lives).arg(m_coinsCollected), true);
     if (m_invulnerabilityRemaining > 0.0) {
         painter.setPen(QColor(0x90, 0xED, 0xFF));
         painter.drawText(20, 66, QString("Ochrona: %1 s").arg(m_invulnerabilityRemaining, 0, 'f', 1));
@@ -1213,7 +1234,7 @@ void MarioGame::renderUI(QPainter& painter)
     int progressHeight = 10;
     double progress = static_cast<double>(m_obstaclesPassed) / m_obstaclesToNextLevel;
     painter.fillRect(QRectF(20, 94, progressWidth, progressHeight), Qt::darkGray);
-    painter.fillRect(QRectF(20, 94, progressWidth * progress, progressHeight), Qt::green);
+    painter.fillRect(QRectF(20, 94, progressWidth * progress, progressHeight), QColor(75, 235, 172));
     painter.setPen(Qt::white);
     painter.drawRect(QRectF(20, 94, progressWidth, progressHeight));
     painter.setFont(QFont("Arial", 7));
