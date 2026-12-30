@@ -208,6 +208,7 @@ public:
      * @brief Podłącza silnik gry
      */
     void setGameEngine(games::GameEngine* game);
+    void applyGameOptions(const QString& type, games::GameEngine* selectedGame) const;
     void showGameWindow();
     void setCurrentPatientContext(const QString& patientPesel, const QString& patientDataPath);
     
@@ -244,6 +245,7 @@ public:
     void addDebugMessage(const QString& message, const QString& type = "INFO");
 
 signals:
+    void practiceRequested(const QString& gameId);
     void trainingStarted();
     void trainingStopped();
     void trainingPaused();

@@ -77,6 +77,8 @@ public:
         return m_isRunning ? (m_isPaused ? SessionState::Paused : SessionState::Running) : m_result;
     }
     bool isRunning() const;
+    // GUI owners pass validated timestamps from the same monotonic SI stream.
+    void handleTimedInput(double value, quint64 arrivalNs);
 
     /**
      * @brief Sprawdza czy gra jest spauzowana
@@ -217,6 +219,12 @@ protected:
 
 protected:
     // Stan gry
+    void beginGesture() { m_gestureStartNs = m_arrivalNs; }
+    double gestureSeconds(double simulated) const {
+        if (!m_gestureStartNs || !m_arrivalNs) return simulated;
+        return m_arrivalNs > m_gestureStartNs ? double(m_arrivalNs - m_gestureStartNs) / 1e9 : 0.0;
+    }
+    quint64 m_arrivalNs{0}, m_gestureStartNs{0};
     void finishSession(bool success);
     QString endHeading() const;
     SessionState m_result{SessionState::Ready};
@@ -333,6 +341,7 @@ private:
     bool m_adaptiveGraphics{false};
     bool m_monitorTemperature{false};
     int m_cpuMilliC{-1};
+    int m_profileReduction{0};
     int m_graphicsReduction{0};
     qint64 m_nextTemperatureNs{0};
     int m_requestFps{0};

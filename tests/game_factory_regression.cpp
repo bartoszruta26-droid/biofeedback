@@ -1321,6 +1321,26 @@ int main(int argc, char **argv)
     REQUIRE(games::canonicalGameId(QStringLiteral("  SIN_GAME  ")) == QStringLiteral("sin"));
     REQUIRE(games::canonicalGameId(QStringLiteral("unknown-game")).isEmpty());
 
+    {
+        const auto oldProfile = qgetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+        const auto oldFps = qgetenv("BIOFEEDBACK_GAME_FPS");
+        qunsetenv("BIOFEEDBACK_GAME_FPS");
+        const char* names[] = {"quality", "balanced", "performance"};
+        const int fps[] = {120, 60, 30};
+        for (int level = 0; level < 3; ++level) {
+            qputenv("BIOFEEDBACK_GRAPHICS_PROFILE", names[level]);
+            games::ArcherGame scene;
+            scene.reset();
+            const auto stats = scene.getGameStats();
+            REQUIRE(stats.contains(QStringLiteral("graphics_reduction=%1;").arg(level)));
+            REQUIRE(stats.contains(QStringLiteral("effective_fps=%1;").arg(fps[level])));
+        }
+        if (oldProfile.isNull()) qunsetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+        else qputenv("BIOFEEDBACK_GRAPHICS_PROFILE", oldProfile);
+        if (oldFps.isNull()) qunsetenv("BIOFEEDBACK_GAME_FPS");
+        else qputenv("BIOFEEDBACK_GAME_FPS", oldFps);
+    }
+
     // Space Docking: real public force input controls only the active axis.
     {
         using Dock = games::SpaceDockingGame;
@@ -1962,6 +1982,21 @@ int main(int argc, char **argv)
     REQUIRE(balance->sessionState() == games::GameEngine::SessionState::Completed);
     REQUIRE(balance->hasAchievement(QStringLiteral("tower_master")));
     balance->stop();
+
+    // The entire burst is delivered before a simulation tick.
+    {
+        games::BalanceTowerGame batch;
+        batch.start();
+        const int before = batch.placedBlocks();
+        batch.handleTimedInput(20, 1000000000ULL);
+        batch.handleTimedInput(90, 1010000000ULL);
+        batch.handleTimedInput(20, 1050000000ULL);
+        REQUIRE(batch.placedBlocks() == before);
+        batch.handleTimedInput(90, 1060000000ULL);
+        batch.handleTimedInput(20, 1210000000ULL);
+        REQUIRE(batch.placedBlocks() == before + 1);
+        batch.stop();
+    }
 
     // One-axis force steering, wide dead zone, hand switching and fail-closed timeout.
     std::unique_ptr<games::GameEngine> forceMazeBase(games::createGame(QStringLiteral("force_maze")));

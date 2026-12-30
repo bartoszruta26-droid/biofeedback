@@ -198,6 +198,7 @@ bool ReactionForceGame::handleInput(double value)
             m_lastForce = force;
             return true;
         }
+        beginGesture();
         m_pulseActive = true;
         // Game simulation timing, not a sensor/display synchronized measurement.
         m_reactionAtOnset = m_phaseTime;
@@ -216,7 +217,7 @@ bool ReactionForceGame::handleInput(double value)
 
 void ReactionForceGame::finishPulse()
 {
-    const double duration = m_pulseElapsed;
+    const double duration = gestureSeconds(m_pulseElapsed);
     const double reactionMs = m_reactionAtOnset * 1000.0;
     const double peak = m_pulsePeakForce;
     m_pulseActive = false;

@@ -607,6 +607,12 @@ void TrainingTab::setupUI()
     addTrainingField(tr("&Gra:"), m_gameTypeCombo, tr("Gra treningowa"),
                      tr("Wybierz istniejącą grę używaną podczas treningu."));
 
+    auto* practice = new QPushButton(tr("Trening swobodny"), this);
+    practice->setToolTip(tr("Uruchom wybraną grę z podpowiedzią i miernikiem siły, bez tworzenia planu."));
+    configLayout->addWidget(practice);
+    connect(practice, &QPushButton::clicked, this, [this]() {
+        emit practiceRequested(m_gameTypeCombo->currentData().toString());
+    });
     auto* help = new QPushButton(tr("Jak grać?"), this);
     configLayout->addWidget(help);
     connect(help, &QPushButton::clicked, this, [this]() {
@@ -1359,6 +1365,12 @@ void TrainingTab::configureGameForExercise()
         addDebugMessage(QString("Nieznany typ gry w planie treningowym: %1").arg(type), "WARNING");
         return;
     }
+    applyGameOptions(type, selectedGame);
+    setGameEngine(selectedGame);
+}
+
+void TrainingTab::applyGameOptions(const QString& type, games::GameEngine* selectedGame) const
+{
     const auto levelKey = QStringLiteral("games/%1/trainingDifficulty").arg(games::canonicalGameId(type));
     const int initialLevel = qBound(1, QSettings("Biofeedback", "Biofeedback").value(levelKey, 1).toInt(), 5);
     if (auto* sinusGame = dynamic_cast<games::SinGame*>(selectedGame)) {
@@ -1382,7 +1394,6 @@ void TrainingTab::configureGameForExercise()
     if (auto* scene = dynamic_cast<games::FlappyBirdGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
     if (auto* scene = dynamic_cast<games::PrecisionCraneGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
     if (auto* scene = dynamic_cast<games::RhythmForceGame*>(selectedGame)) scene->setDifficultyLevel(initialLevel);
-    setGameEngine(selectedGame);
 }
 
 QVector<ExerciseStats> TrainingTab::getTrainingStats() const
@@ -2022,7 +2033,7 @@ void TrainingTab::onMeasurementSample(
     if (m_currentGame && m_currentGame->isRunning() && !m_currentGame->isPaused() &&
         m_currentExerciseIndex >= 0 && m_currentExerciseIndex < m_exercisePlan.size()) {
         const double gameInput = games::forcePercent(force, m_exercisePlan.at(m_currentExerciseIndex).targetForce);
-        if (std::isfinite(gameInput)) m_currentGame->handleSensorInput(gameInput);
+        if (std::isfinite(gameInput)) m_currentGame->handleTimedInput(gameInput, sample.ingestMonotonicNs);
     }
 
     biofeedback::training::RepetitionRecord repetition;

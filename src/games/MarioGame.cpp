@@ -867,6 +867,7 @@ bool MarioGame::handleInput(double value)
 
     if (!wasPressed && m_sensorPressed) {
         if (m_player.isOnGround) {
+            beginGesture();
             m_player.isCharging = true;
             m_player.frame = 0;
             m_player.chargeLevel = 0.0;
@@ -877,7 +878,7 @@ bool MarioGame::handleInput(double value)
     }
 
     if (wasPressed && !m_sensorPressed && m_player.isCharging && m_player.isOnGround) {
-        const double chargeRatio = qBound(0.0, m_player.chargeLevel, 1.0);
+        const double chargeRatio = qBound(0.0, gestureSeconds(m_player.chargeLevel * MAX_CHARGE_TIME) / MAX_CHARGE_TIME, 1.0);
         const double jumpForce = JUMP_FORCE * (0.43 + 0.57 * chargeRatio);
         launchJump(jumpForce);
         return true;

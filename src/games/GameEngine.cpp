@@ -154,7 +154,18 @@ GameEngine::GameEngine(QWidget *parent)
     , m_invalidInputCount(0)
     , m_sensorValue(0.0)
 {
-    // Opt in per process for A/B tests. Zero preserves legacy behavior.
+    // A profile sets the initial detail budget. Load and heat may lower it.
+    const auto profile = qgetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+    if (profile == "performance") {
+        m_profileReduction = 2;
+        m_requestFps = 30;
+    } else if (profile == "balanced") {
+        m_profileReduction = 1;
+        m_requestFps = 60;
+    } else if (profile == "quality") {
+        m_requestFps = 120;
+    }
+    m_graphicsReduction = m_profileReduction;
     const int fps = qEnvironmentVariableIntValue("BIOFEEDBACK_GAME_FPS");
     if (fps == 30 || fps == 60 || fps == 90 || fps == 120)
         m_requestFps = fps;
@@ -168,7 +179,9 @@ GameEngine::GameEngine(QWidget *parent)
 #if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__GNUC__) || defined(__clang__))
     m_vectorWaves = qgetenv("BIOFEEDBACK_NEON") == "1";
 #endif
-    m_adaptiveGraphics = qgetenv("BIOFEEDBACK_ADAPTIVE_GRAPHICS") == "1";
+    const auto adaptive = qgetenv("BIOFEEDBACK_ADAPTIVE_GRAPHICS");
+    m_adaptiveGraphics = adaptive == "1" || (adaptive.isNull() &&
+        (profile == "performance" || profile == "balanced" || profile == "quality"));
     m_monitorTemperature = m_adaptiveGraphics || qgetenv("BIOFEEDBACK_MONITOR_TEMP") == "1";
     m_gameTimer->setInterval(4);
     m_gameTimer->setTimerType(Qt::PreciseTimer);
@@ -275,7 +288,6 @@ void GameEngine::stop()
     if (m_result == SessionState::Ready) m_result = SessionState::Interrupted;
     m_finished = true;
     QWidget::update();
-    QWidget::update();
     emit gameEnded(m_score);
 }
 
@@ -294,6 +306,7 @@ void GameEngine::pause()
     
     // Aktualizacja stanu
     setSensorAdmission(false);
+    m_gestureStartNs = 0;
     m_isPaused = true;
     
     // Emisja sygnału
@@ -418,6 +431,7 @@ void GameEngine::reset()
         m_glState = QStringLiteral("ready");
     }
     m_paintEngine = QStringLiteral("unknown");
+    m_gestureStartNs = 0;
     m_result = SessionState::Ready;
     m_finished = false;
     const int previousScore = m_score;
@@ -548,7 +562,7 @@ void GameEngine::sampleGraphicsTemperature()
 
 void GameEngine::updateGraphicsLevel()
 {
-    const int next = qMax(m_heatLevel, m_loadLevel);
+    const int next = qMax(m_profileReduction, qMax(m_heatLevel, m_loadLevel));
     if (next != m_graphicsReduction) m_lastRequestSlot = -1;
     m_graphicsReduction = next;
 }
@@ -584,6 +598,16 @@ void GameEngine::setSensorAdmission(bool enabled)
     m_pendingSensorValue.store(0.0, std::memory_order_relaxed);
     m_pendingSensorValueAvailable.store(false, std::memory_order_relaxed);
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
+}
+
+void GameEngine::handleTimedInput(double value, quint64 arrivalNs)
+{
+    if (!arrivalNs || QThread::currentThread() != thread() || !isRunning() || isPaused()) return;
+    QPointer<GameEngine> guard(this);
+    const auto previous = m_arrivalNs;
+    m_arrivalNs = arrivalNs;
+    handleSensorInput(value);
+    if (guard) m_arrivalNs = previous;
 }
 
 void GameEngine::handleSensorInput(double value)

@@ -566,8 +566,14 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
         painter.setPen(QPen(QColor(190, 245, 255), 1.5));
         painter.drawPolygon(ship);
         painter.setPen(Qt::NoPen);
+        const QPointF exhaust(player.center().x(), player.bottom() + 2.0);
+        const double thrust = 7.0 + 1.5 * std::sin(m_backgroundOffset * .17);
+        if (graphicsReduction() == 0)
+            art::glow(painter, exhaust, thrust * 3, QColor(67, 191, 255, 180));
         painter.setBrush(QColor(255, 175, 75));
-        painter.drawEllipse(QPointF(player.center().x(), player.bottom() + 2.0), 4.0, 7.0);
+        painter.drawEllipse(exhaust, 4.0, thrust);
+        painter.setBrush(QColor(255, 249, 203));
+        painter.drawEllipse(exhaust, 2.0, thrust * .6);
     }
     if (m_shieldRemaining > 0.0) {
         painter.setBrush(Qt::NoBrush);

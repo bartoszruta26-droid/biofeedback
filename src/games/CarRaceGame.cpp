@@ -164,6 +164,7 @@ bool CarRaceGame::handleInput(double value)
     // The car stays in its current lane throughout the gesture.
     if (force >= 95.0) {
         if (!m_boostGestureActive) {
+            beginGesture();
             m_boostGestureActive = true;
             m_boostGestureSeconds = 0.0;
             m_boostGestureLane = m_lane;
@@ -172,7 +173,7 @@ bool CarRaceGame::handleInput(double value)
     }
     if (m_boostGestureActive) {
         if (force <= 60.0) {
-            if (race::canRelease(m_boostGestureSeconds))
+            if (race::canRelease(gestureSeconds(m_boostGestureSeconds)))
                 activateBoost();
             m_boostGestureActive = false;
             m_boostGestureSeconds = 0.0;

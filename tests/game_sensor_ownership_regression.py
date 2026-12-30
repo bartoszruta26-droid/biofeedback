@@ -64,6 +64,8 @@ if "if (!m_serialPort || !m_serialPort->isConnected())" not in training:
     raise SystemExit("Training must refuse to start without a connected sensor")
 if "games::forcePercent(value, m_gameReferenceN)" not in main or "games::forcePercent(force," not in training:
     raise SystemExit("All games must normalize calibrated force using the shared exercise reference")
+if "handleTimedInput(percent, arrivalNs)" not in main or "handleTimedInput(gameInput, sample.ingestMonotonicNs)" not in training:
+    raise SystemExit("Game gesture duration requires monotonic timestamps from both SI routes")
 if "m_sensorThreshold(30.0)" not in Path("src/games/MarioGame.cpp").read_text(encoding="utf-8"):
     raise SystemExit("Mario input threshold must match 0-100 normalized game input")
 game_engine = Path("src/games/GameEngine.cpp").read_text(encoding="utf-8")

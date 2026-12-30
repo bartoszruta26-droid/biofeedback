@@ -2,6 +2,34 @@
 
 > Dokument opisuje sterowanie zaimplementowane w gałęzi main. Jedynym urządzeniem wejściowym podczas rozgrywki jest tensometr/HX711. Klawiatura, mysz, ekran dotykowy i gamepad nie sterują grą. Działania specjalne są wywoływane gestami siły albo automatycznie przez zegar gry.
 
+## Trening swobodny
+
+Na karcie Gry wybierz grę i przycisk **Trening swobodny**. Nie trzeba tworzyć planu. Podłącz skalibrowany czujnik, określ zakres i obserwuj podpowiedź oraz miernik nacisku. Przycisk **Zakończ trening swobodny** zamyka okno bez zaliczenia ćwiczenia. Po utracie sygnału zamknij grę i uruchom ją ponownie po przywróceniu świeżych pomiarów.
+
+Gry z regulacją trudności zapamiętują poziom startowy oddzielnie dla każdej gry w lokalnych ustawieniach aplikacji. Zmiany automatyczne w czasie rundy nie nadpisują wyboru. Długość gestu na wejściu jest liczona z czasu odbioru próbek. Czas reakcji w Reaction Force nadal pochodzi z symulacji i nie uwzględnia opóźnienia ekranu.
+
+## Profile grafiki na Raspberry Pi
+
+Przed uruchomieniem programu ustaw zmienną środowiskową `BIOFEEDBACK_GRAPHICS_PROFILE`.
+
+| Wartość | Limit żądań odświeżenia | Szczegółowość początkowa |
+| --- | ---: | --- |
+| `performance` | 30 Hz | podstawowa, ograniczone wygładzanie |
+| `balanced` | 60 Hz | średnia, wygładzanie włączone |
+| `quality` | 120 Hz | pełna, dla 90 Hz ustaw też `BIOFEEDBACK_GAME_FPS=90` |
+
+Profile domyślnie reagują na temperaturę i obciążenie. Zmienna `BIOFEEDBACK_ADAPTIVE_GRAPHICS=0` wyłącza automatyczną redukcję. Bez profilu obowiązują wcześniejsze ustawienia. Podane limity nie gwarantują liczby wyświetlanych klatek.
+
+Porównanie na pulpicie docelowego Pi wykonaj po zbudowaniu testów, z rozmiarem właściwym dla obszaru gry. Przykład dla 1280 × 720, z katalogu repozytorium
+
+```sh
+python3 tools/compare_game_gl.py ./build/game_factory_regression --size 1280x720 --repeats 3 > pi4-render.json
+export BIOFEEDBACK_GL_PROFILE="$PWD/pi4-render.json"
+export BIOFEEDBACK_GAME_GL=auto
+```
+
+Powtórz pomiar po zmianie sprzętu lub grafiki. Wybór OpenGL zależy od wyników dla konkretnej gry i dopasowania profilu V3D. Porównanie nie mierzy opóźnienia fizycznego toru HX711.
+
 ## Zakres sterowania
 
 W treningu 100% oznacza dodatnią siłę celu ćwiczenia. W konspekcie i przy osobnym uruchomieniu gry wpisz zakres w niutonach przed startem. Wartość początkowa 150 N odtwarza poprzednią skalę programu i nie stanowi zalecenia. Aby zachować identyczną czułość, użyj tej samej wartości w obu miejscach.

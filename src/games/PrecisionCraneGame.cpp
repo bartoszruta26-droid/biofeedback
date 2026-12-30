@@ -213,6 +213,7 @@ void PrecisionCraneGame::processGesture()
 
     if (m_force >= kGestureForce) {
         if (!m_gestureActive) {
+            beginGesture();
             m_gestureActive = true;
             m_gestureSeconds = 0.0;
         }
@@ -220,7 +221,7 @@ void PrecisionCraneGame::processGesture()
     }
 
     if (m_gestureActive && m_force <= kReleaseForce) {
-        const double duration = m_gestureSeconds;
+        const double duration = gestureSeconds(m_gestureSeconds);
         m_gestureActive = false;
         m_gestureSeconds = 0.0;
         if (duration >= kLongGestureSeconds) {

@@ -105,6 +105,7 @@ bool BalanceTowerGame::handleInput(double value)
     // A high-force hold is a gesture, not a second control channel.
     if (force >= 82.0) {
         if (!m_gestureActive) {
+            beginGesture();
             m_gestureActive = true;
             m_gestureDuration = 0.0;
         }
@@ -112,7 +113,7 @@ bool BalanceTowerGame::handleInput(double value)
     }
 
     if (m_gestureActive && force <= kNeutralMax) {
-        const double duration = m_gestureDuration;
+        const double duration = gestureSeconds(m_gestureDuration);
         m_gestureActive = false;
         m_gestureDuration = 0.0;
         if (duration >= 0.12 && duration <= 0.85)

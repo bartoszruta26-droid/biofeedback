@@ -187,6 +187,7 @@ bool RhythmForceGame::handleInput(double value)
         return true;
     }
     if (!m_pulseActive && force > kForceTriggerPercent) {
+        beginGesture();
         m_pulseActive = true;
         m_pulseStartedAt = m_songTime;
         m_pulseElapsed = 0.0;
@@ -204,7 +205,7 @@ bool RhythmForceGame::handleInput(double value)
 
 void RhythmForceGame::finishPulse()
 {
-    const double duration = m_pulseElapsed;
+    const double duration = gestureSeconds(m_pulseElapsed);
     const double onset = m_pulseStartedAt;
     const double peak = m_pulsePeakForce;
     m_pulseActive = false;

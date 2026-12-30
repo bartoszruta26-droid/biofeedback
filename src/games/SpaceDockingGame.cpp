@@ -79,6 +79,7 @@ bool SpaceDockingGame::handleInput(double value)
     }
     if (m_hold) {
         if (m_force <= kNeutral) {
+            m_holdSeconds = gestureSeconds(m_holdSeconds);
             if (!m_interrupted && m_holdSeconds >= 0.65 && m_holdSeconds <= 2.0) {
                 m_axis = m_axis == Axis::Alignment ? Axis::Approach : Axis::Alignment;
                 m_feedback = QStringLiteral("Zmieniono oś sterowania");
@@ -89,6 +90,7 @@ bool SpaceDockingGame::handleInput(double value)
             m_interrupted = true;
         }
     } else if (m_force >= kSwitchForce) {
+        beginGesture();
         m_hold = true;
         m_interrupted = false;
         m_holdSeconds = 0.0;
@@ -249,6 +251,8 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
          << ship + QPointF(-7*u, 0) << ship + QPointF(-11*u, 9*u);
     painter.drawPolygon(hull);
     if (m_approachSpeed > 0.03) {
+        if (graphicsReduction() == 0)
+            art::glow(painter, ship + QPointF(-14*u, 0), 19*u, QColor(255, 171, 75, 182));
         painter.setBrush(QColor(250, 169, 69));
         painter.drawEllipse(ship + QPointF(-14*u, 0), 5*u, 3*u);
     }
