@@ -198,15 +198,15 @@ void BalanceTowerGame::placeBlock()
 
     m_tilt = qBound(-0.35, (centerOfMassX() + centerOfMassZ()) * 0.42, 0.35);
     // Every joint must support the mass of all blocks above it.
-    double mass = 0.0, momentX = 0.0, momentZ = 0.0;
+    double supportedMass = 0.0, momentX = 0.0, momentZ = 0.0;
     double reserve = 1.0;
     for (int i = m_blocks.size() - 1; i > 0; --i) {
         const auto& block = m_blocks.at(i);
         const auto& support = m_blocks.at(i - 1);
-        mass += block.mass;
+        supportedMass += block.mass;
         momentX += block.x * block.mass;
         momentZ += block.z * block.mass;
-        const double cx = momentX / mass, cz = momentZ / mass;
+        const double cx = momentX / supportedMass, cz = momentZ / supportedMass;
         for (const Block* face : {&block, &support}) {
             reserve = qMin(reserve, 1.0 - 2.0 * std::abs(cx - face->x) / face->width);
             reserve = qMin(reserve, 1.0 - 2.0 * std::abs(cz - face->z) / face->depth);
