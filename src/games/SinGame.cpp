@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include "games/SinGame.hpp"
 
@@ -413,7 +414,7 @@ void SinGame::render(QPainter& painter)
     const double band = m_tolerance;
 
     drawBackdrop(painter, QStringLiteral("SinGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(13, 20, 32));
+        art::sky(layer, rect(), QColor(13, 20, 32), QColor(18, 43, 62), graphicsReduction());
 
         // Subtle grid and force scale make the direction of control obvious.
         layer.setPen(QPen(QColor(42, 55, 72), 1, Qt::DotLine));
@@ -468,6 +469,8 @@ void SinGame::render(QPainter& painter)
     painter.drawLine(QPointF(0, m_cursorY), QPointF(widthD, m_cursorY));
     painter.setBrush(cursorColor);
     painter.setPen(QPen(Qt::white, 2));
+    if (graphicsReduction() == 0)
+        art::glow(painter, QPointF(gateX, m_cursorY), 28, QColor(101, 223, 255, 150));
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(255, 255, 255, 190), 1.5));
@@ -485,8 +488,8 @@ void SinGame::render(QPainter& painter)
     const QColor feedbackColor = inputStale() ? QColor(255, 190, 90)
         : (m_isHit ? QColor(90, 245, 165) : QColor(255, 205, 105));
     painter.setPen(feedbackColor);
-    painter.drawText(QRect(margin, margin + 38, w - 2 * margin, 30),
-                     Qt::AlignLeft | Qt::AlignVCenter, m_feedbackText);
+    drawHud(painter, QRect(margin, margin + 38, w - 2 * margin, 30),
+                     Qt::AlignLeft | Qt::AlignVCenter, m_feedbackText, true);
 
     painter.setPen(QColor(210, 220, 235));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, h / 52)));

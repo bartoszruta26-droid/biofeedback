@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/BalanceTowerGame.hpp"
 
 #include <QPainter>
@@ -104,6 +105,7 @@ bool BalanceTowerGame::handleInput(double value)
     // A high-force hold is a gesture, not a second control channel.
     if (force >= 82.0) {
         if (!m_gestureActive) {
+            beginGesture();
             m_gestureActive = true;
             m_gestureDuration = 0.0;
         }
@@ -111,7 +113,7 @@ bool BalanceTowerGame::handleInput(double value)
     }
 
     if (m_gestureActive && force <= kNeutralMax) {
-        const double duration = m_gestureDuration;
+        const double duration = gestureSeconds(m_gestureDuration);
         m_gestureActive = false;
         m_gestureDuration = 0.0;
         if (duration >= 0.12 && duration <= 0.85)
@@ -274,6 +276,7 @@ void BalanceTowerGame::finishRound(bool stable)
         }
     }
     saveRecords();
+    if (m_gameOver || m_roundCompleted) finishSession(m_roundCompleted);
 }
 
 void BalanceTowerGame::unlockAchievement(const QString &id)
@@ -362,7 +365,7 @@ void BalanceTowerGame::renderInterpolated(QPainter& painter, double alpha)
 void BalanceTowerGame::render(QPainter &painter)
 {
     const QRectF bounds = rect();
-    painter.fillRect(bounds, QColor(18, 39, 58));
+    art::sky(painter, bounds, QColor(18, 39, 58), QColor(48, 83, 107), graphicsReduction());
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const qreal scale = qMin(width() * 0.31, height() * 0.055);
     const qreal baseX = width() * 0.5;
@@ -401,9 +404,9 @@ void BalanceTowerGame::render(QPainter &painter)
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(9, height()/42), QFont::DemiBold));
     drawHud(painter, QRectF(14, 8, width()-28, 24), Qt::AlignLeft,
         QStringLiteral("BALANCE TOWER  •  POZIOM %1/3").arg(m_round));
-    painter.drawText(QRectF(14, 32, width()-28, 22), Qt::AlignLeft,
+    drawHud(painter, QRectF(14, 32, width()-28, 22), Qt::AlignLeft,
         QStringLiteral("Wynik %1   Elementy %2/%3   Życia %4   Seria %5")
-            .arg(getScore()).arg(m_blocks.size()-1).arg(kBlocksPerRound).arg(m_lives).arg(m_combo));
+            .arg(getScore()).arg(m_blocks.size()-1).arg(kBlocksPerRound).arg(m_lives).arg(m_combo), true);
 
     QRectF meter(18, height()-50, width()-36, 7);
     painter.setPen(Qt::NoPen);

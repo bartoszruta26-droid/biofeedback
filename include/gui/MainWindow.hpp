@@ -2,6 +2,7 @@
 #define GUI_MAINWINDOW_HPP
 
 #include <QMainWindow>
+#include <QProgressBar>
 #include <QDialog>
 #include <QWidget>
 #include <QVBoxLayout>
@@ -269,6 +270,7 @@ private:
     bool m_gameSignalLost{false};
     QDialog* m_gameWindow;
     QLabel* m_gameSignalStatus{nullptr};
+    QProgressBar* m_practiceForce{nullptr};
     QTimer m_gameSignalTimer;
     games::GameSignalWatchdog m_gameSignalWatchdog;
     

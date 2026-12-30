@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/FlappyBirdGame.hpp"
 #include "games/RenderIdentity.hpp"
 #include <QPainter>
@@ -380,7 +381,7 @@ void FlappyBirdGame::updateBird(double deltaTime) {
         m_birdPos.setY(height() - m_birdRadius);
         m_birdVelocity.setY(0);
         // Koniec gry - ptak dotknął ziemi
-        stop();
+        finishSession(false);
     }
 }
 
@@ -427,14 +428,14 @@ void FlappyBirdGame::checkCollisions() {
             // Sprawdzenie kolizji z górną gałęzią
             if (m_birdPos.y() - m_birdRadius < obs.gapY - obs.gapHeight / 2.0f) {
                 // Kolizja z górną gałęzią - koniec gry
-                stop();
+                finishSession(false);
                 return;
             }
             
             // Sprawdzenie kolizji z dolną gałęzią
             if (m_birdPos.y() + m_birdRadius > obs.gapY + obs.gapHeight / 2.0f) {
                 // Kolizja z dolną gałęzią - koniec gry
-                stop();
+                finishSession(false);
                 return;
             }
         }
@@ -490,8 +491,10 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
     
     // 1. Tło - gradient niebieski (niebo)
     drawBackdrop(painter, QStringLiteral("FlappyBirdGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(105, 174, 215));
+        art::sky(layer, rect(), QColor(105, 174, 215), QColor(246, 228, 185), graphicsReduction());
 
+        if (graphicsReduction() == 0)
+            art::glow(layer, QPointF(w*.83, h*.22), h*.33, QColor(255, 241, 161, 206));
         // 2. Chmury (dekoracyjne)
         layer.setBrush(QColor(255, 255, 255, 150));
         layer.setPen(Qt::NoPen);
@@ -558,7 +561,7 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
     
     // 6. Informacje
     painter.setFont(QFont("Arial", 8));
-    painter.drawText(10, 20, "Steruj siłą nacisku");
+    drawHud(painter, 10, 20, "Steruj siłą nacisku", true);
     painter.drawText(10, 40, QString("Siła: %1%").arg(static_cast<int>(m_currentForce * 100)));
     painter.drawText(10, 60, QString("Poziom: %1").arg(m_difficultyLevel));
     painter.drawText(10, 80, QString("Prędkość: x%1").arg(m_gameSpeed, 0, 'f', 1));
@@ -590,10 +593,10 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
         painter.setPen(Qt::white);
         painter.setFont(QFont("Arial", qMax(12, h / 24), QFont::Bold));
         painter.drawText(QRectF(w * 0.17, h * 0.40, w * 0.66, h * 0.09),
-                         Qt::AlignCenter, "KONIEC GRY");
+                         Qt::AlignCenter, m_finished ? endHeading() : gameName());
         painter.setFont(QFont("Arial", qMax(9, h / 38)));
         painter.drawText(QRectF(w * 0.17, h * 0.49, w * 0.66, h * 0.08),
-                         Qt::AlignCenter, "Spacja / kliknięcie — zagraj ponownie");
+                         Qt::AlignCenter, m_finished ? tr("Wynik: %1").arg(getScore()) : tr("Naciśnij Start, aby rozpocząć"));
     }
 
     // 9. Status połączenia serial

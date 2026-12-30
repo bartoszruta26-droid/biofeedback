@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/GameFactory.hpp"
 #include "games/RenderIdentity.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -369,6 +370,38 @@ struct FunctionTrackGameTestAccess
 
 struct MarioGameTestAccess
 {
+    static bool interpolatedObjects(MarioGame& game)
+    {
+        using Obstacle = MarioGame::Obstacle;
+        const Obstacle removed{QRectF(25, 160, 20, 40), Obstacle::SPIKE, false, 1};
+        const Obstacle oldPipe{QRectF(280, 160, 30, 60), Obstacle::PIPE, false, 2};
+        const Obstacle pipe{QRectF(240, 160, 30, 60), Obstacle::PIPE, false, 2};
+        const Obstacle gap{QRectF(450, 350, 50, 130), Obstacle::GAP, false, 3};
+        game.m_previousObstacles = {removed, oldPipe};
+        game.m_obstacles = {pipe, gap};
+        game.m_previousClouds = {{QPointF(10, 52), 1.0, 40, 4}};
+        game.m_clouds = {{QPointF(540, 52), 1.0, 40, 4}};
+        const auto snapshot = [&](double alpha) {
+            QImage frame(game.size(), QImage::Format_ARGB32_Premultiplied);
+            frame.fill(Qt::transparent);
+            QPainter painter(&frame);
+            game.renderClouds(painter, alpha);
+            game.renderObstacles(painter, alpha);
+            painter.end();
+            return frame;
+        };
+        for (double alpha : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+            const auto actual = snapshot(alpha);
+            if (game.m_obstacles.at(0).rect != pipe.rect ||
+                game.m_obstacles.at(1).rect != gap.rect ||
+                game.m_clouds.at(0).pos != QPointF(540, 52)) return false;
+            game.m_obstacles[0].rect.moveLeft(280 - 40 * alpha);
+            const auto expected = snapshot(1.0);
+            game.m_obstacles[0] = pipe;
+            if (actual != expected) return false;
+        }
+        return true;
+    }
     static double spawnInterval(const MarioGame& game) { return game.m_obstacleSpawnInterval; }
     static void levelUp(MarioGame& game) { game.increaseDifficulty(); }
     static bool directInput(MarioGame& game, double force) { return game.handleInput(force); }
@@ -562,6 +595,20 @@ struct ArcherGameTestAccess
         game.update(0.1);
         return game.getScore() > before && game.getScore() <= before + 30 &&
                game.m_arrows.size() == 1 && game.m_previousTarget == game.m_target;
+    }
+    static bool fullFlight(ArcherGame& game, int band) {
+        game.handleSensorInput(84.0); // -0.5 radians from the bow
+        game.m_targetSpeed = 0;
+        game.m_fireCooldown = 0;
+        game.fireArrow();
+        if (game.m_arrows.size() != 1) return false;
+        const auto arrow = game.m_arrows.first();
+        const double t = (game.m_target.center().x() - arrow.position.x()) / arrow.velocity.x();
+        const double y = arrow.position.y() + arrow.velocity.y()*t + game.m_gravity*t*t/2;
+        game.m_target.moveCenter(QPointF(game.m_target.center().x(), y + band*.20*game.m_target.height()));
+        for (int i = 0; i < 240 && !game.m_arrows.isEmpty(); ++i)
+            game.update(1.0 / 240);
+        return game.getScore() == 30 - 10*band && game.m_arrows.isEmpty();
     }
     static bool contactScore(ArcherGame& game) {
         game.m_target = QRectF(290,190,20,20);
@@ -771,6 +818,16 @@ struct ForceMazeGameTestAccess
 {
     static void advance(ForceMazeGame& game, double deltaTime) { game.update(deltaTime); }
     static void completeLevel(ForceMazeGame& game) { game.completeLevel(); }
+    static bool contact(ForceMazeGame& game) {
+        const int row = 2; // first gem in level one
+        game.m_playerColumn = game.corridorCenter(row) + .35;
+        game.processRowCrossing(row);
+        if (game.m_crystals != 0) return false;
+        game.m_playerColumn = game.corridorCenter(row) + .20;
+        game.processRowCrossing(row);
+        game.processRowCrossing(row);
+        return game.m_crystals == 1;
+    }
     static void collectCrystal(ForceMazeGame& game, int row) { game.collectCrystal(row); }
 };
 
@@ -1066,6 +1123,31 @@ int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
 
+    // Check the real paint output before and after a cache hit and eviction.
+    {
+        const QColor top(7, 19, 38), bottom(40, 88, 140);
+        const auto frame = [&](int reduction) {
+            QImage image(96, 96, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter p(&image);
+            games::art::sky(p, image.rect(), top, bottom, reduction);
+            if (!reduction)
+                games::art::glow(p, QPointF(48, 48), 24, QColor(120, 239, 255, 220));
+            p.end();
+            return image;
+        };
+        const QImage cold = frame(0);
+        const QImage warm = frame(0);
+        QPixmapCache::clear();
+        if (cold != warm || cold != frame(0) ||
+            cold.pixelColor(4, 4) == cold.pixelColor(4, 90) ||
+            cold.pixelColor(48, 48).green() <= frame(1).pixelColor(48, 48).green() ||
+            frame(2).pixelColor(4, 90) != top) {
+            qCritical("Arcade texture rendering failed");
+            return EXIT_FAILURE;
+        }
+    }
+
     const QStringList ids = {
         QStringLiteral("sin_game"),
         QStringLiteral("tan_game"),
@@ -1098,6 +1180,8 @@ int main(int argc, char **argv)
         int failures = 0;
         for (const auto& id : ids) {
 
+            if (qgetenv("BIOFEEDBACK_BENCH_SPRITES") == "1" &&
+                id != QStringLiteral("mario") && id != QStringLiteral("car_race")) continue;
             if (qgetenv("BIOFEEDBACK_BENCH_MARIO") == "1" && id != QStringLiteral("mario"))
                 continue;
             std::unique_ptr<games::GameEngine> scene(games::createGame(id));
@@ -1236,6 +1320,26 @@ int main(int argc, char **argv)
     for (const auto& id : ids) REQUIRE(catalogIds.contains(games::canonicalGameId(id)));
     REQUIRE(games::canonicalGameId(QStringLiteral("  SIN_GAME  ")) == QStringLiteral("sin"));
     REQUIRE(games::canonicalGameId(QStringLiteral("unknown-game")).isEmpty());
+
+    {
+        const auto oldProfile = qgetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+        const auto oldFps = qgetenv("BIOFEEDBACK_GAME_FPS");
+        qunsetenv("BIOFEEDBACK_GAME_FPS");
+        const char* names[] = {"quality", "balanced", "performance"};
+        const int fps[] = {120, 60, 30};
+        for (int level = 0; level < 3; ++level) {
+            qputenv("BIOFEEDBACK_GRAPHICS_PROFILE", names[level]);
+            games::ArcherGame scene;
+            scene.reset();
+            const auto stats = scene.getGameStats();
+            REQUIRE(stats.contains(QStringLiteral("graphics_reduction=%1;").arg(level)));
+            REQUIRE(stats.contains(QStringLiteral("effective_fps=%1;").arg(fps[level])));
+        }
+        if (oldProfile.isNull()) qunsetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+        else qputenv("BIOFEEDBACK_GRAPHICS_PROFILE", oldProfile);
+        if (oldFps.isNull()) qunsetenv("BIOFEEDBACK_GAME_FPS");
+        else qputenv("BIOFEEDBACK_GAME_FPS", oldFps);
+    }
 
     // Space Docking: real public force input controls only the active axis.
     {
@@ -1432,6 +1536,30 @@ int main(int argc, char **argv)
     protectedGalaga.stop();
 
     // BF-132/133/138/139: score the detected contact and freeze all motion during signal loss.
+    for (const QSize size : {QSize(640,480), QSize(1280,720), QSize(1920,1080), QSize(2560,1440)}) {
+        for (int band = 0; band < 3; ++band) {
+            games::ArcherGame shot;
+            shot.resize(size);
+            shot.start();
+            REQUIRE(games::ArcherGameTestAccess::fullFlight(shot, band));
+            shot.stop();
+        }
+    }
+    {
+        games::ForceMazeGame maze;
+        using State = games::GameEngine::SessionState;
+        REQUIRE(maze.sessionState() == State::Ready);
+        maze.start();
+        REQUIRE(maze.sessionState() == State::Running);
+        maze.pause();
+        REQUIRE(maze.sessionState() == State::Paused);
+        maze.resume();
+        REQUIRE(games::ForceMazeGameTestAccess::contact(maze));
+        maze.stop();
+        REQUIRE(maze.sessionState() == State::Interrupted);
+        maze.reset();
+        REQUIRE(maze.sessionState() == State::Ready);
+    }
     games::ArcherGame staleArcher;
     games::ScorchedEarthGame staleArtillery;
     staleArcher.resize(640,480); staleArtillery.resize(640,480);
@@ -1682,6 +1810,9 @@ int main(int argc, char **argv)
 
     // BF-122/123/124/126: phase boundaries, consistent scene scaling and
     // progression, and no enemy motion after the fatal obstacle collision.
+    games::MarioGame interpolationMario;
+    interpolationMario.resize(640, 480);
+    REQUIRE(games::MarioGameTestAccess::interpolatedObjects(interpolationMario));
     games::MarioGame arcadeMario;
     arcadeMario.resize(640, 480);
     REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
@@ -1848,8 +1979,24 @@ int main(int argc, char **argv)
         }
     }
     REQUIRE(balance->roundCompleted());
+    REQUIRE(balance->sessionState() == games::GameEngine::SessionState::Completed);
     REQUIRE(balance->hasAchievement(QStringLiteral("tower_master")));
     balance->stop();
+
+    // The entire burst is delivered before a simulation tick.
+    {
+        games::BalanceTowerGame batch;
+        batch.start();
+        const int before = batch.placedBlocks();
+        batch.handleTimedInput(20, 1000000000ULL);
+        batch.handleTimedInput(90, 1010000000ULL);
+        batch.handleTimedInput(20, 1050000000ULL);
+        REQUIRE(batch.placedBlocks() == before);
+        batch.handleTimedInput(90, 1060000000ULL);
+        batch.handleTimedInput(20, 1210000000ULL);
+        REQUIRE(batch.placedBlocks() == before + 1);
+        batch.stop();
+    }
 
     // One-axis force steering, wide dead zone, hand switching and fail-closed timeout.
     std::unique_ptr<games::GameEngine> forceMazeBase(games::createGame(QStringLiteral("force_maze")));

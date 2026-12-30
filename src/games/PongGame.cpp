@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/PongGame.hpp"
 
 #include <QBrush>
@@ -488,8 +489,14 @@ void PongGame::render(QPainter &painter)
     const int h = height();
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     drawBackdrop(painter, QStringLiteral("PongGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(10, 16, 30));
-        // Preserve sub-pixel ball and paddle geometry on high-refresh displays.
+        art::sky(layer, rect(), QColor(10, 16, 30), QColor(25, 39, 68), graphicsReduction());
+        layer.save();
+        layer.setBrush(Qt::NoBrush);
+        layer.setPen(QPen(QColor(119, 191, 239, 70), 2));
+        const double radius = qMin(w, h) * .17;
+        layer.drawEllipse(QPointF(w*.5, h*.5), radius, radius);
+        layer.drawRoundedRect(QRectF(5, 5, w-10, h-10), 12, 12);
+        layer.restore();
 
         layer.setPen(QPen(QColor(85, 105, 135), 1, Qt::DashLine));
         layer.drawLine(w / 2, 8, w / 2, h - 8);
@@ -501,6 +508,8 @@ void PongGame::render(QPainter &painter)
     painter.drawRoundedRect(m_rightPaddle, 4, 4);
 
     painter.setBrush(Qt::white);
+    if (graphicsReduction() == 0)
+        art::glow(painter, m_ballPos, m_ballRadius * 4.5, QColor(101, 223, 255, 190));
     painter.drawEllipse(m_ballPos, m_ballRadius, m_ballRadius);
 
     const int scoreFont = qBound(10, h / 17, 22);
@@ -508,8 +517,8 @@ void PongGame::render(QPainter &painter)
     painter.setFont(QFont(QStringLiteral("Sans Serif"), scoreFont, QFont::DemiBold));
     drawHud(painter, QRect(8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
                      QString::number(m_playerScore));
-    painter.drawText(QRect(w / 2 + 8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
-                     QString::number(m_aiScore));
+    drawHud(painter, QRect(w / 2 + 8, 5, w / 2 - 16, scoreFont + 8), Qt::AlignHCenter,
+                     QString::number(m_aiScore), true);
 
     const int hudFont = qBound(7, h / 35, 11);
     painter.setFont(QFont(QStringLiteral("Sans Serif"), hudFont));

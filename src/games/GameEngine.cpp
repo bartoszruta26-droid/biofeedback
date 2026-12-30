@@ -75,7 +75,7 @@ protected:
 };
 #endif
 
-// Only explicit auto mode reads the local report, once per scene instance.
+// Automatic selection requires a local V3D report and a matching scene.
 static QString measuredRenderer(const QWidget& scene)
 {
     const QString id = scene.property("biofeedbackGameId").toString();
@@ -104,9 +104,10 @@ static QString measuredRenderer(const QWidget& scene)
 void GameEngine::enableGlPresentation()
 {
     if (m_glSurface) return;
-    if (qgetenv("BIOFEEDBACK_GAME_GL") == "auto")
+    const auto mode = qgetenv("BIOFEEDBACK_GAME_GL");
+    if (mode == "auto" || (mode.isNull() && !qgetenv("BIOFEEDBACK_GL_PROFILE").isEmpty()))
         m_glState = QStringLiteral("auto");
-    else if (qgetenv("BIOFEEDBACK_GAME_GL") == "1")
+    else if (mode == "1")
         m_glState = QStringLiteral("requested");
 }
 
@@ -153,7 +154,18 @@ GameEngine::GameEngine(QWidget *parent)
     , m_invalidInputCount(0)
     , m_sensorValue(0.0)
 {
-    // Opt in per process for A/B tests. Zero preserves legacy behavior.
+    // A profile sets the initial detail budget. Load and heat may lower it.
+    const auto profile = qgetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+    if (profile == "performance") {
+        m_profileReduction = 2;
+        m_requestFps = 30;
+    } else if (profile == "balanced") {
+        m_profileReduction = 1;
+        m_requestFps = 60;
+    } else if (profile == "quality") {
+        m_requestFps = 120;
+    }
+    m_graphicsReduction = m_profileReduction;
     const int fps = qEnvironmentVariableIntValue("BIOFEEDBACK_GAME_FPS");
     if (fps == 30 || fps == 60 || fps == 90 || fps == 120)
         m_requestFps = fps;
@@ -167,7 +179,9 @@ GameEngine::GameEngine(QWidget *parent)
 #if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__GNUC__) || defined(__clang__))
     m_vectorWaves = qgetenv("BIOFEEDBACK_NEON") == "1";
 #endif
-    m_adaptiveGraphics = qgetenv("BIOFEEDBACK_ADAPTIVE_GRAPHICS") == "1";
+    const auto adaptive = qgetenv("BIOFEEDBACK_ADAPTIVE_GRAPHICS");
+    m_adaptiveGraphics = adaptive == "1" || (adaptive.isNull() &&
+        (profile == "performance" || profile == "balanced" || profile == "quality"));
     m_monitorTemperature = m_adaptiveGraphics || qgetenv("BIOFEEDBACK_MONITOR_TEMP") == "1";
     m_gameTimer->setInterval(4);
     m_gameTimer->setTimerType(Qt::PreciseTimer);
@@ -227,6 +241,23 @@ void GameEngine::start()
     emit gameStarted();
 }
 
+QString GameEngine::endHeading() const
+{
+    switch (m_result) {
+    case SessionState::Completed: return tr("Gra ukończona");
+    case SessionState::Lost: return tr("Przegrana");
+    case SessionState::Interrupted: return tr("Gra przerwana");
+    default: return tr("Koniec gry");
+    }
+}
+
+void GameEngine::finishSession(bool success)
+{
+    if (!m_isRunning) return;
+    m_result = success ? SessionState::Completed : SessionState::Lost;
+    stop();
+}
+
 void GameEngine::stop()
 {
     if (!m_isRunning) {
@@ -254,6 +285,7 @@ void GameEngine::stop()
         m_glState = QStringLiteral("ready");
         QWidget::update();
     }
+    if (m_result == SessionState::Ready) m_result = SessionState::Interrupted;
     m_finished = true;
     QWidget::update();
     emit gameEnded(m_score);
@@ -274,6 +306,7 @@ void GameEngine::pause()
     
     // Aktualizacja stanu
     setSensorAdmission(false);
+    m_gestureStartNs = 0;
     m_isPaused = true;
     
     // Emisja sygnału
@@ -398,6 +431,8 @@ void GameEngine::reset()
         m_glState = QStringLiteral("ready");
     }
     m_paintEngine = QStringLiteral("unknown");
+    m_gestureStartNs = 0;
+    m_result = SessionState::Ready;
     m_finished = false;
     const int previousScore = m_score;
     m_score = 0;
@@ -527,7 +562,7 @@ void GameEngine::sampleGraphicsTemperature()
 
 void GameEngine::updateGraphicsLevel()
 {
-    const int next = qMax(m_heatLevel, m_loadLevel);
+    const int next = qMax(m_profileReduction, qMax(m_heatLevel, m_loadLevel));
     if (next != m_graphicsReduction) m_lastRequestSlot = -1;
     m_graphicsReduction = next;
 }
@@ -563,6 +598,16 @@ void GameEngine::setSensorAdmission(bool enabled)
     m_pendingSensorValue.store(0.0, std::memory_order_relaxed);
     m_pendingSensorValueAvailable.store(false, std::memory_order_relaxed);
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
+}
+
+void GameEngine::handleTimedInput(double value, quint64 arrivalNs)
+{
+    if (!arrivalNs || QThread::currentThread() != thread() || !isRunning() || isPaused()) return;
+    QPointer<GameEngine> guard(this);
+    const auto previous = m_arrivalNs;
+    m_arrivalNs = arrivalNs;
+    handleSensorInput(value);
+    if (guard) m_arrivalNs = previous;
 }
 
 void GameEngine::handleSensorInput(double value)
@@ -700,12 +745,12 @@ void GameEngine::drawBackdrop(QPainter& painter, const QString& id,
     painter.restore();
 }
 
-void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text)
+void GameEngine::drawHud(QPainter& painter, int x, int y, const QString& text, bool secondary)
 {
-    drawHud(painter, QRectF(x, y, 0, 0), -1, text);
+    drawHud(painter, QRectF(x, y, 0, 0), -1, text, secondary);
 }
 
-void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const QString& text)
+void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const QString& text, bool secondary)
 {
     const auto draw = [&](QPainter& target) {
         if (flags == -1) target.drawText(box.topLeft(), text);
@@ -718,27 +763,28 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         draw(painter);
         return;
     }
+    auto& label = m_labels[secondary ? 1 : 0];
     const auto color = painter.pen().color();
     const int hints = int(painter.renderHints());
-    const bool match = m_labelText == text && m_labelFont == painter.font() &&
-        m_labelColor == color && m_labelBox == box && m_labelFlags == flags &&
-        m_labelHints == hints && m_labelDirection == painter.layoutDirection();
+    const bool match = label.cachedText == text && label.cachedFont == painter.font() &&
+        label.cachedColor == color && label.cachedBox == box && label.cachedFlags == flags &&
+        label.cachedHints == hints && label.cachedDirection == painter.layoutDirection();
     if (!match) {
-        // Wait for a repeat before paying for an upload. One slot per game.
-        m_labelTexture = QPixmap();
-        m_labelText = text;
-        m_labelFont = painter.font();
-        m_labelColor = color;
-        m_labelBox = box;
-        m_labelFlags = flags;
-        m_labelHints = hints;
-        m_labelDirection = painter.layoutDirection();
+        // Wait for a repeat before paying for an upload. Independent slots for the title and status.
+        label.cachedTexture = QPixmap();
+        label.cachedText = text;
+        label.cachedFont = painter.font();
+        label.cachedColor = color;
+        label.cachedBox = box;
+        label.cachedFlags = flags;
+        label.cachedHints = hints;
+        label.cachedDirection = painter.layoutDirection();
         draw(painter);
         return;
     }
-    if (!m_labelTexture.isNull()) {
+    if (!label.cachedTexture.isNull()) {
         ++m_labelHits;
-        painter.drawPixmap(m_labelBounds.topLeft(), m_labelTexture);
+        painter.drawPixmap(label.cachedBounds.topLeft(), label.cachedTexture);
         return;
     }
     const QRect bounds = (flags == -1
@@ -749,13 +795,13 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         draw(painter);
         return;
     }
-    m_labelBounds = bounds;
+    label.cachedBounds = bounds;
     {
-        m_labelTexture = QPixmap(bounds.size());
-        if (m_labelTexture.isNull()) { draw(painter); return; }
-        m_labelTexture.fill(Qt::transparent);
-        QPainter target(&m_labelTexture);
-        if (!target.isActive()) { m_labelTexture = QPixmap(); draw(painter); return; }
+        label.cachedTexture = QPixmap(bounds.size());
+        if (label.cachedTexture.isNull()) { draw(painter); return; }
+        label.cachedTexture.fill(Qt::transparent);
+        QPainter target(&label.cachedTexture);
+        if (!target.isActive()) { label.cachedTexture = QPixmap(); draw(painter); return; }
         target.setFont(painter.font());
         target.setPen(painter.pen());
         target.setLayoutDirection(painter.layoutDirection());
@@ -763,7 +809,7 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         target.translate(-bounds.topLeft());
         draw(target);
     }
-    painter.drawPixmap(bounds.topLeft(), m_labelTexture);
+    painter.drawPixmap(bounds.topLeft(), label.cachedTexture);
 }
 
 void GameEngine::renderMeasured(QPainter& painter, double alpha)
@@ -814,7 +860,7 @@ void GameEngine::paintEvent(QPaintEvent* event)
         painter.setPen(Qt::white);
         painter.setFont(QFont("Arial", 12, QFont::Bold));
         painter.drawText(rect(), Qt::AlignCenter, 
-                        m_finished ? QString("Koniec Gry!\nWynik: %1").arg(m_score)
+                        m_finished ? tr("%1\nWynik: %2").arg(endHeading()).arg(m_score)
                                     : "Naciśnij Start aby rozpocząć");
     }
 }

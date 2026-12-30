@@ -72,7 +72,13 @@ public:
      * @brief Sprawdza czy gra jest aktywna
      * @return true jeśli gra trwa
      */
+    enum class SessionState { Ready, Running, Paused, Completed, Lost, Interrupted };
+    SessionState sessionState() const {
+        return m_isRunning ? (m_isPaused ? SessionState::Paused : SessionState::Running) : m_result;
+    }
     bool isRunning() const;
+    // GUI owners pass validated timestamps from the same monotonic SI stream.
+    void handleTimedInput(double value, quint64 arrivalNs);
 
     /**
      * @brief Sprawdza czy gra jest spauzowana
@@ -213,6 +219,15 @@ protected:
 
 protected:
     // Stan gry
+    void beginGesture() { m_gestureStartNs = m_arrivalNs; }
+    double gestureSeconds(double simulated) const {
+        if (!m_gestureStartNs || !m_arrivalNs) return simulated;
+        return m_arrivalNs > m_gestureStartNs ? double(m_arrivalNs - m_gestureStartNs) / 1e9 : 0.0;
+    }
+    quint64 m_arrivalNs{0}, m_gestureStartNs{0};
+    void finishSession(bool success);
+    QString endHeading() const;
+    SessionState m_result{SessionState::Ready};
     bool m_finished{false};
     bool m_isRunning;
     bool m_isPaused;
@@ -233,8 +248,8 @@ protected:
     // Set during construction only for games that latch short edges.
     bool m_bufferEdges{false};
     // Opt in only for games whose full running scene is in renderInterpolated.
-    void drawHud(QPainter&, const QRectF&, int flags, const QString&);
-    void drawHud(QPainter&, int x, int y, const QString&);
+    void drawHud(QPainter&, const QRectF&, int flags, const QString&, bool secondary = false);
+    void drawHud(QPainter&, int x, int y, const QString&, bool secondary = false);
     QPointF blendPosition(const QPointF& from, const QPointF& to, double alpha) const
     {
         const auto point = visual::interpolate(from.x(), from.y(), to.x(), to.y(), alpha, m_vectorWaves);
@@ -311,19 +326,22 @@ private:
     int m_heatLevel{0}, m_loadLevel{0}, m_windowFrames{0};
     qint64 m_windowNs{0};
     bool m_vectorWaves{false}, m_cacheHud{false};
-    QPixmap m_labelTexture;
-    QString m_labelText;
-    QFont m_labelFont;
-    QColor m_labelColor;
-    QRectF m_labelBox;
-    QRect m_labelBounds;
-    Qt::LayoutDirection m_labelDirection{Qt::LeftToRight};
-    int m_labelFlags{0}, m_labelHints{0};
+    struct LabelTexture {
+        QPixmap cachedTexture;
+        QString cachedText;
+        QFont cachedFont;
+        QColor cachedColor;
+        QRectF cachedBox;
+        QRect cachedBounds;
+        Qt::LayoutDirection cachedDirection{Qt::LeftToRight};
+        int cachedFlags{0}, cachedHints{0};
+    } m_labels[2];
     quint64 m_labelHits{0}, m_backdropHits{0};
     QString m_temperaturePath;
     bool m_adaptiveGraphics{false};
     bool m_monitorTemperature{false};
     int m_cpuMilliC{-1};
+    int m_profileReduction{0};
     int m_graphicsReduction{0};
     qint64 m_nextTemperatureNs{0};
     int m_requestFps{0};

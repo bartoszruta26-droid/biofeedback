@@ -174,6 +174,16 @@ void MainWindow::setupTabs()
     m_measurementTab = new tab::MeasurementTab(this);
     m_outlineTab = new tab::OutlineTab(this);
     m_trainingTab = new tab::TrainingTab(this);
+    connect(m_trainingTab, &tab::TrainingTab::practiceRequested, this, [this](const QString& id) {
+        if (m_currentGame || m_measurementTab->isMeasurementActive() ||
+            m_trainingTab->isTrainingActive() || m_trainingTab->isTrainingPaused() ||
+            m_outlineTab->isSessionActive()) {
+            QMessageBox::information(this, tr("Trening swobodny"),
+                tr("Najpierw zakończ aktywny pomiar, trening lub konspekt."));
+            return;
+        }
+        startGame(id, tab::ExerciseData{}, false);
+    });
     m_debugTab = new tab::DebugTab(this);
     
     // Udostępnij połączenie szeregowe wszystkim zakładkom
@@ -894,6 +904,7 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
         return;
     }
     m_gameReferenceN = reference;
+    if (m_trainingTab) m_trainingTab->applyGameOptions(gameId, selectedGame);
     // Every game receives calibrated force through the shared SI measurement stream.
     // Games run in their own top-level window, not inside the small dashboard stack.
     // This gives the renderer the full available desktop area and keyboard focus.
@@ -920,6 +931,23 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     m_gameSignalStatus->setStyleSheet(QStringLiteral("color:#b45309;background:#fff7ed;padding:8px;font-weight:bold;"));
     m_gameSignalStatus->hide();
     gameLayout->addWidget(m_gameSignalStatus);
+    if (!forOutline) {
+        m_gameWindow->setWindowModality(Qt::WindowModal);
+        auto* guide = new QLabel(games::controlHint(games::canonicalGameId(gameId)), m_gameWindow);
+        guide->setWordWrap(true);
+        gameLayout->addWidget(guide);
+        auto* row = new QHBoxLayout;
+        m_practiceForce = new QProgressBar(m_gameWindow);
+        m_practiceForce->setRange(0, 100);
+        m_practiceForce->setFormat(tr("Siła %p%"));
+        m_practiceForce->setAccessibleName(tr("Nacisk w procentach zakresu sterowania"));
+        row->addWidget(m_practiceForce, 1);
+        auto* closePractice = new QPushButton(tr("Zakończ trening swobodny"), m_gameWindow);
+        closePractice->setAutoDefault(false);
+        connect(closePractice, &QPushButton::clicked, m_gameWindow, &QDialog::reject);
+        row->addWidget(closePractice);
+        gameLayout->addLayout(row);
+    }
     gameLayout->addWidget(selectedGame, 1);
 
     m_currentGame = selectedGame;
@@ -962,6 +990,7 @@ void MainWindow::stopGame()
         m_gameInvalidInputAvailable = false;
     }
     m_gameSignalStatus = nullptr;
+    m_practiceForce = nullptr;
     m_currentGameFromOutline = false;
     m_gameSignalLost = false;
     if (!m_currentGame)
@@ -990,13 +1019,13 @@ void MainWindow::enqueueGameSensorInput(double value, std::uint64_t arrivalNs, b
     bool scheduleDrain = false;
     {
         std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
-        // Game control is state-based: only the newest valid force value is
-        // useful. Replaying a backlog makes the game respond to stale input.
+        // Continuous controls use the latest value. Preserve a bounded history
+        // for press/release controls until the GUI can check their age.
         if (!m_gameSensorInputAvailable || arrivalNs == 0 ||
             arrivalNs >= m_pendingGameSensorArrivalNs) {
             if (valid && m_gameSensorInputAvailable && m_pendingGameSensorValid &&
                 arrivalNs > m_pendingGameSensorArrivalNs) {
-                if (m_recentInputs.size() >= 8) m_recentInputs.pop_front();
+                if (m_recentInputs.size() >= 32) m_recentInputs.pop_front();
                 m_recentInputs.push_back({m_pendingGameSensorInput, m_pendingGameSensorArrivalNs});
             }
             m_pendingGameSensorInput = value;
@@ -1061,7 +1090,7 @@ void MainWindow::drainGameSensorInputs()
             id == "car_race" || id == "galaga") {
             const auto now = monotonicNowNs();
             for (const auto& point : recent)
-                if (point.time <= now && now - point.time <= 100000000ULL)
+                if (point.time <= now && now - point.time < games::GameSignalWatchdog::MaximumAgeNs)
                     forwardSensorToGame(point.value, point.time, true);
         }
     }
@@ -1080,7 +1109,9 @@ void MainWindow::forwardSensorToGame(double value, std::uint64_t arrivalNs, bool
         pauseGameForSignalLoss();
         return;
     }
-    m_currentGame->handleSensorInput(games::forcePercent(value, m_gameReferenceN));
+    const double percent = games::forcePercent(value, m_gameReferenceN);
+    if (m_practiceForce) m_practiceForce->setValue(qRound(percent));
+    m_currentGame->handleTimedInput(percent, arrivalNs);
     armGameSignalWatchdog();
 }
 
@@ -1137,6 +1168,7 @@ void MainWindow::pauseGameForSignalLoss()
     m_gameSignalWatchdog.clear();
     if (!m_currentGame || !m_currentGame->isRunning()) return;
     m_gameSignalLost = true;
+    if (m_practiceForce) m_practiceForce->reset();
     m_currentGame->pause();
     if (m_gameSignalStatus) {
         m_gameSignalStatus->setText(tr("Gra wstrzymana: brak aktualnego sygnału siły. "
@@ -1154,6 +1186,7 @@ void MainWindow::onGameFinished(int score)
     qDebug() << "Game finished with score:" << score;
     const bool fromOutline = m_currentGameFromOutline;
 
+    const bool lost = m_currentGame->sessionState() == games::GameEngine::SessionState::Lost;
     // Dispose of the old game before notifying the outline: that notification
     // can synchronously start a different game. Never stop that replacement.
     stopGame();
@@ -1165,7 +1198,7 @@ void MainWindow::onGameFinished(int score)
     }
 
     // Show result for standalone games only
-    QMessageBox::information(this, tr("Koniec gry"), 
+    QMessageBox::information(this, lost ? tr("Przegrana") : tr("Gra ukończona"),
                             tr("Twój wynik: %1 punktów").arg(score));
 }
 

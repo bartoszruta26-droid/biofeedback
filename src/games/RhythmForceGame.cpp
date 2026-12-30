@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/RhythmForceGame.hpp"
 
 #include <QFont>
@@ -186,6 +187,7 @@ bool RhythmForceGame::handleInput(double value)
         return true;
     }
     if (!m_pulseActive && force > kForceTriggerPercent) {
+        beginGesture();
         m_pulseActive = true;
         m_pulseStartedAt = m_songTime;
         m_pulseElapsed = 0.0;
@@ -203,7 +205,7 @@ bool RhythmForceGame::handleInput(double value)
 
 void RhythmForceGame::finishPulse()
 {
-    const double duration = m_pulseElapsed;
+    const double duration = gestureSeconds(m_pulseElapsed);
     const double onset = m_pulseStartedAt;
     const double peak = m_pulsePeakForce;
     m_pulseActive = false;
@@ -308,7 +310,7 @@ void RhythmForceGame::finishRoundIfReady()
         settings.setValue(QStringLiteral("games/rhythm_force/records/best_accuracy"), m_personalBestAccuracy);
         settings.setValue(QStringLiteral("games/rhythm_force/records/best_combo"), m_personalBestCombo);
         m_status = QStringLiteral("Runda zakończona");
-        stop();
+        finishSession(true);
     }
 }
 
@@ -401,7 +403,7 @@ void RhythmForceGame::render(QPainter &painter)
     const int h = height();
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     drawBackdrop(painter, QStringLiteral("RhythmForceGame"), [&](QPainter& layer) {
-        layer.fillRect(rect(), QColor(8, 19, 37));
+        art::sky(layer, rect(), QColor(8, 19, 37), QColor(44, 23, 71), graphicsReduction());
         const QPointF horizon(w * 0.5, h * 0.34);
         layer.setPen(QPen(QColor(74, 154, 202, 35), 1));
         for (int i = -5; i <= 5; ++i)
@@ -424,8 +426,8 @@ void RhythmForceGame::render(QPainter &painter)
     painter.setPen(QColor(180, 195, 220));
     const QString stats = QStringLiteral("%1 BPM   •   Wynik %2   •   Seria %3   •   Trafienia %4   •   Pudła %5")
         .arg(beatsPerMinute()).arg(getScore()).arg(m_combo).arg(m_hits).arg(m_misses);
-    painter.drawText(QRect(margin, margin + titleSize + 10, w - 2 * margin, hudSize + 8),
-                     Qt::AlignLeft, stats);
+    drawHud(painter, QRect(margin, margin + titleSize + 10, w - 2 * margin, hudSize + 8),
+                     Qt::AlignLeft, stats, true);
 
     const QRectF lane(margin, h * 0.37, w - 2.0 * margin, h * 0.28);
     QPolygonF runway;

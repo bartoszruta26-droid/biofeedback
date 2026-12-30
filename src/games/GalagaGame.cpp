@@ -1,3 +1,4 @@
+#include "games/ArcadeArt.hpp"
 #include "games/GalagaGame.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -338,7 +339,7 @@ bool GalagaGame::loseLife()
     m_combo = 0;
     m_comboTimer = 0.0;
     if (m_lives <= 0) {
-        stop();
+        finishSession(false);
         return true;
     }
     m_hitCooldown = kHitProtection;
@@ -533,7 +534,7 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
         m_previousBackgroundOffset + (m_backgroundOffset - m_previousBackgroundOffset) * alpha;
 
     painter.save();
-    painter.fillRect(rect(), QColor(4, 7, 22));
+    art::orbit(painter, rect(), graphicsReduction());
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     painter.setPen(Qt::NoPen);
 
@@ -565,8 +566,14 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
         painter.setPen(QPen(QColor(190, 245, 255), 1.5));
         painter.drawPolygon(ship);
         painter.setPen(Qt::NoPen);
+        const QPointF exhaust(player.center().x(), player.bottom() + 2.0);
+        const double thrust = 7.0 + 1.5 * std::sin(m_backgroundOffset * .17);
+        if (graphicsReduction() == 0)
+            art::glow(painter, exhaust, thrust * 3, QColor(67, 191, 255, 180));
         painter.setBrush(QColor(255, 175, 75));
-        painter.drawEllipse(QPointF(player.center().x(), player.bottom() + 2.0), 4.0, 7.0);
+        painter.drawEllipse(exhaust, 4.0, thrust);
+        painter.setBrush(QColor(255, 249, 203));
+        painter.drawEllipse(exhaust, 2.0, thrust * .6);
     }
     if (m_shieldRemaining > 0.0) {
         painter.setBrush(Qt::NoBrush);
@@ -630,8 +637,8 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setFont(QFont(QStringLiteral("Sans Serif"), hudSize, QFont::DemiBold));
     drawHud(painter, QRect(8, 5, width() / 3, hudSize + 10), Qt::AlignLeft | Qt::AlignVCenter,
                      QStringLiteral("Wynik: %1").arg(getScore()));
-    painter.drawText(QRect(width() / 3, 5, width() / 3, hudSize + 10), Qt::AlignHCenter | Qt::AlignVCenter,
-                     QStringLiteral("Fala: %1").arg(m_wave));
+    drawHud(painter, QRect(width() / 3, 5, width() / 3, hudSize + 10), Qt::AlignHCenter | Qt::AlignVCenter,
+                     QStringLiteral("Fala: %1").arg(m_wave), true);
     painter.drawText(QRect(2 * width() / 3, 5, width() / 3 - 8, hudSize + 10),
                      Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("Życia: %1").arg(m_lives));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qBound(7, hudSize - 2, 10)));

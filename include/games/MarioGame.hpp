@@ -134,10 +134,10 @@ private:
     void updateCollectibles(double deltaTime);
     void generateEnemies(double deltaTime);
     void updateEnemies(double deltaTime);
-    void renderEnemies(QPainter& painter);
-    void renderClouds(QPainter& painter);
-    void renderParallaxBackground(QPainter& painter);
-    void renderCollectibles(QPainter& painter);
+    void renderEnemies(QPainter& painter, double alpha);
+    void renderClouds(QPainter& painter, double alpha);
+    void renderParallaxBackground(QPainter& painter, double alpha);
+    void renderCollectibles(QPainter& painter, double alpha);
     void launchJump(double force);
     void applyDamage();
 
@@ -148,13 +148,13 @@ private:
     void renderPlayer(QPainter& painter, const Player& player);
 
     // Renderowanie przeszkód (styl 4-bitowy)
-    void renderObstacles(QPainter& painter);
+    void renderObstacles(QPainter& painter, double alpha);
 
     // Renderowanie tła (styl 4-bitowy)
-    void renderBackground(QPainter& painter);
+    void renderBackground(QPainter& painter, double alpha);
 
     // Renderowanie UI (pasek ładowania, wynik, poziom)
-    void renderUI(QPainter& painter);
+    void renderUI(QPainter& painter, const Player& player);
 
     // Reset poziomu
     void resetLevel();
