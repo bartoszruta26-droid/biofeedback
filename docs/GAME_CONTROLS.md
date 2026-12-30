@@ -243,3 +243,9 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 - Przejście bez kolizji daje 100 punktów; przejście środkiem i zebranie skarbu daje dodatkowe 50. Kolizja zużywa jedno z trzech żyć i wymaga neutralnej próbki przed dalszym ruchem.
 - Po starcie, pauzie lub 350 ms bez świeżej próbki wymagane jest ponowne uzbrojenie przez zwolnienie nacisku. Utrata sygnału nie przesuwa łodzi ani trasy. Gra wykorzystuje wspólny krok symulacji 240 Hz i interpolację obrazu.
 - Wynik jest wynikiem rozrywkowym, a nie oceną kliniczną.
+
+### Obraz i dźwięk
+
+W zakładce Trening wybierz „Obraz i dźwięk”. Profil oszczędny ogranicza odświeżanie do 30 kl./s, zrównoważony do 60, a wysoka jakość do 120. Profile dostosowują szczegółowość do obciążenia i temperatury. Zmiany dotyczą nowo otwieranych gier. Ustawienia środowiska mają pierwszeństwo, a testy BIOFEEDBACK_TEST_SCENES pomijają zapisany profil.
+
+Opcjonalne sygnały dźwiękowe wymagają aplay. W Rhythm Force złoty pas pulsuje w takcie również przy wyłączonym dźwięku. Car Race używa cyklu 24 zdarzeń, po osiem na pas.

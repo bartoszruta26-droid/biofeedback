@@ -445,6 +445,14 @@ void RhythmForceGame::render(QPainter &painter)
     painter.setBrush(QColor(14, 34, 58));
     painter.drawPolygon(runway);
     const double centreX = lane.center().x();
+    const double phase = (m_songTime - kLeadInSeconds) / beatIntervalSeconds();
+    if (hasFreshSignal() && phase >= 0 && phase < kRoundBeats) {
+        const double pulse = qMax(0.0, 1.0 - (phase - std::floor(phase)) * 4.0);
+        const double spread = lane.width() * 0.045 * pulse;
+        painter.fillRect(QRectF(centreX - spread, lane.top(), spread * 2, lane.height()),
+                         QColor(255, 215, 90, qRound(85 * pulse)));
+    }
+
     painter.setPen(QPen(QColor(245, 220, 110), 2));
     painter.drawLine(QPointF(centreX, lane.top() - 12), QPointF(centreX, lane.bottom() + 12));
     painter.setPen(Qt::NoPen);

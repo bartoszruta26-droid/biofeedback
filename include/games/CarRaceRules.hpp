@@ -14,6 +14,13 @@ inline int metresLeft(double distance)
     return static_cast<int>(std::ceil((leg - std::fmod(distance, leg)) / 10.0));
 }
 
+// Balanced 24-event route. Every lane appears eight times and neighbours differ.
+inline int trafficLane(unsigned index)
+{
+    constexpr int route[] = {1,0,2,1,2,0,1,2,0,2,1,0,2,0,1,0,2,1,0,1,2,1,0,2};
+    return route[index % 24];
+}
+
 inline int steer(int lane, double force)
 {
     if (lane == 0) return force > 0.38 ? 1 : 0;

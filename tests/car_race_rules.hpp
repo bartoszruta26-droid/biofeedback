@@ -5,6 +5,13 @@
 inline bool checkCarRaceRules()
 {
     using namespace games::race;
+    int visits[3]{};
+    for (unsigned i = 0; i < 24; ++i) {
+        const int lane = trafficLane(i);
+        if (lane < 0 || lane > 2 || lane == trafficLane(i+1)) return false;
+        ++visits[lane];
+    }
+    for (int count : visits) if (count != 8) return false;
     constexpr double distances[] = {0, 10, 2499, 4500, 4750, 4999, 5000, 9999, 15000, 25000};
     constexpr int stages[] = {1,1,1,1,1,1,2,2,4,6};
     constexpr int remaining[] = {500,499,251,50,25,1,500,1,500,500};

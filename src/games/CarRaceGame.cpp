@@ -206,7 +206,7 @@ void CarRaceGame::spawnObstacle()
 
     // Deterministic three-lane cycle is reproducible in regression tests and
     // guarantees that successive traffic does not occupy the same lane.
-    const int lane = (m_spawnCount * 2 + 1) % 3;
+    const int lane = race::trafficLane(m_spawnCount);
     ++m_spawnCount;
 
     const double roadWidth = width() * kRoadWidthRatio;

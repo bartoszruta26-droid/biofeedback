@@ -1,3 +1,4 @@
+#include <QSettings>
 #include "games/GameEngine.hpp"
 #include "games/ArcadeFeedback.hpp"
 #include "games/GameVisualPolicy.hpp"
@@ -156,7 +157,9 @@ GameEngine::GameEngine(QWidget *parent)
     , m_sensorValue(0.0)
 {
     // A profile sets the initial detail budget. Load and heat may lower it.
-    const auto profile = qgetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+    auto profile = qgetenv("BIOFEEDBACK_GRAPHICS_PROFILE");
+    if (profile.isNull() && !qEnvironmentVariableIsSet("BIOFEEDBACK_TEST_SCENES"))
+        profile = QSettings("Biofeedback","Biofeedback").value("games/display/profile").toByteArray();
     if (profile == "performance") {
         m_profileReduction = 2;
         m_requestFps = 30;

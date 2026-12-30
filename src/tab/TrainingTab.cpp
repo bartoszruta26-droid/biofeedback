@@ -1,3 +1,8 @@
+#include <cmath>
+#include <QDialog>
+#include <QCheckBox>
+#include "games/ArcadeFeedback.hpp"
+#include <memory>
 #include <QSettings>
 #include <QTreeWidget>
 #include <QHeaderView>
@@ -692,7 +697,41 @@ void TrainingTab::setupUI()
         emit practiceRequested(m_gameTypeCombo->currentData().toString(), true);
     });
     auto* help = new QPushButton(tr("Jak grać?"), this);
-    configLayout->addWidget(help);
+    auto* options = new QPushButton(tr("Obraz i dźwięk"), this);
+    auto* gameActions = new QVBoxLayout;
+    gameActions->addWidget(help);
+    gameActions->addWidget(options);
+    configLayout->addLayout(gameActions);
+    connect(options, &QPushButton::clicked, this, [this]() {
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Ustawienia gier"));
+        auto* layout = new QVBoxLayout(&dialog);
+        QSettings prefs(QStringLiteral("Biofeedback"), QStringLiteral("Biofeedback"));
+        auto* profile = new QComboBox(&dialog);
+        profile->addItem(tr("Domyślne ustawienia silnika"), QStringLiteral("default"));
+        profile->addItem(tr("Oszczędny — do 30 kl./s"), QStringLiteral("performance"));
+        profile->addItem(tr("Zrównoważony — do 60 kl./s"), QStringLiteral("balanced"));
+        profile->addItem(tr("Wysoka jakość — do 120 kl./s"), QStringLiteral("quality"));
+        profile->setAccessibleName(tr("Profil obrazu"));
+        profile->setCurrentIndex(qMax(0, profile->findData(prefs.value("games/display/profile").toString())));
+        profile->setEnabled(!qEnvironmentVariableIsSet("BIOFEEDBACK_GRAPHICS_PROFILE"));
+        layout->addWidget(profile);
+        auto* tick = new QCheckBox(tr("Sygnały dźwiękowe gier i metronom"), &dialog);
+        tick->setChecked(prefs.value("games/cues", false).toBool());
+        if (QStandardPaths::findExecutable("aplay").isEmpty()) {
+            tick->setEnabled(false);
+            tick->setText(tr("Dźwięk niedostępny — brak aplay"));
+        }
+        layout->addWidget(tick);
+        layout->addWidget(new QLabel(tr("Zmiany obowiązują w nowo otwieranych grach."), &dialog));
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+        layout->addWidget(buttons);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        if (dialog.exec() != QDialog::Accepted) return;
+        if (profile->isEnabled()) prefs.setValue("games/display/profile", profile->currentData());
+        if (tick->isEnabled()) prefs.setValue("games/cues", tick->isChecked());
+    });
     connect(help, &QPushButton::clicked, this, [this]() {
         QMessageBox::information(this, m_gameTypeCombo->currentText(),
             games::controlHint(m_gameTypeCombo->currentData().toString()));
@@ -1394,6 +1433,10 @@ void TrainingTab::setGameEngine(games::GameEngine* game)
     if (m_gameWindow->layout())
         m_gameWindow->layout()->addWidget(m_currentGame);
 
+    auto cues = std::make_shared<games::ArcadeCues>();
+    cues->enable(QSettings("Biofeedback","Biofeedback").value("games/cues", false).toBool());
+    connect(m_currentGame, &games::GameEngine::soundCue, m_currentGame,
+            [cues](int frequency) { cues->play(frequency); });
     connect(m_currentGame, &games::GameEngine::gameEnded, this, &TrainingTab::onGameEnded);
     connect(m_currentGame, &games::GameEngine::gameStarted, this, &TrainingTab::onGameStarted);
     connect(m_currentGame, &games::GameEngine::scoreChanged, this, &TrainingTab::onScoreChanged);
