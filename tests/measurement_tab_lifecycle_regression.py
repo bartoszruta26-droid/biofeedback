@@ -223,8 +223,7 @@ if "constexpr std::size_t MaximumBatch = 16;" not in training_drain:
 if "scheduleAgain" not in training_drain or "QMetaObject::invokeMethod" not in training_drain:
     raise SystemExit("TrainingTab must reschedule remaining FIFO work without dropping it")
 
-# The training detector receives every real sample; only the visible UI and
-# game control are refreshed from the latest value at a bounded 60 Hz cadence.
+# The detector and game consume fresh samples. Only UI refreshes are coalesced.
 for required in (
     "m_repetitionDetector.process(sample.deviceTimestampMs, force, true, repetition)",
     "m_liveUiTimer->setInterval(8)",
@@ -235,7 +234,7 @@ for required in (
     "void TrainingTab::refreshLiveUi()",
     "m_progressWidget->setCurrentForce(force, m_lastForceSampleNs)",
     "m_lblCurrentForce->setText(QString(\"%1 N\").arg(force, 0, 'f', 2));",
-    "m_currentGame->handleSensorInput(gameInput)",
+    "m_currentGame->handleTimedInput(gameInput, sample.ingestMonotonicNs)",
 ):
     if required not in training_source:
         raise SystemExit(f"Missing low-latency training invariant: {required}")
@@ -243,8 +242,7 @@ if "QTimer* m_liveUiTimer{nullptr};" not in training_header:
     raise SystemExit("TrainingTab live UI timer state is missing")
 
 
-# Training's detector consumes each frame; visible widgets and game input
-# are updated from the latest-value snapshot by a precise 60 Hz timer.
+# The analysis FIFO is independent of the UI timer.
 
 drain_start = training_source.index("void TrainingTab::drainMeasurementSamples(")
 drain_end = training_source.index("void TrainingTab::scheduleLiveUiRefresh(", drain_start)
@@ -258,7 +256,7 @@ for required in (
     "void TrainingTab::scheduleLiveUiRefresh()",
     "void TrainingTab::refreshLiveUi()",
     "m_lblCurrentForce->setText(QString(\"%1 N\").arg(force, 0, 'f', 2));",
-    "m_currentGame->handleSensorInput(gameInput)",
+    "m_currentGame->handleTimedInput(gameInput, sample.ingestMonotonicNs)",
 ):
     if required not in training_source:
         raise SystemExit(f"Missing latest-value training invariant: {required}")
@@ -364,7 +362,8 @@ if destructor_body.index("m_measurementEngine->setCommitHook({})") > destructor_
 # Training labels/game input consume each real sample; Qt coalesces paint events.
 training_source = Path("src/tab/TrainingTab.cpp").read_text(encoding="utf-8")
 game_engine_source = Path("src/games/GameEngine.cpp").read_text(encoding="utf-8")
-if "m_currentGame->handleSensorInput(gameInput);" not in training_source:
+sample_handler = training_source.split("void TrainingTab::onMeasurementSample(", 1)[1].split("void TrainingTab::onGameEnded(", 1)[0]
+if "m_currentGame->handleTimedInput(gameInput, sample.ingestMonotonicNs);" not in sample_handler:
     raise SystemExit("Training must forward every acquired sample to the active game")
 if "m_lblCurrentForce->setText(QString(\"%1 N\").arg(force, 0, 'f', 2));" not in training_source:
     raise SystemExit("Training force display must consume the newest acquired sample")
