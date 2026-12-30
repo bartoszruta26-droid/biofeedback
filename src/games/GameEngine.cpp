@@ -1,4 +1,5 @@
 #include "games/GameEngine.hpp"
+#include "games/ArcadeFeedback.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include <QDir>
 #include <QPainter>
@@ -307,6 +308,8 @@ void GameEngine::pause()
     // Aktualizacja stanu
     setSensorAdmission(false);
     m_gestureStartNs = 0;
+    m_lesson.last = m_lesson.since = 0;
+    m_lesson.fraction = 0;
     m_isPaused = true;
     
     // Emisja sygnału
@@ -432,6 +435,8 @@ void GameEngine::reset()
     }
     m_paintEngine = QStringLiteral("unknown");
     m_gestureStartNs = 0;
+    m_lesson = {};
+    m_rewardTime.invalidate();
     m_result = SessionState::Ready;
     m_finished = false;
     const int previousScore = m_score;
@@ -489,6 +494,7 @@ void GameEngine::gameLoop()
     double deltaTime = static_cast<double>(currentTime - m_lastFrameTime) / 1.0e9;
     m_lastFrameTime = currentTime;
 
+    if (inLesson()) return; // Sensor events repaint the guide without advancing physics.
     // Ignore negative/non-finite intervals and cap stalls to avoid tunnelling.
     if (!std::isfinite(deltaTime) || deltaTime < 0.0)
         deltaTime = 0.0;
@@ -600,9 +606,37 @@ void GameEngine::setSensorAdmission(bool enabled)
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
 }
 
+void GameEngine::startLesson(const QString& id)
+{
+    if (!isRunning() || isPaused()) return;
+    m_lesson = {};
+    m_lesson.mission = missionFor(id);
+    refreshScene();
+}
+
+void GameEngine::skipLesson()
+{
+    if (!inLesson() || !isRunning() || isPaused()) return;
+    m_lesson = {};
+    m_lastFrameTime = m_monotonicClock.nsecsElapsed();
+    refreshScene();
+    emit lessonEnded();
+}
+
 void GameEngine::handleTimedInput(double value, quint64 arrivalNs)
 {
     if (!arrivalNs || QThread::currentThread() != thread() || !isRunning() || isPaused()) return;
+    if (inLesson()) {
+        if (m_lesson.feed(value, arrivalNs)) {
+            if (m_lesson.step == 3) {
+                skipLesson();
+                return;
+            }
+            emit soundCue(730);
+        }
+        requestGameFrame();
+        return;
+    }
     QPointer<GameEngine> guard(this);
     const auto previous = m_arrivalNs;
     m_arrivalNs = arrivalNs;
@@ -690,6 +724,11 @@ void GameEngine::deliverSensorInput(double value)
 void GameEngine::setScore(int score)
 {
     if (m_score != score) {
+        if (score > m_score && m_isRunning && !m_isPaused &&
+            (!m_rewardTime.isValid() || m_rewardTime.elapsed() >= 500)) {
+            m_rewardTime.start();
+            m_medalReward = false;
+        }
         m_score = score;
         emit scoreChanged(m_score);
     }
@@ -822,7 +861,15 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
     }
     QElapsedTimer renderTimer;
     renderTimer.start();
-    renderInterpolated(painter, alpha);
+    if (inLesson()) {
+        paintLesson(painter, rect(), m_lesson, graphicsReduction());
+    } else {
+        painter.save();
+        renderInterpolated(painter, alpha);
+        painter.restore();
+        if (m_rewardTime.isValid())
+            paintReward(painter, rect(), m_rewardTime.elapsed()/480.0, graphicsReduction(), m_medalReward);
+    }
     const qint64 renderNs = renderTimer.nsecsElapsed();
     if (m_adaptiveGraphics && m_isRunning && !m_isPaused) {
         m_windowNs += renderNs;

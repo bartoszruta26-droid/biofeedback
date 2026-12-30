@@ -1,4 +1,6 @@
 #include "games/GameForce.hpp"
+#include "games/ArcadeFeedback.hpp"
+#include <memory>
 #include <QInputDialog>
 #include <QVariant>
 #include "gui/MainWindow.hpp"
@@ -174,7 +176,7 @@ void MainWindow::setupTabs()
     m_measurementTab = new tab::MeasurementTab(this);
     m_outlineTab = new tab::OutlineTab(this);
     m_trainingTab = new tab::TrainingTab(this);
-    connect(m_trainingTab, &tab::TrainingTab::practiceRequested, this, [this](const QString& id) {
+    connect(m_trainingTab, &tab::TrainingTab::practiceRequested, this, [this](const QString& id, bool lesson) {
         if (m_currentGame || m_measurementTab->isMeasurementActive() ||
             m_trainingTab->isTrainingActive() || m_trainingTab->isTrainingPaused() ||
             m_outlineTab->isSessionActive()) {
@@ -182,7 +184,7 @@ void MainWindow::setupTabs()
                 tr("Najpierw zakończ aktywny pomiar, trening lub konspekt."));
             return;
         }
-        startGame(id, tab::ExerciseData{}, false);
+        startGame(id, tab::ExerciseData{}, false, lesson);
     });
     m_debugTab = new tab::DebugTab(this);
     
@@ -852,7 +854,7 @@ void MainWindow::onAutoScaleToggled(bool enabled)
     emit autoScaleToggled(enabled);
 }
 
-void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerciseData, bool forOutline)
+void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerciseData, bool forOutline, bool lesson)
 {
     qDebug() << "Starting game:" << gameId << "for exercise:" << exerciseData.name;
 
@@ -936,7 +938,69 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
         auto* guide = new QLabel(games::controlHint(games::canonicalGameId(gameId)), m_gameWindow);
         guide->setWordWrap(true);
         gameLayout->addWidget(guide);
+        const auto* mission = games::missionFor(gameId);
         auto* row = new QHBoxLayout;
+        auto cues = std::make_shared<games::ArcadeCues>();
+        auto* audio = new QCheckBox(tr("Dźwięk"), m_gameWindow);
+        audio->setChecked(QSettings("Biofeedback","Biofeedback").value("games/cues", false).toBool());
+        cues->enable(audio->isChecked());
+        connect(audio, &QCheckBox::toggled, m_gameWindow, [audio, cues](bool on) {
+            cues->enable(on);
+            if (on && !cues->available()) {
+                audio->setChecked(false);
+                audio->setText(QObject::tr("Brak aplay"));
+                return;
+            }
+            QSettings("Biofeedback","Biofeedback").setValue("games/cues", on);
+            if (on) cues->play(590);
+        });
+        if (audio->isChecked() && !cues->available()) {
+            audio->setChecked(false);
+            audio->setText(tr("Brak aplay"));
+        }
+        connect(selectedGame, &games::GameEngine::soundCue, m_gameWindow,
+                [cues](int hz) { cues->play(hz); });
+        if (mission) {
+            auto* campaign = new QLabel(m_gameWindow);
+            campaign->setWordWrap(true);
+            gameLayout->addWidget(campaign);
+            const auto key = QStringLiteral("games/%1/campaignBest").arg(QLatin1String(mission->id));
+            const int best = qMax(0, QSettings("Biofeedback","Biofeedback").value(key,0).toInt());
+            auto showProgress = [campaign, mission](int score, int record) {
+                const auto next = mission->rank(record) == 3 ? QObject::tr("Złoto zdobyte") :
+                    QObject::tr("Cel %1 pkt").arg(mission->goal(record));
+                campaign->setText(QObject::tr("%1   ·   Medale %2/3   ·   %3   ·   Wynik %4   ·   Rekord %5")
+                    .arg(QString::fromUtf8(mission->title)).arg(mission->rank(record))
+                    .arg(next).arg(score).arg(record));
+            };
+            showProgress(0,best);
+            auto record = std::make_shared<int>(best);
+            connect(selectedGame, &games::GameEngine::scoreChanged, m_gameWindow,
+                    [record, mission, showProgress, selectedGame, cues, key](int score) {
+                const int oldRank = mission->rank(*record);
+                *record = qMax(score,*record);
+                if (mission->rank(*record) > oldRank) {
+                    selectedGame->celebrateMedal();
+                    cues->play(1040);
+                    QSettings("Biofeedback","Biofeedback").setValue(key,*record);
+                }
+                showProgress(score,*record);
+            });
+            connect(selectedGame, &games::GameEngine::gameEnded, m_gameWindow, [record,key](int) {
+                QSettings settings("Biofeedback","Biofeedback");
+                if (*record > settings.value(key,0).toInt()) settings.setValue(key,*record);
+            });
+            if (lesson) {
+                auto* skip = new QPushButton(tr("Pomiń naukę"), m_gameWindow);
+                row->addWidget(skip);
+                connect(skip, &QPushButton::clicked, selectedGame, &games::GameEngine::skipLesson);
+                connect(selectedGame, &games::GameEngine::lessonEnded, m_gameWindow, [skip,cues]() {
+                    skip->hide();
+                    cues->play(880);
+                });
+            }
+        }
+        row->addWidget(audio);
         m_practiceForce = new QProgressBar(m_gameWindow);
         m_practiceForce->setRange(0, 100);
         m_practiceForce->setFormat(tr("Siła %p%"));
@@ -973,6 +1037,7 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     m_gameWindow->activateWindow();
     m_gameSignalWatchdog.begin(monotonicNowNs());
     m_currentGame->start();
+    if (lesson && !forOutline) m_currentGame->startLesson(gameId);
     armGameSignalWatchdog();
     m_currentGame->setFocus(Qt::OtherFocusReason);
 

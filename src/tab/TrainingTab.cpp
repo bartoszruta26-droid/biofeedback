@@ -1,4 +1,8 @@
 #include <QSettings>
+#include <QTreeWidget>
+#include <QHeaderView>
+#include <QDialogButtonBox>
+#include "games/ArcadeJourney.hpp"
 #include <QSignalBlocker>
 #include "games/GameForce.hpp"
 #include "tab/TrainingTab.hpp"
@@ -607,11 +611,85 @@ void TrainingTab::setupUI()
     addTrainingField(tr("&Gra:"), m_gameTypeCombo, tr("Gra treningowa"),
                      tr("Wybierz istniejącą grę używaną podczas treningu."));
 
+    auto* atlas = new QPushButton(tr("Mapa kampanii"), this);
+    configLayout->addWidget(atlas);
+    connect(atlas, &QPushButton::clicked, this, [this]() {
+        QDialog map(this);
+        map.setWindowTitle(tr("Kampania • 4 rozdziały"));
+        map.resize(820, 560);
+        auto* layout = new QVBoxLayout(&map);
+        auto* progress = new QLabel(&map);
+        layout->addWidget(progress);
+        auto* tree = new QTreeWidget(&map);
+        tree->setHeaderLabels({tr("Misja"), tr("Rekord"), tr("Brąz"), tr("Srebro"), tr("Złoto")});
+        tree->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+        layout->addWidget(tree);
+        auto* actions = new QDialogButtonBox(QDialogButtonBox::Cancel, &map);
+        auto* play = actions->addButton(tr("Graj"), QDialogButtonBox::AcceptRole);
+        auto* learn = actions->addButton(tr("Ćwicz sterowanie"), QDialogButtonBox::ActionRole);
+        layout->addWidget(actions);
+        const QStringList routes[] = {
+            {"pong","arkanoid","flappy","mario","car_race"},
+            {"sin","tan","cotangent","trapezoid","mixed_functions"},
+            {"archer","scorched_earth","galaga","space_docking","submarine_pilot"},
+            {"precision_crane","balance_tower","force_maze","reaction_force","rhythm_force"}
+        };
+        const QStringList chapters{tr("I · Zręczność"),tr("II · Tory matematyczne"),
+                                   tr("III · Wyprawy"),tr("IV · Precyzja i rytm")};
+        QSettings settings("Biofeedback","Biofeedback");
+        QTreeWidgetItem* next = nullptr;
+        int medals = 0;
+        for (int chapter=0; chapter<4; ++chapter) {
+            auto* section = new QTreeWidgetItem(tree);
+            section->setFlags(section->flags() & ~Qt::ItemIsSelectable);
+            int earned = 0;
+            for (const auto& id : routes[chapter]) {
+                const auto* mission = games::missionFor(id);
+                if (!mission) continue;
+                const int record = settings.value(QStringLiteral("games/%1/campaignBest").arg(id),0).toInt();
+                auto* item = new QTreeWidgetItem(section);
+                item->setText(0, m_gameTypeCombo->itemText(m_gameTypeCombo->findData(id))
+                                 + QStringLiteral(" • ") + QString::fromUtf8(mission->title));
+                item->setData(0,Qt::UserRole,id);
+                item->setText(1,QString::number(record));
+                item->setToolTip(0,games::controlHint(id));
+                int column = 2;
+                for (int multiple : {1,3,6}) {
+                    const int threshold = multiple*mission->points;
+                    item->setText(column++, (record >= threshold ? QStringLiteral("✓ ") : QString()) +
+                                             QString::number(threshold));
+                }
+                earned += mission->rank(record);
+                if (!next && record < mission->points) next = item;
+            }
+            section->setText(0, chapters.at(chapter) + tr("   %1/15").arg(earned));
+            medals += earned;
+        }
+        progress->setText(tr("Medale %1/60    •    Zdobądź wskazany wynik w jednej rozgrywce.").arg(medals));
+        tree->expandAll();
+        tree->setCurrentItem(next ? next : tree->topLevelItem(0)->child(0));
+        connect(actions, &QDialogButtonBox::rejected, &map, &QDialog::reject);
+        connect(play, &QPushButton::clicked, &map, &QDialog::accept);
+        connect(learn, &QPushButton::clicked, &map, [&map]() { map.done(2); });
+        const int mode = map.exec();
+        if (!mode || !tree->currentItem()) return;
+        const auto id = tree->currentItem()->data(0,Qt::UserRole).toString();
+        const int index = m_gameTypeCombo->findData(id);
+        if (index < 0 || m_stateMachine.running()) return;
+        m_gameTypeCombo->setCurrentIndex(index);
+        emit practiceRequested(id, mode == 2);
+    });
+
     auto* practice = new QPushButton(tr("Trening swobodny"), this);
     practice->setToolTip(tr("Uruchom wybraną grę z podpowiedzią i miernikiem siły, bez tworzenia planu."));
     configLayout->addWidget(practice);
     connect(practice, &QPushButton::clicked, this, [this]() {
-        emit practiceRequested(m_gameTypeCombo->currentData().toString());
+        emit practiceRequested(m_gameTypeCombo->currentData().toString(), false);
+    });
+    auto* tutorial = new QPushButton(tr("Samouczek z czujnikiem"), this);
+    configLayout->addWidget(tutorial);
+    connect(tutorial, &QPushButton::clicked, this, [this]() {
+        emit practiceRequested(m_gameTypeCombo->currentData().toString(), true);
     });
     auto* help = new QPushButton(tr("Jak grać?"), this);
     configLayout->addWidget(help);

@@ -1308,6 +1308,37 @@ int main(int argc, char **argv)
         allAliases.insert(entry.id);
         std::unique_ptr<games::GameEngine> canonical(games::createGame(entry.id));
         REQUIRE(canonical != nullptr);
+        const auto* mission = games::missionFor(entry.id);
+        REQUIRE(mission != nullptr);
+        REQUIRE(mission->rank(0) == 0 && mission->goal(0) == mission->points);
+        REQUIRE(mission->rank(mission->points) == 1);
+        REQUIRE(mission->rank(mission->points*3) == 2);
+        REQUIRE(mission->rank(mission->points*6) == 3);
+        canonical->resize(640,480);
+        canonical->start();
+        canonical->startLesson(entry.id);
+        REQUIRE(canonical->inLesson());
+        QImage guide(640,480,QImage::Format_ARGB32_Premultiplied);
+        guide.fill(Qt::transparent);
+        canonical->QWidget::render(&guide);
+        REQUIRE(guide.pixelColor(320,250).alpha() == 255);
+        quint64 sampleTime = 1000000000ULL;
+        const auto feed = [&](int force, int count) {
+            for (int i=0; i<count; ++i) {
+                canonical->handleTimedInput(force,sampleTime);
+                sampleTime += 20000000ULL;
+            }
+        };
+        const int neutral = (mission->restLow+mission->restHigh)/2;
+        feed(neutral,10);
+        feed(100,15);
+        REQUIRE(canonical->inLesson());
+        feed((mission->low+mission->high)/2,40);
+        REQUIRE(canonical->inLesson());
+        feed(neutral,10);
+        REQUIRE(!canonical->inLesson() && canonical->isRunning());
+        REQUIRE(canonical->getScore() == 0);
+        canonical->stop();
         for (const QString& alias : entry.aliases) {
             REQUIRE(!allAliases.contains(alias));
             allAliases.insert(alias);
@@ -1317,6 +1348,13 @@ int main(int argc, char **argv)
         }
     }
     REQUIRE(catalogIds.size() == ids.size());
+    games::Rehearsal gap;
+    gap.mission = games::missionFor(QStringLiteral("pong"));
+    REQUIRE(!gap.feed(0, 1000000000ULL));
+    REQUIRE(!gap.feed(0, 1300000000ULL));
+    REQUIRE(!gap.feed(0, 1100000000ULL));
+    REQUIRE(gap.feed(0, 1480000000ULL));
+    REQUIRE(gap.step == 1);
     for (const auto& id : ids) REQUIRE(catalogIds.contains(games::canonicalGameId(id)));
     REQUIRE(games::canonicalGameId(QStringLiteral("  SIN_GAME  ")) == QStringLiteral("sin"));
     REQUIRE(games::canonicalGameId(QStringLiteral("unknown-game")).isEmpty());

@@ -2,6 +2,14 @@
 
 > Dokument opisuje sterowanie zaimplementowane w gałęzi main. Jedynym urządzeniem wejściowym podczas rozgrywki jest tensometr/HX711. Klawiatura, mysz, ekran dotykowy i gamepad nie sterują grą. Działania specjalne są wywoływane gestami siły albo automatycznie przez zegar gry.
 
+## Mapa kampanii i nauka sterowania
+
+Na karcie Gry otwórz **Mapę kampanii**. Cztery rozdziały obejmują 20 misji. Zaznaczony jest pierwszy etap bez brązu. Możesz swobodnie zmienić kolejność, wybrać **Graj** albo **Ćwicz sterowanie**. Kolumny pokazują progi brązu, srebra i złota. Aby zdobyć medal, osiągnij próg w jednej rozgrywce. Najwyższy wynik jest lokalny dla gry na tym koncie systemowym, wspólny dla poziomów trudności i użytkowników aplikacji. Nie służy do oceny wyników leczenia.
+
+**Samouczek z czujnikiem** pokazuje bieżący nacisk i wymagany zakres. Ustaw pozycję początkową, utrzymaj wskazany poziom przez podany czas i wróć do strefy neutralnej. Wyjście z zakresu zeruje czas bieżącego kroku. Po trzecim kroku rozpoczyna się gra. Podczas nauki plansza stoi i nie zdobywasz punktów. Przycisk **Pomiń naukę** pozwala przejść do gry.
+
+W treningu swobodnym można włączyć **Dźwięk**. Krótkie sygnały towarzyszą etapom nauki i medalom. W Rhythm Force dodatkowy impuls jest wyzwalany przez zegar gry na każdym uderzeniu, z akcentem co czwarte. Odtwarzanie wymaga programu aplay z pakietu alsa-utils i działającego wyjścia audio. Opóźnienie zależy od systemu dźwiękowego. Gra nie czeka na zakończenie dźwięku. W razie zajętego odtwarzacza pomija sygnał. Domyślnie dźwięk jest wyłączony.
+
 ## Trening swobodny
 
 Na karcie Gry wybierz grę i przycisk **Trening swobodny**. Nie trzeba tworzyć planu. Podłącz skalibrowany czujnik, określ zakres i obserwuj podpowiedź oraz miernik nacisku. Przycisk **Zakończ trening swobodny** zamyka okno bez zaliczenia ćwiczenia. Po utracie sygnału zamknij grę i uruchom ją ponownie po przywróceniu świeżych pomiarów.

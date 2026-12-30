@@ -137,7 +137,7 @@ public:
      * @param gameId ID gry do uruchomienia
      * @param exerciseData Dane ćwiczenia
      */
-    void startGame(const QString& gameId, const tab::ExerciseData& exerciseData, bool forOutline = false);
+    void startGame(const QString& gameId, const tab::ExerciseData& exerciseData, bool forOutline = false, bool lesson = false);
 
     /**
      * @brief Zatrzymuje bieżącą grę

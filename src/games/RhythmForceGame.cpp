@@ -357,7 +357,13 @@ void RhythmForceGame::update(double deltaTime)
     if (!hasFreshSignal())
         return;
 
+    const double previousTime = m_songTime;
     m_songTime += frameStep;
+    if (m_songTime >= kLeadInSeconds) {
+        const int beat = 1 + int((m_songTime - kLeadInSeconds) / beatIntervalSeconds());
+        if (beat <= kRoundBeats && previousTime < beatTimeSeconds(beat))
+            emit soundCue((beat-1)%4 == 0 ? 920 : 610);
+    }
     if (m_pulseActive) {
         m_pulseElapsed += frameStep;
         if (m_pulseElapsed > kMaximumPulseSeconds) {
