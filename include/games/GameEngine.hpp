@@ -3,6 +3,7 @@
 
 #include <QWidget>
 #include "games/StoryRoute.hpp"
+#include "games/StageObstacle.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include <QPixmap>
 #include <QFont>
@@ -82,6 +83,8 @@ public:
     void handleTimedInput(double value, quint64 arrivalNs);
     void startLesson(const QString& id);
     void skipLesson();
+    void prepareObstacle(const QString& game, int stage);
+    bool obstacleActive() const { return m_gate.course && !m_gate.done(); }
     void showPrologue(const QString& game, int stage);
     void skipPrologue() { m_intro = nullptr; }
     bool showingPrologue() const { return m_intro != nullptr; }
@@ -288,6 +291,7 @@ protected:
         return true;
     }
 
+    StageObstacle m_gate{nullptr,0};
     const Story* m_intro{nullptr};
     int m_introStage{0};
     double m_introTime{0};

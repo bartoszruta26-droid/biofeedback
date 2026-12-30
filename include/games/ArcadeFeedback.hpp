@@ -92,3 +92,55 @@ inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reducti
     p.restore();
 }
 }
+
+#include "games/StageObstacle.hpp"
+namespace games {
+inline void paintObstacle(QPainter& p, QRectF box, const StageObstacle& g, int quality)
+{
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, quality < 2);
+    art::sky(p,box,QColor(11,20,45),QColor(21,62,81),quality);
+    const double w=box.width(), h=box.height();
+    const QColor mint(89,239,197), amber(255,199,97);
+    const auto caption = [&](double y, const QString& text, QColor color, int size) {
+        p.setPen(color);
+        p.setFont(QFont(QStringLiteral("Sans Serif"),size,QFont::DemiBold));
+        p.drawText(QRectF(w*.025,h*y,w*.95,h*.13),Qt::AlignCenter|Qt::TextWordWrap,text);
+    };
+    const int font = qBound(10,int(qMin(w/48,h/30)),23);
+    caption(.025,QStringLiteral("%1   •   %2 / %3").arg(QString::fromUtf8(g.course->obstacle))
+        .arg(g.passed+1).arg(g.count()),mint,font+2);
+    QString instruction;
+    switch (g.trial()) {
+    case Trial::Lock: instruction=QStringLiteral("Utrzymaj pozycję w zamku"); break;
+    case Trial::Pulse: instruction=QStringLiteral("Zmieniaj nacisk zgodnie z sygnałem"); break;
+    case Trial::Slalom: instruction=QStringLiteral("Przejedź kolejno przez bramki"); break;
+    case Trial::Mine: instruction=QStringLiteral("Omijaj czerwoną strefę • wejście cofa próbę"); break;
+    case Trial::Drift: instruction=QStringLiteral("Podążaj za ruchomym oknem"); break;
+    }
+    if (g.returning()) instruction=QStringLiteral("Wróć do pozycji początkowej");
+    caption(.17,instruction,Qt::white,font);
+    const double unit=w*.008, x=w*.1, y=h*.5;
+    const double center=g.target(g.last), radius=g.radius();
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(48,72,109));
+    p.drawRoundedRect(QRectF(x,y-16,100*unit,32),8,8);
+    if (g.trial()==Trial::Mine)
+        p.fillRect(QRectF(x+g.hazard()*unit,y-16,(100-g.hazard())*unit,32),QColor(226,74,89));
+    p.fillRect(QRectF(x+(center-radius)*unit,y-23,2*radius*unit,46),mint);
+    const QPointF marker(x+g.force*unit,y);
+    if (!quality) art::glow(p,marker,38,QColor(150,205,255,190));
+    p.setBrush(Qt::white);
+    p.setPen(QPen(QColor(10,27,51),3));
+    p.drawEllipse(marker,12,12);
+    caption(.30,QStringLiteral("Cel %1–%2%   •   %3 ms").arg(qRound(center-radius))
+        .arg(qRound(center+radius)).arg(g.holdMs()),mint,font);
+    const double progress=g.since ? double(g.last-g.since)/(g.holdMs()*1e6) : 0;
+    p.fillRect(QRectF(w*.2,h*.67,w*.6,7),QColor(48,72,109));
+    p.fillRect(QRectF(w*.2,h*.67,w*.6*progress,7),amber);
+    caption(.74,!g.last ? QStringLiteral("Czekam na sygnał") :
+        g.since ? QStringLiteral("Utrzymaj nacisk") :
+        g.force < center ? QStringLiteral("Zwiększ nacisk") : QStringLiteral("Zmniejsz nacisk"),amber,font);
+    p.restore();
+}
+}

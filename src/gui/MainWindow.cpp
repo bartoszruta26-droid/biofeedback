@@ -993,8 +993,9 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
                      stageKey, previous=0](int score) mutable {
                 const int delta = int(qBound<qint64>(-1000000, qint64(score)-previous, 1000000));
                 previous = score;
-                if (story && journey->advance(*mission, delta)) {
+                if (story && !selectedGame->obstacleActive() && journey->advance(*mission, delta)) {
                     QSettings("Biofeedback","Biofeedback").setValue(stageKey,journey->stage);
+                    selectedGame->prepareObstacle(QString::fromLatin1(mission->id),journey->stage);
                     selectedGame->celebrateMedal();
                     cues->play(360 + 90*journey->stage, 210 + 45*story->theme);
                 }
@@ -1058,6 +1059,7 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     m_gameWindow->activateWindow();
     m_gameSignalWatchdog.begin(monotonicNowNs());
     m_currentGame->start();
+    if (!forOutline) m_currentGame->prepareObstacle(gameId,chapter);
     if (lesson && !forOutline) m_currentGame->startLesson(gameId);
     else if (!forOutline) m_currentGame->showPrologue(gameId,chapter);
     armGameSignalWatchdog();
