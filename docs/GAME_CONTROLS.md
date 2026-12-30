@@ -4,7 +4,23 @@
 
 ## Mapa kampanii i nauka sterowania
 
-Na karcie Gry otwórz **Mapę kampanii**. Cztery rozdziały obejmują 20 misji. Zaznaczony jest pierwszy etap bez brązu. Możesz swobodnie zmienić kolejność, wybrać **Graj** albo **Ćwicz sterowanie**. Kolumny pokazują progi brązu, srebra i złota. Aby zdobyć medal, osiągnij próg w jednej rozgrywce. Najwyższy wynik jest lokalny dla gry na tym koncie systemowym, wspólny dla poziomów trudności i użytkowników aplikacji. Nie służy do oceny wyników leczenia.
+Na karcie Gry otwórz **Mapę kampanii**. Cztery rozdziały obejmują 20 misji. Zaznaczona jest pierwsza nieukończona misja. Możesz swobodnie zmienić kolejność, wybrać **Graj** albo **Ćwicz sterowanie**. Kolumny pokazują progi brązu, srebra i złota. Aby zdobyć medal, osiągnij próg w jednej rozgrywce. Najwyższy wynik jest lokalny dla gry na tym koncie systemowym, wspólny dla poziomów trudności i użytkowników aplikacji. Nie służy do oceny wyników leczenia.
+
+Każda misja ma trzy cele fabularne i finał. Wybierz **Graj**, aby obejrzeć wprowadzenie trwające 2,6 s. W tym czasie symulacja stoi, a kontrola świeżości sygnału pozostaje aktywna. W profilu wydajności ilustracja pozostaje nieruchoma. Samouczek pomija wprowadzenie.
+
+Etapy wymagają kolejno zdobycia równowartości jednego, dwóch i trzech progów brązu. Utrata punktów zmniejsza postęp bieżącego etapu do minimum zera. Po ukończeniu etapu kolejny zaczyna się od zera, bez przenoszenia nadwyżki. Zapis obejmuje ukończone etapy, niezależnie od medali. Po ponownym uruchomieniu gry nieukończony etap zaczynasz od początku. Postęp jest wspólny dla lokalnego konta aplikacji. Kampania dotyczy treningu swobodnego i nie zmienia czasu ćwiczeń w planach ani konspektach.
+
+### Przeszkody fabularne
+
+W grze swobodnej każdy nieukończony etap zaczyna się próbą sterowania. Po wprowadzeniu lub samouczku prowadź biały znacznik do zielonego pola. Pasek pod torem pokazuje czas utrzymania nacisku. Podczas próby symulacja planszy stoi. Nie tracisz życia i nie zdobywasz punktów. Przejdź ostatnią bramkę neutralną, aby wznowić grę i zdobyć punkty wymagane na danym etapie.
+
+- **Zamek** wymaga stałego nacisku przez 240, 320 lub 400 ms.
+- **Slalom** prowadzi przez dwie, trzy lub cztery naprzemienne bramki.
+- **Impulsy** wymagają od jednego do trzech cykli nacisku i zwolnienia.
+- **Ruchome okno** wymaga podążania za przesuwającym się celem.
+- **Czerwona strefa** zeruje postęp próby po przekroczeniu granicy. Pozostawanie poza zielonym polem przerywa bieżące odliczanie.
+
+Każda gra korzysta z trzech różnych prób. W Car Race kolejno pokonujesz slalom, utrzymujesz środkowy pas i śledzisz ruchome okno. W Mario kolejność to impuls, zamek i slalom. W przypadku utraty sygnału nadal obowiązuje wstrzymanie całej gry. Konspekty i planowane ćwiczenia nie otrzymują dodatkowych przeszkód.
 
 **Samouczek z czujnikiem** pokazuje bieżący nacisk i wymagany zakres. Ustaw pozycję początkową, utrzymaj wskazany poziom przez podany czas i wróć do strefy neutralnej. Wyjście z zakresu zeruje czas bieżącego kroku. Po trzecim kroku rozpoczyna się gra. Podczas nauki plansza stoi i nie zdobywasz punktów. Przycisk **Pomiń naukę** pozwala przejść do gry.
 

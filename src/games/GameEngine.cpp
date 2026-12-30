@@ -311,6 +311,7 @@ void GameEngine::pause()
     // Aktualizacja stanu
     setSensorAdmission(false);
     m_gestureStartNs = 0;
+    if (obstacleActive()) m_gate = {m_gate.course,m_gate.level};
     m_lesson.last = m_lesson.since = 0;
     m_lesson.fraction = 0;
     m_isPaused = true;
@@ -438,6 +439,8 @@ void GameEngine::reset()
     }
     m_paintEngine = QStringLiteral("unknown");
     m_gestureStartNs = 0;
+    skipPrologue();
+    m_gate = {nullptr,0};
     m_lesson = {};
     m_rewardTime.invalidate();
     m_result = SessionState::Ready;
@@ -497,7 +500,13 @@ void GameEngine::gameLoop()
     double deltaTime = static_cast<double>(currentTime - m_lastFrameTime) / 1.0e9;
     m_lastFrameTime = currentTime;
 
-    if (inLesson()) return; // Sensor events repaint the guide without advancing physics.
+    if (showingPrologue()) {
+        m_introTime += qBound(0.0, deltaTime, .1);
+        if (m_introTime >= 2.6) skipPrologue();
+        requestGameFrame();
+        return;
+    }
+    if (inLesson() || obstacleActive()) return; // Sensor-driven scenes suspend gameplay.
     // Ignore negative/non-finite intervals and cap stalls to avoid tunnelling.
     if (!std::isfinite(deltaTime) || deltaTime < 0.0)
         deltaTime = 0.0;
@@ -512,7 +521,7 @@ void GameEngine::gameLoop()
     simulationTimer.start();
     int steps = 0;
     const quint64 revision = m_simulationRevision;
-    while (m_simulationAccumulator >= fixedStep && steps < 24 && m_isRunning && !m_isPaused) {
+    while (m_simulationAccumulator >= fixedStep && steps < 24 && m_isRunning && !m_isPaused && !obstacleActive()) {
         update(fixedStep);
         // Synchronous callbacks may restart/reset the game or resume it.
         // The new timing state must not inherit work from this old pump.
@@ -609,10 +618,28 @@ void GameEngine::setSensorAdmission(bool enabled)
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
 }
 
+void GameEngine::prepareObstacle(const QString& game, int stage)
+{
+    const Course* course = courseFor(canonicalGameId(game).toLatin1().constData());
+    m_gate = {nullptr,0};
+    if (course && stage >= 0 && stage < 3 && isRunning()) m_gate = {course,stage};
+    refreshScene();
+}
+
+void GameEngine::showPrologue(const QString& game, int stage)
+{
+    if (!isRunning() || isPaused() || inLesson()) return;
+    m_intro = storyFor(game);
+    m_introStage = qBound(0,stage,3);
+    m_introTime = 0;
+    refreshScene();
+}
+
 void GameEngine::startLesson(const QString& id)
 {
     if (!isRunning() || isPaused()) return;
     m_lesson = {};
+    skipPrologue();
     m_lesson.mission = missionFor(id);
     refreshScene();
 }
@@ -629,6 +656,7 @@ void GameEngine::skipLesson()
 void GameEngine::handleTimedInput(double value, quint64 arrivalNs)
 {
     if (!arrivalNs || QThread::currentThread() != thread() || !isRunning() || isPaused()) return;
+    if (showingPrologue()) return;
     if (inLesson()) {
         if (m_lesson.feed(value, arrivalNs)) {
             if (m_lesson.step == 3) {
@@ -636,6 +664,18 @@ void GameEngine::handleTimedInput(double value, quint64 arrivalNs)
                 return;
             }
             emit soundCue(730);
+        }
+        requestGameFrame();
+        return;
+    }
+    if (obstacleActive()) {
+        const int before = m_gate.passed;
+        if (m_gate.feed(value,arrivalNs)) {
+            m_simulationAccumulator = 0;
+            m_lastFrameTime = m_monotonicClock.nsecsElapsed();
+            emit soundCue(890);
+        } else if (before != m_gate.passed) {
+            emit soundCue(before < m_gate.passed ? 660 : 240);
         }
         requestGameFrame();
         return;
@@ -864,8 +904,21 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
     }
     QElapsedTimer renderTimer;
     renderTimer.start();
-    if (inLesson()) {
+    if (showingPrologue()) {
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+        panorama(painter,rect(),*m_intro,m_introStage,m_introTime,graphicsReduction());
+        painter.fillRect(QRectF(0,height()*.68,width(),height()*.32), QColor(4,13,31,210));
+        painter.setPen(Qt::white);
+        painter.setFont(QFont(QStringLiteral("Sans Serif"),qBound(11,width()/48,26),QFont::Bold));
+        painter.drawText(QRectF(width()*.04,height()*.69,width()*.92,height()*.26),
+                         Qt::AlignCenter | Qt::TextWordWrap,QString::fromUtf8(m_intro->scenes[m_introStage]));
+        painter.fillRect(QRectF(0,height()-5,width()*m_introTime/2.6,5),QColor(83,235,205));
+        painter.restore();
+    } else if (inLesson()) {
         paintLesson(painter, rect(), m_lesson, graphicsReduction());
+    } else if (obstacleActive()) {
+        paintObstacle(painter,rect(),m_gate,graphicsReduction());
     } else {
         painter.save();
         renderInterpolated(painter, alpha);

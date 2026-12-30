@@ -933,6 +933,7 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     m_gameSignalStatus->setStyleSheet(QStringLiteral("color:#b45309;background:#fff7ed;padding:8px;font-weight:bold;"));
     m_gameSignalStatus->hide();
     gameLayout->addWidget(m_gameSignalStatus);
+    int chapter = 0;
     if (!forOutline) {
         m_gameWindow->setWindowModality(Qt::WindowModal);
         auto* guide = new QLabel(games::controlHint(games::canonicalGameId(gameId)), m_gameWindow);
@@ -961,22 +962,43 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
         connect(selectedGame, &games::GameEngine::soundCue, m_gameWindow,
                 [cues](int hz) { cues->play(hz); });
         if (mission) {
+            const auto* story = games::storyFor(gameId);
+            const auto stageKey = QStringLiteral("games/%1/storyStage").arg(QLatin1String(mission->id));
+            chapter = qBound(0,QSettings("Biofeedback","Biofeedback").value(stageKey,0).toInt(),3);
+            auto journey = std::make_shared<games::StoryRun>();
+            journey->stage = chapter;
             auto* campaign = new QLabel(m_gameWindow);
             campaign->setWordWrap(true);
             gameLayout->addWidget(campaign);
             const auto key = QStringLiteral("games/%1/campaignBest").arg(QLatin1String(mission->id));
             const int best = qMax(0, QSettings("Biofeedback","Biofeedback").value(key,0).toInt());
-            auto showProgress = [campaign, mission](int score, int record) {
+            auto showProgress = [campaign, mission, journey, story](int score, int record) {
                 const auto next = mission->rank(record) == 3 ? QObject::tr("Złoto zdobyte") :
                     QObject::tr("Cel %1 pkt").arg(mission->goal(record));
                 campaign->setText(QObject::tr("%1   ·   Medale %2/3   ·   %3   ·   Wynik %4   ·   Rekord %5")
                     .arg(QString::fromUtf8(mission->title)).arg(mission->rank(record))
                     .arg(next).arg(score).arg(record));
+                if (story) {
+                    const QString line = QString::fromUtf8(story->scenes[journey->stage]);
+                    campaign->setText(campaign->text() + QStringLiteral("\n") +
+                        (journey->stage == 3 ? QObject::tr("Finał • %1").arg(line) :
+                         QObject::tr("Etap %1/3 • %2 • %3/%4 pkt").arg(journey->stage+1)
+                          .arg(line).arg(journey->progress).arg(journey->goal(*mission))));
+                }
             };
             showProgress(0,best);
             auto record = std::make_shared<int>(best);
             connect(selectedGame, &games::GameEngine::scoreChanged, m_gameWindow,
-                    [record, mission, showProgress, selectedGame, cues, key](int score) {
+                    [record, mission, showProgress, selectedGame, cues, key, journey, story,
+                     stageKey, previous=0](int score) mutable {
+                const int delta = int(qBound<qint64>(-1000000, qint64(score)-previous, 1000000));
+                previous = score;
+                if (story && !selectedGame->obstacleActive() && journey->advance(*mission, delta)) {
+                    QSettings("Biofeedback","Biofeedback").setValue(stageKey,journey->stage);
+                    selectedGame->prepareObstacle(QString::fromLatin1(mission->id),journey->stage);
+                    selectedGame->celebrateMedal();
+                    cues->play(360 + 90*journey->stage, 210 + 45*story->theme);
+                }
                 const int oldRank = mission->rank(*record);
                 *record = qMax(score,*record);
                 if (mission->rank(*record) > oldRank) {
@@ -1037,7 +1059,9 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
     m_gameWindow->activateWindow();
     m_gameSignalWatchdog.begin(monotonicNowNs());
     m_currentGame->start();
+    if (!forOutline) m_currentGame->prepareObstacle(gameId,chapter);
     if (lesson && !forOutline) m_currentGame->startLesson(gameId);
+    else if (!forOutline) m_currentGame->showPrologue(gameId,chapter);
     armGameSignalWatchdog();
     m_currentGame->setFocus(Qt::OtherFocusReason);
 
