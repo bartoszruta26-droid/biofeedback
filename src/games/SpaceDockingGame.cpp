@@ -252,6 +252,17 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
         painter.drawEllipse(ship + QPointF(-14*u, 0), 5*u, 3*u);
     }
 
+    // Keep the approach guidance outside the flight corridor.
+    if (isRunning() && hasFreshSignal() && !m_hold) {
+        const bool aligned = std::abs(offset) <= tolerance();
+        const bool fast = m_approachSpeed > speedLimit() || std::abs(m_alignmentSpeed) > speedLimit();
+        painter.setPen(aligned && !fast ? QColor(115,240,193) : QColor(255,208,110));
+        painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(11*u)), QFont::Bold));
+        painter.drawText(QRectF(8, h*0.14, w-16, h*0.07), Qt::AlignCenter,
+            fast ? QStringLiteral("Zwolnij — prędkość ponad limitem") :
+            !aligned ? (offset < 0 ? QStringLiteral("Wyrównaj w dół ↓") : QStringLiteral("Wyrównaj w górę ↑")) :
+            QStringLiteral("W osi portu • prędkość w normie"));
+    }
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, qRound(13*u)), QFont::Bold));
     painter.setPen(Qt::white);
     drawHud(painter, QRectF(8, 4, w-16, 28*u), Qt::AlignLeft|Qt::AlignVCenter,

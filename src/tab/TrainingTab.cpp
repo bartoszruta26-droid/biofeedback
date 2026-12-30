@@ -605,6 +605,13 @@ void TrainingTab::setupUI()
     addTrainingField(tr("&Gra:"), m_gameTypeCombo, tr("Gra treningowa"),
                      tr("Wybierz istniejącą grę używaną podczas treningu."));
 
+    auto* help = new QPushButton(tr("Jak grać?"), this);
+    configLayout->addWidget(help);
+    connect(help, &QPushButton::clicked, this, [this]() {
+        QMessageBox::information(this, m_gameTypeCombo->currentText(),
+            games::controlHint(m_gameTypeCombo->currentData().toString()));
+    });
+
     m_sinusWaveformCombo = new QComboBox(this);
     m_sinusWaveformCombo->addItem(QStringLiteral("Sinusoidalny"), 0);
     m_sinusWaveformCombo->addItem(QStringLiteral("Trójkątny"), 1);

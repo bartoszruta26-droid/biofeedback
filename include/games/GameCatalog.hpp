@@ -50,4 +50,29 @@ inline QString canonicalGameId(const QString& input)
     return {};
 }
 
+inline QString controlHint(const QString& id)
+{
+    if (id == QStringLiteral("pong")) return QStringLiteral("Ustaw lewą paletkę na wysokości piłki. Większy nacisk podnosi paletkę.");
+    if (id == QStringLiteral("arkanoid")) return QStringLiteral("Zmieniaj nacisk, aby przesuwać paletkę pod piłkę. Rozbij wszystkie klocki.");
+    if (id == QStringLiteral("flappy")) return QStringLiteral("Zwolnij nacisk, a potem wykonuj krótkie impulsy. Przed kolejnym skokiem zwolnij.");
+    if (id == QStringLiteral("mario")) return QStringLiteral("Przytrzymaj nacisk i zwolnij, aby skoczyć. Kolejny impuls w powietrzu pozwala skoczyć drugi raz.");
+    if (id == QStringLiteral("galaga")) return QStringLiteral("Ustawiaj statek pod przeciwnikami. Strzela samoczynnie. Unikaj pocisków.");
+    if (id == QStringLiteral("archer")) return QStringLiteral("Ustaw tor strzały tak, aby przecięła środek ruchomej tarczy. Strzał co 2,4 s.");
+    if (id == QStringLiteral("scorched_earth")) return QStringLiteral("Reguluj kąt działa i obserwuj wiatr. Strzał następuje po odliczeniu.");
+    if (id == QStringLiteral("car_race")) return QStringLiteral("Wybieraj pas siłą nacisku. Omijaj pojazdy i zbieraj złote żetony.");
+    if (id == QStringLiteral("precision_crane")) return QStringLiteral("Krótki gest chwyta lub zwalnia ładunek. Dłuższy gest zmienia oś ruchu dźwigu.");
+    if (id == QStringLiteral("rhythm_force")) return QStringLiteral("Zwolnij nacisk. Dopasuj początek i siłę krótkiego impulsu do nadchodzącego taktu.");
+    if (id == QStringLiteral("force_maze")) return QStringLiteral("Zacznij w strefie 10–30%. Prowadź znacznik środkiem przejścia, aby zbierać kryształy.");
+    if (id == QStringLiteral("balance_tower")) return QStringLiteral("Zacznij w strefie 10–30%. Krótki gest kładzie klocek, długi zmienia oś. Pilnuj podparcia.");
+    if (id == QStringLiteral("reaction_force")) return QStringLiteral("Zwolnij nacisk i poczekaj na sygnał TERAZ. Wykonaj krótki impuls w paśmie celu.");
+    if (id == QStringLiteral("space_docking")) return QStringLiteral("Wyrównaj statek z portem. Dłuższy gest zmienia oś. Zwolnij przed kontaktem.");
+    if (id == QStringLiteral("submarine_pilot")) return QStringLiteral("Zwolnij nacisk przed startem. Większy nacisk zwiększa głębokość. Celuj w złote romby.");
+    if (id == QStringLiteral("sin")) return QStringLiteral("Prowadź kursor po fali przy pionowej linii. Utrzymuj go w paśmie tolerancji.");
+    if (id == QStringLiteral("tan")) return QStringLiteral("Śledź punkt na pionowej linii. Przerwy w wykresie są zamierzone.");
+    if (id == QStringLiteral("cotangent")) return QStringLiteral("Śledź wygładzony tor w miejscu pionowej linii. Większy nacisk podnosi kursor.");
+    if (id == QStringLiteral("trapezoid")) return QStringLiteral("Utrzymuj stały nacisk na płaskich odcinkach i zmieniaj go płynnie na zboczach.");
+    if (id == QStringLiteral("mixed_functions")) return QStringLiteral("Obserwuj zmianę kształtu fali i prowadź kursor przez zaznaczoną bramkę.");
+    return {};
+}
+
 } // namespace games

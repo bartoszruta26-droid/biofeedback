@@ -885,6 +885,7 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
 
     bool accepted = false;
     const double reference = QInputDialog::getDouble(this, tr("Sterowanie grą"),
+        games::controlHint(games::canonicalGameId(gameId)) + QStringLiteral("\n\n") +
         tr("Siła odpowiadająca 100% zakresu sterowania dla tego ćwiczenia [N]"),
         150.0, 0.1, 500.0, 1, &accepted);
     if (!accepted) {

@@ -181,6 +181,25 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     for (int band = 0; band < 5; ++band)
         painter.fillRect(QRectF(0, top + band * seaHeight / 5.0, w, seaHeight / 5.0),
             QColor(13, 88 - band * 11, 120 - band * 9));
+    if (graphicsReduction() == 0) {
+        // A slower, distant layer stays behind gates and the hull.
+        painter.setBrush(QColor(92, 207, 220, 22));
+        for (int i = 0; i < 7; ++i) {
+            const double x = w * ((i + 1.0 - std::fmod(progress * 0.3, 1.0)) / 5.0);
+            QPolygonF ray;
+            ray << QPointF(x, top) << QPointF(x + 18*u, top)
+                << QPointF(x - 45*u, y(0.85)) << QPointF(x - 115*u, y(0.85));
+            painter.drawPolygon(ray);
+        }
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(QColor(169,232,244,125), qMax(1.0,u)));
+        for (int i = 0; i < 9; ++i) {
+            const double age = std::fmod(progress * 1.8 + i / 9.0, 1.0);
+            painter.drawEllipse(QPointF(subX - (23 + age*84)*u, y(depth) - age*age*55*u),
+                                (1+age*3)*u, (1+age*3)*u);
+        }
+        painter.setPen(Qt::NoPen);
+    }
     painter.setBrush(QColor(119, 190, 188, 100));
     for (int i = 0; i < 13; ++i) {
         const double x = w * std::fmod(1.0 + ((i*19+3)%37)/37.0 -
