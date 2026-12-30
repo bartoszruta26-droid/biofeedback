@@ -272,6 +272,8 @@ protected:
                       const std::function<void(QPainter&)>& paint);
     bool vectorWaves() const { return m_vectorWaves; }
     std::vector<double> m_waveSamples;
+    LiveHazard m_live;
+    double surge() const { return m_live.power(); }
     int graphicsReduction() const { return m_graphicsReduction; }
     void enableGlPresentation();
     bool glSceneVisible() const {

@@ -363,7 +363,7 @@ void ForceMazeGame::update(double deltaTime)
 
     const double smoothing = 1.0 - std::exp(-deltaTime * 12.0);
     m_playerColumn += (m_targetColumn - m_playerColumn) * smoothing;
-    m_progressRows += m_forwardSpeed * deltaTime;
+    m_progressRows += m_forwardSpeed * deltaTime * (1.0 + 0.28 * surge());
 
     const int currentRow = static_cast<int>(std::floor(m_progressRows));
     while (m_lastProcessedRow < currentRow && m_lastProcessedRow < kRowsPerLevel - 1) {

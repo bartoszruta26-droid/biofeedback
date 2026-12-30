@@ -248,7 +248,7 @@ void ScorchedEarthGame::update(double deltaTime)
         // segment so fast shells cannot tunnel through tanks or terrain.
         const QPointF oldPosition = projectile.position;
         const QPointF oldVelocity = projectile.velocity;
-        const QPointF acceleration(m_wind * 0.08 * scaleX, m_gravity);
+        const QPointF acceleration((m_wind + 42.0 * m_live.current()) * 0.08 * scaleX, m_gravity);
         projectile.velocity = oldVelocity + acceleration * deltaTime;
         const QPointF displacement = oldVelocity * deltaTime + acceleration * (0.5 * deltaTime * deltaTime);
         // Endpoint displacement can vanish at the apex of a curved sweep.
@@ -362,7 +362,7 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setFont(QFont(QStringLiteral("Arial"), 10));
     painter.drawText(14, height() - 12,
         QStringLiteral("Tensometr: kąt | Strzał automatyczny za: %1 s | Wiatr: %2")
-            .arg(qMax(0.0, m_playerShotDelay), 0, 'f', 1).arg(qRound(m_wind)));
+            .arg(qMax(0.0, m_playerShotDelay), 0, 'f', 1).arg(qRound(m_wind + 42.0 * m_live.current())));
 }
 
 } // namespace games

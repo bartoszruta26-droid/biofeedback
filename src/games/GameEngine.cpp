@@ -441,6 +441,7 @@ void GameEngine::reset()
     m_gestureStartNs = 0;
     skipPrologue();
     m_gate = {nullptr,0};
+    m_live = {};
     m_lesson = {};
     m_rewardTime.invalidate();
     m_result = SessionState::Ready;
@@ -522,6 +523,8 @@ void GameEngine::gameLoop()
     int steps = 0;
     const quint64 revision = m_simulationRevision;
     while (m_simulationAccumulator >= fixedStep && steps < 24 && m_isRunning && !m_isPaused && !obstacleActive()) {
+        if (m_live.tick(fixedStep) && !m_live.timingGame())
+            emit soundCue(420);
         update(fixedStep);
         // Synchronous callbacks may restart/reset the game or resume it.
         // The new timing state must not inherit work from this old pump.
@@ -622,6 +625,9 @@ void GameEngine::prepareObstacle(const QString& game, int stage)
 {
     const Course* course = courseFor(canonicalGameId(game).toLatin1().constData());
     m_gate = {nullptr,0};
+    m_live = {};
+    if (course && stage >= 0 && isRunning())
+        m_live = {course, std::min(stage, 2)};
     if (course && stage >= 0 && stage < 3 && isRunning()) m_gate = {course,stage};
     refreshScene();
 }
@@ -923,6 +929,29 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
         painter.save();
         renderInterpolated(painter, alpha);
         painter.restore();
+        if (m_live.visible()) {
+            painter.save();
+            const bool warning = m_live.time < 4.0;
+            const QColor accent = warning ? QColor(255,209,94) : QColor(86,228,255);
+            const QRectF strip(0, height()-23, width(), 23);
+            const double fraction = warning ? (m_live.time-3.0) : (7.0-m_live.time)/3.0;
+            painter.fillRect(strip, QColor(7,16,36,195));
+            painter.fillRect(QRectF(strip.left(),strip.bottom()-2,width()*fraction,2), accent);
+            if (graphicsReduction() < 2) {
+                const QPointF point(width()*fraction,strip.bottom());
+                if (!graphicsReduction()) art::glow(painter,point,28,accent);
+                painter.setBrush(accent);
+                painter.setPen(Qt::NoPen);
+                painter.drawEllipse(point,3,3);
+            }
+            painter.setPen(accent);
+            auto font = painter.font();
+            font.setPixelSize(13);
+            painter.setFont(font);
+            painter.drawText(strip, Qt::AlignCenter, (warning ? QStringLiteral("Uwaga! ") : QString())
+                             + QString::fromUtf8(m_live.course->warning));
+            painter.restore();
+        }
         if (m_rewardTime.isValid())
             paintReward(painter, rect(), m_rewardTime.elapsed()/480.0, graphicsReduction(), m_medalReward);
     }

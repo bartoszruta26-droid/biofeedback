@@ -459,7 +459,8 @@ void GalagaGame::update(double deltaTime)
         if (shot.rect.isEmpty())
             continue;
         const QRectF previousRect = shot.rect;
-        shot.rect.translate(shot.velocityX * deltaTime, shot.velocityY * deltaTime);
+        const double drift = shot.fromPlayer ? 0.0 : width() * 0.16 * m_live.current();
+        shot.rect.translate((shot.velocityX + drift) * deltaTime, shot.velocityY * deltaTime);
         const QRectF sweptRect = previousRect.united(shot.rect);
         if (shot.fromPlayer) {
             for (Enemy& enemy : m_enemies) {

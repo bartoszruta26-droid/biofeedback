@@ -265,3 +265,9 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 W zakładce Trening wybierz „Obraz i dźwięk”. Profil oszczędny ogranicza odświeżanie do 30 kl./s, zrównoważony do 60, a wysoka jakość do 120. Profile dostosowują szczegółowość do obciążenia i temperatury. Zmiany dotyczą nowo otwieranych gier. Ustawienia środowiska mają pierwszeństwo, a testy BIOFEEDBACK_TEST_SCENES pomijają zapisany profil.
 
 Opcjonalne sygnały dźwiękowe wymagają aplay. W Rhythm Force złoty pas pulsuje w takcie również przy wyłączonym dźwięku. Car Race używa cyklu 24 zdarzeń, po osiem na pas.
+
+### Przeszkody w trakcie treningu swobodnego
+
+Po próbie wprowadzającej dolny pasek ostrzega przez sekundę. Następnie przez trzy sekundy działa przeszkoda. Ruch i punktacja trwają. Kolejne etapy powtarzają cykl co 10, 9 i 8 sekund. Po kampanii zostaje trzeci wariant. Próba stabilizacji daje stałe obciążenie, slalom dwie fale, impuls trzy, dryf narasta, a mina słabnie. Pauza zatrzymuje zegar. W Rhythm Force i Reaction Force ostrzeżenie jest wyłącznie wizualne.
+
+W Car Race zostaw miejsce na zjazd auta w prawo (z prawego pasa w lewo). W platformówce obserwuj wysokość skoku przeciwnika. W Galadze własne strzały lecą prosto. W Scorched Earth wskaźnik wiatru uwzględnia podmuch. W Reaction Force nadal czekaj na sygnał startu.

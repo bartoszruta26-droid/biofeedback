@@ -328,7 +328,7 @@ void BalanceTowerGame::update(double deltaTime)
     // Sensor samples update a destination, not the rendered position directly.
     // Exponential smoothing makes control continuous at any sensor/report rate.
     const double follow = 1.0 - std::exp(-qMin(deltaTime, 0.1) * 14.0);
-    m_targetPosition += (m_targetPositionGoal - m_targetPosition) * follow;
+    m_targetPosition += (m_targetPositionGoal + 0.065 * m_live.current() - m_targetPosition) * follow;
     m_targetDepth += (m_targetDepthGoal - m_targetDepth) * follow;
 
     m_stability = qBound(0.0, m_stability - qAbs(m_tilt) * deltaTime * 0.012, 1.0);

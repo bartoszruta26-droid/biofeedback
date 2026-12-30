@@ -397,7 +397,7 @@ void FlappyBirdGame::updateObstacles(double deltaTime) {
     
     // Aktualizacja pozycji przeszkód
     const double scaleX = qMax(0.5, width() / 640.0);
-    float moveDistance = static_cast<float>(m_obstacleSpeed * scaleX * m_gameSpeed * deltaTime);
+    float moveDistance = static_cast<float>(m_obstacleSpeed * scaleX * m_gameSpeed * deltaTime * (1.0 + 0.30 * surge()));
     
     for (auto it = m_obstacles.begin(); it != m_obstacles.end(); ) {
         it->xPosition -= moveDistance;

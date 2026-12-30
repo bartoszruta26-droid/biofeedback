@@ -75,7 +75,7 @@ double RhythmForceGame::beatTimeSeconds(int beatIndex) const
 
 double RhythmForceGame::timingWindowSeconds() const
 {
-    return 0.28 - static_cast<double>(m_difficulty - 1) * 0.025;
+    return 0.28 - 0.025 * surge() - static_cast<double>(m_difficulty - 1) * 0.025;
 }
 
 double RhythmForceGame::perfectWindowSeconds() const

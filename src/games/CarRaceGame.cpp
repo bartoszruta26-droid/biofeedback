@@ -290,6 +290,12 @@ void CarRaceGame::update(double deltaTime)
 
     for (Obstacle& obstacle : m_obstacles) {
         obstacle.rect.translate(0.0, m_roadSpeed * scaleY * deltaTime);
+        if (m_live.course && !obstacle.boostCell && !obstacle.passed) {
+            const double direction = obstacle.lane == 2 ? -1.0 : 1.0;
+            const double origin = laneRect(obstacle.lane, obstacle.rect.top(),
+                                           obstacle.rect.width(), obstacle.rect.height()).left();
+            obstacle.rect.moveLeft(origin + direction * surge() * width() * kRoadWidthRatio * 0.13);
+        }
         if (obstacle.boostCell && !obstacle.passed && obstacle.rect.intersects(m_player)) {
             obstacle.passed = true;
             obstacle.rect = QRectF();

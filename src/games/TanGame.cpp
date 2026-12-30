@@ -289,7 +289,7 @@ void TanGame::update(double deltaTime)
     m_previousTargetY = m_targetY;
     updateSpatialFrequency();
     m_phase = std::remainder(
-        m_phase - m_scrollSpeed * m_frequency * dt, 2.0 * kPi);
+        m_phase - m_scrollSpeed * m_frequency * dt * (1.0 - 0.38 * surge()), 2.0 * kPi);
     m_inputAge = m_lastValidInputClock.isValid()
         ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;

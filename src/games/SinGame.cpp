@@ -326,7 +326,7 @@ void SinGame::update(double deltaTime)
     const double w = static_cast<double>(width());
     const double h = static_cast<double>(height());
     refreshGeometryParameters();
-    m_phase -= m_scrollSpeed * m_frequency * dt;
+    m_phase -= m_scrollSpeed * m_frequency * dt * (1.0 + 0.32 * surge());
     m_inputAge = m_lastValidInputClock.isValid()
         ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;

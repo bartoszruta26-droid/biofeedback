@@ -117,6 +117,8 @@ void MarioGame::updateEnemies(double deltaTime)
     for (int i = m_enemies.size() - 1; i >= 0; --i) {
         Enemy& enemy = m_enemies[i];
         enemy.phase += deltaTime * (enemy.type == Enemy::GOOMBA ? 5.0 : 2.8);
+        if (m_live.course && enemy.type == Enemy::GOOMBA)
+            enemy.rect.moveBottom(height()*GROUND_Y_RATIO - surge()*height()*0.08*std::abs(std::sin(enemy.phase)));
         enemy.rect.translate(-PLAYER_SPEED * qMax(0.5, width() / 640.0) * deltaTime, 0.0);
         if (enemy.rect.right() < -4.0 || !enemy.alive) {
             m_enemies.removeAt(i);

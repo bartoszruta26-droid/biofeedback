@@ -426,6 +426,7 @@ void PongGame::update(double deltaTime)
 
         const QPointF previousBallPos = m_ballPos;
         m_ballPos += m_ballVel * stepTime;
+        m_ballPos.ry() += m_live.current() * height() * 0.16 * stepTime;
         updateAIPaddle(stepTime);
         checkCollisions(previousBallPos);
     }

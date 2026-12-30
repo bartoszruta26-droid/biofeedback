@@ -402,7 +402,7 @@ void ReactionForceGame::update(double deltaTime)
         return;
     }
 
-    if (m_phase == Delay && m_phaseTime >= delayForTrial(m_trialIndex)) {
+    if (m_phase == Delay && m_phaseTime >= delayForTrial(m_trialIndex) + 0.38 * surge()) {
         m_phase = Go;
         m_phaseTime = 0.0;
         m_status = QStringLiteral("TERAZ — osiągnij wskazany zakres siły");

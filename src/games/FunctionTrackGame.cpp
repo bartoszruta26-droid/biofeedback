@@ -233,7 +233,10 @@ void FunctionTrackGame::update(double deltaTime)
         return; // Freeze phase, elapsed time, cursor and scoring until valid input.
     }
     m_elapsed += dt;
-    m_phase = std::fmod(m_phase + dt * (0.75 + m_difficulty * 0.12), 2.0 * kPi);
+    const double tempo = m_mode == Mode::Cotangent ? 1.0 - 0.45 * surge()
+                       : m_mode == Mode::Trapezoid ? 1.0 + 0.36 * surge()
+                       : 1.0 + 0.42 * m_live.current();
+    m_phase = std::fmod(m_phase + dt * tempo * (0.75 + m_difficulty * 0.12), 2.0 * kPi);
     updateTarget();
 
     const double desiredY = height() * (1.0 - m_force);

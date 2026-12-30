@@ -1322,6 +1322,18 @@ int main(int argc, char **argv)
         for (int level=0; level<3; ++level) {
             const auto* course = games::courseFor(mission->id);
             REQUIRE(course != nullptr);
+            games::LiveHazard live{course,level};
+            REQUIRE(course->warning[0]);
+            int warnings = 0;
+            double maximum = 0;
+            for (int step=0; step<120*(10-level); ++step) {
+                if (live.tick(1.0/120)) ++warnings;
+                REQUIRE(live.power() >= 0 && live.power() <= 1);
+                if (step < 470 || step > 850) REQUIRE(live.power() == 0);
+                maximum = std::max(maximum,live.power());
+            }
+            REQUIRE(warnings == 1 && maximum > 0.4);
+            REQUIRE(!live.visible());
             REQUIRE(course->stages[level] != course->stages[(level+1)%3]);
             games::StageObstacle model{course,level};
             canonical->prepareObstacle(entry.id,level);

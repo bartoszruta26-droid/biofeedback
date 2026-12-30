@@ -114,7 +114,9 @@ void ArkanoidGame::updatePhysicsStep(double dt){
  const double alpha=1.0-std::exp(-dt/0.025);
  m_paddle.moveLeft(qBound(10.0,m_paddle.left()+(sensorX-m_paddle.left())*alpha,maxX));
  if(m_comboRemaining>0.0){m_comboRemaining=qMax(0.0,m_comboRemaining-dt);if(m_comboRemaining<=0.0)m_combo=0;}
- const QPointF previous=m_ballPosition;m_ballPosition+=m_ballVelocity*dt;m_ballTrail.push_front(m_ballPosition);while(m_ballTrail.size()>7)m_ballTrail.removeLast();
+ const QPointF previous=m_ballPosition;m_ballPosition+=m_ballVelocity*dt;
+ m_ballPosition.rx() += m_live.current()*width()*0.13*dt;
+ m_ballTrail.push_front(m_ballPosition);while(m_ballTrail.size()>7)m_ballTrail.removeLast();
  if(m_ballPosition.x()-m_ballRadius<0){m_ballPosition.setX(m_ballRadius);m_ballVelocity.setX(std::abs(m_ballVelocity.x()));}
  else if(m_ballPosition.x()+m_ballRadius>width()){m_ballPosition.setX(width()-m_ballRadius);m_ballVelocity.setX(-std::abs(m_ballVelocity.x()));}
  if(m_ballPosition.y()-m_ballRadius<0){m_ballPosition.setY(m_ballRadius);m_ballVelocity.setY(std::abs(m_ballVelocity.y()));}

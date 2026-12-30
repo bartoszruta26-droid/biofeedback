@@ -161,7 +161,7 @@ void ArcherGame::update(double deltaTime)
         fireArrow();
         m_fireCooldown = m_autoFireInterval;
     }
-    m_target.translate(0.0, m_targetDirection * m_targetSpeed * deltaTime);
+    m_target.translate(0.0, m_targetDirection * m_targetSpeed * deltaTime * (1.0 + 0.65 * surge()));
     if (m_target.top() < height() * 0.18) {
         m_target.moveTop(height() * 0.18);
         m_targetDirection = 1.0;

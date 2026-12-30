@@ -104,7 +104,7 @@ void SubmarinePilotGame::update(double dt)
     m_previousProgress = m_progress;
 
     // Neutral input slows the craft, but loss of input freezes both axes.
-    const double targetDepth = 0.10 + 0.008 * m_force;
+    const double targetDepth = 0.10 + 0.008 * m_force + 0.07 * m_live.current();
     const double nextDepth = m_depth + (targetDepth - m_depth) *
         (1.0 - std::exp(-5.0 * dt));
     const double speed = m_force <= kNeutral ? 0.15 : 0.32 + 0.035 * (sector() - 1);

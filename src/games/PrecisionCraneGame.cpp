@@ -365,7 +365,7 @@ void PrecisionCraneGame::update(double deltaTime)
         const double swayAcceleration = -naturalFrequencySquared * m_sway
                                         - damping * m_swayVelocity
                                         - trolleyAcceleration * 0.72;
-        m_swayVelocity += swayAcceleration * dt;
+        m_swayVelocity += (swayAcceleration + 0.32 * m_live.current()) * dt;
         m_sway += m_swayVelocity * dt;
         m_sway = qBound(-ropeLength * 0.42, m_sway, ropeLength * 0.42);
     } else {
