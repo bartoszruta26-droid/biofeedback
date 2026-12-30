@@ -652,7 +652,12 @@ void TrainingTab::setupUI()
                                  + QStringLiteral(" • ") + QString::fromUtf8(mission->title));
                 item->setData(0,Qt::UserRole,id);
                 item->setText(1,QString::number(record));
-                item->setToolTip(0,games::controlHint(id));
+                const int stage = qBound(0, settings.value(QStringLiteral("games/%1/storyStage").arg(id),0).toInt(),3);
+                const auto* story = games::storyFor(id);
+                if (story) {
+                    item->setText(0, item->text(0) + tr("  [%1/3]").arg(stage));
+                    item->setToolTip(0,QString::fromUtf8(story->scenes[stage]) + QStringLiteral("\n") + games::controlHint(id));
+                }
                 int column = 2;
                 for (int multiple : {1,3,6}) {
                     const int threshold = multiple*mission->points;
@@ -660,7 +665,7 @@ void TrainingTab::setupUI()
                                              QString::number(threshold));
                 }
                 earned += mission->rank(record);
-                if (!next && record < mission->points) next = item;
+                if (!next && stage < 3) next = item;
             }
             section->setText(0, chapters.at(chapter) + tr("   %1/15").arg(earned));
             medals += earned;

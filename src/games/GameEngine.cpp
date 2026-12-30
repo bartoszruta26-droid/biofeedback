@@ -435,6 +435,7 @@ void GameEngine::reset()
     }
     m_paintEngine = QStringLiteral("unknown");
     m_gestureStartNs = 0;
+    skipPrologue();
     m_lesson = {};
     m_rewardTime.invalidate();
     m_result = SessionState::Ready;
@@ -494,6 +495,12 @@ void GameEngine::gameLoop()
     double deltaTime = static_cast<double>(currentTime - m_lastFrameTime) / 1.0e9;
     m_lastFrameTime = currentTime;
 
+    if (showingPrologue()) {
+        m_introTime += qBound(0.0, deltaTime, .1);
+        if (m_introTime >= 2.6) skipPrologue();
+        requestGameFrame();
+        return;
+    }
     if (inLesson()) return; // Sensor events repaint the guide without advancing physics.
     // Ignore negative/non-finite intervals and cap stalls to avoid tunnelling.
     if (!std::isfinite(deltaTime) || deltaTime < 0.0)
@@ -606,10 +613,20 @@ void GameEngine::setSensorAdmission(bool enabled)
     m_pendingInvalidInputCount.store(0, std::memory_order_relaxed);
 }
 
+void GameEngine::showPrologue(const QString& game, int stage)
+{
+    if (!isRunning() || isPaused() || inLesson()) return;
+    m_intro = storyFor(game);
+    m_introStage = qBound(0,stage,3);
+    m_introTime = 0;
+    refreshScene();
+}
+
 void GameEngine::startLesson(const QString& id)
 {
     if (!isRunning() || isPaused()) return;
     m_lesson = {};
+    skipPrologue();
     m_lesson.mission = missionFor(id);
     refreshScene();
 }
@@ -626,6 +643,7 @@ void GameEngine::skipLesson()
 void GameEngine::handleTimedInput(double value, quint64 arrivalNs)
 {
     if (!arrivalNs || QThread::currentThread() != thread() || !isRunning() || isPaused()) return;
+    if (showingPrologue()) return;
     if (inLesson()) {
         if (m_lesson.feed(value, arrivalNs)) {
             if (m_lesson.step == 3) {
@@ -861,7 +879,18 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
     }
     QElapsedTimer renderTimer;
     renderTimer.start();
-    if (inLesson()) {
+    if (showingPrologue()) {
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
+        panorama(painter,rect(),*m_intro,m_introStage,m_introTime,graphicsReduction());
+        painter.fillRect(QRectF(0,height()*.68,width(),height()*.32), QColor(4,13,31,210));
+        painter.setPen(Qt::white);
+        painter.setFont(QFont(QStringLiteral("Sans Serif"),qBound(11,width()/48,26),QFont::Bold));
+        painter.drawText(QRectF(width()*.04,height()*.69,width()*.92,height()*.26),
+                         Qt::AlignCenter | Qt::TextWordWrap,QString::fromUtf8(m_intro->scenes[m_introStage]));
+        painter.fillRect(QRectF(0,height()-5,width()*m_introTime/2.6,5),QColor(83,235,205));
+        painter.restore();
+    } else if (inLesson()) {
         paintLesson(painter, rect(), m_lesson, graphicsReduction());
     } else {
         painter.save();

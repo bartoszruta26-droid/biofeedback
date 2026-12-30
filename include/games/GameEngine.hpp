@@ -2,7 +2,7 @@
 #define GAMES_GAMEENGINE_HPP
 
 #include <QWidget>
-#include "games/ArcadeJourney.hpp"
+#include "games/StoryRoute.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include <QPixmap>
 #include <QFont>
@@ -82,6 +82,9 @@ public:
     void handleTimedInput(double value, quint64 arrivalNs);
     void startLesson(const QString& id);
     void skipLesson();
+    void showPrologue(const QString& game, int stage);
+    void skipPrologue() { m_intro = nullptr; }
+    bool showingPrologue() const { return m_intro != nullptr; }
     void celebrateMedal() { m_medalReward = true; m_rewardTime.start(); }
     bool inLesson() const { return m_lesson.mission != nullptr; }
 
@@ -285,6 +288,9 @@ protected:
         return true;
     }
 
+    const Story* m_intro{nullptr};
+    int m_introStage{0};
+    double m_introTime{0};
     Rehearsal m_lesson;
     QElapsedTimer m_rewardTime;
     bool m_medalReward{false};

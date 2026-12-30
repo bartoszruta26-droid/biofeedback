@@ -1316,7 +1316,26 @@ int main(int argc, char **argv)
         REQUIRE(mission->rank(mission->points*6) == 3);
         canonical->resize(640,480);
         canonical->start();
+        const auto* story = games::storyFor(entry.id);
+        REQUIRE(story != nullptr);
+        games::StoryRun run;
+        for (int level=0; level<3; ++level) {
+            REQUIRE(run.stage == level);
+            REQUIRE(!run.advance(*mission,-10));
+            REQUIRE(!run.advance(*mission,run.goal(*mission)-1));
+            REQUIRE(run.advance(*mission,1));
+            REQUIRE(run.progress == 0);
+        }
+        REQUIRE(run.stage == 3 && !run.advance(*mission,5000));
+        canonical->showPrologue(entry.id, 0);
+        REQUIRE(canonical->showingPrologue());
+        canonical->handleTimedInput(90,500000000ULL);
+        QImage intro(640,480,QImage::Format_ARGB32_Premultiplied);
+        intro.fill(Qt::transparent);
+        canonical->QWidget::render(&intro);
+        REQUIRE(intro.pixelColor(320,210).alpha() == 255);
         canonical->startLesson(entry.id);
+        REQUIRE(!canonical->showingPrologue());
         REQUIRE(canonical->inLesson());
         QImage guide(640,480,QImage::Format_ARGB32_Premultiplied);
         guide.fill(Qt::transparent);

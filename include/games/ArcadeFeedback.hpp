@@ -17,12 +17,13 @@ public:
         if (on) player = QStandardPaths::findExecutable(QStringLiteral("aplay"));
     }
     bool available() const { return !player.isEmpty(); }
-    void play(int hz) {
+    void play(int hz, int sweep = 0) {
         if (!enabled || !available() || output.state() != QProcess::NotRunning) return;
-        QByteArray data(1600, 0);
-        for (int i=0; i<800; ++i) {
-            const double level = qMin(1.0, i/32.0) * (1.0-i/800.0);
-            qToLittleEndian<qint16>(qint16(3600*level*std::sin(i*hz*6.283185307/16000)),
+        const int count = sweep ? 3200 : 800;
+        QByteArray data(count*2, 0);
+        for (int i=0; i<count; ++i) {
+            const double level = qMin(1.0, i/32.0) * (1.0-double(i)/count);
+            qToLittleEndian<qint16>(qint16(3600*level*std::sin(i*(hz+.5*sweep*i/count)*6.283185307/16000)),
                                     data.data()+2*i);
         }
         output.setStandardOutputFile(QProcess::nullDevice());
