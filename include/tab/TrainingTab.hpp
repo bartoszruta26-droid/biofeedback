@@ -245,7 +245,7 @@ public:
     void addDebugMessage(const QString& message, const QString& type = "INFO");
 
 signals:
-    void practiceRequested(const QString& gameId);
+    void practiceRequested(const QString& gameId, bool lesson);
     void trainingStarted();
     void trainingStopped();
     void trainingPaused();

@@ -567,7 +567,7 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
         painter.drawPolygon(ship);
         painter.setPen(Qt::NoPen);
         const QPointF exhaust(player.center().x(), player.bottom() + 2.0);
-        const double thrust = 7.0 + 1.5 * std::sin(m_backgroundOffset * .17);
+        const double thrust = 7.0 + 1.5 * std::sin(background * .17);
         if (graphicsReduction() == 0)
             art::glow(painter, exhaust, thrust * 3, QColor(67, 191, 255, 180));
         painter.setBrush(QColor(255, 175, 75));

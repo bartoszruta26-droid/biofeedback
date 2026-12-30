@@ -2,6 +2,7 @@
 #define GAMES_GAMEENGINE_HPP
 
 #include <QWidget>
+#include "games/ArcadeJourney.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include <QPixmap>
 #include <QFont>
@@ -79,6 +80,10 @@ public:
     bool isRunning() const;
     // GUI owners pass validated timestamps from the same monotonic SI stream.
     void handleTimedInput(double value, quint64 arrivalNs);
+    void startLesson(const QString& id);
+    void skipLesson();
+    void celebrateMedal() { m_medalReward = true; m_rewardTime.start(); }
+    bool inLesson() const { return m_lesson.mission != nullptr; }
 
     /**
      * @brief Sprawdza czy gra jest spauzowana
@@ -119,6 +124,8 @@ signals:
      * @brief Sygnał emitowany gdy gra się rozpoczyna
      */
     void gameStarted();
+    void lessonEnded();
+    void soundCue(int hz);
 
     /**
      * @brief Sygnał emitowany gdy gra się kończy
@@ -278,6 +285,9 @@ protected:
         return true;
     }
 
+    Rehearsal m_lesson;
+    QElapsedTimer m_rewardTime;
+    bool m_medalReward{false};
     quint64 m_frameCount;
     quint64 m_renderFrameCount{0};
     quint64 m_timerPumpCount{0};
