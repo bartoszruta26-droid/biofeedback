@@ -132,9 +132,10 @@ void SpaceDockingGame::update(double dt)
     }
     const double gain = 1.0 - std::exp(-4.5 * dt);
     m_approachSpeed += (desiredApproach - m_approachSpeed) * gain;
+    desiredAlignment += 0.08 * m_live.current();
     m_alignmentSpeed += (desiredAlignment - m_alignmentSpeed) * gain;
     m_distance = qMax(0.0, m_distance - m_approachSpeed * dt);
-    m_offset = qBound(-0.5, m_offset + (m_alignmentSpeed + 0.08 * m_live.current()) * dt, 0.5);
+    m_offset = qBound(-0.5, m_offset + m_alignmentSpeed * dt, 0.5);
 
     if (m_distance > 0.035) return;
 

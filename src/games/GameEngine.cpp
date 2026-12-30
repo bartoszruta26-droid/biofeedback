@@ -943,6 +943,10 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                 painter.setBrush(accent);
                 painter.setPen(Qt::NoPen);
                 painter.drawEllipse(point,3,3);
+                const double span = height() * 0.24 * (warning ? fraction : surge());
+                for (int side : {0, width()-4}) {
+                    painter.fillRect(QRectF(side,height()*0.5-span,4,2*span),accent);
+                }
             }
             painter.setPen(accent);
             auto font = painter.font();
