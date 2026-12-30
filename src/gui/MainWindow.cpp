@@ -1,3 +1,6 @@
+#include "games/GameForce.hpp"
+#include <QInputDialog>
+#include <QVariant>
 #include "gui/MainWindow.hpp"
 #include "core/Version.hpp"
 #include "gui/GraphWidget.hpp"
@@ -187,13 +190,7 @@ void MainWindow::setupTabs()
                 [this](const biofeedback::measurement::MeasurementSample& sample) {
                     const bool valid = sample.isValid() && sample.unit == "N" &&
                         std::isfinite(sample.value);
-                    // Full-scale game input corresponds to approximately 15 kgf.
-                    // 15 kg × standard gravity (9.80665 m/s²) ≈ 147.1 N;
-                    // use a rounded 150 N control range for all games.
-                    constexpr double gameReferenceForceN = 150.0;
-                    const double normalized = valid ? qBound(
-                        0.0, std::abs(sample.value) / gameReferenceForceN * 100.0, 100.0) : 0.0;
-                    enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid);
+                    enqueueGameSensorInput(std::abs(sample.value), sample.ingestMonotonicNs, valid);
                 });
         }
         m_debugTab->setSerialConnection(m_serialPort);
@@ -886,6 +883,16 @@ void MainWindow::startGame(const QString& gameId, const tab::ExerciseData& exerc
         return;
     }
 
+    bool accepted = false;
+    const double reference = QInputDialog::getDouble(this, tr("Sterowanie grą"),
+        tr("Siła odpowiadająca 100% zakresu sterowania dla tego ćwiczenia [N]"),
+        150.0, 0.1, 500.0, 1, &accepted);
+    if (!accepted) {
+        delete selectedGame;
+        if (forOutline && m_outlineTab && m_outlineTab->isSessionActive()) m_outlineTab->stopSession();
+        return;
+    }
+    m_gameReferenceN = reference;
     // Every game receives calibrated force through the shared SI measurement stream.
     // Games run in their own top-level window, not inside the small dashboard stack.
     // This gives the renderer the full available desktop area and keyboard focus.
@@ -949,6 +956,7 @@ void MainWindow::stopGame()
     m_gameSignalWatchdog.clear();
     {
         std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
+        m_recentInputs.clear();
         m_gameSensorInputAvailable = false;
         m_gameInvalidInputAvailable = false;
     }
@@ -985,6 +993,11 @@ void MainWindow::enqueueGameSensorInput(double value, std::uint64_t arrivalNs, b
         // useful. Replaying a backlog makes the game respond to stale input.
         if (!m_gameSensorInputAvailable || arrivalNs == 0 ||
             arrivalNs >= m_pendingGameSensorArrivalNs) {
+            if (valid && m_gameSensorInputAvailable && m_pendingGameSensorValid &&
+                arrivalNs > m_pendingGameSensorArrivalNs) {
+                if (m_recentInputs.size() >= 8) m_recentInputs.pop_front();
+                m_recentInputs.push_back({m_pendingGameSensorInput, m_pendingGameSensorArrivalNs});
+            }
             m_pendingGameSensorInput = value;
             m_pendingGameSensorArrivalNs = arrivalNs;
             m_pendingGameSensorValid = valid;
@@ -1007,6 +1020,7 @@ void MainWindow::enqueueGameSensorInput(double value, std::uint64_t arrivalNs, b
     }, Qt::QueuedConnection);
     if (!queued) {
         std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
+        m_recentInputs.clear();
         m_gameSensorInputAvailable = false;
         m_gameInvalidInputAvailable = false;
         m_gameInputDrainScheduled = false;
@@ -1015,6 +1029,7 @@ void MainWindow::enqueueGameSensorInput(double value, std::uint64_t arrivalNs, b
 
 void MainWindow::drainGameSensorInputs()
 {
+    std::deque<GamePoint> recent;
     double latestValue = 0.0;
     bool hasValue = false;
     std::uint64_t latestArrivalNs = 0, invalidArrivalNs = 0;
@@ -1025,6 +1040,7 @@ void MainWindow::drainGameSensorInputs()
             latestValue = m_pendingGameSensorInput;
             latestArrivalNs = m_pendingGameSensorArrivalNs;
             latestValid = m_pendingGameSensorValid;
+            recent.swap(m_recentInputs);
             m_gameSensorInputAvailable = false;
             hasValue = true;
         }
@@ -1037,6 +1053,17 @@ void MainWindow::drainGameSensorInputs()
     }
 
     if (hasInvalid) forwardSensorToGame(0.0, invalidArrivalNs, false);
+    if (!hasInvalid && hasValue && latestValid && m_currentGame) {
+        const auto id = m_currentGame->property("biofeedbackGameId").toString();
+        if (id == "flappy" || id == "mario" || id == "reaction_force" || id == "rhythm_force" ||
+            id == "balance_tower" || id == "precision_crane" || id == "space_docking" ||
+            id == "car_race" || id == "galaga") {
+            const auto now = monotonicNowNs();
+            for (const auto& point : recent)
+                if (point.time <= now && now - point.time <= 100000000ULL)
+                    forwardSensorToGame(point.value, point.time, true);
+        }
+    }
     if (hasValue && latestValid)
         forwardSensorToGame(latestValue, latestArrivalNs, latestValid);
 }
@@ -1052,7 +1079,7 @@ void MainWindow::forwardSensorToGame(double value, std::uint64_t arrivalNs, bool
         pauseGameForSignalLoss();
         return;
     }
-    m_currentGame->handleSensorInput(value);
+    m_currentGame->handleSensorInput(games::forcePercent(value, m_gameReferenceN));
     armGameSignalWatchdog();
 }
 
@@ -1088,6 +1115,7 @@ void MainWindow::setOutlineGamePaused(bool paused)
     m_gameSignalWatchdog.clear();
     {
         std::lock_guard<std::mutex> lock(m_gameInputQueueMutex);
+        m_recentInputs.clear();
         m_gameSensorInputAvailable = false;
         m_gameInvalidInputAvailable = false;
     }

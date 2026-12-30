@@ -22,7 +22,7 @@ ScorchedEarthGame::ScorchedEarthGame(QWidget *parent)
 {
     enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
-    connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; });
+    connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; m_playerShotDelay = m_playerShotInterval; });
 }
 
 QString ScorchedEarthGame::gameName() const
@@ -138,6 +138,7 @@ bool ScorchedEarthGame::handleInput(double value)
     if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
     const double normalized = qBound(0.0, value / 100.0, 1.0);
+    if (!m_sensorClock.isValid() || m_sensorClock.elapsed() > 350) m_playerShotDelay = m_playerShotInterval;
     m_sensorClock.restart();
     m_hasSensorSample = true;
     m_aimDegrees = 15.0 + normalized * 65.0;
@@ -222,7 +223,7 @@ void ScorchedEarthGame::update(double deltaTime)
 
     const bool sensorFresh = m_hasSensorSample && m_sensorClock.isValid() &&
                              m_sensorClock.elapsed() <= 350;
-    if (!sensorFresh) return;
+    if (!sensorFresh) { m_playerShotDelay = m_playerShotInterval; return; }
     if (m_projectiles.isEmpty() && m_playerTurn) {
         m_playerShotDelay -= deltaTime;
         if (m_playerShotDelay <= 0.0) {

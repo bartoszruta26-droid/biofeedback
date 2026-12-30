@@ -133,7 +133,7 @@ void CarRaceGame::setLane(int lane)
     m_player.setSize(QSizeF(playerWidth, playerHeight));
     m_player.moveTop(qBound(0.0, static_cast<double>(height()) - playerHeight - qMax(24.0 * scaleY, race::footerHeight(height()) + 14.0),
                             qMax(0.0, static_cast<double>(height()) - playerHeight)));
-    m_player.moveLeft(laneRect(m_lane, m_player.top(), playerWidth, playerHeight).left());
+    m_player.moveLeft(laneRect(0, m_player.top(), playerWidth, playerHeight).left() + laneWidth * m_visualLane);
 }
 
 void CarRaceGame::invalidateSignal()
@@ -251,6 +251,7 @@ void CarRaceGame::update(double deltaTime)
     m_animationTime += deltaTime;
     if (m_boostGestureActive) m_boostGestureSeconds += deltaTime;
     m_visualLane = race::ease(m_visualLane, m_lane, deltaTime);
+    setLane(m_lane);
     m_cameraShakeTimer = qMax(0.0, m_cameraShakeTimer - deltaTime);
     m_boostTimer = qMax(0.0, m_boostTimer - deltaTime);
     m_boostCooldown = qMax(0.0, m_boostCooldown - deltaTime);
@@ -498,7 +499,7 @@ void CarRaceGame::render(QPainter& painter)
     if (std::abs(m_visualLane - m_lane) > .08) {
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(155, 228, 255, 190));
-        painter.drawRoundedRect(QRectF(m_player.left(), m_player.bottom() + 4,
+        painter.drawRoundedRect(QRectF(laneRect(m_lane, 0, m_player.width(), 1).left(), m_player.bottom() + 4,
                                        m_player.width(), 3), 1.5, 1.5);
     }
     const double carLeft = roadLeft + laneWidth * m_visualLane + (laneWidth - m_player.width()) / 2.0;

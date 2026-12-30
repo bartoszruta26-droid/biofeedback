@@ -279,7 +279,7 @@ void ForceMazeGame::processRowCrossing(int row)
     }
 
     // Crystal locations are deterministic and lie inside the safe corridor.
-    if ((row + m_level * 2) % 3 == 1)
+    if ((row + m_level * 2) % 3 == 1 && std::abs(m_playerColumn - center) <= 0.45)
         collectCrystal(row);
     if (row > 0 && row % 5 == 0)
         reachCheckpoint(row);

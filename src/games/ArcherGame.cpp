@@ -18,7 +18,7 @@ ArcherGame::ArcherGame(QWidget *parent)
 {
     enableGlPresentation();
     setFocusPolicy(Qt::NoFocus);
-    connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; });
+    connect(this, &GameEngine::gamePaused, this, [this]() { m_sensorClock.invalidate(); m_hasSensorSample = false; m_fireCooldown = m_autoFireInterval; });
 }
 
 QString ArcherGame::gameName() const
@@ -106,6 +106,7 @@ bool ArcherGame::handleInput(double value)
     if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
     m_force = qBound(0.0, value / 100.0, 1.0);
+    if (!m_sensorClock.isValid() || m_sensorClock.elapsed() > 350) m_fireCooldown = m_autoFireInterval;
     m_sensorClock.restart();
     m_hasSensorSample = true;
     m_aimAngle = 0.55 - m_force * 1.25;
@@ -153,7 +154,7 @@ void ArcherGame::update(double deltaTime)
 
     const bool sensorFresh = m_hasSensorSample && m_sensorClock.isValid() &&
                               m_sensorClock.elapsed() <= 350;
-    if (!sensorFresh) return;
+    if (!sensorFresh) { m_fireCooldown = m_autoFireInterval; return; }
     m_fireCooldown -= deltaTime;
     if (m_fireCooldown <= 0.0) {
         fireArrow();
@@ -185,32 +186,18 @@ void ArcherGame::update(double deltaTime)
         arrow.position = positionAt(deltaTime);
         arrow.velocity.ry() += m_gravity * deltaTime;
 
-        // Bound sample spacing along the curved path using its maximum speed.
-        const double maxSpeed = qMax(std::hypot(initialVelocity.x(), initialVelocity.y()),
-                                     std::hypot(arrow.velocity.x(), arrow.velocity.y()));
-        const double relativeTravel = maxSpeed * deltaTime + std::hypot(targetTravel.x(), targetTravel.y());
-        const int samples = qMax(1, static_cast<int>(std::ceil(relativeTravel / 6.0)));
-        bool hit = false;
-        QPointF contact;
-        QPointF contactCenter;
-        for (int sample = 1; !targetRelocated && sample <= samples; ++sample) {
-            const double fraction = static_cast<double>(sample) / samples;
-            const QPointF point = positionAt(deltaTime * fraction);
-            const QPointF center = targetStart.center() + targetTravel * fraction;
-            const double rx = qMax(1.0, targetEnd.width() * 0.5);
-            const double ry = qMax(1.0, targetEnd.height() * 0.5);
-            const double nx = (point.x() - center.x()) / rx;
-            const double ny = (point.y() - center.y()) / ry;
-            if (nx * nx + ny * ny <= 1.0) {
-                hit = true; contact = point; contactCenter = center; break;
-            }
-        }
-        if (hit) {
+        // Score at the vertical plane through the bullseye. The target moves
+        // vertically during flight, so evaluate both positions at crossing.
+        const double plane = targetStart.center().x();
+        if (!targetRelocated && initialVelocity.x() > 0.0 &&
+            previous.x() <= plane && arrow.position.x() >= plane) {
+            const double t = qBound(0.0, (plane - previous.x()) / initialVelocity.x(), deltaTime);
+            const QPointF contact = positionAt(t);
+            const double centerY = targetStart.center().y() + targetTravel.y() * (t / deltaTime);
+            const double radial = std::abs(contact.y() - centerY) / qMax(1.0, targetEnd.height() * 0.5);
+            if (radial > 1.0) continue;
             arrow.active = false;
             arrow.position = contact;
-            const double dx = (contact.x() - contactCenter.x()) / qMax(1.0, targetEnd.width() * 0.5);
-            const double dy = (contact.y() - contactCenter.y()) / qMax(1.0, targetEnd.height() * 0.5);
-            const double radial = std::sqrt(dx * dx + dy * dy);
             addScore(radial <= 0.22 ? 30 : (radial <= 0.55 ? 20 : 10));
             ++m_successfulHits;
             const double targetScaleY = qMax(0.25, height() / 480.0);
@@ -291,6 +278,7 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
         if (preview.x() > width() || preview.y() > height()) break;
         painter.drawEllipse(preview, 2.0, 2.0);
     }
+    painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), 10));
     painter.drawText(14, height() - 12,
         QStringLiteral("Tensometr: celowanie | Strzał automatyczny co %1 s")

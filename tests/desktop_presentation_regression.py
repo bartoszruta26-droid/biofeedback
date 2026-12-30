@@ -140,7 +140,7 @@ measurement_header = read("include/tab/MeasurementTab.hpp")
 
 assert 'const bool valid = sample.isValid() && sample.unit == "N" &&' in main
 assert "std::isfinite(sample.value)" in main
-assert "enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid)" in main
+assert "enqueueGameSensorInput(std::abs(sample.value), sample.ingestMonotonicNs, valid)" in main
 assert "if (hasInvalid) forwardSensorToGame(0.0, invalidArrivalNs, false)" in main
 assert "std::abs(sample.value)" in main
 assert "m_gameWindow->showFullScreen();" in main
@@ -590,7 +590,9 @@ failure = start_game[start_game.index('const auto failStart ='):start_game.index
 assert failure.index('m_outlineTab->stopSession();') < failure.index('QMessageBox::warning(')
 assert 'forOutline && m_outlineTab && m_outlineTab->isSessionActive()' in failure
 preflight = start_game[start_game.index('if (gameId.trimmed().isEmpty()'):start_game.index('// Every game receives')]
-assert preflight.count('failStart(') == preflight.count('return;') == 4
+assert preflight.count('failStart(') == 4 and preflight.count('return;') == 5
+reference_cancel = preflight[preflight.index('if (!accepted)'):preflight.index('m_gameReferenceN = reference')]
+assert reference_cancel.index('delete selectedGame;') < reference_cancel.index('m_outlineTab->stopSession();') < reference_cancel.index('return;')
 assert 'QMessageBox::warning(' not in preflight
 cancel = start_game[start_game.index('connect(m_gameWindow, &QDialog::rejected'):start_game.index('const QRect available')]
 assert 'if (m_currentGame != selectedGame) return;' in cancel

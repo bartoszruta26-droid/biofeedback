@@ -27,6 +27,7 @@
 #include <QDateTime>
 #include <QScrollBar>
 
+#include <deque>
 #include <mutex>
 #include <cstdint>
 #include "games/GameSignalWatchdog.hpp"
@@ -319,6 +320,9 @@ private:
     biofeedback::measurement::MeasurementEngine::CallbackToken m_gameMeasurementCallbackToken = 0;
     // Latest-value mailbox: game control should react to the newest sensor
     // value instead of replaying stale samples from a GUI backlog.
+    struct GamePoint { double value; std::uint64_t time; };
+    std::deque<GamePoint> m_recentInputs;
+    double m_gameReferenceN{150.0};
     std::mutex m_gameInputQueueMutex;
     double m_pendingGameSensorInput{0.0};
     std::uint64_t m_pendingGameSensorArrivalNs{0};

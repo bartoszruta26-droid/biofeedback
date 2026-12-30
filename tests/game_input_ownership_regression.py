@@ -34,9 +34,9 @@ for path in GAME_SOURCES + GAME_HEADERS:
         raise SystemExit(f"Subpixel antialiasing must remain enabled for smooth arcade motion: {path.relative_to(ROOT)}")
     # Render hints are implementation details; headers declare interfaces only.
     if path.suffix == ".cpp" and path.name != "GameEngine.cpp" and not re.search(
-        r"setRenderHint\(QPainter::Antialiasing\s*,\s*true\s*\)", source
+        r"setRenderHint\(QPainter::Antialiasing\s*,\s*graphicsReduction\(\)\s*<\s*2\s*\)", source
     ):
-        raise SystemExit(f"Game renderer must preserve fractional object positions: {path.relative_to(ROOT)}")
+        raise SystemExit(f"Renderer must apply adaptive antialiasing: {path.relative_to(ROOT)}")
 
 engine = (ROOT / "src" / "games" / "GameEngine.cpp").read_text(encoding="utf-8")
 engine_header = (ROOT / "include" / "games" / "GameEngine.hpp").read_text(encoding="utf-8")

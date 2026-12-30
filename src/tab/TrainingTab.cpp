@@ -1,3 +1,4 @@
+#include "games/GameForce.hpp"
 #include "tab/TrainingTab.hpp"
 #include "gui/NavigationStyle.hpp"
 #include <algorithm>
@@ -71,6 +72,8 @@ bool validTrainingExercise(const tab::TrainingExercise& exercise)
         exercise.repsPerSeries >= 1 && exercise.repsPerSeries <= MaximumRepetitionsPerSeries &&
         std::isfinite(exercise.targetForce) && exercise.targetForce >= 0.0 &&
         exercise.targetForce <= MaximumTargetForceN &&
+        (exercise.targetForce > 0.0 || exercise.gameType.trimmed().isEmpty() ||
+         exercise.gameType.trimmed().toLower() == QStringLiteral("none")) &&
         std::isfinite(exercise.restTime) && exercise.restTime >= 0.0 &&
         exercise.restTime <= MaximumRestSeconds &&
         std::floor(exercise.restTime) == exercise.restTime;
@@ -617,7 +620,7 @@ void TrainingTab::setupUI()
     m_sinusDifficultySpin = new QSpinBox(this);
     m_sinusDifficultySpin->setRange(1, 5);
     m_sinusDifficultySpin->setValue(1);
-    m_sinusDifficultySpin->setPrefix(QStringLiteral("Trudność fali: "));
+    m_sinusDifficultySpin->setPrefix(QStringLiteral("Trudność gry: "));
     m_sinusDifficultySpin->setVisible(false);
     configLayout->addWidget(m_sinusDifficultySpin);
 
@@ -652,7 +655,9 @@ void TrainingTab::setupUI()
         const QString selected = m_gameTypeCombo->currentData().toString();
         const bool showSin = selected == QStringLiteral("sin");
         m_sinusWaveformCombo->setVisible(showSin);
-        m_sinusDifficultySpin->setVisible(showSin);
+        m_sinusDifficultySpin->setVisible(showSin || selected == "tan" || selected == "cotangent" ||
+            selected == "trapezoid" || selected == "mixed_functions" || selected == "pong" ||
+            selected == "arkanoid" || selected == "flappy" || selected == "precision_crane" || selected == "rhythm_force");
         m_sinusAutoDifficultyCheck->setVisible(showSin);
         const bool mixed = selected == QStringLiteral("mixed_functions");
         if (m_mathSinusWidthSpin) m_mathSinusWidthSpin->setVisible(mixed);
@@ -1338,7 +1343,7 @@ void TrainingTab::configureGameForExercise()
                                           m_sinusAutoDifficultyCheck->isChecked());
     }
     if (auto* functionGame = dynamic_cast<games::FunctionTrackGame*>(selectedGame)) {
-        functionGame->setDifficultyLevel(1);
+        functionGame->setDifficultyLevel(m_sinusDifficultySpin->value());
         functionGame->setSinusWidth((m_mathSinusWidthSpin ? m_mathSinusWidthSpin->value() : 25) / 100.0);
         functionGame->setTangentWidth((m_mathTangentWidthSpin ? m_mathTangentWidthSpin->value() : 32) / 100.0);
         functionGame->setTrapezoidWidth((m_mathTrapezoidWidthSpin ? m_mathTrapezoidWidthSpin->value() : 38) / 100.0);
@@ -1347,6 +1352,12 @@ void TrainingTab::configureGameForExercise()
         reactionGame->setDifficultyLevel(
             m_reactionForceDifficultySpin ? m_reactionForceDifficultySpin->value() : 1);
     }
+    if (auto* scene = dynamic_cast<games::TanGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
+    if (auto* scene = dynamic_cast<games::PongGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
+    if (auto* scene = dynamic_cast<games::ArkanoidGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
+    if (auto* scene = dynamic_cast<games::FlappyBirdGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
+    if (auto* scene = dynamic_cast<games::PrecisionCraneGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
+    if (auto* scene = dynamic_cast<games::RhythmForceGame*>(selectedGame)) scene->setDifficultyLevel(m_sinusDifficultySpin->value());
     setGameEngine(selectedGame);
 }
 
@@ -1903,11 +1914,7 @@ void TrainingTab::refreshLiveUi()
         : (force > targetForce ? tr("Powyżej celu") : QStringLiteral("%v%")));
     m_forceBar->setValue(barValue);
 
-    if (m_currentGame && m_currentGame->isRunning() && !m_currentGame->isPaused()) {
-        const double gameInput = targetForce > 0.0
-            ? qBound(0.0, force / targetForce * 100.0, 100.0) : 0.0;
-        m_currentGame->handleSensorInput(gameInput);
-    }
+
 }
 
 void TrainingTab::onMeasurementSample(
@@ -1978,8 +1985,7 @@ void TrainingTab::onMeasurementSample(
         pauseGameOnSignalLoss();
         return;
     }
-    // Preserve every sample for analysis; coalesce only presentation and
-    // game-control work onto a 60 Hz newest-value refresh.
+    // The game receives every fresh sample. Only labels and plots are coalesced.
     m_currentForce = force;
     m_currentSignedForceN = sample.value;
     m_lastForceSampleNs = sample.ingestMonotonicNs;
@@ -1989,6 +1995,11 @@ void TrainingTab::onMeasurementSample(
     expireLiveForceIfStale();
     if (m_stateMachine.paused() || m_lastForceSampleNs == 0) return;
     scheduleLiveUiRefresh();
+    if (m_currentGame && m_currentGame->isRunning() && !m_currentGame->isPaused() &&
+        m_currentExerciseIndex >= 0 && m_currentExerciseIndex < m_exercisePlan.size()) {
+        const double gameInput = games::forcePercent(force, m_exercisePlan.at(m_currentExerciseIndex).targetForce);
+        if (std::isfinite(gameInput)) m_currentGame->handleSensorInput(gameInput);
+    }
 
     biofeedback::training::RepetitionRecord repetition;
     if (m_repetitionDetector.process(sample.deviceTimestampMs, force, true, repetition))

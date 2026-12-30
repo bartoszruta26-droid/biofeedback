@@ -2,6 +2,12 @@
 
 > Dokument opisuje sterowanie zaimplementowane w gałęzi main. Jedynym urządzeniem wejściowym podczas rozgrywki jest tensometr/HX711. Klawiatura, mysz, ekran dotykowy i gamepad nie sterują grą. Działania specjalne są wywoływane gestami siły albo automatycznie przez zegar gry.
 
+## Zakres sterowania
+
+W treningu 100% oznacza dodatnią siłę celu ćwiczenia. W konspekcie i przy osobnym uruchomieniu gry wpisz zakres w niutonach przed startem. Wartość początkowa 150 N odtwarza poprzednią skalę programu i nie stanowi zalecenia. Aby zachować identyczną czułość, użyj tej samej wartości w obu miejscach.
+
+W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maze przejedź przez środek korytarza, by zebrać kryształ. W Balance Tower środek masy fragmentu wieży musi pozostawać nad polem styku na każdym piętrze.
+
 ## Zasady wspólne
 
 1. Wybierz grę w module treningowym i uruchom ją przyciskiem **Start**.
@@ -10,7 +16,7 @@
 4. **Pauza**, **wznowienie**, **zatrzymanie** i **reset** są obsługiwane przez wspólny interfejs modułu treningowego/silnika gry, a nie przez uniwersalny skrót klawiszowy.
 5. Jeżeli gra pokazuje komunikat o braku połączenia z czujnikiem, sprawdź połączenie urządzenia i strumień pomiarowy. Nie traktuj braku sygnału jako wartości zerowej ani jako polecenia wykonania ruchu.
 6. Po zmianie gry lub ponownym uruchomieniu sprawdź, czy gra rozpoczęła nową sesję i czy wynik/życia zostały zresetowane zgodnie z mechaniką gry.
-7. Silnik gier ma docelowy krok symulacji 120 Hz i żąda odświeżania w odstępach około 8 ms. Renderowanie używa lekkiej grafiki pikselowej, bez antyaliasingu i zbędnych gradientów pełnoekranowych. Rzeczywista liczba wyświetlonych klatek zależy od odświeżania monitora, kompozytora pulpitu i obciążenia Raspberry Pi 4; 90 Hz wymaga również odpowiedniego trybu wyświetlacza.
+7. Silnik gier ma docelowy krok symulacji 240 Hz i żąda odświeżania w odstępach około 4 ms. Renderowanie używa lekkiej grafiki pikselowej, z adaptacyjnym wygładzaniem krawędzi. Rzeczywista liczba wyświetlonych klatek zależy od odświeżania monitora, kompozytora pulpitu i obciążenia Raspberry Pi 4; 90 Hz wymaga również odpowiedniego trybu wyświetlacza.
 8. Automatyczne strzały w Archer i Scorched Earth wymagają świeżych próbek tensometru. Po utracie sygnału odliczanie jest wstrzymywane i rozpoczyna się ponownie po odzyskaniu pomiaru.
 
 ## Sterowanie poszczególnymi grami
@@ -66,7 +72,7 @@
 
 ### 6. Mario Run
 
-<!-- Aktualizacja dokumentacji po wyrównaniu bazowej regresji silnika 120 Hz. -->
+<!-- Aktualizacja dokumentacji po wyrównaniu bazowej regresji silnika 240 Hz. -->
 
 **Cel:** przebiegaj kolejne poziomy, omijaj przeszkody, pokonuj przeciwników, zbieraj monety i premie. Sceneria przewija się wielowarstwowo, a tempo oraz częstotliwość przeciwników rosną wraz z poziomem.
 
@@ -86,7 +92,7 @@
 
 - **Tensometr:** wybiera pas na podstawie wartości siły: niska wartość — lewy pas, środkowa — pas środkowy, wysoka — prawy pas. Sygnał jest filtrowany, a progi histerezy ograniczają przypadkowe przełączanie przy wahaniach pomiaru.
 - **Dopalacz gestem:** przytrzymaj siłę na poziomie co najmniej 95% przez 0,25–1,2 s, a następnie zwolnij do 60% lub mniej. Samochód zachowuje dotychczasowy pas w trakcie gestu; po jego zakończeniu zwykłe mapowanie siły ponownie wybiera pas. Dopalacz działa przez 1,8 s i ma 5 s odnowienia.
-- **Płynność kierowania:** samochód wizualnie dojeżdża do wybranego pasa z krótką animacją. Pozycja kolizji nadal odpowiada wybranemu pasowi.
+- **Płynność kierowania:** samochód wizualnie dojeżdża do wybranego pasa z krótką animacją. Kolizje i zbieranie żetonów podążają za ruchem samochodu.
 - **Dopalacz:** przez 1,8 s zwiększa prędkość ruchu planszy. Po użyciu obowiązuje 5 s odnowienia; pasek HUD pokazuje stopień gotowości. Animowany płomień za samochodem sygnalizuje aktywne przyspieszenie.
 - **Punktacja:** punkty są przyznawane za pokonany dystans oraz za bezpieczne minięcie pojazdu. Kolejne bezkolizyjne minięcia budują serię i zwiększają premię punktową. Kolizja zeruje serię.
 - **Żetony dopalacza:** co kilka pojazdów pojawia się złoty żeton. Zebranie go daje 25 punktów i skraca czas odnowienia dopalacza o 2 sekundy. Żetony trzeba zebrać, przejeżdżając przez ich pas.
@@ -182,7 +188,7 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 - **Ograniczenie interpretacji:** wynik gry nie jest klinicznym pomiarem czasu reakcji ani diagnozą.
 
 
-- **Odświeżanie i skalowanie:** symulacja korzysta ze stałego kroku 120 Hz, a precyzyjny zegar interfejsu pracuje z interwałem 8 ms (do około 125 aktualizacji na sekundę). Grafika jest rysowana w układzie proporcjonalnym, z perspektywą 2,5D i skalowaniem elementów dla małych, szerokich, wysokich, HD i 4K okien. Monitor 90 Hz lub szybszy może prezentować ponad 90 klatek/s, jeśli pozwalają na to tryb ekranu, kompozytor i wydajność urządzenia; sam monitor nie zmienia tempa symulacji ani pomiaru wejścia.
+- **Odświeżanie i skalowanie:** symulacja korzysta ze stałego kroku 240 Hz, a precyzyjny zegar interfejsu pracuje z interwałem 4 ms (do około 250 aktualizacji na sekundę). Grafika jest rysowana w układzie proporcjonalnym, z perspektywą 2,5D i skalowaniem elementów dla małych, szerokich, wysokich, HD i 4K okien. Monitor 90 Hz lub szybszy może prezentować ponad 90 klatek/s, jeśli pozwalają na to tryb ekranu, kompozytor i wydajność urządzenia; sam monitor nie zmienia tempa symulacji ani pomiaru wejścia.
 - **Osiągnięcia i statystyki:** oprócz osiągnięć za pierwsze trafienie, perfekcyjną reakcję i serie, gra przyznaje odznaki za celność 80/90/100%, 10/15 reakcji perfekcyjnych, bezbłędną rundę, brak falstartów, poziom 5, wynik 2500 pkt i nowy rekord. Zapisuje rekord wyniku, serii, reakcji i celności oraz sumaryczne statystyki rund, trafień i pudeł.
 
 ### Space Docking — Dokowanie statku

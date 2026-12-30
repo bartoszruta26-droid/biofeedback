@@ -195,12 +195,25 @@ void BalanceTowerGame::placeBlock()
     ++m_combo;
     m_bestCombo = qMax(m_bestCombo, m_combo);
     addScore(50 + static_cast<int>(precision * 100.0) + qMin(m_combo, 10) * 5);
-    const double comX = std::abs(centerOfMassX());
-    const double comZ = std::abs(centerOfMassZ());
-    const double centerOffset = qMax(comX, comZ);
-    m_stability = qBound(0.0, 1.0 - centerOffset / 0.34, 1.0);
+
     m_tilt = qBound(-0.35, (centerOfMassX() + centerOfMassZ()) * 0.42, 0.35);
-    if (centerOffset > 0.42) {
+    // Every joint must support the mass of all blocks above it.
+    double mass = 0.0, momentX = 0.0, momentZ = 0.0;
+    double reserve = 1.0;
+    for (int i = m_blocks.size() - 1; i > 0; --i) {
+        const auto& block = m_blocks.at(i);
+        const auto& support = m_blocks.at(i - 1);
+        mass += block.mass;
+        momentX += block.x * block.mass;
+        momentZ += block.z * block.mass;
+        const double cx = momentX / mass, cz = momentZ / mass;
+        for (const Block* face : {&block, &support}) {
+            reserve = qMin(reserve, 1.0 - 2.0 * std::abs(cx - face->x) / face->width);
+            reserve = qMin(reserve, 1.0 - 2.0 * std::abs(cz - face->z) / face->depth);
+        }
+    }
+    m_stability = qMax(0.0, reserve);
+    if (reserve < 0.0) {
         ++m_falls;
         --m_lives;
         m_campaignClean = false;

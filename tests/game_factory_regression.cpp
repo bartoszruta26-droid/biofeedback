@@ -567,11 +567,16 @@ struct ArcherGameTestAccess
         game.m_target = QRectF(290,190,20,20);
         game.m_targetSpeed = 0.0;
         game.m_gravity = 0.0;
-        game.m_arrows.clear();
-        game.m_arrows.push_back(ArcherGame::Arrow{QPointF(298,200), QPointF(300,0), true});
-        const int before=game.getScore();
-        game.update(0.1);
-        return game.getScore() > before+10 && game.m_arrows.isEmpty();
+        for (int band = 0; band < 3; ++band) {
+            game.m_target = QRectF(290,190,20,20);
+            game.m_targetSpeed = 0.0;
+            game.m_arrows.clear();
+            game.m_arrows.push_back(ArcherGame::Arrow{QPointF(270,200 + band*4), QPointF(400,0), true});
+            const int before = game.getScore();
+            game.update(0.1);
+            if (game.getScore() != before + 30 - band*10 || !game.m_arrows.isEmpty()) return false;
+        }
+        return true;
     }
 };
 struct ScorchedEarthGameTestAccess

@@ -254,6 +254,8 @@ void GameEngine::stop()
         m_glState = QStringLiteral("ready");
         QWidget::update();
     }
+    m_finished = true;
+    QWidget::update();
     emit gameEnded(m_score);
 }
 
@@ -396,6 +398,7 @@ void GameEngine::reset()
         m_glState = QStringLiteral("ready");
     }
     m_paintEngine = QStringLiteral("unknown");
+    m_finished = false;
     const int previousScore = m_score;
     m_score = 0;
     m_sensorValue = 0.0;
@@ -811,7 +814,7 @@ void GameEngine::paintEvent(QPaintEvent* event)
         painter.setPen(Qt::white);
         painter.setFont(QFont("Arial", 12, QFont::Bold));
         painter.drawText(rect(), Qt::AlignCenter, 
-                        m_score > 0 ? QString("Koniec Gry!\nWynik: %1").arg(m_score) 
+                        m_finished ? QString("Koniec Gry!\nWynik: %1").arg(m_score)
                                     : "Naciśnij Start aby rozpocząć");
     }
 }

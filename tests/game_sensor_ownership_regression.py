@@ -23,7 +23,7 @@ for game in ("SinGame", "PongGame"):
 main = Path("src/gui/MainWindow.cpp").read_text(encoding="utf-8")
 training = Path("src/tab/TrainingTab.cpp").read_text(encoding="utf-8")
 measurement = Path("src/tab/MeasurementTab.cpp").read_text(encoding="utf-8")
-if "gameMeasurementEngine->subscribe" not in main or "enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid)" not in main:
+if "gameMeasurementEngine->subscribe" not in main or "enqueueGameSensorInput(std::abs(sample.value), sample.ingestMonotonicNs, valid)" not in main:
     raise SystemExit("MainWindow must subscribe to calibrated force and enqueue global game input")
 if ("m_pendingGameSensorInput = value" not in main or
         "m_gameSensorInputAvailable = true" not in main or
@@ -33,7 +33,7 @@ if ("m_pendingGameSensorInput = value" not in main or
 # game mailbox. Invalid or expired input must stop the simulation, not silently
 # retain the preceding force. A newly started game must not consume old input.
 for required in (
-    "enqueueGameSensorInput(normalized, sample.ingestMonotonicNs, valid)",
+    "enqueueGameSensorInput(std::abs(sample.value), sample.ingestMonotonicNs, valid)",
     "m_pendingGameSensorArrivalNs = arrivalNs",
     "m_pendingGameSensorValid = valid",
     "m_gameSignalWatchdog.begin(monotonicNowNs())",
@@ -62,8 +62,8 @@ if "!sample.isValid()" not in training or 'sample.unit != "N"' not in training:
     raise SystemExit("TrainingTab must reject invalid or non-mass canonical samples")
 if "if (!m_serialPort || !m_serialPort->isConnected())" not in training:
     raise SystemExit("Training must refuse to start without a connected sensor")
-if "gameReferenceForceN = 150.0" not in main:
-    raise SystemExit("All games must normalize calibrated force against the 150 N (approximately 15 kgf) full-scale input")
+if "games::forcePercent(value, m_gameReferenceN)" not in main or "games::forcePercent(force," not in training:
+    raise SystemExit("All games must normalize calibrated force using the shared exercise reference")
 if "m_sensorThreshold(30.0)" not in Path("src/games/MarioGame.cpp").read_text(encoding="utf-8"):
     raise SystemExit("Mario input threshold must match 0-100 normalized game input")
 game_engine = Path("src/games/GameEngine.cpp").read_text(encoding="utf-8")

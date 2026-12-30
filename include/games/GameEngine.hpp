@@ -213,6 +213,7 @@ protected:
 
 protected:
     // Stan gry
+    bool m_finished{false};
     bool m_isRunning;
     bool m_isPaused;
     
