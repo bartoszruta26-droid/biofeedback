@@ -265,3 +265,7 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 W zakładce Trening wybierz „Obraz i dźwięk”. Profil oszczędny ogranicza odświeżanie do 30 kl./s, zrównoważony do 60, a wysoka jakość do 120. Profile dostosowują szczegółowość do obciążenia i temperatury. Zmiany dotyczą nowo otwieranych gier. Ustawienia środowiska mają pierwszeństwo, a testy BIOFEEDBACK_TEST_SCENES pomijają zapisany profil.
 
 Opcjonalne sygnały dźwiękowe wymagają aplay. W Rhythm Force złoty pas pulsuje w takcie również przy wyłączonym dźwięku. Car Race używa cyklu 24 zdarzeń, po osiem na pas.
+
+### Próby przed etapami kampanii
+
+Dolny wiersz pokazuje kolejny zakres nacisku. Na ostatnim kroku wróć do wskazanej pozycji i utrzymaj ją przez 160 ms. Krótkie wyjście do 2 punktów procentowych poza cel wstrzymuje pasek. Jeśli wrócisz w ciągu 120 ms od ostatniej poprawnej próbki, zachowasz dotychczasowy czas. Dłuższe lub większe wychylenie zeruje pasek bieżącego kroku. Wejście w czerwoną strefę lub przerwa w próbkach wynosząca co najmniej 250 ms zeruje całą próbę.

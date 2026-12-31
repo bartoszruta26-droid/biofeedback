@@ -1323,6 +1323,16 @@ int main(int argc, char **argv)
             const auto* course = games::courseFor(mission->id);
             REQUIRE(course != nullptr);
             REQUIRE(course->stages[level] != course->stages[(level+1)%3]);
+            // A short overshoot pauses the hold. A large one cancels it.
+            games::StageObstacle jitter{course,level};
+            for (int ms : {0, 40, 60, 100, 110, 120}) {
+                const auto t = 1000000000ULL + ms*1000000ULL;
+                const double excess = ms==60 ? jitter.radius()+1 :
+                                      ms==120 ? jitter.radius()+3 : 0;
+                REQUIRE(!jitter.feed(jitter.target(t)+excess,t));
+                const int expected = ms==0 || ms==120 ? 0 : ms==110 ? 50 : 40;
+                REQUIRE(jitter.held == expected*1000000ULL);
+            }
             games::StageObstacle model{course,level};
             canonical->prepareObstacle(entry.id,level);
             REQUIRE(canonical->obstacleActive());

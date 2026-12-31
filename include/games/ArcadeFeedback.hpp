@@ -135,12 +135,22 @@ inline void paintObstacle(QPainter& p, QRectF box, const StageObstacle& g, int q
     p.drawEllipse(marker,12,12);
     caption(.30,QStringLiteral("Cel %1–%2%   •   %3 ms").arg(qRound(center-radius))
         .arg(qRound(center+radius)).arg(g.holdMs()),mint,font);
-    const double progress=g.since ? double(g.last-g.since)/(g.holdMs()*1e6) : 0;
+    const double progress=g.progress();
     p.fillRect(QRectF(w*.2,h*.67,w*.6,7),QColor(48,72,109));
     p.fillRect(QRectF(w*.2,h*.67,w*.6*progress,7),amber);
-    caption(.74,!g.last ? QStringLiteral("Czekam na sygnał") :
-        g.since ? QStringLiteral("Utrzymaj nacisk") :
+    caption(.70,!g.last ? QStringLiteral("Czekam na sygnał") :
+        g.trial()==Trial::Mine && g.force>=g.hazard() ? QStringLiteral("Czerwona strefa! Zmniejsz nacisk") :
+        g.inTarget() ? QStringLiteral("Utrzymaj nacisk") :
         g.force < center ? QStringLiteral("Zwiększ nacisk") : QStringLiteral("Zmniejsz nacisk"),amber,font);
+    if (!g.returning()) {
+        auto next = g;
+        ++next.passed;
+        const double goal = next.target(g.last);
+        caption(.85,QStringLiteral("Następnie: %1–%2%")
+            .arg(qRound(goal-next.radius())).arg(qRound(goal+next.radius())),Qt::white,font);
+    } else {
+        caption(.85,QStringLiteral("Ostatni krok przed grą"),Qt::white,font);
+    }
     p.restore();
 }
 }
