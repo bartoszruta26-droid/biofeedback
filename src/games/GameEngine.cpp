@@ -950,11 +950,9 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
             }
             // Preview the same envelope as the simulation, without advancing it.
             if (width() >= 440 && graphicsReduction() < 2) {
-                LiveHazard preview = m_live;
                 QPointF curve[25];
                 for (int i = 0; i <= 24; ++i) {
-                    preview.time = 4.0 + i / 8.0;
-                    curve[i] = QPointF(12 + i * 3, strip.bottom()-5-13*preview.power());
+                    curve[i] = QPointF(12 + i * 3, strip.bottom()-5-13*m_live.previewPower(i/24.0));
                 }
                 painter.setPen(QPen(accent,1.5));
                 painter.drawPolyline(curve,25);

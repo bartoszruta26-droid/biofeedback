@@ -76,6 +76,11 @@ struct LiveHazard {
         }
         return 0;
     }
+    double previewPower(double fraction) const {
+        auto sample = *this;
+        sample.time = 4.0 + 3.0 * fraction;
+        return sample.power();
+    }
     double current() const {
         const double strength = power();
         return strength ? strength * std::sin((time-4)*2.09439510239) : 0;

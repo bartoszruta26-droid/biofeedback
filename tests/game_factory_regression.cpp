@@ -1333,6 +1333,13 @@ int main(int argc, char **argv)
                 maximum = std::max(maximum,live.power());
             }
             REQUIRE(warnings == 1 && maximum > 0.4);
+            const double beforePreview = live.time;
+            for (int i=0; i<=24; ++i) {
+                auto sample = live;
+                sample.time = 4.0 + i/8.0;
+                REQUIRE(live.previewPower(i/24.0) == sample.power());
+            }
+            REQUIRE(live.time == beforePreview);
             REQUIRE(!live.visible());
             REQUIRE(course->stages[level] != course->stages[(level+1)%3]);
             games::StageObstacle model{course,level};
