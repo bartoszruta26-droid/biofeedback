@@ -106,6 +106,17 @@ def shadow_center(x):
     return sum(i%64*w for i,w in enumerate(weights))/sum(weights)
 assert shadow_center(.48) < 32 < shadow_center(-.48)
 
+# The projected shadow should cross the ball as the lamp changes sides.
+def ball_shadow(x):
+    uniform('lamp',x,.64,.60)
+    gl.glClearColor(*map(c.c_float,(1,1,1,1)))
+    gl.glEnable(0x0be2)
+    image = render(2,0)
+    gl.glDisable(0x0be2)
+    gl.glClearColor(*map(c.c_float,(0,0,0,0)))
+    return sum(255-image[4*(64*y+47)] for y in range(13,20))
+assert ball_shadow(-.48) > ball_shadow(.48)
+uniform('lamp',-.48,.64,.60)
 sphere = render(2,0)
 def red(x,y):
     return sphere[4*(64*y+x)]

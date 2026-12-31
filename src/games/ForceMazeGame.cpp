@@ -518,12 +518,6 @@ void ForceMazeGame::render(QPainter &painter)
     const qreal playerY = horizonY + (board.bottom() - horizonY) * playerDepth;
     const qreal ballRadius = cellW * ballHalfWidth * playerScale;
     painter.setPen(Qt::NoPen);
-    if (graphicsReduction()<2) {
-        const double displacement = (playerX-horizonX)*0.05 + ballRadius*0.35*std::sin(m_sceneSeconds*0.52359878);
-        painter.setBrush(QColor(2,10,19,135));
-        painter.drawEllipse(QPointF(playerX+displacement,playerY+ballRadius*0.85),
-                            ballRadius*1.14,ballRadius*0.42);
-    }
     painter.setBrush(QColor(52, 218, 205, 35));
     painter.drawEllipse(QPointF(playerX, playerY), ballRadius * 2.2, ballRadius * 2.2);
     for (int particle = 0; particle < 4; ++particle) {
@@ -534,8 +528,14 @@ void ForceMazeGame::render(QPainter &painter)
         painter.drawEllipse(QPointF(playerX, playerY + offset), ballRadius * (0.16 + 0.05 * particle),
                             ballRadius * (0.16 + 0.05 * particle));
     }
-    painter.setBrush(QColor(92, 247, 229));
     if (!drawGpuObject(painter,QPointF(playerX,playerY),ballRadius,QColor(92,247,229),false)) {
+        if (graphicsReduction()<2) {
+            const double displacement = (playerX-horizonX)*0.05 + ballRadius*0.35*std::sin(m_sceneSeconds*0.52359878);
+            painter.setBrush(QColor(2,10,19,135));
+            painter.drawEllipse(QPointF(playerX+displacement,playerY+ballRadius*0.85),
+                                ballRadius*1.14,ballRadius*0.42);
+        }
+        painter.setBrush(QColor(92, 247, 229));
         painter.drawEllipse(QPointF(playerX, playerY), ballRadius, ballRadius);
         painter.setPen(QPen(QColor(200, 255, 250, 220), 1.2));
         painter.setBrush(QColor(255, 255, 255, 210));

@@ -938,7 +938,8 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPo
         for (int plane=1; plane<=2; ++plane) {
             p.setBrush(plane==1 ? QColor(85,123,155,72) : QColor(23,67,86,90));
             const double step = field.width()/6;
-            const double shift = std::fmod(m_sceneSeconds*plane/96.0,1.0)*field.width();
+            const double travel = m_sceneSeconds*plane/96.0 + (focus.x()-.5)*.045*plane;
+            const double shift = (travel-std::floor(travel))*field.width();
             QPointF ridge[16];
             ridge[0] = QPointF(field.left()-shift,field.bottom());
             for (int i=0;i<13;++i) {
@@ -949,6 +950,14 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPo
             ridge[14] = QPointF(field.right()+field.width()-shift,field.bottom());
             ridge[15] = ridge[0];
             p.drawPolygon(ridge,16);
+            if (!graphicsReduction()) {
+                // Pick the sun-facing slopes using the same light cycle as the GPU.
+                const double sunX = -0.44+0.38*std::sin(m_sceneSeconds*0.5235987756);
+                p.setPen(QPen(QColor(255,230,174,qRound(24-46*sunX)),plane));
+                for (int i=1;i<13;++i)
+                    if (ridge[i+1].y()<ridge[i].y()) p.drawLine(ridge[i],ridge[i+1]);
+                p.setPen(Qt::NoPen);
+            }
         }
     }
     const bool sea = style == Atmosphere::Sea;
@@ -977,6 +986,12 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPo
                               field.top()+6+3*std::sin(i*.65+m_sceneSeconds*3.14159265)+2*wake);
         }
         p.drawPolyline(wave,49);
+        if (field.height()>24) {
+            p.setPen(QPen(QColor(106,202,234,64),1));
+            for (int i=0;i<=48;++i)
+                wave[i].ry() += 9+2*std::sin(i*.33-m_sceneSeconds*1.570796327);
+            p.drawPolyline(wave,49);
+        }
     }
     p.restore();
 }

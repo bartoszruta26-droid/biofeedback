@@ -64,6 +64,7 @@ vec3 rotateGem(vec3 v) {
 }
 void main() {
     vec2 xy = position.xy;
+    float clipW = 1.0;
     surface = position;
     uv = position.xy;
     tangent = vec3(1.0,0.0,0.0);
@@ -95,7 +96,13 @@ void main() {
         vec2 seed = fract(position.xy+drift+sway*(0.004+0.014*depth)
                           -focus*(0.018+0.065*depth));
         vec2 screen = seed*2.0-1.0;
-        float proximity = max(0.0,1.0-length(screen-focus));
+        vec2 relative = screen-focus;
+        float proximity = max(0.0,1.0-length(relative));
+        // Depth-dependent eddy around the moving focus. Preserve the quiet HUD.
+        if (environmentType != 4.0) {
+            float turn = proximity*proximity*(0.14+depth*0.52);
+            screen += vec2(-relative.y,relative.x)*turn;
+        }
         vec2 footprint = normal.xy*spin*(1.0+depth+0.42*proximity);
         if (environmentType == 2.0) footprint.y *= 1.0+depth*1.6;
         if (environmentType == 1.0) footprint *= 1.45;
@@ -104,15 +111,22 @@ void main() {
         // Fade at the wrap boundary and keep each mote on its own cycle.
         uv = vec2(smoothstep(0.0,0.09,1.0-max(abs(screen.x),abs(screen.y))),
                   0.68+0.16*sway.x+0.16*proximity);
+    } else if (solid > 1.5 && solid < 2.5) {
+        // Leave room for the shadow without changing the visible ball radius.
+        xy *= 1.48;
+        surface.xy = xy;
+        uv = xy;
     } else if (solid > 0.5 && solid < 1.5) {
         vec3 v = rotateGem(position);
         surface = rotateGem(normal);
         vec3 axis = normalize(vec3(normal.z,0.0,-normal.x));
         tangent = rotateGem(axis);
         uv = vec2(dot(position,axis),dot(position,cross(normal,axis)));
-        xy = v.xy * (4.0/(4.0-v.z));
+        // Preserve homogeneous depth for perspective-correct material sampling.
+        clipW = 1.0-0.25*v.z;
+        xy = v.xy;
     }
-    gl_Position = vec4(anchor+scale*xy,0.0,1.0);
+    gl_Position = vec4(anchor*clipW+scale*xy,0.0,clipW);
 }
 )GLSL";
         static const char *fragment = R"GLSL(
@@ -174,17 +188,29 @@ void main() {
         vec3 waterNormal = normalize(vec3(flow,1.0));
         float caustic = max(0.0,dot(waterNormal,lamp));
         float crest = smoothstep(0.9,1.9,ripple+flow.x)*0.75 + 0.35*caustic*caustic;
+        // Broad sky reflection and a narrow highlight, with no extra texture reads.
+        float fresnel = 1.0-waterNormal.z;
         float sunlight = pow(caustic,12.0);
+        float sky = smoothstep(-0.2,0.9,surface.y+0.18*flow.y);
+        vec3 reflection = mix(tint.rgb,vec3(0.72,0.93,1.0),sky);
+        crest += fresnel*(0.2+0.35*sky);
         // Narrow foam lines follow the disturbed normal field.
         float foam = smoothstep(1.15,1.65,ripple+flow.y)*envelope*max(wake,0.0);
         // Height-dependent light bands under the surface.
         float band = abs(swell.b-0.5+0.16*ripple);
         crest += foam*0.65 + (1.0-smoothstep(0.01,0.085,band))*caustic*0.45*strength;
-        gl_FragColor = vec4(mix(tint.rgb,vec3(1.0),sunlight),
+        gl_FragColor = vec4(mix(reflection,vec3(1.0),sunlight),
                             tint.a*(crest+sunlight*0.65+0.38*max(wake,0.0))*(0.5+0.5*surface.y));
     } else if (solid > 1.5) {
         float r2 = dot(surface.xy,surface.xy);
-        if (r2 > 1.0) discard;
+        vec2 shadow = surface.xy+lamp.xy*0.43;
+        shadow.y = (shadow.y+0.22)*1.13;
+        float shade = 0.52*(1.0-smoothstep(0.32,1.0,dot(shadow,shadow)));
+        if (r2 > 1.0) {
+            if (shade <= 0.0) discard;
+            gl_FragColor = vec4(0.01,0.025,0.055,shade*tint.a);
+            return;
+        }
         vec3 n = vec3(surface.xy,sqrt(max(0.0,1.0-r2)));
         // Project the texture perturbation onto the sphere tangent plane.
         vec3 bump = vec3(slopes(uv)*0.18,0.0);
@@ -195,7 +221,9 @@ void main() {
         float bounce = max(0.0,dot(n,vec3(-lamp.xy,lamp.z)));
         vec3 rgb = tint.rgb*(0.49+0.58*diffuse)+vec3(highlight+0.35*rim)
                    +vec3(0.05,0.12,0.18)*bounce*bounce;
-        gl_FragColor = vec4(rgb,tint.a*(1.0-smoothstep(0.86,1.0,r2)));
+        float cover = 1.0-smoothstep(0.86,1.0,r2);
+        float alpha = cover+(1.0-cover)*shade;
+        gl_FragColor = vec4(mix(vec3(0.01,0.025,0.055),rgb,cover/max(alpha,0.001)),tint.a*alpha);
     } else if (solid > 0.5) {
         vec3 bitangent = cross(surface,tangent);
         vec3 material = texture2D(reliefMap,uv).rgb;
