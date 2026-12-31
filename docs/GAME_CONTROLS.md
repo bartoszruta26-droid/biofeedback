@@ -276,3 +276,9 @@ Dolny wiersz pokazuje kolejny zakres nacisku. Na ostatnim kroku wróć do wskaza
 ### Podpowiedzi podczas gestów
 
 W Balance Tower i Precision Crane przed zwolnieniem nacisku sprawdź dolny komunikat. Pokazuje, jaką czynność wykona gra. W wieży krótki gest (0,12–0,85 s) upuszcza element, a dłuższy zmienia oś. Zwolnij do 30% lub mniej. Pośrednie wartości podczas zwalniania nie przesuwają celu. W dźwigu zwolnij do 18% lub mniej. Od 0,15 s możesz chwycić lub odłożyć ładunek, a od 0,85 s zmieniasz oś.
+
+### Informacja po impulsie
+
+W Reaction Force po próbie sprawdź wynik przed kolejnym sygnałem „TERAZ!”. Przy błędzie siły gra podaje szczyt nacisku i zakres poprzedniej próby. Po zbyt długim przytrzymaniu zwolnij nacisk do 18% lub mniej, aby rozpocząć oczekiwanie na kolejny sygnał. Dalsze trzymanie nie powoduje kolejnego falstartu.
+
+W Rhythm Force prawidłowy impuls trwa 60–750 ms. Po pominięciu taktu gra wyświetla jego numer i wygasza błysk poprzedniego trafienia.

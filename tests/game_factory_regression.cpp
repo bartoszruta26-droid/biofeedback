@@ -833,6 +833,8 @@ struct ForceMazeGameTestAccess
 
 struct RhythmForceGameTestAccess
 {
+    static QString status(const RhythmForceGame& game) { return game.m_status; }
+
     static double beatTime(const RhythmForceGame& game, int beat)
     {
         return RhythmForceGame::kLeadInSeconds +
@@ -1054,6 +1056,13 @@ struct ReactionForceGameTestAccess
         game.m_pulseElapsed = duration;
         game.m_inputAge = 0.0;
         game.handleInput(0.0);
+    }
+
+    static void hold(ReactionForceGame& game) {
+        for (int i=0; i<12; ++i) {
+            game.handleSensorInput(80.0);
+            game.update(0.1);
+        }
     }
 
     static void expireSignal(ReactionForceGame& game)
@@ -2028,6 +2037,7 @@ int main(int argc, char **argv)
     REQUIRE(reaction->hits() == 1);
     REQUIRE(reaction->misses() == 2);
     REQUIRE(reaction->trialIndex() == 2);
+    REQUIRE(reaction->statusText().contains(QStringLiteral("Za mocno")));
 
     // A pulse shorter than the accepted duration is rejected as well.
     games::ReactionForceGameTestAccess::prepareGo(*reaction, 0.20);
@@ -2036,6 +2046,13 @@ int main(int argc, char **argv)
     REQUIRE(reaction->hits() == 1);
     REQUIRE(reaction->misses() == 3);
     REQUIRE(reaction->trialIndex() == 3);
+    REQUIRE(reaction->statusText().contains(QStringLiteral("Za krótko")));
+    games::ReactionForceGameTestAccess::prepareGo(*reaction, 0.20);
+    games::ReactionForceGameTestAccess::hold(*reaction);
+    REQUIRE(reaction->misses() == 4 && reaction->trialIndex() == 4);
+    REQUIRE(reaction->awaitingNeutral());
+    reaction->handleSensorInput(0.0);
+    REQUIRE(reaction->phase() == games::ReactionForceGame::Delay);
     reaction->stop();
 
     // Balance Tower: one sensor, neutral arming, gesture placement, stability,
@@ -3156,6 +3173,7 @@ int main(int argc, char **argv)
     games::RhythmForceGameTestAccess::advance(*rhythm, 0.01);
     REQUIRE(rhythm->missCount() == 2);
     REQUIRE(rhythm->nextBeatNumber() == 6);
+    REQUIRE(games::RhythmForceGameTestAccess::status(*rhythm).contains(QStringLiteral("Pominięty takt 5")));
     REQUIRE(rhythm->accuracyPercent() > 0.0);
     rhythm->setDifficultyLevel(99);
     REQUIRE(rhythm->difficultyLevel() == 5);

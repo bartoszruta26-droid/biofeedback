@@ -180,11 +180,12 @@ bool ReactionForceGame::handleInput(double value)
                 m_phase = Delay;
                 m_phaseTime = 0.0;
             }
-            m_status = QStringLiteral("Sygnał gotowy — oczekuj na sygnał START");
+            m_status = QStringLiteral("Czekaj na sygnał TERAZ!");
         } else {
             m_awaitingNeutral = true;
             m_phase = AwaitNeutral;
-            m_status = QStringLiteral("Zwolnij nacisk, aby uzbroić grę");
+            if (m_feedbackTime <= 0.0)
+                m_status = QStringLiteral("Zwolnij nacisk do 18% lub mniej");
         }
         return true;
     }
@@ -225,7 +226,9 @@ void ReactionForceGame::finishPulse()
     m_lastReactionMs = reactionMs;
 
     if (duration < kMinimumPulse || duration > kMaximumPulse) {
-        registerMiss(QStringLiteral("Impuls poza dopuszczalnym czasem"));
+        registerMiss((duration < kMinimumPulse
+            ? QStringLiteral("Za krótko: %1 ms • min. 70 ms")
+            : QStringLiteral("Za długo: %1 ms • maks. 600 ms")).arg(qRound(duration * 1000)));
         advanceTrial();
         return;
     }
@@ -237,7 +240,10 @@ void ReactionForceGame::finishPulse()
 
     const double forceError = std::abs(peak - targetForcePercent());
     if (forceError > forceTolerancePercent()) {
-        registerMiss(QStringLiteral("Siła poza wyświetlonym zakresem"));
+        registerMiss((peak > targetForcePercent()
+            ? QStringLiteral("Za mocno: %1% • cel %2–%3%")
+            : QStringLiteral("Za słabo: %1% • cel %2–%3%"))
+            .arg(qRound(peak)).arg(qRound(targetLowerPercent())).arg(qRound(targetUpperPercent())));
         advanceTrial();
         return;
     }
@@ -302,7 +308,7 @@ void ReactionForceGame::advanceTrial()
         return;
     }
     m_phase = Delay;
-    m_status = QStringLiteral("Przygotuj się — następny sygnał za chwilę");
+    // Keep the result visible until the next cue.
 }
 
 void ReactionForceGame::finishRound()
@@ -396,8 +402,12 @@ void ReactionForceGame::update(double deltaTime)
     if (m_pulseActive) {
         m_pulseElapsed += dt;
         if (m_pulseElapsed > kMaximumPulse + 0.25) {
-            registerMiss(QStringLiteral("Zbyt długie przytrzymanie"));
+            registerMiss(QStringLiteral("Za długo — zwolnij do 18%"));
             advanceTrial();
+            if (!m_roundCompleted) {
+                m_phase = AwaitNeutral;
+                m_awaitingNeutral = true;
+            }
         }
         return;
     }
