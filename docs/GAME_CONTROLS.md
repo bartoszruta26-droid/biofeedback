@@ -94,6 +94,8 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 
 ### 3. Pong Force Trainer
 
+Przed serwisem strzałka pokazuje kierunek lotu. Na poziomach trudności 1 i 2 złoty znacznik przy lewej paletce wskazuje przewidywaną wysokość odbicia z uwzględnieniem ścian.
+
 **Cel:** odbijaj piłkę lewą paletką i zdobywaj punkty przeciwko paletce sterowanej przez komputer.
 
 - **Tensometr:** zmienia pionowe położenie lewej paletki. Reguluj nacisk, aby ustawić paletkę na torze piłki.
@@ -103,6 +105,8 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 - **Punktacja:** punkt gracza jest naliczany po tym, gdy piłka minie stronę przeciwnika; odbicia od paletek i ścian nie są punktami.
 
 ### 4. Arkanoid
+
+Po utracie życia masz sekundę na ustawienie paletki z piłką. Brak świeżego sygnału zatrzymuje odliczanie. Na poziomach trudności 1 i 2 złoty znacznik pokazuje miejsce powrotu piłki, gdy minie ona ostatni aktywny rząd klocków.
 
 **Cel:** odbijaj piłkę paletką i rozbijaj wszystkie klocki.
 

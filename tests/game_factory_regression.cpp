@@ -1,3 +1,4 @@
+#include "games/PaddleGuide.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/GameFactory.hpp"
 #include "games/RenderIdentity.hpp"
@@ -439,6 +440,26 @@ struct ArkanoidGameTestAccess
         game.resize(width, height);
         QResizeEvent event(game.size(), old);
         game.resizeEvent(&event);
+    }
+    static bool recoveryServe(ArkanoidGame& game)
+    {
+        game.handleInput(50);
+        game.m_ballPosition.setY(game.height()+game.m_ballRadius+10);
+        game.update(0.004);
+        if (game.m_lives!=2 || game.m_serveDelayRemaining!=1.0) return false;
+        game.m_inputClock.invalidate();
+        game.update(0.1);
+        if (game.m_serveDelayRemaining!=1.0) return false;
+        game.handleInput(80);
+        game.update(0.1);
+        if (game.m_ballPosition.x()!=game.m_paddle.center().x() ||
+            game.m_ballPosition.x()<=game.width()/2.0) return false;
+        const double startY=game.m_ballPosition.y();
+        for(int i=0;i<10;++i){
+            game.handleInput(80);
+            game.update(0.1);
+        }
+        return game.m_ballPosition.y()<startY && game.m_lives==2;
     }
     static bool paddleFits(const ArkanoidGame& game)
     {
@@ -1785,6 +1806,14 @@ int main(int argc, char **argv)
     matchingRace.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
+    REQUIRE(games::paddle::rebound(-10,100,5)==20);
+    REQUIRE(games::paddle::rebound(110,100,5)==80);
+    REQUIRE(games::paddle::rebound(205,100,5)==25);
+    games::ArkanoidGame recovery;
+    recovery.resize(640,480);
+    recovery.start();
+    REQUIRE(games::ArkanoidGameTestAccess::recoveryServe(recovery));
+    recovery.stop();
     games::ArkanoidGame geometryArkanoid;
     geometryArkanoid.resize(640, 480);
     geometryArkanoid.start();

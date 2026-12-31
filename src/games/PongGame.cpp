@@ -1,3 +1,4 @@
+#include "games/PaddleGuide.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/PongGame.hpp"
 
@@ -507,6 +508,15 @@ void PongGame::render(QPainter &painter)
     painter.setBrush(QColor(235, 100, 100));
     painter.drawRoundedRect(m_rightPaddle, 4, 4);
 
+    if (m_difficultyLevel <= 2 && isRunning() && !isPaused() && sensorInputFresh() && m_ballVel.x() < 0) {
+        const double face = m_leftPaddle.right() + m_ballRadius;
+        const double eta = (face - m_ballPos.x()) / m_ballVel.x();
+        if (eta >= 0) {
+            const double y = paddle::rebound(m_ballPos.y() + eta*m_ballVel.y(), h, m_ballRadius);
+            painter.setBrush(QColor(255,215,90));
+            painter.drawRoundedRect(QRectF(face+2, y-7, 4, 14), 2, 2);
+        }
+    }
     painter.setBrush(Qt::white);
     if (graphicsReduction() == 0)
         art::glow(painter, m_ballPos, m_ballRadius * 4.5, QColor(101, 223, 255, 190));
@@ -526,7 +536,7 @@ void PongGame::render(QPainter &painter)
     const QString status = !sensorInputFresh()
         ? QStringLiteral("Oczekiwanie na sygnał z czujnika")
         : (m_serveDelayRemaining > 0.0
-            ? QStringLiteral("Przygotuj się do odbicia")
+            ? (m_ballVel.x() < 0 ? QStringLiteral("← Serwis do Ciebie") : QStringLiteral("Serwis do rywala →"))
             : QStringLiteral("Siła: %1%  |  Poziom: %2")
                 .arg(qRound(m_currentForce)).arg(m_difficultyLevel));
     painter.drawText(QRect(8, h - hudFont - 8, w - 16, hudFont + 6),
