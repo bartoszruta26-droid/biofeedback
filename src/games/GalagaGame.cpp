@@ -635,6 +635,8 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
         painter.setBrush(color);
         painter.setPen(QPen(Qt::white, 1.0));
         painter.drawEllipse(bounds);
+        const double radius = qMin(bounds.width(),bounds.height())*0.47;
+        drawGpuObject(painter,bounds.center(),radius,color,true,background*5.0);
         painter.setPen(QPen(QColor(15, 25, 40), 2.0));
         painter.drawLine(bounds.center().x(), bounds.top() + 4.0,
                          bounds.center().x(), bounds.bottom() - 4.0);

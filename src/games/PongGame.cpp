@@ -511,7 +511,8 @@ void PongGame::render(QPainter &painter)
     painter.setBrush(Qt::white);
     if (graphicsReduction() == 0)
         art::glow(painter, m_ballPos, m_ballRadius * 4.5, QColor(101, 223, 255, 190));
-    painter.drawEllipse(m_ballPos, m_ballRadius, m_ballRadius);
+    if (!drawGpuObject(painter,m_ballPos,m_ballRadius,QColor(167,240,255),false))
+        painter.drawEllipse(m_ballPos, m_ballRadius, m_ballRadius);
 
     const int scoreFont = qBound(10, h / 17, 22);
     painter.setPen(Qt::white);

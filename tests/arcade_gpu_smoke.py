@@ -57,12 +57,17 @@ def render(solid,phase):
     uniform('solid',solid)
     uniform('phase',phase)
     gl.glClear(0x4000)
-    gl.glDrawArrays(4,0,24) if solid else gl.glDrawArrays(5,0,4)
+    gl.glDrawArrays(4,0,24) if solid == 1 else gl.glDrawArrays(5,0,4)
     pixels = (c.c_ubyte*(64*64*4))()
     gl.glReadPixels(0,0,64,64,0x1908,0x1401,pixels)
     assert gl.glGetError()==0 and max(pixels[::4])>100
     return bytes(pixels)
 assert render(0,0)!=render(0,0.5)
+sphere = render(2,0)
+def red(x,y):
+    return sphere[4*(64*y+x)]
+assert red(32,32) > 160 and red(6,6) == 0
+assert red(24,42) > red(44,20)
 vertices = []
 for x,y,z in itertools.product((-1,1),repeat=3):
     axes = [(x,0,0),(0,y,0),(0,0,z)]

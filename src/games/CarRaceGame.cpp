@@ -495,8 +495,10 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
             if (graphicsReduction() == 0) {
                 painter.setBrush(QColor(48,34,19,180));
                 painter.drawEllipse(token);
-                art::crystal(painter,token.center(),token.width()*0.47,
-                             m_animationTime*115.0,QColor(255,168,28));
+                const double angle = m_animationTime*115.0;
+                const QColor gold(255,168,28);
+                if (!drawGpuObject(painter,token.center(),token.width()*0.47,gold,true,angle))
+                    art::crystal(painter,token.center(),token.width()*0.47,angle,gold);
             } else {
                 painter.drawEllipse(token);
             }
@@ -556,6 +558,19 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     if (m_cameraShakeTimer > 0.0) {
         const double shake = m_cameraShakeTimer * 18.0;
         painter.translate(std::sin(m_animationTime * 65.0) * shake, std::cos(m_animationTime * 53.0) * shake * 0.45);
+    }
+    if (graphicsReduction() == 0) {
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(193,239,255,42));
+        for (double side : {-1.0,1.0}) {
+            const QPointF lamp(car.center().x()+side*car.width()*0.29,car.top()+car.height()*0.10);
+            const double length = car.height()*(m_boostTimer > 0 ? 1.15 : 0.72);
+            const QPointF cone[] = {lamp,lamp+QPointF(-length*.23,-length),
+                                    lamp+QPointF(length*.23,-length)};
+            painter.drawConvexPolygon(cone,3);
+        }
+        painter.restore();
     }
     if (m_boostTimer > 0.0) {
         const double flame = 7.0 + 5.0 * (0.5 + 0.5 * std::sin(m_animationTime * 32.0));

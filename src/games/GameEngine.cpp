@@ -921,6 +921,25 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
     painter.drawPixmap(bounds.topLeft(), label.cachedTexture);
 }
 
+bool GameEngine::drawGpuObject(QPainter& painter, QPointF center, double radius,
+                               QColor tint, bool crystal, double rotation)
+{
+#ifndef QT_NO_OPENGL
+    if (!graphicsReduction() && m_glSurface && painter.device() == m_glSurface &&
+        !painter.hasClipping() && painter.opacity() == 1.0) {
+        auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
+        if (gpu) {
+            const auto mapped = painter.combinedTransform().map(center);
+            return gpu->draw(painter,size(),crystal,rotation/270.0,radius,tint,&mapped);
+        }
+    }
+#else
+    Q_UNUSED(painter); Q_UNUSED(center); Q_UNUSED(radius); Q_UNUSED(tint);
+    Q_UNUSED(crystal); Q_UNUSED(rotation);
+#endif
+    return false;
+}
+
 void GameEngine::renderMeasured(QPainter& painter, double alpha)
 {
     if (auto* engine = painter.paintEngine()) {

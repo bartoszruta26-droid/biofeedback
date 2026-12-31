@@ -274,6 +274,8 @@ protected:
     std::vector<double> m_waveSamples;
     LiveHazard m_live;
     double surge() const { return m_live.power(); }
+    bool drawGpuObject(QPainter&, QPointF center, double radius, QColor tint,
+                       bool crystal, double rotation = 0);
     int graphicsReduction() const { return m_graphicsReduction; }
     void enableGlPresentation();
     bool glSceneVisible() const {

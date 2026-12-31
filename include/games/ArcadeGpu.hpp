@@ -36,7 +36,7 @@ vec3 rotateGem(vec3 v) {
 void main() {
     vec2 xy = position.xy;
     surface = position;
-    if (solid > 0.5) {
+    if (solid > 0.5 && solid < 1.5) {
         vec3 v = rotateGem(position);
         surface = rotateGem(normal);
         xy = v.xy * (4.0/(4.0-v.z));
@@ -53,7 +53,16 @@ uniform float solid;
 uniform float phase;
 varying vec3 surface;
 void main() {
-    if (solid > 0.5) {
+    if (solid > 1.5) {
+        float r2 = dot(surface.xy,surface.xy);
+        if (r2 > 1.0) discard;
+        vec3 n = vec3(surface.xy,sqrt(max(0.0,1.0-r2)));
+        float diffuse = max(0.0,dot(n,vec3(-0.48,0.64,0.60)));
+        float highlight = pow(max(0.0,dot(n,vec3(-0.27,0.36,0.89))),24.0);
+        float rim = smoothstep(0.69,0.94,r2);
+        vec3 rgb = tint.rgb*(0.54+0.58*diffuse)+vec3(highlight+0.35*rim);
+        gl_FragColor = vec4(rgb,tint.a*(1.0-smoothstep(0.86,1.0,r2)));
+    } else if (solid > 0.5) {
         float key = max(0.0,dot(surface,vec3(-0.48,0.64,0.60)));
         float flash = pow(max(0.0,dot(surface,vec3(-0.27,0.36,0.89))),16.0);
         gl_FragColor = vec4(tint.rgb*(0.52+0.60*key)+vec3(flash),tint.a);
@@ -95,7 +104,8 @@ void main() {
         return ok;
     }
 
-    bool draw(QPainter& painter, QSize size, bool gem, float time, float extent, QColor color) {
+    bool draw(QPainter& painter, QSize size, bool gem, float time, float extent, QColor color,
+              const QPointF* center = nullptr) {
         if (size.isEmpty() || extent <= 0) return false;
         painter.beginNativePainting();
         auto* gl = QOpenGLContext::currentContext()->functions();
@@ -111,16 +121,21 @@ void main() {
                 gl->glFrontFace(GL_CCW);
                 gl->glCullFace(GL_BACK);
             } else gl->glDisable(GL_CULL_FACE);
-            program.setUniformValue("solid",gem ? 1.f : 0.f);
+            const bool sphere = center && !gem;
+            program.setUniformValue("solid",sphere ? 2.f : (gem ? 1.f : 0.f));
             program.setUniformValue("phase",time);
             program.setUniformValue("tint",color);
-            program.setUniformValue("scale",QVector2D((gem ? 2*extent : 8.f)/size.width(),
-                                                       gem ? 2*extent/size.height() : extent));
+            program.setUniformValue("scale",QVector2D(((gem || sphere) ? 2*extent : 8.f)/size.width(),
+                                                       (gem || sphere) ? 2*extent/size.height() : extent));
             const float angle = time*4.712389f;
             for (float side : {-1.f,1.f}) {
-                program.setUniformValue("anchor",QVector2D(side*(gem ? .89f : 1-4.f/size.width()),gem ? .04f : 0.f));
+                const QVector2D anchor = center
+                    ? QVector2D(2*center->x()/size.width()-1,1-2*center->y()/size.height())
+                    : QVector2D(side*(gem ? .89f : 1-4.f/size.width()),gem ? .04f : 0.f);
+                program.setUniformValue("anchor",anchor);
                 program.setUniformValue("spin",QVector2D(std::cos(angle),side*std::sin(angle)));
                 gl->glDrawArrays(gem ? GL_TRIANGLES : GL_TRIANGLE_STRIP,gem ? 4 : 0,gem ? 24 : 4);
+                if (center) break;
             }
             gl->glDisable(GL_CULL_FACE);
             gl->glDisable(GL_BLEND);
