@@ -56,6 +56,7 @@ void FlappyBirdGame::initialize() {
     m_currentForce = 0.0;
     m_wasFlapping = false;
     m_awaitingNeutral = true;
+    m_waitingForTakeoff = true;
     m_flapRequested = false;
     m_requestedFlapForce = 0.0;
     m_obstaclesPassed = 0;
@@ -457,6 +458,11 @@ void FlappyBirdGame::update(double deltaTime) {
         return;
     }
 
+    // Start on the first intentional flap. Mid-flight recovery only needs
+    // neutral input, so it never forces a flap near the ceiling.
+    if (m_awaitingNeutral || (m_waitingForTakeoff && !m_flapRequested)) return;
+    m_waitingForTakeoff = false;
+
     // Ochrona wywołań bezpośrednich: nie wykonuj nieograniczonego skoku czasu.
     deltaTime = qMin(deltaTime, 0.1);
 
@@ -597,6 +603,16 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
         painter.setFont(QFont("Arial", qMax(9, h / 38)));
         painter.drawText(QRectF(w * 0.17, h * 0.49, w * 0.66, h * 0.08),
                          Qt::AlignCenter, m_finished ? tr("Wynik: %1").arg(getScore()) : tr("Naciśnij Start, aby rozpocząć"));
+    }
+
+    if (isRunning() && !isPaused() && (m_awaitingNeutral || m_waitingForTakeoff)) {
+        const QRectF prompt(0, h * 0.62, w, qMax(26, h / 10));
+        painter.fillRect(prompt, QColor(10, 28, 48, 210));
+        painter.setPen(Qt::white);
+        painter.setFont(QFont("Arial", qBound(8, w / 42, 16), QFont::Bold));
+        drawHud(painter, prompt, Qt::AlignCenter,
+                !m_inputClock.isValid() ? tr("Czekam na sygnał") :
+                m_awaitingNeutral ? tr("Zwolnij do 8% lub mniej") : tr("Start — nacisk ≥12%"));
     }
 
     // 9. Status połączenia serial

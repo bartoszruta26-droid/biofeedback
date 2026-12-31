@@ -403,6 +403,7 @@ struct MarioGameTestAccess
         }
         return true;
     }
+    static void step(MarioGame& game) { game.update(0.05); }
     static double spawnInterval(const MarioGame& game) { return game.m_obstacleSpawnInterval; }
     static void levelUp(MarioGame& game) { game.increaseDifficulty(); }
     static bool directInput(MarioGame& game, double force) { return game.handleInput(force); }
@@ -1700,10 +1701,18 @@ int main(int argc, char **argv)
     games::GalagaGame staleGalaga;
     staleMario.resize(640,480); staleGalaga.resize(640,480);
     staleMario.start(); staleGalaga.start();
+    staleMario.handleSensorInput(100.0);
+    REQUIRE(!staleMario.playerCharging());
+    staleMario.handleSensorInput(0.0);
     staleMario.handleSensorInput(100.0); staleGalaga.handleSensorInput(98.0);
     REQUIRE(staleMario.playerCharging());
     const auto galagaClock=games::GalagaGameTestAccess::elapsed(staleGalaga);
     QThread::msleep(400);
+    const double frozenScroll = staleMario.worldScrollDistance();
+    games::MarioGameTestAccess::step(staleMario);
+    staleMario.handleSensorInput(100.0);
+    games::MarioGameTestAccess::step(staleMario);
+    REQUIRE(staleMario.worldScrollDistance()==frozenScroll && !staleMario.playerCharging());
     staleMario.handleSensorInput(0.0);
     REQUIRE(!staleMario.playerCharging() && staleMario.playerVerticalVelocity()==0.0);
     games::GalagaGameTestAccess::step(staleGalaga);
@@ -1993,8 +2002,10 @@ int main(int argc, char **argv)
     REQUIRE(std::abs(flap.getGameSpeed() - 1.4f) < 1e-6f);
     flap.handleSensorInput(100.0);
     flap.update(0.01);
-    REQUIRE(flap.birdVerticalVelocity() > 0.0); // high at startup is not an edge
+    REQUIRE(flap.birdVerticalVelocity() == 0.0); // high at startup cannot start flight
     flap.handleSensorInput(0.0);
+    flap.update(0.1);
+    REQUIRE(flap.birdVerticalVelocity() == 0.0);
     flap.handleSensorInput(100.0);
     flap.handleSensorInput(0.0); // newer sample must not reduce latched impulse
     flap.update(0.01);
@@ -2005,7 +2016,10 @@ int main(int argc, char **argv)
     flap.handleSensorInput(100.0);
     const double beforeFlap = flap.birdVerticalVelocity();
     flap.update(0.01);
-    REQUIRE(flap.birdVerticalVelocity() > beforeFlap); // no phantom post-pause flap
+    REQUIRE(flap.birdVerticalVelocity() == beforeFlap);
+    flap.handleSensorInput(8.0);
+    flap.update(0.01);
+    REQUIRE(flap.birdVerticalVelocity() > beforeFlap); // gravity resumes without a phantom flap
     flap.setScore(20);
     flap.setDifficultyLevel(4);
     REQUIRE(flap.getScore() == 20);
@@ -2029,6 +2043,7 @@ int main(int argc, char **argv)
     arcadeMario.pause();
     REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
     arcadeMario.resume();
+    arcadeMario.handleSensorInput(0.0);
     REQUIRE(games::MarioGameTestAccess::finalCollisionFreezesEnemies(arcadeMario));
 
     // Reaction Force: one HX711 channel, neutral arming, reaction timing,
@@ -2436,6 +2451,7 @@ int main(int argc, char **argv)
     REQUIRE(mario->coinsCollected() == 0);
     const double initialScroll = mario->worldScrollDistance();
     const double initialAnimation = mario->animationClock();
+    mario->handleSensorInput(0.0);
     waitForEvents(120);
     REQUIRE(mario->worldScrollDistance() > initialScroll);
     REQUIRE(mario->animationClock() > initialAnimation);

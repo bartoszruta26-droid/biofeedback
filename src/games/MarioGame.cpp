@@ -56,7 +56,7 @@ void MarioGame::initialize()
     initPlayer();
     resetLevel();
     m_jumpInputClock.invalidate();
-    m_jumpNeedsNeutral = false;
+    m_jumpNeedsNeutral = true;
     m_previousPlayerBody = m_player.body;
     m_previousWorldDistance = m_worldDistance;
     m_previousObstacles = m_obstacles;
@@ -577,6 +577,8 @@ void MarioGame::update(double deltaTime)
     m_previousEnemies = m_enemies;
     m_previousCollectibles = m_collectibles;
     m_previousClouds = m_clouds;
+
+    if (m_jumpNeedsNeutral) return;
 
     // A single scene clock drives all animation and parallax from real gameplay travel.
     m_animationTime += deltaTime;
@@ -1241,7 +1243,14 @@ void MarioGame::renderUI(QPainter& painter, const Player& player)
     painter.setFont(QFont("Arial", 7));
     painter.drawText(20, 119, QString("%1/%2").arg(m_obstaclesPassed).arg(m_obstaclesToNextLevel));
     
-    // Instrukcja
+    if (isRunning() && !isPaused() && m_jumpNeedsNeutral) {
+        const QRectF prompt(0, height()*0.55, width(), qMax(26, height()/10));
+        painter.fillRect(prompt, QColor(10, 28, 48, 210));
+        painter.setPen(Qt::white);
+        painter.setFont(QFont("Arial", qBound(8, width()/42, 16), QFont::Bold));
+        drawHud(painter, prompt, Qt::AlignCenter, m_jumpInputClock.isValid()
+            ? tr("Zwolnij do 20% lub mniej") : tr("Czekam na sygnał"));
+    }
 
     // Komunikat o braku połączenia z Arduino
     if (m_serialPort && !m_serialPort->isConnected()) {

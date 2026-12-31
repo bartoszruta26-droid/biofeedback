@@ -119,6 +119,8 @@ Po utracie życia masz sekundę na ustawienie paletki z piłką. Brak świeżego
 
 ### 5. Flappy Bird
 
+Przed startem zwolnij nacisk do 8% lub mniej. Lot rozpocznie się dopiero po pierwszym impulsie co najmniej 12%. Po pauzie lub przerwie w sygnale powyżej 350 ms wróć do 8% lub mniej. Lot zostanie wznowiony bez wymuszonego skoku.
+
 **Cel:** przeprowadź ptaka przez szczeliny między przeszkodami, unikając zderzeń.
 
 - **Tensometr:** krótki nacisk wywołuje skok ptaka. Skok jest wyzwalany przejściem z braku nacisku do nacisku, a nie samym ciągłym utrzymywaniem sygnału.
@@ -127,6 +129,8 @@ Po utracie życia masz sekundę na ustawienie paletki z piłką. Brak świeżego
 - **Sterowanie:** skok jest wywoływany wyłącznie impulsem tensometru. Każdy nowy skok wymaga zwolnienia nacisku i ponownego przekroczenia progu aktywacji. Klawiatura i mysz nie wywołują skoku.
 
 ### 6. Mario Run
+
+Na starcie, po pauzie i po przerwie w sygnale powyżej 350 ms zwolnij nacisk do 20% lub mniej. Do tego czasu trasa oraz przeszkody pozostają nieruchome. Przerwane ładowanie skoku zostaje anulowane.
 
 <!-- Aktualizacja dokumentacji po wyrównaniu bazowej regresji silnika 240 Hz. -->
 
