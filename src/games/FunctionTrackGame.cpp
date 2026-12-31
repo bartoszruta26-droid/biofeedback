@@ -283,7 +283,7 @@ void FunctionTrackGame::render(QPainter& painter)
     const int w = width(), h = height();
     if (w <= 0 || h <= 0) { painter.restore(); return; }
     art::sky(painter, rect(), QColor(15, 22, 36), QColor(17, 47, 57), graphicsReduction());
-    drawAtmosphere(painter, Atmosphere::Quiet);
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(.5,.4+.2*m_cursorY/qMax(1,height())));
     QPainterPath path;
     for (int x = 0; x <= w; ++x) {
         const double y = targetAt(x);

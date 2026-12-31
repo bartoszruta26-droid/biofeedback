@@ -503,6 +503,8 @@ void PongGame::render(QPainter &painter)
         layer.drawLine(w / 2, 8, w / 2, h - 8);
     });
     painter.setPen(Qt::NoPen);
+    drawAtmosphere(painter,Atmosphere::Quiet,rect(),
+                   QPointF(m_ballPos.x()/qMax(w,1),m_ballPos.y()/qMax(h,1)));
     painter.setBrush(getDifficultyColor());
     painter.drawRoundedRect(m_leftPaddle, 4, 4);
     painter.setBrush(QColor(235, 100, 100));

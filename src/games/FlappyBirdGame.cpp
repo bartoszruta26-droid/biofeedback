@@ -503,7 +503,7 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
         layer.drawEllipse(w * 0.7, h * 0.2, 70, 35);
         layer.drawEllipse(w * 0.75, h * 0.17, 55, 28);
     });
-    drawAtmosphere(painter, Atmosphere::Hills);
+    drawAtmosphere(painter, Atmosphere::Hills,rect(),QPointF(.5,bird.y()/qMax(1,h)));
     if (graphicsReduction()<2 && w>32 && h>100) {
         const QRectF lake(0,h*.865,w,h*.135);
         painter.fillRect(lake,QColor(26,104,141,175));
@@ -526,7 +526,8 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
             painter.drawEllipse(QPointF(bird.x()+drift,y),m_birdRadius*(.85-.1*i),1.25);
         }
         painter.restore();
-        drawAtmosphere(painter,Atmosphere::Sea,lake);
+        drawAtmosphere(painter,Atmosphere::Sea,lake,
+                       QPointF(bird.x()/w,(lake.bottom()-bird.y())*.06/lake.height()+.2));
     }
     painter.setPen(Qt::NoPen);
     // 3. Przeszkody (gałęzie drzew)

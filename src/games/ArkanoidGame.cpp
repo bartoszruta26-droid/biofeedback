@@ -168,6 +168,7 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
 }
 void ArkanoidGame::render(QPainter& p){
  p.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);art::sky(p, rect(), QColor(12,18,32), QColor(34, 30, 66), graphicsReduction());
+ drawAtmosphere(p,Atmosphere::Quiet,rect(),QPointF(m_paddle.center().x()/qMax(1,width()),.5));
  if(!hasPlayableGeometry()){
   p.setPen(Qt::white);p.drawText(rect(),Qt::AlignCenter|Qt::TextWordWrap,QStringLiteral("Powiększ widok — gra wstrzymana"));return;
  }

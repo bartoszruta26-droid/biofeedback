@@ -545,7 +545,7 @@ void PrecisionCraneGame::render(QPainter& painter)
         }
         layer.fillRect(QRectF(0, ground, w, h - ground), QColor(17, 62, 83));
     });
-    drawAtmosphere(painter, Atmosphere::Hills);
+    drawAtmosphere(painter, Atmosphere::Hills,rect(),QPointF(m_carriageX/qMax(1,width()),.5));
     painter.setPen(QPen(QColor(86, 178, 190, 120), 1.0));
     for (int i = 0; i < 8; ++i) {
         const double y = ground + 12.0 + i * 8.0;

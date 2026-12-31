@@ -450,7 +450,7 @@ void ReactionForceGame::render(QPainter& painter)
     painter.setRenderHint(QPainter::TextAntialiasing, true);
 
     art::sky(painter, rect(), QColor(8, 19, 38), QColor(11, 51, 75), graphicsReduction());
-    drawAtmosphere(painter, Atmosphere::Quiet);
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(.5+.1*std::sin(m_visualTime*.72),.5));
     // Low-cost animated light pools use a small fixed number of translucent
     // solid ellipses instead of per-frame gradient shader work.
     const QPointF glowA(w * (0.18 + 0.025 * std::sin(m_visualTime * 0.31)), h * 0.18);

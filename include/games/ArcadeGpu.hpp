@@ -47,6 +47,7 @@ attribute vec3 normal;
 uniform vec2 anchor;
 uniform vec2 scale;
 uniform vec2 spin;
+uniform vec2 focus;
 uniform float phase;
 uniform float solid;
 varying vec3 surface;
@@ -72,7 +73,8 @@ void main() {
         // Static seed and depth, with three speed planes. One triangle per mote.
         float depth = position.z;
         vec2 drift = fract(phase)*vec2(-(1.0+depth*2.0),2.0);
-        vec2 seed = fract(position.xy+drift);
+        // Camera motion shifts near particles more than distant ones.
+        vec2 seed = fract(position.xy+drift-focus*(0.018+0.065*depth));
         xy = seed*2.0-1.0 + normal.xy*spin*(1.0+depth);
         surface = vec3(normal.xy,depth);
     } else if (solid > 0.5 && solid < 1.5) {
@@ -93,6 +95,7 @@ precision mediump float;
 uniform vec4 tint;
 uniform sampler2D reliefMap;
 uniform vec3 lamp;
+uniform vec2 focus;
 uniform float strength;
 varying vec2 uv;
 varying vec3 tangent;
@@ -115,21 +118,31 @@ void main() {
         vec2 flow = slopes(uv*vec2(4.0,2.0)+vec2(phase,-phase));
         // Cross-current at a different scale and speed, still one render pass.
         flow += 0.48*slopes(uv*vec2(7.0,3.0)+vec2(-2.0*phase,phase));
+        vec2 delta = surface.xy-focus;
+        delta.x *= 1.65;
+        float radial = length(delta);
+        float envelope = 1.0-smoothstep(0.02,0.54,radial);
+        float wake = envelope*sin(46.0*radial-4.0*t);
+        flow += delta*(wake*0.55/max(radial,0.035));
         vec3 waterNormal = normalize(vec3(flow,1.0));
         float caustic = max(0.0,dot(waterNormal,lamp));
         float crest = smoothstep(0.9,1.9,ripple+flow.x)*0.75 + 0.35*caustic*caustic;
         float sunlight = pow(caustic,12.0);
         gl_FragColor = vec4(mix(tint.rgb,vec3(1.0),sunlight),
-                            tint.a*(crest+sunlight*0.65)*(0.5+0.5*surface.y));
+                            tint.a*(crest+sunlight*0.65+0.38*max(wake,0.0))*(0.5+0.5*surface.y));
     } else if (solid > 1.5) {
         float r2 = dot(surface.xy,surface.xy);
         if (r2 > 1.0) discard;
         vec3 n = vec3(surface.xy,sqrt(max(0.0,1.0-r2)));
-        n = normalize(n+vec3(slopes(uv)*0.18,0.0));
+        // Project the texture perturbation onto the sphere tangent plane.
+        vec3 bump = vec3(slopes(uv)*0.18,0.0);
+        n = normalize(n+bump-n*dot(n,bump));
         float diffuse = max(0.0,dot(n,lamp));
         float highlight = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),24.0);
         float rim = smoothstep(0.69,0.94,r2);
-        vec3 rgb = tint.rgb*(0.54+0.58*diffuse)+vec3(highlight+0.35*rim);
+        float bounce = max(0.0,dot(n,vec3(-lamp.xy,lamp.z)));
+        vec3 rgb = tint.rgb*(0.49+0.58*diffuse)+vec3(highlight+0.35*rim)
+                   +vec3(0.05,0.12,0.18)*bounce*bounce;
         gl_FragColor = vec4(rgb,tint.a*(1.0-smoothstep(0.86,1.0,r2)));
     } else if (solid > 0.5) {
         vec2 slope = slopes(uv)*0.28 + slopes(vec2(uv.y,-uv.x)*2.0)*0.10;
@@ -137,7 +150,9 @@ void main() {
         float key = max(0.0,dot(n,lamp));
         float flash = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),16.0);
         float edge = pow(1.0-clamp(n.z,0.0,1.0),3.0);
-        gl_FragColor = vec4(tint.rgb*(0.52+0.60*key)+vec3(flash)+edge*vec3(0.13,0.23,0.32),tint.a);
+        float reflected = max(0.0,dot(n,vec3(-lamp.xy,lamp.z)));
+        vec3 cool = vec3(0.13,0.23,0.32)*(edge+0.58*reflected*reflected);
+        gl_FragColor = vec4(tint.rgb*(0.46+0.65*key)+vec3(flash)+cool,tint.a);
     } else {
         float wave = abs(fract(phase-abs(surface.y)*1.6)-0.5);
         float beam = 1.0-smoothstep(0.0,0.28,wave);
@@ -183,7 +198,8 @@ void main() {
     }
 
     bool draw(QPainter& painter, QSize size, bool gem, float time, float extent, QColor color,
-              const QPointF* center = nullptr, const QRectF* field = nullptr, bool water = false, double seconds = 0) {
+              const QPointF* center = nullptr, const QRectF* field = nullptr, bool water = false, double seconds = 0,
+              QPointF focus = QPointF(.5,.5)) {
         if (size.isEmpty() || extent <= 0) return false;
         painter.beginNativePainting();
         auto* gl = QOpenGLContext::currentContext()->functions();
@@ -200,10 +216,14 @@ void main() {
                 gl->glCullFace(GL_BACK);
             } else gl->glDisable(GL_CULL_FACE);
             GLint previousUnit = 0, previousTexture = 0;
-            gl->glGetIntegerv(GL_ACTIVE_TEXTURE,&previousUnit);
-            gl->glActiveTexture(GL_TEXTURE0);
-            gl->glGetIntegerv(GL_TEXTURE_BINDING_2D,&previousTexture);
-            relief->bind();
+            const bool textured = water || gem || center;
+            if (textured) {
+                gl->glGetIntegerv(GL_ACTIVE_TEXTURE,&previousUnit);
+                gl->glActiveTexture(GL_TEXTURE0);
+                gl->glGetIntegerv(GL_TEXTURE_BINDING_2D,&previousTexture);
+                relief->bind();
+            }
+            program.setUniformValue("focus",QVector2D(2*focus.x()-1,1-2*focus.y()));
             program.setUniformValue("reliefMap",0);
             program.setUniformValue("strength",1.f);
             const double angleLight = seconds*6.28318530718/12.0;
@@ -257,8 +277,10 @@ void main() {
             }
             gl->glDisable(GL_CULL_FACE);
             gl->glDisable(GL_BLEND);
-            gl->glBindTexture(GL_TEXTURE_2D,previousTexture);
-            gl->glActiveTexture(previousUnit);
+            if (textured) {
+                gl->glBindTexture(GL_TEXTURE_2D,previousTexture);
+                gl->glActiveTexture(previousUnit);
+            }
             program.release();
         }
         painter.endNativePainting();

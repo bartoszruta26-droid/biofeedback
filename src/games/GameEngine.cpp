@@ -924,10 +924,12 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
     painter.drawPixmap(bounds.topLeft(), label.cachedTexture);
 }
 
-void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field)
+void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPointF focus)
 {
     if (graphicsReduction() >= 2 || width()<32 || height()<32) return;
     if (field.isEmpty()) field = rect();
+    focus.setX(qBound(0.0,focus.x(),1.0));
+    focus.setY(qBound(0.0,focus.y(),1.0));
     if (style == Atmosphere::Quiet) field.setHeight(field.height()*0.10);
     p.save();
     p.setPen(Qt::NoPen);
@@ -957,7 +959,7 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field)
 #ifndef QT_NO_OPENGL
     if (!graphicsReduction() && m_glSurface && p.device() == m_glSurface) {
         auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
-        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,sea,m_sceneSeconds);
+        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,sea,m_sceneSeconds,focus);
     }
 #endif
     if (!drawn && sea) {
@@ -1078,6 +1080,16 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                 QColor tint = m_medalReward ? QColor(255,209,94) : QColor(89,239,206);
                 tint.setAlphaF(1-t);
                 const double radius = qMin(18.0,width()*0.045)*(0.6+0.4*std::sin(3.14159265*t));
+                if (!graphicsReduction()) {
+                    painter.save();
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(4,10,24,qRound(105*(1-t))));
+                    const double dx = radius*(0.44-0.38*std::sin(m_sceneSeconds*0.52359878));
+                    for (double side : {0.055,0.945})
+                        painter.drawEllipse(QPointF(width()*side+dx,height()*.48+radius*.8),
+                                            radius*(1.0+0.12*std::cos(t*9.42478)),radius*.32);
+                    painter.restore();
+                }
                 const bool drawn = gpuEffect(true,t,radius,tint);
                 paintReward(painter, rect(), t, graphicsReduction(), m_medalReward, drawn);
             }

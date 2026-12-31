@@ -230,7 +230,7 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
     art::sky(painter, rect(), QColor(28, 42, 34), QColor(55, 87, 67), graphicsReduction());
-    drawAtmosphere(painter, Atmosphere::Hills);
+    drawAtmosphere(painter, Atmosphere::Hills,rect(),QPointF(.5,m_target.center().y()/qMax(1,height())));
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double scaleX = qMax(0.25, width() / 640.0);
     const double scaleY = qMax(0.25, height() / 480.0);

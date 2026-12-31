@@ -245,7 +245,7 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
         }
         painter.restore();
     }
-    drawAtmosphere(painter, Atmosphere::Stars);
+    drawAtmosphere(painter, Atmosphere::Stars,rect(),QPointF(ship.x()/w,ship.y()/h));
     if (graphicsReduction() < 2) {
         painter.save();
         const bool aligned = std::abs(offset) <= tolerance();

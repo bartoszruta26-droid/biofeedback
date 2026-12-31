@@ -414,6 +414,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     painter.fillRect(QRectF(roadLeft - 6.0, 0.0, 6.0, h), QColor(226, 67, 57));
     painter.fillRect(QRectF(roadLeft + roadWidth, 0.0, 6.0, h), QColor(226, 67, 57));
 
+    drawAtmosphere(painter,Atmosphere::Dust,rect(),QPointF(displayLane*.5,.5));
     const double markerOffset = std::fmod(displayDistance * 0.95, 72.0);
     painter.setBrush(QColor(235, 239, 224));
     for (double y = -72.0 + markerOffset; y < h + 72.0; y += 72.0) {

@@ -536,6 +536,8 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
 
     painter.save();
     art::orbit(painter, rect(), graphicsReduction());
+    drawAtmosphere(painter,Atmosphere::Stars,rect(),
+                   QPointF(player.center().x()/qMax(1,width()),.5));
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     painter.setPen(Qt::NoPen);
 
