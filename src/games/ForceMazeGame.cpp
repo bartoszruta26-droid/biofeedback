@@ -476,7 +476,9 @@ void ForceMazeGame::render(QPainter &painter)
                 << QPointF(crystal.x() - radius * 0.65, crystal.y());
             painter.setPen(QPen(QColor(180, 250, 255), 1.0 + depth));
             painter.setBrush(QColor(74, 219, 235));
-            painter.drawPolygon(gem);
+            if (!drawGpuObject(painter,crystal,radius*0.85,QColor(74,219,235),true,
+                               m_visualTime*95.0+row*23.0))
+                painter.drawPolygon(gem);
         }
 
         if (((row + m_level) % 4) == 2) {
@@ -516,6 +518,12 @@ void ForceMazeGame::render(QPainter &painter)
     const qreal playerY = horizonY + (board.bottom() - horizonY) * playerDepth;
     const qreal ballRadius = cellW * ballHalfWidth * playerScale;
     painter.setPen(Qt::NoPen);
+    if (graphicsReduction()<2) {
+        const double displacement = (playerX-horizonX)*0.05 + ballRadius*0.35*std::sin(m_sceneSeconds*0.52359878);
+        painter.setBrush(QColor(2,10,19,135));
+        painter.drawEllipse(QPointF(playerX+displacement,playerY+ballRadius*0.85),
+                            ballRadius*1.14,ballRadius*0.42);
+    }
     painter.setBrush(QColor(52, 218, 205, 35));
     painter.drawEllipse(QPointF(playerX, playerY), ballRadius * 2.2, ballRadius * 2.2);
     for (int particle = 0; particle < 4; ++particle) {
@@ -527,11 +535,13 @@ void ForceMazeGame::render(QPainter &painter)
                             ballRadius * (0.16 + 0.05 * particle));
     }
     painter.setBrush(QColor(92, 247, 229));
-    painter.drawEllipse(QPointF(playerX, playerY), ballRadius, ballRadius);
-    painter.setPen(QPen(QColor(200, 255, 250, 220), 1.2));
-    painter.setBrush(QColor(255, 255, 255, 210));
-    painter.drawEllipse(QPointF(playerX - ballRadius * 0.28, playerY - ballRadius * 0.32),
-                        ballRadius * 0.25, ballRadius * 0.25);
+    if (!drawGpuObject(painter,QPointF(playerX,playerY),ballRadius,QColor(92,247,229),false)) {
+        painter.drawEllipse(QPointF(playerX, playerY), ballRadius, ballRadius);
+        painter.setPen(QPen(QColor(200, 255, 250, 220), 1.2));
+        painter.setBrush(QColor(255, 255, 255, 210));
+        painter.drawEllipse(QPointF(playerX - ballRadius * 0.28, playerY - ballRadius * 0.32),
+                            ballRadius * 0.25, ballRadius * 0.25);
+    }
     painter.setPen(QPen(QColor(50, 160, 170, 180), 1.0));
     painter.setBrush(Qt::NoBrush);
     painter.drawArc(QRectF(playerX - ballRadius * 0.72, playerY - ballRadius * 0.72,

@@ -1,6 +1,7 @@
 """Run with EGL_PLATFORM=surfaceless python3 tests/arcade_gpu_smoke.py on Mesa."""
 import ctypes as c
 from pathlib import Path
+import math
 import itertools
 import re
 
@@ -45,6 +46,21 @@ def uniform(name,*args):
     location = gl.glGetUniformLocation(program,name.encode())
     assert location >= 0
     getattr(gl,'glUniform%df'%len(args))(location,*map(c.c_float,args))
+texture = c.c_uint()
+gl.glGenTextures(1,c.byref(texture))
+gl.glBindTexture(0x0de1,texture)
+gl.glTexParameteri(0x0de1,0x2801,0x2601)
+pixels = []
+for y in range(64):
+    for x in range(64):
+        a,b = x*math.tau/64,y*math.tau/64
+        cross = math.cos(3*a+2*b)
+        dx = .58*math.cos(a)*math.sin(b)+.36*cross
+        dy = .58*math.sin(a)*math.cos(b)+.24*cross
+        pixels.extend((round(128-127*dx),round(128-127*dy),255,255))
+gl.glTexImage2D(0x0de1,0,0x1908,64,64,0,0x1908,0x1401,(c.c_ubyte*len(pixels))(*pixels))
+uniform('lamp',-.48,.64,.60)
+uniform('strength',1)
 uniform('anchor',0,0)
 uniform('scale',0.9,0.9)
 uniform('tint',1,0.7,0.2,1)
@@ -75,7 +91,11 @@ assert red(32,32) > 160 and red(6,6) == 0
 assert red(24,42) > red(44,20)
 gl.glEnable(0x0be2)  # GL_BLEND
 gl.glBlendFunc(0x0302,0x0303)
-assert render(3,0) != render(3,0.25)
+water = render(3,0)
+assert water != render(3,0.25)
+uniform('strength',0)
+assert water != render(3,0)
+uniform('strength',1)
 particles = []
 for i in range(48):
     for x,y in [(-1.73,-1),(1.73,-1),(0,2)]:
@@ -103,6 +123,12 @@ gl.glVertexAttribPointer(0,3,0x1406,0,24,mesh)
 gl.glVertexAttribPointer(1,3,0x1406,0,24,c.byref(mesh,12))
 gl.glEnable(0x0b44)
 first = render(1,0)
+uniform('strength',0)
+assert first != render(1,0)
+uniform('strength',1)
+uniform('lamp',.48,.64,.60)
+assert first != render(1,0)
+uniform('lamp',-.48,.64,.60)
 uniform('spin',0.8,0.6)
 assert first != render(1,0)
 print("Shader compile, link and pixel checks passed")

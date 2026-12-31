@@ -957,7 +957,7 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field)
 #ifndef QT_NO_OPENGL
     if (!graphicsReduction() && m_glSurface && p.device() == m_glSurface) {
         auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
-        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,sea);
+        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,sea,m_sceneSeconds);
     }
 #endif
     if (!drawn && sea) {
@@ -980,7 +980,7 @@ bool GameEngine::drawGpuObject(QPainter& painter, QPointF center, double radius,
         auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
         if (gpu) {
             const auto mapped = painter.combinedTransform().map(center);
-            return gpu->draw(painter,size(),crystal,rotation/270.0,radius,tint,&mapped);
+            return gpu->draw(painter,size(),crystal,rotation/270.0,radius,tint,&mapped,nullptr,false,m_sceneSeconds);
         }
     }
 #else
@@ -1023,7 +1023,7 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
 #ifndef QT_NO_OPENGL
             if (graphicsReduction() == 0 && m_glSurface && painter.device() == m_glSurface) {
                 auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
-                if (gpu) return gpu->draw(painter,size(),gem,time,extent,tint);
+                if (gpu) return gpu->draw(painter,size(),gem,time,extent,tint,nullptr,nullptr,false,m_sceneSeconds);
             }
 #else
             Q_UNUSED(gem); Q_UNUSED(time); Q_UNUSED(extent); Q_UNUSED(tint);

@@ -231,6 +231,20 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
         }
     }
     if (!drawn) background(painter);
+    if (graphicsReduction() == 0) {
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        // Distant moons move more slowly than the station during approach.
+        for (int i=0; i<2; ++i) {
+            const double r = (i ? 16 : 38)*u;
+            const QPointF moon(w*(0.16+0.22*i+distance*(0.04+0.09*i)),h*(0.32-0.09*i));
+            painter.setBrush(QColor(84,137,184,125));
+            painter.drawEllipse(moon,r,r);
+            painter.setBrush(QColor(14,32,67,210));
+            painter.drawEllipse(moon+QPointF(r*.18,r*.16),r*.91,r*.91);
+        }
+        painter.restore();
+    }
     drawAtmosphere(painter, Atmosphere::Stars);
     if (graphicsReduction() < 2) {
         painter.save();
@@ -281,6 +295,12 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
     QPolygonF hull;
     hull << ship + QPointF(16*u, 0) << ship + QPointF(-11*u, -9*u)
          << ship + QPointF(-7*u, 0) << ship + QPointF(-11*u, 9*u);
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.setBrush(QColor(0,8,19,qRound(140*qBound(0.0,1-distance*6,1.0))));
+        painter.drawPolygon(hull.translated(9*u,(6+offset*12)*u));
+        painter.restore();
+    }
     painter.drawPolygon(hull);
     if (m_approachSpeed > 0.03) {
         if (graphicsReduction() == 0)

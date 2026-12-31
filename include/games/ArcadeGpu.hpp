@@ -1,7 +1,10 @@
 #pragma once
 #include <cmath>
+#include <QOpenGLTexture>
+#include <QImage>
 #include <QOpenGLContext>
 #include <QVector2D>
+#include <QVector3D>
 #include <QOpenGLBuffer>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLVertexArrayObject>
@@ -10,11 +13,28 @@
 #include <memory>
 
 namespace games {
-// GLSL ES 1.00 / desktop compatibility. Only small strips and reward meshes
-// are rasterized. No framebuffer copy or per-frame geometry upload.
+// GLSL ES 1.00 / desktop compatibility. One seamless normal map per context.
 class ArcadeGpu {
     QOpenGLShaderProgram program;
     QOpenGLBuffer mesh;
+    std::unique_ptr<QOpenGLTexture> relief;
+    bool createRelief() {
+        QImage tile(64,64,QImage::Format_RGBA8888);
+        if (tile.isNull()) return false;
+        // Derivatives of a periodic height field, packed as signed XY slopes.
+        for (int y=0;y<64;++y) for (int x=0;x<64;++x) {
+            const double a = x*6.28318530718/64, b = y*6.28318530718/64;
+            const double cross = std::cos(3*a+2*b);
+            const double dx = 0.58*std::cos(a)*std::sin(b)+0.36*cross;
+            const double dy = 0.58*std::sin(a)*std::cos(b)+0.24*cross;
+            tile.setPixelColor(x,y,QColor(qRound(128-127*dx),qRound(128-127*dy),255));
+        }
+        relief.reset(new QOpenGLTexture(tile,QOpenGLTexture::DontGenerateMipMaps));
+        if (!relief->isStorageAllocated()) return false;
+        relief->setWrapMode(QOpenGLTexture::Repeat);
+        relief->setMinMagFilters(QOpenGLTexture::Linear,QOpenGLTexture::Linear);
+        return true;
+    }
     QOpenGLVertexArrayObject vao;
 public:
     bool initialize() {
@@ -30,6 +50,8 @@ uniform vec2 spin;
 uniform float phase;
 uniform float solid;
 varying vec3 surface;
+varying vec2 uv;
+varying vec3 tangent;
 vec3 rotateGem(vec3 v) {
     vec2 p = vec2(dot(v.xz,spin),dot(v.xz,vec2(-spin.y,spin.x)));
     return vec3(p.x,0.96*v.y-0.28*p.y,0.28*v.y+0.96*p.y);
@@ -37,6 +59,8 @@ vec3 rotateGem(vec3 v) {
 void main() {
     vec2 xy = position.xy;
     surface = position;
+    uv = position.xy;
+    tangent = vec3(1.0,0.0,0.0);
     if (solid > 3.5) {
         // Static seed and depth, with three speed planes. One triangle per mote.
         float depth = position.z;
@@ -47,6 +71,9 @@ void main() {
     } else if (solid > 0.5 && solid < 1.5) {
         vec3 v = rotateGem(position);
         surface = rotateGem(normal);
+        vec3 axis = normalize(vec3(normal.z,0.0,-normal.x));
+        tangent = rotateGem(axis);
+        uv = vec2(dot(position,axis),dot(position,cross(normal,axis)));
         xy = v.xy * (4.0/(4.0-v.z));
     }
     gl_Position = vec4(anchor+scale*xy,0.0,1.0);
@@ -57,32 +84,47 @@ void main() {
 precision mediump float;
 #endif
 uniform vec4 tint;
+uniform sampler2D reliefMap;
+uniform vec3 lamp;
+uniform float strength;
+varying vec2 uv;
+varying vec3 tangent;
+vec2 slopes(vec2 st) {
+    return (texture2D(reliefMap,st).rg*2.0-1.0)*strength;
+}
 uniform float solid;
 uniform float phase;
 varying vec3 surface;
 void main() {
     if (solid > 3.5) {
         float glow = 1.0-smoothstep(0.0,1.0,dot(surface.xy,surface.xy));
+        glow *= 0.78+0.22*sin(fract(phase*24.0)*6.2831853+surface.z*5.0);
         gl_FragColor = vec4(tint.rgb,tint.a*glow*(0.5+0.5*surface.z));
     } else if (solid > 2.5) {
         float t = phase*6.2831853;
         float x = surface.x*14.0;
         float y = surface.y*7.0;
         float ripple = sin(x+t+sin(2.0*y-t))+sin(1.7*x-2.0*t+y);
-        float crest = smoothstep(0.9,1.9,ripple);
+        vec2 flow = slopes(uv*vec2(4.0,2.0)+vec2(phase,-phase));
+        vec3 waterNormal = normalize(vec3(flow,1.0));
+        float caustic = max(0.0,dot(waterNormal,lamp));
+        float crest = smoothstep(0.9,1.9,ripple+flow.x)*0.75 + 0.35*caustic*caustic;
         gl_FragColor = vec4(tint.rgb,tint.a*crest*(0.5+0.5*surface.y));
     } else if (solid > 1.5) {
         float r2 = dot(surface.xy,surface.xy);
         if (r2 > 1.0) discard;
         vec3 n = vec3(surface.xy,sqrt(max(0.0,1.0-r2)));
-        float diffuse = max(0.0,dot(n,vec3(-0.48,0.64,0.60)));
-        float highlight = pow(max(0.0,dot(n,vec3(-0.27,0.36,0.89))),24.0);
+        n = normalize(n+vec3(slopes(uv)*0.18,0.0));
+        float diffuse = max(0.0,dot(n,lamp));
+        float highlight = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),24.0);
         float rim = smoothstep(0.69,0.94,r2);
         vec3 rgb = tint.rgb*(0.54+0.58*diffuse)+vec3(highlight+0.35*rim);
         gl_FragColor = vec4(rgb,tint.a*(1.0-smoothstep(0.86,1.0,r2)));
     } else if (solid > 0.5) {
-        float key = max(0.0,dot(surface,vec3(-0.48,0.64,0.60)));
-        float flash = pow(max(0.0,dot(surface,vec3(-0.27,0.36,0.89))),16.0);
+        vec2 slope = slopes(uv)*0.34;
+        vec3 n = normalize(surface+tangent*slope.x+cross(surface,tangent)*slope.y);
+        float key = max(0.0,dot(n,lamp));
+        float flash = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),16.0);
         gl_FragColor = vec4(tint.rgb*(0.52+0.60*key)+vec3(flash),tint.a);
     } else {
         float wave = abs(fract(phase-abs(surface.y)*1.6)-0.5);
@@ -96,7 +138,7 @@ void main() {
             !program.addShaderFromSourceCode(QOpenGLShader::Fragment,fragment)) return false;
         program.bindAttributeLocation("position",0);
         program.bindAttributeLocation("normal",1);
-        if (!program.link() || !vao.create() || !mesh.create()) return false;
+        if (!program.link() || !createRelief() || !vao.create() || !mesh.create()) return false;
         struct Vertex { float x,y,z,nx,ny,nz; };
         Vertex data[28+48*3] = {{-1,-1,0,0,0,0},{1,-1,0,0,0,0},
                            {-1,1,0,0,0,0},{1,1,0,0,0,0}};
@@ -129,7 +171,7 @@ void main() {
     }
 
     bool draw(QPainter& painter, QSize size, bool gem, float time, float extent, QColor color,
-              const QPointF* center = nullptr, const QRectF* field = nullptr, bool water = false) {
+              const QPointF* center = nullptr, const QRectF* field = nullptr, bool water = false, double seconds = 0) {
         if (size.isEmpty() || extent <= 0) return false;
         painter.beginNativePainting();
         auto* gl = QOpenGLContext::currentContext()->functions();
@@ -145,6 +187,18 @@ void main() {
                 gl->glFrontFace(GL_CCW);
                 gl->glCullFace(GL_BACK);
             } else gl->glDisable(GL_CULL_FACE);
+            GLint previousUnit = 0, previousTexture = 0;
+            gl->glGetIntegerv(GL_ACTIVE_TEXTURE,&previousUnit);
+            gl->glActiveTexture(GL_TEXTURE0);
+            gl->glGetIntegerv(GL_TEXTURE_BINDING_2D,&previousTexture);
+            relief->bind();
+            program.setUniformValue("reliefMap",0);
+            program.setUniformValue("strength",1.f);
+            const double angleLight = seconds*6.28318530718/12.0;
+            const double position = center ? center->x()/size.width()-0.5 : 0;
+            const QVector3D light(-0.44+0.38*std::sin(angleLight)-position*0.52,
+                                  0.58+0.17*std::cos(angleLight),0.69);
+            program.setUniformValue("lamp",light.normalized());
             if (field) {
                 program.setUniformValue("anchor",QVector2D(2*field->center().x()/size.width()-1,
                                                           1-2*field->center().y()/size.height()));
@@ -180,6 +234,8 @@ void main() {
             }
             gl->glDisable(GL_CULL_FACE);
             gl->glDisable(GL_BLEND);
+            gl->glBindTexture(GL_TEXTURE_2D,previousTexture);
+            gl->glActiveTexture(previousUnit);
             program.release();
         }
         painter.endNativePainting();

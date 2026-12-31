@@ -383,6 +383,12 @@ void BalanceTowerGame::render(QPainter &painter)
         const qreal w = block.width * scale;
         const qreal depthShift = block.z * scale * 0.22;
         const QRectF face(x + depthShift, y, w, blockH - 2);
+        if (graphicsReduction()<2) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(6,20,36,95));
+            const double dx = (face.center().x()-baseX)*0.07+4*std::sin(m_visualTime*.5);
+            painter.drawRoundedRect(face.translated(dx,4),4,4);
+        }
         QColor fill = QColor::fromHsv((i * 29 + 165) % 360, 170, 225);
         painter.setPen(QPen(fill.lighter(145), 1.2));
         painter.setBrush(fill);

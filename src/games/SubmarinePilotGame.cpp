@@ -227,6 +227,21 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
         painter.drawPolygon(tail);
     }
 
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        for (int layer=1;layer<=2;++layer) {
+            painter.setBrush(layer==1 ? QColor(20,88,111,125) : QColor(6,47,74,185));
+            const double span = w/7.0;
+            const double drift = std::fmod(progress*layer*0.19,7.0);
+            for (int i=0;i<15;++i) {
+                const double r = span*(0.75+0.08*((i%7)*3%5));
+                painter.drawEllipse(QPointF((i-drift)*span,top+seaHeight),
+                                    r,seaHeight*(0.12-0.035*layer)*(r/span));
+            }
+        }
+        painter.restore();
+    }
     // Gates are vertical rock walls with a visible navigable opening. Collision
     // uses their central plane and the same normalized hull clearance.
     for (int i = qMax(0, m_passed - 1); i < qMin(kTotalGates, m_passed + 3); ++i) {
@@ -250,6 +265,14 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     }
     const double sy = y(depth), hullHeight = 2*kCraftHalfHeight*seaHeight;
     painter.setPen(Qt::NoPen);
+    if (graphicsReduction() == 0) {
+        painter.setBrush(QColor(126,242,248,45));
+        const QPointF beam[] = {{subX+9*u,sy},{subX+103*u,sy-16*u},{subX+103*u,sy+16*u}};
+        painter.drawConvexPolygon(beam,3);
+        painter.setBrush(QColor(1,17,29,qRound(35+80*qBound(0.0,double(depth),1.0))));
+        painter.drawEllipse(QPointF(subX+12*u*(1-depth),top+seaHeight-3*u),
+                            (22-6*depth)*u,3*u);
+    }
     painter.setBrush(QColor(244, 180, 62));
     painter.drawRoundedRect(QRectF(subX-17*u, sy-hullHeight/2, 34*u, hullHeight), hullHeight/2, hullHeight/2);
     painter.drawRect(QRectF(subX-5*u, sy-hullHeight/2-5*u, 10*u, 6*u));
