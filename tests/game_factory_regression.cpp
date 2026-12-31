@@ -1,4 +1,5 @@
 #include "games/ArcadeArt.hpp"
+#include "games/Crystal3D.hpp"
 #include "games/GameFactory.hpp"
 #include "games/RenderIdentity.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -1122,6 +1123,18 @@ struct SpaceDockingGameTestAccess {
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    const auto crystalFrame = [](double angle) {
+        QImage image(64,64,QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        games::art::crystal(painter,QPointF(32,32),24,angle,QColor(255,168,28));
+        painter.end();
+        return image;
+    };
+    const auto gem = crystalFrame(15);
+    REQUIRE(qAlpha(gem.pixel(32,32)) > 0);
+    REQUIRE(qAlpha(gem.pixel(0,0)) == 0);
+    REQUIRE(gem != crystalFrame(55));
 
     // Check the real paint output before and after a cache hit and eviction.
     {

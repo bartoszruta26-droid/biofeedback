@@ -1,4 +1,5 @@
 #include "games/ArcadeArt.hpp"
+#include "games/Crystal3D.hpp"
 #include "games/SceneSprite.hpp"
 #include "games/CarRaceGame.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -491,7 +492,14 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
                                obstacle.rect.width() * 0.60, obstacle.rect.height() * 0.60);
             painter.setPen(QPen(QColor(255, 245, 180), 2.0));
             painter.setBrush(QColor(255, 183, 42, 220));
-            painter.drawEllipse(token);
+            if (graphicsReduction() == 0) {
+                painter.setBrush(QColor(48,34,19,180));
+                painter.drawEllipse(token);
+                art::crystal(painter,token.center(),token.width()*0.47,
+                             m_animationTime*115.0,QColor(255,168,28));
+            } else {
+                painter.drawEllipse(token);
+            }
             painter.setPen(QPen(QColor(255, 255, 225), 2.0));
             const QPointF centre = token.center();
             const double arm = qMin(token.width(), token.height()) * .28;
