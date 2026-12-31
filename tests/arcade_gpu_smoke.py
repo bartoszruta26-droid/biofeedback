@@ -62,6 +62,8 @@ for y in range(64):
 gl.glTexImage2D(0x0de1,0,0x1908,64,64,0,0x1908,0x1401,(c.c_ubyte*len(pixels))(*pixels))
 uniform('lamp',-.48,.64,.60)
 uniform('environmentType',0)
+uniform('balanced',0)
+uniform('materialOffset',0,0)
 uniform('waterAspect',1.65)
 uniform('strength',1)
 uniform('focus',0,0)
@@ -118,6 +120,11 @@ def ball_shadow(x):
 assert ball_shadow(-.48) > ball_shadow(.48)
 uniform('lamp',-.48,.64,.60)
 sphere = render(2,0)
+uniform('materialOffset',.25,.25)
+assert sphere != render(2,0)
+uniform('materialOffset',1,1)
+assert sphere == render(2,0)
+uniform('materialOffset',0,0)
 def red(x,y):
     return sphere[4*(64*y+x)]
 assert red(32,32) > 160 and red(6,6) == 0
@@ -125,6 +132,10 @@ assert red(24,42) > red(44,20)
 gl.glEnable(0x0be2)  # GL_BLEND
 gl.glBlendFunc(0x0302,0x0303)
 water = render(3,0)
+uniform('balanced',1)
+surface_band = render(3,0)
+assert surface_band != water and surface_band != render(3,.25)
+uniform('balanced',0)
 assert water != render(3,0.25)
 uniform('waterAspect',7.0)
 assert water != render(3,0)
@@ -152,6 +163,7 @@ for environment in range(5):
     uniform('environmentType',environment)
     assert render(4,0) == render(4,1)
     profiles.append(render(4,.21,12 if environment == 4 else 48))
+    assert profiles[-1] != render(4,.21,6 if environment == 4 else 18)
 assert len(set(profiles)) == 5
 uniform('environmentType',0)
 fixed = render(4,0)

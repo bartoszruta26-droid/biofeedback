@@ -93,8 +93,11 @@ void main() {
         // Camera motion shifts near particles more than distant ones.
         float cycle = fract(fract(phase)*4.0+position.y);
         vec2 sway = vec2(sin(cycle*6.2831853),cos(cycle*6.2831853));
-        vec2 seed = fract(position.xy+drift+sway*(0.004+0.014*depth)
-                          -focus*(0.018+0.065*depth));
+        // Camera translation scales with inverse distance. Keep timing games subtle.
+        float inverseZ = 1.0/(1.0-0.64*depth);
+        float parallax = environmentType == 4.0 ? 0.012 : 0.036;
+        vec2 camera = focus*parallax*inverseZ;
+        vec2 seed = fract(position.xy+drift+sway*(0.004+0.014*depth)-camera);
         vec2 screen = seed*2.0-1.0;
         vec2 relative = screen-focus;
         float proximity = max(0.0,1.0-length(relative));
@@ -137,6 +140,8 @@ uniform vec4 tint;
 uniform sampler2D reliefMap;
 uniform float environmentType;
 uniform float waterAspect;
+uniform float balanced;
+uniform vec2 materialOffset;
 uniform vec2 spin;
 uniform vec3 lamp;
 uniform vec2 focus;
@@ -154,7 +159,9 @@ void main() {
         float widthFactor = 0.74+0.18*abs(spin.x*spin.x-spin.y*spin.y);
         vec2 offset = vec2(surface.x/widthFactor,surface.y);
         float distance2 = dot(offset,offset);
-        float shade = 1.0-smoothstep(0.06,1.0,distance2);
+        // The soft penumbra grows on the side facing away from the light.
+        float penumbra = clamp(0.5-0.5*dot(surface.xy,lamp.xy),0.0,1.0);
+        float shade = 1.0-smoothstep(0.06,0.70+0.30*penumbra,distance2);
         float contact = 1.0-smoothstep(0.0,0.26,distance2);
         gl_FragColor = vec4(0.015,0.035,0.075,tint.a*(shade*0.42+contact*0.26));
     } else if (solid > 3.5) {
@@ -165,12 +172,22 @@ void main() {
                 float glint = max(0.0,dot(surface.xy,lamp.xy));
                 glow = (1.0-smoothstep(0.02,0.42,ring))*(0.52+glint);
             } else if (environmentType == 2.0) {
-                glow *= 1.0-0.65*abs(surface.y);
+                float streak = 1.0-smoothstep(0.0,0.23,abs(surface.x));
+                glow *= 1.0-0.65*abs(surface.y)+0.4*streak*surface.z;
             }
             glow *= uv.x*uv.y;
         } else glow *= 1.0-smoothstep(0.55,1.0,phase);
         gl_FragColor = vec4(tint.rgb,tint.a*glow*(0.5+0.5*surface.z));
     } else if (solid > 2.5) {
+        if (balanced > 0.5) {
+            // One filtered lookup on the narrow surface strip.
+            vec3 wave = texture2D(reliefMap,uv*vec2(4.0,0.75)+vec2(phase,-phase)).rgb;
+            float glint = max(0.0,dot(wave.rg*2.0-1.0,lamp.xy));
+            float line = abs(surface.y-0.48+(wave.b-0.5)*0.45);
+            float light = (1.0-smoothstep(0.0,0.17,line))*(0.6+glint);
+            gl_FragColor = vec4(tint.rgb,tint.a*(light+glint*(surface.y+1.0)*0.24));
+            return;
+        }
         float t = phase*6.2831853;
         float x = surface.x*14.0;
         float y = surface.y*7.0;
@@ -193,6 +210,11 @@ void main() {
         float sunlight = pow(caustic,12.0);
         float sky = smoothstep(-0.2,0.9,surface.y+0.18*flow.y);
         vec3 reflection = mix(tint.rgb,vec3(0.72,0.93,1.0),sky);
+        // A broken shaft of light follows the projected sun on the waves.
+        float sunPath = abs(surface.x-lamp.x*0.68+0.12*flow.x);
+        float shaft = (1.0-smoothstep(0.0,0.09+0.14*sky,sunPath))*caustic;
+        reflection = mix(reflection,vec3(1.0,0.91,0.72),shaft);
+        crest += 0.4*shaft;
         crest += fresnel*(0.2+0.35*sky);
         // Narrow foam lines follow the disturbed normal field.
         float foam = smoothstep(1.15,1.65,ripple+flow.y)*envelope*max(wake,0.0);
@@ -213,10 +235,12 @@ void main() {
         }
         vec3 n = vec3(surface.xy,sqrt(max(0.0,1.0-r2)));
         // Project the texture perturbation onto the sphere tangent plane.
-        vec3 bump = vec3(slopes(uv)*0.18,0.0);
+        vec3 grain = texture2D(reliefMap,uv+materialOffset).rgb;
+        vec3 bump = vec3((grain.rg*2.0-1.0)*strength*0.18,0.0);
         n = normalize(n+bump-n*dot(n,bump));
         float diffuse = max(0.0,dot(n,lamp));
         float highlight = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),24.0);
+        highlight *= 1.0+strength*0.5*(grain.b-0.5);
         float rim = smoothstep(0.69,0.94,r2);
         float bounce = max(0.0,dot(n,vec3(-lamp.xy,lamp.z)));
         vec3 rgb = tint.rgb*(0.49+0.58*diffuse)+vec3(highlight+0.35*rim)
@@ -240,7 +264,9 @@ void main() {
         float edge = pow(1.0-clamp(n.z,0.0,1.0),3.0);
         float reflected = max(0.0,dot(n,vec3(-lamp.xy,lamp.z)));
         vec3 cool = vec3(0.13,0.23,0.32)*(edge+0.58*reflected*reflected);
-        float occlusion = 1.0+min(height,0.0)*0.38;
+        vec2 tangentLight = vec2(dot(tangent,lamp),dot(bitangent,lamp));
+        float cavity = max(0.0,-dot(slope,tangentLight));
+        float occlusion = (1.0+min(height,0.0)*0.38)*(1.0-0.36*cavity);
         gl_FragColor = vec4(tint.rgb*(0.46+0.65*key)*occlusion+vec3(flash)+cool,tint.a);
     } else {
         float wave = abs(fract(phase-abs(surface.y)*1.6)-0.5);
@@ -291,7 +317,7 @@ void main() {
 
     bool draw(QPainter& painter, QSize size, bool gem, float time, float extent, QColor color,
               const QPointF* center = nullptr, const QRectF* field = nullptr, bool water = false, double seconds = 0,
-              QPointF focus = QPointF(.5,.5), int environment = 0) {
+              QPointF focus = QPointF(.5,.5), int environment = 0, bool balanced = false) {
         if (size.isEmpty() || extent <= 0) return false;
         painter.beginNativePainting();
         auto* gl = QOpenGLContext::currentContext()->functions();
@@ -316,6 +342,12 @@ void main() {
                 relief->bind();
             }
             program.setUniformValue("environmentType",float(environment));
+            program.setUniformValue("balanced",balanced ? 1.f : 0.f);
+            // Material rolls with the sphere instead of sliding across a fixed highlight.
+            const float period = qMax(1.f,6.2831853f*extent);
+            program.setUniformValue("materialOffset",center && !gem
+                ? QVector2D(-std::fmod(center->x(),period)/period,std::fmod(center->y(),period)/period)
+                : QVector2D(0,0));
             program.setUniformValue("focus",QVector2D(2*focus.x()-1,1-2*focus.y()));
             program.setUniformValue("reliefMap",0);
             program.setUniformValue("strength",1.f);
@@ -330,16 +362,28 @@ void main() {
                 program.setUniformValue("scale",QVector2D(field->width()/size.width(),field->height()/size.height()));
                 program.setUniformValue("spin",QVector2D(2.8/field->width(),2.8/field->height()));
                 if (water) {
+                    if (balanced) {
+                        const double band = qMin(32.0,field->height());
+                        program.setUniformValue("anchor",QVector2D(2*field->center().x()/size.width()-1,
+                            1-2*(field->top()+band*.5)/size.height()));
+                        program.setUniformValue("scale",QVector2D(field->width()/size.width(),band/size.height()));
+                    }
                     program.setUniformValue("waterAspect",float(field->width()/field->height()));
                     program.setUniformValue("solid",3.f);
                     program.setUniformValue("phase",float(std::fmod(time,6.f)/6.f));
                     program.setUniformValue("tint",QColor(98,239,250,86));
                     gl->glDrawArrays(GL_TRIANGLE_STRIP,0,4);
                 }
+                if (water && balanced) {
+                    program.setUniformValue("anchor",QVector2D(2*field->center().x()/size.width()-1,
+                                                              1-2*field->center().y()/size.height()));
+                    program.setUniformValue("scale",QVector2D(field->width()/size.width(),field->height()/size.height()));
+                }
                 program.setUniformValue("solid",4.f);
                 program.setUniformValue("phase",time/96.f);
                 program.setUniformValue("tint",color);
-                gl->glDrawArrays(GL_TRIANGLES,28,environment == 4 ? 36 : 144);
+                const int particles = environment == 4 ? (balanced ? 6 : 12) : (balanced ? 18 : 48);
+                gl->glDrawArrays(GL_TRIANGLES,28,3*particles);
             } else {
             const bool sphere = center && !gem;
             program.setUniformValue("solid",sphere ? 2.f : (gem ? 1.f : 0.f));

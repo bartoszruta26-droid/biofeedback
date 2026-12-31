@@ -966,12 +966,13 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPo
                       : sea ? QColor(173,254,255,180) : QColor(255,230,161,150);
     bool drawn = false;
 #ifndef QT_NO_OPENGL
-    if (!graphicsReduction() && m_glSurface && p.device() == m_glSurface) {
+    const bool balanced = m_profileReduction == 1 && !m_heatLevel && !m_loadLevel;
+    if ((!graphicsReduction() || balanced) && m_glSurface && p.device() == m_glSurface) {
         auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
         const int environment = sea ? 1 : style == Atmosphere::Stars ? 2 :
                                 style == Atmosphere::Hills ? 3 : style == Atmosphere::Quiet ? 4 : 0;
         if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,
-                                   sea,m_sceneSeconds,focus,environment);
+                                   sea,m_sceneSeconds,focus,environment,balanced);
     }
 #endif
     if (!drawn && sea) {
