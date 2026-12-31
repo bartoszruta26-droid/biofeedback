@@ -60,6 +60,7 @@ private:
     int m_shotsFired{0};
     int m_successfulHits{0};
     int m_missedShots{0};
+    QString m_shotFeedback;
 };
 
 } // namespace games

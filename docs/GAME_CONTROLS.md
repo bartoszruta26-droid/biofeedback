@@ -286,3 +286,9 @@ W Balance Tower i Precision Crane przed zwolnieniem nacisku sprawdź dolny komun
 W Reaction Force po próbie sprawdź wynik przed kolejnym sygnałem „TERAZ!”. Przy błędzie siły gra podaje szczyt nacisku i zakres poprzedniej próby. Po zbyt długim przytrzymaniu zwolnij nacisk do 18% lub mniej, aby rozpocząć oczekiwanie na kolejny sygnał. Dalsze trzymanie nie powoduje kolejnego falstartu.
 
 W Rhythm Force prawidłowy impuls trwa 60–750 ms. Po pominięciu taktu gra wyświetla jego numer i wygasza błysk poprzedniego trafienia.
+
+### Powrót do gry w Force Maze i korekta strzału w Archer
+
+Każdy z pięciu poziomów labiryntu ma własny układ zakrętów. Po kolizji wracasz do ostatniego zaliczonego punktu kontrolnego lub na start. Ustaw nacisk w zakresie 10–30%, by wznowić ruch. Samo zderzenie w rzędzie punktu kontrolnego nie odblokowuje go.
+
+W Archer dolny pasek pokazuje czas do kolejnego strzału oraz wynik poprzedniego. Jeśli strzała przeleciała za wysoko, zmniejsz nacisk. Gdy przeleciała za nisko, zwiększ go. Uwzględnij też ruch tarczy.

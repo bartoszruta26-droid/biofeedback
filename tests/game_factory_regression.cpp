@@ -631,6 +631,20 @@ struct ArcherGameTestAccess
             game.update(1.0 / 240);
         return game.getScore() == 30 - 10*band && game.m_arrows.isEmpty();
     }
+    static bool directionalMiss(ArcherGame& game) {
+        game.handleInput(50);
+        game.m_target = QRectF(290,190,20,20);
+        game.m_targetSpeed = game.m_gravity = 0;
+        game.m_fireCooldown = 2;
+        const int before=game.m_missedShots;
+        for (int side : {-1,1}) {
+            game.m_arrows.push_back(ArcherGame::Arrow{QPointF(270,200+30*side),QPointF(400,0),true});
+            game.update(.1);
+            if (!game.m_arrows.isEmpty() || game.m_shotFeedback !=
+                (side<0 ? QStringLiteral("Za wysoko") : QStringLiteral("Za nisko"))) return false;
+        }
+        return game.m_missedShots==before+2;
+    }
     static bool contactScore(ArcherGame& game) {
         game.m_target = QRectF(290,190,20,20);
         game.m_targetSpeed = 0.0;
@@ -839,6 +853,32 @@ struct ForceMazeGameTestAccess
 {
     static void advance(ForceMazeGame& game, double deltaTime) { game.update(deltaTime); }
     static void completeLevel(ForceMazeGame& game) { game.completeLevel(); }
+    static bool recovery(ForceMazeGame& game) {
+        for (int level=1; level<=game.kCampaignLevels; ++level) {
+            game.m_level=level;
+            int previous=4;
+            bool left=false, right=false;
+            for (int row=0; row<game.kRowsPerLevel; ++row) {
+                const int center=game.corridorCenter(row);
+                if (std::abs(center-previous)>1 || center<1 || center>7) return false;
+                left |= center<4;
+                right |= center>4;
+                previous=center;
+            }
+            if (!left || !right) return false;
+        }
+        game.m_level=1;
+        game.handleInput(20);
+        game.reachCheckpoint(5);
+        game.m_lastProcessedRow=10;
+        game.m_playerColumn=1;
+        game.processRowCrossing(10);
+        game.handleInput(95);
+        game.update(.1);
+        if (!game.awaitingNeutral() || game.progressRows()!=5 || game.m_checkpoints!=1) return false;
+        game.handleInput(20);
+        return game.hasFreshSignal() && game.targetColumn()==game.corridorCenter(5);
+    }
     static bool contact(ForceMazeGame& game) {
         const int row = 2; // first gem in level one
         game.m_playerColumn = game.corridorCenter(row) + .35;
@@ -1707,6 +1747,7 @@ int main(int argc, char **argv)
         REQUIRE(maze.sessionState() == State::Paused);
         maze.resume();
         REQUIRE(games::ForceMazeGameTestAccess::contact(maze));
+        REQUIRE(games::ForceMazeGameTestAccess::recovery(maze));
         maze.stop();
         REQUIRE(maze.sessionState() == State::Interrupted);
         maze.reset();
@@ -1727,6 +1768,7 @@ int main(int argc, char **argv)
     staleArcher.handleSensorInput(50.0); staleArtillery.handleSensorInput(40.0);
     REQUIRE(games::ArcherGameTestAccess::ballisticStep(staleArcher));
     REQUIRE(games::ArcherGameTestAccess::contactScore(staleArcher));
+    REQUIRE(games::ArcherGameTestAccess::directionalMiss(staleArcher));
     REQUIRE(games::ArcherGameTestAccess::movingTargetContact(staleArcher));
     REQUIRE(games::ScorchedEarthGameTestAccess::ballisticStep(staleArtillery));
     staleArcher.stop(); staleArtillery.stop();

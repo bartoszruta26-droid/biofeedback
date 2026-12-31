@@ -67,16 +67,15 @@ bool ForceMazeGame::hasFreshSignal() const
 
 int ForceMazeGame::corridorCenter(int row) const
 {
-    // A deterministic, reproducible maze path. Each section shifts by at most
-    // one column, so the route is navigable using one continuous force axis.
-    int center = 4;
-    for (int i = 0; i <= row; ++i) {
-        const int selector = (i * 7 + m_level * 11 + i * i * 3) % 5;
-        if (selector == 0) center -= 1;
-        else if (selector == 3) center += 1;
-        center = qBound(1, center, kColumns - 2);
-    }
-    return center;
+    // Each route starts centred and changes at most one column per row.
+    static constexpr int routes[kCampaignLevels][kRowsPerLevel] = {
+        {4,4,4,5,5,5,4,4,3,3,3,4,4,5,5,4,4,4},
+        {4,4,3,3,2,2,3,4,5,5,6,6,5,4,3,3,4,4},
+        {4,5,6,6,5,4,3,2,2,3,4,5,6,5,4,3,3,4},
+        {4,3,2,1,2,3,4,5,6,7,6,5,4,3,2,3,4,5},
+        {4,5,6,7,6,5,4,3,2,1,2,3,4,5,4,3,4,5}
+    };
+    return routes[qBound(1,m_level,kCampaignLevels)-1][qBound(0,row,kRowsPerLevel-1)];
 }
 
 bool ForceMazeGame::corridorContains(double column, int row) const
@@ -153,8 +152,8 @@ bool ForceMazeGame::handleInput(double value)
     if (m_awaitingNeutral) {
         if (inNeutralBand) {
             m_awaitingNeutral = false;
-            m_targetColumn = 4.0;
-            m_status = QStringLiteral("Neutralnie: cel bez zmian, znacznik może nadal się przesuwać");
+            m_targetColumn = m_playerColumn;
+            m_status = QStringLiteral("Gotowe — prowadź znacznik środkiem korytarza");
         } else {
             m_status = QStringLiteral("Ustaw nacisk w szerokiej strefie neutralnej 10–30%");
         }
@@ -253,12 +252,15 @@ void ForceMazeGame::hitWall(int row)
     m_hitFlash = 0.65;
     m_cameraShake = 0.24;
     addScore(-25);
-    const int checkpoint = (m_lastProcessedRow / 5) * 5;
+    const int checkpoint = m_reachedCheckpoints.isEmpty() ? 0 : m_reachedCheckpoints.last();
     m_progressRows = qMax(0, checkpoint);
     m_playerColumn = static_cast<double>(corridorCenter(qMax(0, checkpoint)));
     m_targetColumn = m_playerColumn;
-    m_lastProcessedRow = checkpoint - 1;
-    m_status = QStringLiteral("Uderzenie w ścianę — powrót do punktu kontrolnego");
+    m_previousPlayerColumn = m_playerColumn;
+    m_previousProgressRows = m_progressRows;
+    m_awaitingNeutral = true;
+    m_lastProcessedRow = checkpoint > 0 ? checkpoint : -1;
+    m_status = QStringLiteral("Kolizja — ustaw nacisk 10–30%");
     if (m_lives <= 0) {
         saveRecords();
         finishSession(false);
@@ -317,6 +319,8 @@ void ForceMazeGame::completeLevel()
     m_forwardSpeed = 0.95 + 0.08 * static_cast<double>(m_level - 1);
     m_playerColumn = 4.0;
     m_targetColumn = 4.0;
+    m_previousProgressRows = m_progressRows;
+    m_previousPlayerColumn = m_playerColumn;
     m_status = QStringLiteral("Poziom %1 — labirynt przyspiesza").arg(m_level);
 }
 
