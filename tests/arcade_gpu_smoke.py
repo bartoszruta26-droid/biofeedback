@@ -132,6 +132,10 @@ assert red(24,42) > red(44,20)
 gl.glEnable(0x0be2)  # GL_BLEND
 gl.glBlendFunc(0x0302,0x0303)
 water = render(3,0)
+# Compare rendered reflections for opposite light directions.
+uniform('lamp',.48,.64,.60)
+assert water != render(3,0)
+uniform('lamp',-.48,.64,.60)
 uniform('balanced',1)
 surface_band = render(3,0)
 assert surface_band != water and surface_band != render(3,.25)
@@ -167,6 +171,9 @@ for environment in range(5):
 assert len(set(profiles)) == 5
 uniform('environmentType',0)
 fixed = render(4,0)
+uniform('lamp',.48,.64,.60)
+assert fixed != render(4,0)
+uniform('lamp',-.48,.64,.60)
 uniform('focus',.75,-.4)
 assert fixed != render(4,0)
 uniform('focus',0,0)

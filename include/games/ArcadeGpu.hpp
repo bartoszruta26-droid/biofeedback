@@ -96,9 +96,12 @@ void main() {
         // Camera translation scales with inverse distance. Keep timing games subtle.
         float inverseZ = 1.0/(1.0-0.64*depth);
         float parallax = environmentType == 4.0 ? 0.012 : 0.036;
+        // Camera translation plus depth-dependent expansion towards the viewer.
         vec2 camera = focus*parallax*inverseZ;
+        float approach = environmentType == 4.0 ? 0.0 : depth*0.10*dot(focus,focus);
         vec2 seed = fract(position.xy+drift+sway*(0.004+0.014*depth)-camera);
         vec2 screen = seed*2.0-1.0;
+        screen *= 1.0+approach;
         vec2 relative = screen-focus;
         float proximity = max(0.0,1.0-length(relative));
         // Depth-dependent eddy around the moving focus. Preserve the quiet HUD.
@@ -106,7 +109,9 @@ void main() {
             float turn = proximity*proximity*(0.14+depth*0.52);
             screen += vec2(-relative.y,relative.x)*turn;
         }
-        vec2 footprint = normal.xy*spin*(1.0+depth+0.42*proximity);
+        vec2 footprint = normal.xy*spin*(1.0+depth+0.42*proximity+approach);
+        // Keep the depth lighting constant across each triangle.
+        tangent = vec3(screen,proximity);
         if (environmentType == 2.0) footprint.y *= 1.0+depth*1.6;
         if (environmentType == 1.0) footprint *= 1.45;
         xy = screen + footprint;
@@ -175,7 +180,9 @@ void main() {
                 float streak = 1.0-smoothstep(0.0,0.23,abs(surface.x));
                 glow *= 1.0-0.65*abs(surface.y)+0.4*streak*surface.z;
             }
-            glow *= uv.x*uv.y;
+            float facing = clamp(dot(tangent.xy,lamp.xy)*0.5+0.5,0.0,1.0);
+            float light = 0.72+0.36*facing+0.24*tangent.z;
+            glow *= uv.x*uv.y*light;
         } else glow *= 1.0-smoothstep(0.55,1.0,phase);
         gl_FragColor = vec4(tint.rgb,tint.a*glow*(0.5+0.5*surface.z));
     } else if (solid > 2.5) {
@@ -189,18 +196,25 @@ void main() {
             return;
         }
         float t = phase*6.2831853;
-        float x = surface.x*14.0;
-        float y = surface.y*7.0;
-        float ripple = sin(x+t+sin(2.0*y-t))+sin(1.7*x-2.0*t+y);
+        // Use both packed height channels instead of three per-pixel sine calls.
         vec3 swell = texture2D(reliefMap,uv*vec2(4.0,2.0)+vec2(phase,-phase)).rgb;
         vec2 flow = (swell.rg*2.0-1.0)*strength;
         // Cross-current at a different scale and speed, still one render pass.
-        flow += 0.48*slopes(uv*vec2(7.0,3.0)+vec2(-2.0*phase,phase));
+        vec3 current = texture2D(reliefMap,uv*vec2(7.0,3.0)+vec2(-2.0*phase,phase)).rgb;
+        flow += 0.48*(current.rg*2.0-1.0)*strength;
+        float ripple = (swell.b+current.b-1.0)*2.8;
         vec2 delta = surface.xy-focus;
         delta.x *= waterAspect;
         float radial = length(delta);
         float envelope = 1.0-smoothstep(0.02,0.54,radial);
-        float wake = envelope*sin(46.0*radial-4.0*t);
+        float wake = 0.0;
+        if (radial < 0.54)
+            wake = envelope*sin(46.0*radial-4.0*t);
+        // Two diverging foam ridges trail the focus, fading with distance.
+        float behind = max(-delta.x,0.0);
+        float wakeLine = abs(abs(delta.y+0.035*flow.x)-0.30*behind);
+        float spray = (1.0-smoothstep(0.0,0.075,wakeLine))
+                      *smoothstep(0.0,0.12,behind)*(1.0-smoothstep(0.12,0.85,behind));
         flow += delta*(wake*0.55/max(radial,0.035));
         vec3 waterNormal = normalize(vec3(flow,1.0));
         float caustic = max(0.0,dot(waterNormal,lamp));
@@ -220,7 +234,7 @@ void main() {
         float foam = smoothstep(1.15,1.65,ripple+flow.y)*envelope*max(wake,0.0);
         // Height-dependent light bands under the surface.
         float band = abs(swell.b-0.5+0.16*ripple);
-        crest += foam*0.65 + (1.0-smoothstep(0.01,0.085,band))*caustic*0.45*strength;
+        crest += spray*(0.25+0.65*swell.b)+foam*0.65 + (1.0-smoothstep(0.01,0.085,band))*caustic*0.45*strength;
         gl_FragColor = vec4(mix(reflection,vec3(1.0),sunlight),
                             tint.a*(crest+sunlight*0.65+0.38*max(wake,0.0))*(0.5+0.5*surface.y));
     } else if (solid > 1.5) {
@@ -236,7 +250,8 @@ void main() {
         vec3 n = vec3(surface.xy,sqrt(max(0.0,1.0-r2)));
         // Project the texture perturbation onto the sphere tangent plane.
         vec3 grain = texture2D(reliefMap,uv+materialOffset).rgb;
-        vec3 bump = vec3((grain.rg*2.0-1.0)*strength*0.18,0.0);
+        float reliefScale = 0.15+0.08*grain.b;
+        vec3 bump = vec3((grain.rg*2.0-1.0)*strength*reliefScale,0.0);
         n = normalize(n+bump-n*dot(n,bump));
         float diffuse = max(0.0,dot(n,lamp));
         float highlight = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),24.0);
@@ -253,8 +268,11 @@ void main() {
         vec3 material = texture2D(reliefMap,uv).rgb;
         float height = (material.b-0.5)*strength;
         vec2 view = vec2(tangent.z,bitangent.z);
-        vec2 detail = vec2(uv.y,-uv.x)*2.0 + view*height*0.23;
-        vec2 slope = (material.rg*2.0-1.0)*strength*0.28 + slopes(detail)*0.10;
+        // Shift the detail sample in the rotated texture's tangent frame.
+        vec2 displaced = uv + view*height*0.115;
+        vec2 detail = vec2(displaced.y,-displaced.x)*2.0;
+        vec2 fine = slopes(detail);
+        vec2 slope = (material.rg*2.0-1.0)*strength*0.28 + vec2(-fine.y,fine.x)*0.10;
         vec3 n = normalize(surface+tangent*slope.x+bitangent*slope.y);
         float key = max(0.0,dot(n,lamp));
         vec3 halfway = normalize(lamp+vec3(0,0,1));
@@ -352,9 +370,10 @@ void main() {
             program.setUniformValue("reliefMap",0);
             program.setUniformValue("strength",1.f);
             const double angleLight = seconds*6.28318530718/12.0;
-            const double position = center ? center->x()/size.width()-0.5 : 0;
-            const QVector3D light(-0.44+0.38*std::sin(angleLight)-position*0.52,
-                                  0.58+0.17*std::cos(angleLight),0.69);
+            const double x = center ? center->x()/size.width() : .5;
+            const double y = center ? center->y()/size.height() : .5;
+            const QVector3D light(-0.44+0.38*std::sin(angleLight)+(focus.x()-x)*0.52,
+                                  0.58+0.17*std::cos(angleLight)+(y-focus.y())*0.36,0.69);
             program.setUniformValue("lamp",light.normalized());
             if (field) {
                 program.setUniformValue("anchor",QVector2D(2*field->center().x()/size.width()-1,

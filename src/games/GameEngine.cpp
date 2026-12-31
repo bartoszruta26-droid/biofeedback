@@ -930,6 +930,9 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPo
     if (field.isEmpty()) field = rect();
     focus.setX(qBound(0.0,focus.x(),1.0));
     focus.setY(qBound(0.0,focus.y(),1.0));
+    // Keep the focus in scene coordinates, including inset lakes.
+    m_lightFocus = QPointF((field.x()+focus.x()*field.width())/width(),
+                           (field.y()+focus.y()*field.height())/height());
     if (style == Atmosphere::Quiet) field.setHeight(field.height()*0.10);
     p.save();
     p.setPen(Qt::NoPen);
@@ -1006,7 +1009,7 @@ bool GameEngine::drawGpuObject(QPainter& painter, QPointF center, double radius,
         auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
         if (gpu) {
             const auto mapped = painter.combinedTransform().map(center);
-            return gpu->draw(painter,size(),crystal,rotation/270.0,radius,tint,&mapped,nullptr,false,m_sceneSeconds);
+            return gpu->draw(painter,size(),crystal,rotation/270.0,radius,tint,&mapped,nullptr,false,m_sceneSeconds,m_lightFocus);
         }
     }
 #else
@@ -1026,6 +1029,7 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
     }
     QElapsedTimer renderTimer;
     renderTimer.start();
+    m_lightFocus = QPointF(.5,.5);
     if (showingPrologue()) {
         painter.save();
         painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
@@ -1049,7 +1053,7 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
 #ifndef QT_NO_OPENGL
             if (graphicsReduction() == 0 && m_glSurface && painter.device() == m_glSurface) {
                 auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
-                if (gpu) return gpu->draw(painter,size(),gem,time,extent,tint,nullptr,nullptr,false,m_sceneSeconds);
+                if (gpu) return gpu->draw(painter,size(),gem,time,extent,tint,nullptr,nullptr,false,m_sceneSeconds,m_lightFocus);
             }
 #else
             Q_UNUSED(gem); Q_UNUSED(time); Q_UNUSED(extent); Q_UNUSED(tint);
