@@ -17,6 +17,7 @@ public:
     double progress() const { return m_progress; }
     int sector() const;
     double nextGateDepth() const;
+    double nextGateForce() const;
 
 protected:
     void initialize() override;

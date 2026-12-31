@@ -1016,6 +1016,17 @@ struct CarRaceGameTestAccess
     }
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
     static double distance(const CarRaceGame& game) { return game.m_distance; }
+    static bool protectedContact(CarRaceGame& game) {
+        game.m_collisionTimer = .05;
+        game.m_passStreak = 2;
+        game.m_obstacles.push_back({game.m_player, game.m_lane, false, false, 1});
+        const int score = game.getScore(), lives = game.m_lives;
+        game.handleInput(50);
+        game.update(.01);
+        game.update(.06);
+        return game.m_obstacles.empty() && game.m_lives == lives &&
+               game.getScore() == score && game.m_passStreak == 2;
+    }
     static bool boostedDistance(CarRaceGame& game) {
         game.m_distance=0.0; game.m_scoreDistanceAccumulator=0.0;
         game.m_boostTimer=1.0; game.update(0.1);
@@ -1508,7 +1519,8 @@ int main(int argc, char **argv)
         REQUIRE(!sub->hasFreshSignal());
         Step::tick(*sub, 0.0, 1);
         for (int gate = 0; gate < 15; ++gate) {
-            const double force = (sub->nextGateDepth() - 0.10) / 0.008;
+            const double force = qRound(sub->nextGateForce());
+            REQUIRE(std::abs(0.10 + force * 0.008 - sub->nextGateDepth()) < 0.005);
             for (int i = 0; i < 500 && sub->passedGates() == gate; ++i)
                 Step::tick(*sub, force, 1);
             REQUIRE(sub->passedGates() == gate+1 && sub->lives() == 3);
@@ -1716,6 +1728,7 @@ int main(int argc, char **argv)
     REQUIRE(games::CarRaceGameTestAccess::distance(staleCar)==carBefore);
     staleCar.handleSensorInput(50.0);
     REQUIRE(games::CarRaceGameTestAccess::boostedDistance(staleCar));
+    REQUIRE(games::CarRaceGameTestAccess::protectedContact(staleCar));
     staleArkanoid.stop(); staleFlappy.stop(); staleCar.stop();
     games::PrecisionCraneGame staleCrane;
     staleCrane.resize(640,480); staleCrane.start(); staleCrane.handleSensorInput(90.0);
@@ -2573,6 +2586,8 @@ int main(int argc, char **argv)
     const double clockBefore = carRaceControlsGame->animationClock();
     waitForEvents(180);
     REQUIRE(carRaceControlsGame->animationClock() > clockBefore);
+    carRaceControlsGame->handleSensorInput(98.0);
+    REQUIRE(carRaceControlsGame->currentLane() == 2);
     REQUIRE(carRaceControlsGame->visualLanePosition() >= 0.0);
     REQUIRE(carRaceControlsGame->visualLanePosition() <= 2.0);
     REQUIRE(carRaceControlsGame->passStreak() == 0);

@@ -12,6 +12,8 @@ namespace games {
 namespace {
 constexpr int kGatesPerSector = 3;
 constexpr int kTotalGates = 15;
+constexpr double kSurfaceDepth = 0.10;
+constexpr double kDepthPerPercent = 0.008;
 constexpr double kNeutral = 18.0;
 constexpr double kSignalTimeout = 0.35;
 constexpr double kCraftHalfHeight = 0.04;
@@ -45,6 +47,7 @@ void SubmarinePilotGame::invalidateInput()
 {
     m_inputClock.invalidate();
     m_armed = false;
+    m_feedback.clear();
     m_force = 0.0;
     m_previousProgress = m_progress;
     m_previousDepth = m_depth;
@@ -60,10 +63,13 @@ bool SubmarinePilotGame::handleInput(double value)
 {
     if (!isRunning() || isPaused() || !std::isfinite(value))
         return false;
-    if (!hasFreshSignal()) invalidateInput();
+    if (m_armed && !hasFreshSignal()) invalidateInput();
     m_inputClock.start();
     m_force = qBound(0.0, value, 100.0);
-    if (!m_armed) m_armed = m_force <= kNeutral;
+    if (!m_armed && m_force <= kNeutral) {
+        m_armed = true;
+        m_feedback.clear();
+    }
     return true;
 }
 
@@ -91,12 +97,17 @@ double SubmarinePilotGame::nextGateDepth() const
     return gateDepth(m_passed);
 }
 
+double SubmarinePilotGame::nextGateForce() const
+{
+    return (nextGateDepth() - kSurfaceDepth) / kDepthPerPercent;
+}
+
 void SubmarinePilotGame::update(double dt)
 {
     if (!isRunning() || isPaused() || !std::isfinite(dt) || dt <= 0.0)
         return;
     if (!hasFreshSignal()) {
-        invalidateInput();
+        if (m_armed) invalidateInput();
         return;
     }
     dt = qMin(dt, 0.1);
@@ -104,7 +115,7 @@ void SubmarinePilotGame::update(double dt)
     m_previousProgress = m_progress;
 
     // Neutral input slows the craft, but loss of input freezes both axes.
-    const double targetDepth = 0.10 + 0.008 * m_force;
+    const double targetDepth = kSurfaceDepth + kDepthPerPercent * m_force;
     const double nextDepth = m_depth + (targetDepth - m_depth) *
         (1.0 - std::exp(-5.0 * dt));
     const double speed = m_force <= kNeutral ? 0.15 : 0.32 + 0.035 * (sector() - 1);
@@ -133,8 +144,8 @@ void SubmarinePilotGame::update(double dt)
         m_feedback = treasure ? QStringLiteral("Skarb zdobyty!") : QStringLiteral("Przejście bez kolizji");
     } else {
         --m_lives;
-        m_feedback = QStringLiteral("Kolizja — zwolnij nacisk i spróbuj dalej");
         invalidateInput();
+        m_feedback = QStringLiteral("Kolizja · utrata życia");
     }
 
     if (m_passed >= kTotalGates || m_lives <= 0) {
@@ -247,14 +258,27 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(9,qRound(11*u))));
     drawHud(painter, QRectF(8, 32*u, w-16, 24*u), Qt::AlignVCenter|Qt::AlignLeft,
         QStringLiteral("Przejścia %1/15  |  Skarby %2  |  Punkty %3").arg(m_passed).arg(m_treasures).arg(getScore()), true);
-    const QString status = m_lives <= 0 ? QStringLiteral("KONIEC WYPRAWY") :
-        m_passed >= kTotalGates ? QStringLiteral("WYPRAWA UKOŃCZONA") :
-        !hasFreshSignal() ? QStringLiteral("Wstrzymano — zwolnij nacisk do 18%") : m_feedback;
+    const bool active = isRunning() && !isPaused() && hasFreshSignal();
+    QString status;
+    QString guide = QStringLiteral("Zwiększ nacisk, aby zanurkować");
+    if (m_lives <= 0 || m_passed >= kTotalGates) {
+        status = m_lives <= 0 ? QStringLiteral("KONIEC WYPRAWY") : QStringLiteral("WYPRAWA UKOŃCZONA");
+        guide = QStringLiteral("Skarby: %1/15").arg(m_treasures);
+    } else if (!active) {
+        status = isPaused() ? QStringLiteral("Pauza") : QStringLiteral("Zwolnij nacisk do 18% lub mniej");
+        if (!m_armed && !m_feedback.isEmpty() && !isPaused()) guide = m_feedback;
+    } else {
+        const double delta = nextGateForce() - m_force;
+        status = std::abs(delta) <= kTreasureRadius/kDepthPerPercent ? QStringLiteral("Utrzymaj nacisk")
+            : delta > 0 ? QStringLiteral("Zwiększ nacisk ↓") : QStringLiteral("Zmniejsz nacisk ↑");
+        if (m_progress - m_passed < 0.25 && !m_feedback.isEmpty()) status = m_feedback;
+        guide = QStringLiteral("Nacisk %1%  •  Środek bramy %2%")
+            .arg(qRound(m_force)).arg(qRound(nextGateForce()));
+    }
     painter.setPen(QColor(149, 231, 210));
     painter.drawText(QRectF(8, h*0.79, w-16, h*0.09), Qt::AlignCenter|Qt::TextWordWrap,status);
     painter.setPen(Qt::white);
-    painter.drawText(QRectF(8, h*0.89, w-16, h*0.10), Qt::AlignCenter|Qt::TextWordWrap,
-        QStringLiteral("Siła: głębokość • spoczynek: wolniej • przepłyń przez szczelinę i zbierz skarb"));
+    painter.drawText(QRectF(8, h*0.89, w-16, h*0.10), Qt::AlignCenter|Qt::TextWordWrap,guide);
 }
 
 } // namespace games
