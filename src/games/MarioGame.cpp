@@ -1202,6 +1202,7 @@ void MarioGame::renderBackground(QPainter& painter, double alpha)
     painter.drawRect(sunRect);
 
     renderParallaxBackground(painter, alpha);
+    drawAtmosphere(painter, Atmosphere::Dust);
     renderClouds(painter, alpha);
 }
 

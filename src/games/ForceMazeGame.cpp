@@ -408,6 +408,7 @@ void ForceMazeGame::render(QPainter &painter)
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const QRectF bounds = rect();
     art::sky(painter, bounds, QColor(11, 28, 43), QColor(12, 49, 64), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Quiet);
     painter.save();
     if (m_cameraShake > 0.0) {
         const qreal shake = m_cameraShake * 9.0;

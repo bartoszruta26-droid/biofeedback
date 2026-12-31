@@ -420,6 +420,7 @@ void RhythmForceGame::render(QPainter &painter)
             layer.drawLine(QPointF(0, y), QPointF(w, y));
         }
     });
+    drawAtmosphere(painter, Atmosphere::Quiet);
     const int margin = qBound(12, w / 28, 28);
     const int titleSize = qBound(12, h / 22, 24);
     painter.setPen(QColor(240, 244, 255));

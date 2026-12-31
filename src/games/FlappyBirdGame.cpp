@@ -503,6 +503,7 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
         layer.drawEllipse(w * 0.7, h * 0.2, 70, 35);
         layer.drawEllipse(w * 0.75, h * 0.17, 55, 28);
     });
+    drawAtmosphere(painter, Atmosphere::Hills);
     painter.setPen(Qt::NoPen);
     // 3. Przeszkody (gałęzie drzew)
     for (const auto& current : m_obstacles) {
@@ -538,6 +539,13 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
                            bottomBranch.top() + 5, 18, 18);
     }
     
+    if (graphicsReduction() < 2) {
+        const double lift = qBound(0.0,1.0-bird.y()/qMax(1,height()),1.0);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(18,39,55,qRound(130-90*lift)));
+        painter.drawEllipse(QPointF(bird.x()+lift*14,height()-6),
+                            m_birdRadius*(1.1-0.5*lift),3.0);
+    }
     // 4. Ptak
     painter.setBrush(QBrush(QColor(240, 205, 70)));
     painter.setPen(QPen(QColor(180, 115, 35), 2));

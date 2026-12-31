@@ -324,6 +324,7 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
                      QColor(202, 133, 83));
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
+    drawAtmosphere(painter, Atmosphere::Hills);
     QPolygonF ground = m_terrain;
     ground << QPointF(width(), height()) << QPointF(0.0, height());
     painter.setPen(Qt::NoPen);

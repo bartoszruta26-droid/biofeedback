@@ -425,6 +425,7 @@ void SinGame::render(QPainter& painter)
         layer.setPen(QPen(QColor(74, 91, 112), 1));
         layer.drawLine(0, static_cast<int>(centerY), w, static_cast<int>(centerY));
     });
+    drawAtmosphere(painter, Atmosphere::Quiet);
     QPainterPath targetPath;
     QPainterPath targetBand;
     bool first = true;

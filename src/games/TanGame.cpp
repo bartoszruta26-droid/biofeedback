@@ -389,6 +389,7 @@ void TanGame::render(QPainter& painter)
         layer.setPen(QPen(QColor(78, 91, 112), 1));
         layer.drawLine(0, h / 2, w, h / 2);
     });
+    drawAtmosphere(painter, Atmosphere::Quiet);
     QPainterPath tangentPath;
     bool hasPrevious = false;
     m_waveSamples.resize(w + 1);

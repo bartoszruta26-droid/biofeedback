@@ -462,6 +462,7 @@ void GameEngine::reset()
     m_gestureStartNs = 0;
     skipPrologue();
     m_gate = {nullptr,0};
+    m_sceneSeconds = 0;
     m_live = {};
     m_lesson = {};
     m_rewardTime.invalidate();
@@ -546,6 +547,8 @@ void GameEngine::gameLoop()
     while (m_simulationAccumulator >= fixedStep && steps < 24 && m_isRunning && !m_isPaused && !obstacleActive()) {
         if (m_live.tick(fixedStep) && !m_live.timingGame())
             emit soundCue(420);
+        m_sceneSeconds += fixedStep;
+        if (m_sceneSeconds >= 96) m_sceneSeconds -= 96;
         update(fixedStep);
         // Synchronous callbacks may restart/reset the game or resume it.
         // The new timing state must not inherit work from this old pump.
@@ -919,6 +922,53 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
         draw(target);
     }
     painter.drawPixmap(bounds.topLeft(), label.cachedTexture);
+}
+
+void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field)
+{
+    if (graphicsReduction() >= 2 || width()<32 || height()<32) return;
+    if (field.isEmpty()) field = rect();
+    if (style == Atmosphere::Quiet) field.setHeight(field.height()*0.10);
+    p.save();
+    p.setPen(Qt::NoPen);
+    if (style == Atmosphere::Hills) {
+        // Two tiled ridgelines travel at different speeds, wrapping at 96 s.
+        for (int plane=1; plane<=2; ++plane) {
+            p.setBrush(plane==1 ? QColor(85,123,155,72) : QColor(23,67,86,90));
+            const double step = field.width()/6;
+            const double shift = std::fmod(m_sceneSeconds*plane/96.0,1.0)*field.width();
+            QPointF ridge[16];
+            ridge[0] = QPointF(field.left()-shift,field.bottom());
+            for (int i=0;i<13;++i) {
+                const double peak = ((i*5+plane)%6)*0.032;
+                ridge[i+1] = QPointF(field.left()+i*step-shift,
+                    field.top()+field.height()*(0.35+0.13*plane+peak));
+            }
+            ridge[14] = QPointF(field.right()+field.width()-shift,field.bottom());
+            ridge[15] = ridge[0];
+            p.drawPolygon(ridge,16);
+        }
+    }
+    const bool sea = style == Atmosphere::Sea;
+    const QColor tint = style == Atmosphere::Stars ? QColor(194,226,255,225)
+                      : style == Atmosphere::Quiet ? QColor(140,210,255,65)
+                      : sea ? QColor(173,254,255,180) : QColor(255,230,161,150);
+    bool drawn = false;
+#ifndef QT_NO_OPENGL
+    if (!graphicsReduction() && m_glSurface && p.device() == m_glSurface) {
+        auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
+        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,sea);
+    }
+#endif
+    if (!drawn && sea) {
+        p.setPen(QPen(QColor(132,245,255,91),1.5));
+        QPointF wave[49];
+        for (int i=0;i<=48;++i)
+            wave[i] = QPointF(field.left()+field.width()*i/48,
+                              field.top()+6+3*std::sin(i*.65+m_sceneSeconds*3.14159265));
+        p.drawPolyline(wave,49);
+    }
+    p.restore();
 }
 
 bool GameEngine::drawGpuObject(QPainter& painter, QPointF center, double radius,

@@ -274,6 +274,9 @@ protected:
     std::vector<double> m_waveSamples;
     LiveHazard m_live;
     double surge() const { return m_live.power(); }
+    enum class Atmosphere { Dust, Sea, Stars, Hills, Quiet };
+    void drawAtmosphere(QPainter&, Atmosphere, QRectF field = {});
+    double m_sceneSeconds = 0;
     bool drawGpuObject(QPainter&, QPointF center, double radius, QColor tint,
                        bool crystal, double rotation = 0);
     int graphicsReduction() const { return m_graphicsReduction; }

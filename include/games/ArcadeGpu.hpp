@@ -27,6 +27,7 @@ attribute vec3 normal;
 uniform vec2 anchor;
 uniform vec2 scale;
 uniform vec2 spin;
+uniform float phase;
 uniform float solid;
 varying vec3 surface;
 vec3 rotateGem(vec3 v) {
@@ -36,7 +37,14 @@ vec3 rotateGem(vec3 v) {
 void main() {
     vec2 xy = position.xy;
     surface = position;
-    if (solid > 0.5 && solid < 1.5) {
+    if (solid > 3.5) {
+        // Static seed and depth, with three speed planes. One triangle per mote.
+        float depth = position.z;
+        vec2 drift = fract(phase)*vec2(-(1.0+depth*2.0),2.0);
+        vec2 seed = fract(position.xy+drift);
+        xy = seed*2.0-1.0 + normal.xy*spin*(1.0+depth);
+        surface = vec3(normal.xy,depth);
+    } else if (solid > 0.5 && solid < 1.5) {
         vec3 v = rotateGem(position);
         surface = rotateGem(normal);
         xy = v.xy * (4.0/(4.0-v.z));
@@ -53,7 +61,17 @@ uniform float solid;
 uniform float phase;
 varying vec3 surface;
 void main() {
-    if (solid > 1.5) {
+    if (solid > 3.5) {
+        float glow = 1.0-smoothstep(0.0,1.0,dot(surface.xy,surface.xy));
+        gl_FragColor = vec4(tint.rgb,tint.a*glow*(0.5+0.5*surface.z));
+    } else if (solid > 2.5) {
+        float t = phase*6.2831853;
+        float x = surface.x*14.0;
+        float y = surface.y*7.0;
+        float ripple = sin(x+t+sin(2.0*y-t))+sin(1.7*x-2.0*t+y);
+        float crest = smoothstep(0.9,1.9,ripple);
+        gl_FragColor = vec4(tint.rgb,tint.a*crest*(0.5+0.5*surface.y));
+    } else if (solid > 1.5) {
         float r2 = dot(surface.xy,surface.xy);
         if (r2 > 1.0) discard;
         vec3 n = vec3(surface.xy,sqrt(max(0.0,1.0-r2)));
@@ -80,7 +98,7 @@ void main() {
         program.bindAttributeLocation("normal",1);
         if (!program.link() || !vao.create() || !mesh.create()) return false;
         struct Vertex { float x,y,z,nx,ny,nz; };
-        Vertex data[28] = {{-1,-1,0,0,0,0},{1,-1,0,0,0,0},
+        Vertex data[28+48*3] = {{-1,-1,0,0,0,0},{1,-1,0,0,0,0},
                            {-1,1,0,0,0,0},{1,1,0,0,0,0}};
         int index = 4;
         for (int x : {-1,1}) for (int y : {-1,1}) for (int z : {-1,1}) {
@@ -90,6 +108,12 @@ void main() {
             append(x,0,0);
             if (x*y*z>0) { append(0,y,0); append(0,0,z); }
             else { append(0,0,z); append(0,y,0); }
+        }
+        for (int i=0; i<48; ++i) {
+            const float x = ((i*73+11)%101)/101.f, y = ((i*i*13+i*5+17)%103)/103.f;
+            const float depth = (i%3)*0.5f;
+            for (auto corner : {QVector2D(-1.73f,-1), QVector2D(1.73f,-1), QVector2D(0,2)})
+                data[index++] = {x,y,depth,corner.x(),corner.y(),0};
         }
         QOpenGLVertexArrayObject::Binder scope(&vao);
         if (!mesh.bind()) return false;
@@ -105,7 +129,7 @@ void main() {
     }
 
     bool draw(QPainter& painter, QSize size, bool gem, float time, float extent, QColor color,
-              const QPointF* center = nullptr) {
+              const QPointF* center = nullptr, const QRectF* field = nullptr, bool water = false) {
         if (size.isEmpty() || extent <= 0) return false;
         painter.beginNativePainting();
         auto* gl = QOpenGLContext::currentContext()->functions();
@@ -121,6 +145,22 @@ void main() {
                 gl->glFrontFace(GL_CCW);
                 gl->glCullFace(GL_BACK);
             } else gl->glDisable(GL_CULL_FACE);
+            if (field) {
+                program.setUniformValue("anchor",QVector2D(2*field->center().x()/size.width()-1,
+                                                          1-2*field->center().y()/size.height()));
+                program.setUniformValue("scale",QVector2D(field->width()/size.width(),field->height()/size.height()));
+                program.setUniformValue("spin",QVector2D(2.8/field->width(),2.8/field->height()));
+                if (water) {
+                    program.setUniformValue("solid",3.f);
+                    program.setUniformValue("phase",float(std::fmod(time,6.f)/6.f));
+                    program.setUniformValue("tint",QColor(98,239,250,86));
+                    gl->glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+                }
+                program.setUniformValue("solid",4.f);
+                program.setUniformValue("phase",time/96.f);
+                program.setUniformValue("tint",color);
+                gl->glDrawArrays(GL_TRIANGLES,28,144);
+            } else {
             const bool sphere = center && !gem;
             program.setUniformValue("solid",sphere ? 2.f : (gem ? 1.f : 0.f));
             program.setUniformValue("phase",time);
@@ -136,6 +176,7 @@ void main() {
                 program.setUniformValue("spin",QVector2D(std::cos(angle),side*std::sin(angle)));
                 gl->glDrawArrays(gem ? GL_TRIANGLES : GL_TRIANGLE_STRIP,gem ? 4 : 0,gem ? 24 : 4);
                 if (center) break;
+            }
             }
             gl->glDisable(GL_CULL_FACE);
             gl->glDisable(GL_BLEND);

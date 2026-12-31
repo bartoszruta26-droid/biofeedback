@@ -57,7 +57,12 @@ def render(solid,phase):
     uniform('solid',solid)
     uniform('phase',phase)
     gl.glClear(0x4000)
-    gl.glDrawArrays(4,0,24) if solid == 1 else gl.glDrawArrays(5,0,4)
+    if solid == 4:
+        gl.glDrawArrays(4,0,144)
+    elif solid == 1:
+        gl.glDrawArrays(4,0,24)
+    else:
+        gl.glDrawArrays(5,0,4)
     pixels = (c.c_ubyte*(64*64*4))()
     gl.glReadPixels(0,0,64,64,0x1908,0x1401,pixels)
     assert gl.glGetError()==0 and max(pixels[::4])>100
@@ -68,6 +73,23 @@ def red(x,y):
     return sphere[4*(64*y+x)]
 assert red(32,32) > 160 and red(6,6) == 0
 assert red(24,42) > red(44,20)
+gl.glEnable(0x0be2)  # GL_BLEND
+gl.glBlendFunc(0x0302,0x0303)
+assert render(3,0) != render(3,0.25)
+particles = []
+for i in range(48):
+    for x,y in [(-1.73,-1),(1.73,-1),(0,2)]:
+        particles.extend((((i*73+11)%101)/101,((i*i*13+i*5+17)%103)/103,
+                          (i%3)*0.5,x,y,0))
+seeds = (c.c_float*len(particles))(*particles)
+gl.glEnableVertexAttribArray(1)
+gl.glVertexAttribPointer(0,3,0x1406,0,24,seeds)
+gl.glVertexAttribPointer(1,3,0x1406,0,24,c.byref(seeds,12))
+uniform('spin',0.045,0.045)
+assert render(4,0) != render(4,0.1)
+assert render(4,0) == render(4,1)
+gl.glDisable(0x0be2)
+uniform('spin',1,0)
 vertices = []
 for x,y,z in itertools.product((-1,1),repeat=3):
     axes = [(x,0,0),(0,y,0),(0,0,z)]

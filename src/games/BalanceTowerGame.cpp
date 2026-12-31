@@ -366,6 +366,7 @@ void BalanceTowerGame::render(QPainter &painter)
 {
     const QRectF bounds = rect();
     art::sky(painter, bounds, QColor(18, 39, 58), QColor(48, 83, 107), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Hills);
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const qreal scale = qMin(width() * 0.31, height() * 0.055);
     const qreal baseX = width() * 0.5;

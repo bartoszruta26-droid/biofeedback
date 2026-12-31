@@ -180,6 +180,7 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     painter.setPen(Qt::NoPen);
     art::sky(painter, QRectF(0, top, w, seaHeight), QColor(13, 105, 135),
              QColor(7, 34, 73), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Sea, QRectF(0,top,w,seaHeight));
     if (graphicsReduction() == 0) {
         // A slower, distant layer stays behind gates and the hull.
         painter.setBrush(QColor(92, 207, 220, 22));
