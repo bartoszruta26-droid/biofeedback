@@ -248,7 +248,7 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 - Jedyny kontroler: wspólny strumień skalibrowanej siły 0–100%. Po starcie, pauzie lub utracie sygnału wymagane jest zwolnienie do 18% lub mniej.
 - Wyrównanie: siła w zakresie 18–85% reguluje kierunek i prędkość poprzeczną; około 50% oznacza środek, a strefa spoczynku hamuje.
 - Podejście: siła reguluje prędkość zbliżania się. Zwolnienie nacisku hamuje z bezwładnością; przed kontaktem należy zmniejszyć prędkość.
-- Zmiana osi: przytrzymanie ≥85% przez 0,65–2 s i zwolnienie do ≤18%; w trakcie gestu statek hamuje. Przerwany lub zbyt długi gest nie przełącza osi.
+- Zmiana osi: przytrzymanie ≥85% przez 0,65–2 s i zwolnienie do ≤18%; w trakcie gestu statek hamuje. Po prawidłowym przytrzymaniu masz 0,25 s od zejścia poniżej 85% na powrót do 18% lub mniej. Ponowne przekroczenie progu 85% w trakcie zwalniania anuluje gest.
 - Pięć dokowań, trzy próby, 100–150 punktów za udane dokowanie, rosnąca trudność przez zwężenie tolerancji położenia i prędkości. Brak świeżej próbki przez 350 ms zamraża ruch i anuluje gest.
 - Gra rozrywkowa; wartości prędkości to jednostki symulacji, nie parametry kliniczne. Korzysta ze wspólnej symulacji 240 Hz i interpolacji renderowania.
 
@@ -271,3 +271,8 @@ Opcjonalne sygnały dźwiękowe wymagają aplay. W Rhythm Force złoty pas pulsu
 ### Próby przed etapami kampanii
 
 Dolny wiersz pokazuje kolejny zakres nacisku. Na ostatnim kroku wróć do wskazanej pozycji i utrzymaj ją przez 160 ms. Krótkie wyjście do 2 punktów procentowych poza cel wstrzymuje pasek. Jeśli wrócisz w ciągu 120 ms od ostatniej poprawnej próbki, zachowasz dotychczasowy czas. Dłuższe lub większe wychylenie zeruje pasek bieżącego kroku. Wejście w czerwoną strefę lub przerwa w próbkach wynosząca co najmniej 250 ms zeruje całą próbę.
+
+
+### Podpowiedzi podczas gestów
+
+W Balance Tower i Precision Crane przed zwolnieniem nacisku sprawdź dolny komunikat. Pokazuje, jaką czynność wykona gra. W wieży krótki gest (0,12–0,85 s) upuszcza element, a dłuższy zmienia oś. Zwolnij do 30% lub mniej. Pośrednie wartości podczas zwalniania nie przesuwają celu. W dźwigu zwolnij do 18% lub mniej. Od 0,15 s możesz chwycić lub odłożyć ładunek, a od 0,85 s zmieniasz oś.

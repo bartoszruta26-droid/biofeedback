@@ -635,7 +635,12 @@ void PrecisionCraneGame::render(QPainter& painter)
             .arg(m_cargoMassKg, 0, 'f', 1).arg(m_bestScore));
 
     painter.setPen(QColor(255, 245, 218));
-    drawHud(painter, QRectF(16.0, h - 34.0, w - 32.0, 24.0), Qt::AlignCenter, m_status, true);
+    const QString hint = !m_gestureActive ? m_status :
+        m_gestureSeconds < kMinimumGestureSeconds ? QStringLiteral("Przytrzymaj ≥82%") :
+        m_gestureSeconds >= kLongGestureSeconds ? QStringLiteral("Zwolnij do 18% — zmień oś") :
+        m_loadAttached ? QStringLiteral("Zwolnij do 18% — odłóż ładunek")
+                       : QStringLiteral("Zwolnij do 18% — chwyć ładunek");
+    drawHud(painter, QRectF(16.0, h - 34.0, w - 32.0, 24.0), Qt::AlignCenter, hint, true);
     painter.restore();
 }
 

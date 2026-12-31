@@ -1464,6 +1464,16 @@ int main(int argc, char **argv)
         REQUIRE(!dock->hasFreshSignal() && dock->offset() == initialOffset);
         Step::tick(*dock, 0.0, 1);
         REQUIRE(dock->hasFreshSignal());
+        // Slow release and a second squeeze must both cancel the gesture.
+        Step::tick(*dock, 90.0, 40);
+        Step::tick(*dock, 50.0, 15);
+        Step::tick(*dock, 0.0, 1);
+        REQUIRE(dock->activeAxis() == Dock::Axis::Alignment);
+        Step::tick(*dock, 90.0, 40);
+        Step::tick(*dock, 50.0, 1);
+        Step::tick(*dock, 90.0, 1);
+        Step::tick(*dock, 0.0, 1);
+        REQUIRE(dock->activeAxis() == Dock::Axis::Alignment);
         Step::tick(*dock, 75.0, 50);
         Step::tick(*dock, 0.0, 40);
         REQUIRE(std::abs(dock->offset()) < 0.04);
@@ -1472,6 +1482,8 @@ int main(int argc, char **argv)
         Step::tick(*dock, 0.0, 1);
         REQUIRE(dock->activeAxis() == Dock::Axis::Alignment);
         Step::tick(*dock, 90.0, 40);
+        Step::tick(*dock, 70.0, 3);
+        Step::tick(*dock, 40.0, 3);
         Step::tick(*dock, 0.0, 1);
         REQUIRE(dock->activeAxis() == Dock::Axis::Approach);
         Step::tick(*dock, 39.0, 100);
@@ -2050,6 +2062,8 @@ int main(int argc, char **argv)
     balance->handleSensorInput(20.0);
     balance->handleSensorInput(90.0);
     games::BalanceTowerGameTestAccess::advance(*balance, 0.20);
+    balance->handleSensorInput(55.0);
+    REQUIRE(games::BalanceTowerGameTestAccess::targetPositionGoal(*balance) == requestedTowerPosition);
     balance->handleSensorInput(20.0);
     REQUIRE(balance->placedBlocks() == 2);
     REQUIRE(balance->livesRemaining() == 3);

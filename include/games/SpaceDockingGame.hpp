@@ -41,6 +41,7 @@ private:
     bool m_hold{false};
     bool m_interrupted{false};
     double m_holdSeconds{0.0};
+    double m_releaseStart{-1.0};
     double m_force{0.0};
     double m_distance{0.92}, m_previousDistance{0.92};
     double m_offset{-0.24}, m_previousOffset{-0.24};
