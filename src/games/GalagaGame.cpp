@@ -607,6 +607,15 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
             ? blend(shot.rect, m_previousProjectiles.at(i).rect) : shot.rect;
         if (bounds.isEmpty())
             continue;
+        if (!shot.fromPlayer && graphicsReduction() < 2) {
+            const QPointF velocity(shot.velocityX + width()*0.16*m_live.current(),shot.velocityY);
+            const QPointF tip = bounds.center();
+            const QPointF tail = tip - velocity * 0.065;
+            painter.setPen(QPen(QColor(255,63,125,94),3.5,Qt::SolidLine,Qt::RoundCap));
+            painter.drawLine(tail,tip);
+            painter.setPen(QPen(QColor(255,206,149,220),1.5));
+            painter.drawLine((tail+tip)*0.5,tip);
+        }
         painter.setBrush(shot.fromPlayer ? QColor(90, 240, 255) : QColor(255, 90, 115));
         painter.setPen(Qt::NoPen);
         painter.drawRoundedRect(bounds, 2.5, 2.5);

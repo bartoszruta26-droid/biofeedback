@@ -948,6 +948,22 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                     painter.fillRect(QRectF(side,height()*0.5-span,4,2*span),accent);
                 }
             }
+            // Preview the same envelope as the simulation, without advancing it.
+            if (width() >= 440 && graphicsReduction() < 2) {
+                LiveHazard preview = m_live;
+                QPointF curve[25];
+                for (int i = 0; i <= 24; ++i) {
+                    preview.time = 4.0 + i / 8.0;
+                    curve[i] = QPointF(12 + i * 3, strip.bottom()-5-13*preview.power());
+                }
+                painter.setPen(QPen(accent,1.5));
+                painter.drawPolyline(curve,25);
+                if (!warning) {
+                    const double x = 12 + 72 * (1-fraction);
+                    painter.setPen(QPen(Qt::white,2));
+                    painter.drawLine(QPointF(x,strip.top()+2),QPointF(x,strip.bottom()-4));
+                }
+            }
             painter.setPen(accent);
             auto font = painter.font();
             font.setPixelSize(13);

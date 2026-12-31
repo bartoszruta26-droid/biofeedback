@@ -499,6 +499,26 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
             painter.drawLine(centre - QPointF(arm, 0), centre + QPointF(arm, 0));
             continue;
         }
+        if (m_live.visible() && !obstacle.passed) {
+            // Point towards the lane displacement, then back towards the home lane.
+            const double home = laneRect(obstacle.lane,0,obstacle.rect.width(),1).center().x();
+            LiveHazard ahead = m_live;
+            ahead.time = m_live.time < 4 ? 4.35 : m_live.time + 0.18;
+            const double shift = (obstacle.lane == 2 ? -1 : 1) * w * kRoadWidthRatio * 0.13;
+            const double dx = home + shift * ahead.power() - obstacle.rect.center().x();
+            if (std::abs(dx) > 0.8) {
+                painter.save();
+                painter.translate(obstacle.rect.center());
+                painter.scale(dx > 0 ? 1 : -1,1);
+                const double edge = obstacle.rect.width()*0.5;
+                const QPointF arrow[] = {{edge+3,-6},{edge+9,0},{edge+3,6}};
+                painter.setPen(QPen(QColor(48,27,19),6));
+                painter.drawPolyline(arrow,3);
+                painter.setPen(QPen(QColor(255,215,85),3));
+                painter.drawPolyline(arrow,3);
+                painter.restore();
+            }
+        }
         const double pulse = 0.5 + 0.5 * std::sin(m_animationTime * 7.0 + obstacle.rect.y() * 0.02);
         painter.setBrush(QColor(190 + static_cast<int>(pulse * 35.0), 61, 58));
         painter.drawRoundedRect(obstacle.rect, 7.0, 7.0);

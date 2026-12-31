@@ -172,6 +172,21 @@ void MarioGame::renderEnemies(QPainter& painter, double alpha)
         if (!enemy.alive) continue;
         const QRectF r = enemy.rect;
         if (enemy.type == Enemy::GOOMBA) {
+            const double floorY = height() * GROUND_Y_RATIO;
+            const double lift = qMax(0.0, floorY - r.bottom());
+            if (lift > 1.0) {
+                const double radius = r.width()*0.52/(1.0+lift/r.height());
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(19,31,34,132));
+                painter.drawEllipse(QPointF(r.center().x(),floorY+1),radius,2.5);
+                if (!graphicsReduction() && lift > 9) {
+                    painter.setPen(QPen(QColor(255,238,169,180),1.5));
+                    for (int side : {-1,1}) {
+                        const double x = r.center().x()+side*radius;
+                        painter.drawLine(QPointF(x,r.bottom()+2),QPointF(x,floorY-3));
+                    }
+                }
+            }
             const double squash = 1.0 + 0.08 * std::sin(enemy.phase);
             const QRectF body(r.left(), r.top() + (1.0 - squash) * 8.0,
                               r.width(), r.height() * squash);

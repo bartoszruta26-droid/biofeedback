@@ -199,6 +199,22 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
         }
         painter.setPen(Qt::NoPen);
     }
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.setBrush(Qt::NoBrush);
+        painter.setClipRect(QRectF(0,top,w,seaHeight),Qt::IntersectClip);
+        const double age = std::fmod(progress*1.6,1.0);
+        const double current = m_live.current();
+        for (int i=0; i<2; ++i) {
+            const double phase = std::fmod(age+i*0.5,1.0);
+            const double radius = (28+112*phase)*u;
+            painter.setPen(QPen(QColor(126,255,229,qRound(125*(1-phase))),1.6));
+            const QPointF center(subX,y(depth)+current*radius*0.35);
+            painter.drawArc(QRectF(center.x()-radius,center.y()-radius,2*radius,2*radius),
+                            -36*16,72*16);
+        }
+        painter.restore();
+    }
     painter.setBrush(QColor(119, 190, 188, 100));
     for (int i = 0; i < 13; ++i) {
         const double x = w * std::fmod(1.0 + ((i*19+3)%37)/37.0 -
