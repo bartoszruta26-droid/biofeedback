@@ -17,6 +17,8 @@
 #include <QGuiApplication>
 #ifndef QT_NO_OPENGL
 #include <QOpenGLWidget>
+#include <QDebug>
+#include "games/ArcadeGpu.hpp"
 #include <QOpenGLFunctions>
 #include <QOpenGLContext>
 #endif
@@ -35,6 +37,17 @@ class GameEngine::GlSurface final : public QOpenGLWidget {
     GameEngine& game;
     bool painted{false};
 public:
+    std::unique_ptr<ArcadeGpu> effects;
+    ~GlSurface() override {
+        if (context()) disconnect(context(),nullptr,this,nullptr);
+        releaseEffects();
+    }
+    void releaseEffects() {
+        if (!effects) return;
+        makeCurrent();
+        effects.reset();
+        doneCurrent();
+    }
     explicit GlSurface(GameEngine& owner) : QOpenGLWidget(&owner), game(owner) {
         setObjectName(QStringLiteral("biofeedbackGlScene"));
         setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -54,9 +67,17 @@ protected:
         });
     }
     void initializeGL() override {
+        connect(context(), &QOpenGLContext::aboutToBeDestroyed, this,
+                &GlSurface::releaseEffects, Qt::DirectConnection);
+        if (!qEnvironmentVariableIsSet("BIOFEEDBACK_DISABLE_SHADERS")) {
+            effects.reset(new ArcadeGpu);
+            if (!effects->initialize()) effects.reset();
+        }
+        setProperty("arcadeShaders",bool(effects));
         const auto* name = context()->functions()->glGetString(GL_RENDERER);
         game.m_glRenderer = name ? QString::fromLatin1(reinterpret_cast<const char*>(name))
                                       .replace(';', ',') : QStringLiteral("unknown");
+        qInfo() << "Arcade OpenGL" << game.m_glRenderer << "shaders" << bool(effects);
     }
     void paintGL() override {
         if (!game.isRunning() || game.m_glSurface != this) return;
@@ -929,6 +950,17 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
         painter.save();
         renderInterpolated(painter, alpha);
         painter.restore();
+        const auto gpuEffect = [&](bool gem, float time, float extent, QColor tint) {
+#ifndef QT_NO_OPENGL
+            if (graphicsReduction() == 0 && m_glSurface && painter.device() == m_glSurface) {
+                auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
+                if (gpu) return gpu->draw(painter,size(),gem,time,extent,tint);
+            }
+#else
+            Q_UNUSED(gem); Q_UNUSED(time); Q_UNUSED(extent); Q_UNUSED(tint);
+#endif
+            return false;
+        };
         if (m_live.visible()) {
             painter.save();
             const bool warning = m_live.time < 4.0;
@@ -944,8 +976,9 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                 painter.setPen(Qt::NoPen);
                 painter.drawEllipse(point,3,3);
                 const double span = height() * 0.24 * (warning ? fraction : surge());
-                for (int side : {0, width()-4}) {
-                    painter.fillRect(QRectF(side,height()*0.5-span,4,2*span),accent);
+                if (!gpuEffect(false, m_live.time, 2*span/qMax(1,height()), accent)) {
+                    for (int side : {0, width()-4})
+                        painter.fillRect(QRectF(side,height()*0.5-span,4,2*span),accent);
                 }
             }
             // Preview the same envelope as the simulation, without advancing it.
@@ -970,8 +1003,16 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                              + QString::fromUtf8(m_live.course->warning));
             painter.restore();
         }
-        if (m_rewardTime.isValid())
-            paintReward(painter, rect(), m_rewardTime.elapsed()/480.0, graphicsReduction(), m_medalReward);
+        if (m_rewardTime.isValid()) {
+            const double t = m_rewardTime.elapsed()/480.0;
+            if (t < 1) {
+                QColor tint = m_medalReward ? QColor(255,209,94) : QColor(89,239,206);
+                tint.setAlphaF(1-t);
+                const double radius = qMin(18.0,width()*0.045)*(0.6+0.4*std::sin(3.14159265*t));
+                const bool drawn = gpuEffect(true,t,radius,tint);
+                paintReward(painter, rect(), t, graphicsReduction(), m_medalReward, drawn);
+            }
+        }
     }
     const qint64 renderNs = renderTimer.nsecsElapsed();
     if (m_adaptiveGraphics && m_isRunning && !m_isPaused) {

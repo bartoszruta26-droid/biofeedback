@@ -72,7 +72,7 @@ inline void paintLesson(QPainter& p, const QRectF& r, const Rehearsal& lesson, i
     p.restore();
 }
 
-inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reduction, bool medal)
+inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reduction, bool medal, bool gpuCrystal = false)
 {
     if (t < 0 || t >= 1 || reduction >= 2) return;
     p.save();
@@ -85,7 +85,7 @@ inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reducti
         if (!reduction) {
             art::glow(p,center,44,color);
             const double size = qMin(18.0,bounds.width()*0.045);
-            art::crystal(p,center,size*(0.6+0.4*std::sin(3.14159265*t)),
+            if (!gpuCrystal) art::crystal(p,center,size*(0.6+0.4*std::sin(3.14159265*t)),
                          (side<0.5 ? 1 : -1)*270*t,color);
         }
         const int count = reduction ? 5 : (medal ? 18 : 10);
