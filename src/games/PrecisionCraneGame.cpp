@@ -365,7 +365,9 @@ void PrecisionCraneGame::update(double deltaTime)
         const double swayAcceleration = -naturalFrequencySquared * m_sway
                                         - damping * m_swayVelocity
                                         - trolleyAcceleration * 0.72;
-        m_swayVelocity += swayAcceleration * dt;
+        // Express the gust as a fraction of the restoring force at full rope length.
+        const double gust = 0.08 * naturalFrequencySquared * ropeLength * m_live.current();
+        m_swayVelocity += (swayAcceleration + gust) * dt;
         m_sway += m_swayVelocity * dt;
         m_sway = qBound(-ropeLength * 0.42, m_sway, ropeLength * 0.42);
     } else {
@@ -543,6 +545,7 @@ void PrecisionCraneGame::render(QPainter& painter)
         }
         layer.fillRect(QRectF(0, ground, w, h - ground), QColor(17, 62, 83));
     });
+    drawAtmosphere(painter, Atmosphere::Hills,rect(),QPointF(m_carriageX/qMax(1,width()),.5));
     painter.setPen(QPen(QColor(86, 178, 190, 120), 1.0));
     for (int i = 0; i < 8; ++i) {
         const double y = ground + 12.0 + i * 8.0;
@@ -597,6 +600,13 @@ void PrecisionCraneGame::render(QPainter& painter)
 
     // Cargo container and its attachment point.
     const QRectF cargo = cargoRect();
+    if (graphicsReduction() < 2) {
+        const double lift = qBound(0.0,(ground-cargo.bottom())/qMax(1.0,double(height())),1.0);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(7,23,37,qRound(125-90*lift)));
+        painter.drawEllipse(QPointF(cargo.center().x()+lift*32,ground),
+                            cargo.width()*(0.50+lift*0.4),3.0+lift*6);
+    }
     painter.setPen(QPen(QColor(26, 39, 50), 2.0));
     painter.setBrush(m_loadAttached ? QColor(255, 190, 75) : QColor(220, 113, 67));
     painter.drawRoundedRect(cargo, 4.0, 4.0);

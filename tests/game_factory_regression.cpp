@@ -1,5 +1,6 @@
 #include "games/PaddleGuide.hpp"
 #include "games/ArcadeArt.hpp"
+#include "games/Crystal3D.hpp"
 #include "games/GameFactory.hpp"
 #include "games/RenderIdentity.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -1204,6 +1205,18 @@ struct SpaceDockingGameTestAccess {
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    const auto crystalFrame = [](double angle) {
+        QImage image(64,64,QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        games::art::crystal(painter,QPointF(32,32),24,angle,QColor(255,168,28));
+        painter.end();
+        return image;
+    };
+    const auto gem = crystalFrame(15);
+    REQUIRE(qAlpha(gem.pixel(32,32)) > 0);
+    REQUIRE(qAlpha(gem.pixel(0,0)) == 0);
+    REQUIRE(gem != crystalFrame(55));
 
     // Check the real paint output before and after a cache hit and eviction.
     {
@@ -1404,6 +1417,25 @@ int main(int argc, char **argv)
         for (int level=0; level<3; ++level) {
             const auto* course = games::courseFor(mission->id);
             REQUIRE(course != nullptr);
+            games::LiveHazard live{course,level};
+            REQUIRE(course->warning[0]);
+            int warnings = 0;
+            double maximum = 0;
+            for (int step=0; step<120*(10-level); ++step) {
+                if (live.tick(1.0/120)) ++warnings;
+                REQUIRE(live.power() >= 0 && live.power() <= 1);
+                if (step < 470 || step > 850) REQUIRE(live.power() == 0);
+                maximum = std::max(maximum,live.power());
+            }
+            REQUIRE(warnings == 1 && maximum > 0.4);
+            const double beforePreview = live.time;
+            for (int i=0; i<=24; ++i) {
+                auto sample = live;
+                sample.time = 4.0 + i/8.0;
+                REQUIRE(live.previewPower(i/24.0) == sample.power());
+            }
+            REQUIRE(live.time == beforePreview);
+            REQUIRE(!live.visible());
             REQUIRE(course->stages[level] != course->stages[(level+1)%3]);
             // A short overshoot pauses the hold. A large one cancels it.
             games::StageObstacle jitter{course,level};

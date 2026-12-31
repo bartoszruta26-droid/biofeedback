@@ -146,6 +146,7 @@ void SpaceDockingGame::update(double dt)
     }
     const double gain = 1.0 - std::exp(-4.5 * dt);
     m_approachSpeed += (desiredApproach - m_approachSpeed) * gain;
+    desiredAlignment += 0.08 * m_live.current();
     m_alignmentSpeed += (desiredAlignment - m_alignmentSpeed) * gain;
     m_distance = qMax(0.0, m_distance - m_approachSpeed * dt);
     m_offset = qBound(-0.5, m_offset + m_alignmentSpeed * dt, 0.5);
@@ -244,6 +245,51 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
         }
     }
     if (!drawn) background(painter);
+    if (graphicsReduction() == 0) {
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        // Distant moons move more slowly than the station during approach.
+        for (int i=0; i<2; ++i) {
+            const double r = (i ? 16 : 38)*u;
+            const QPointF moon(w*(0.16+0.22*i+distance*(0.04+0.09*i)),h*(0.32-0.09*i));
+            painter.setBrush(QColor(84,137,184,125));
+            painter.drawEllipse(moon,r,r);
+            painter.setBrush(QColor(14,32,67,210));
+            painter.drawEllipse(moon+QPointF(r*.18,r*.16),r*.91,r*.91);
+        }
+        painter.restore();
+    }
+    drawAtmosphere(painter, Atmosphere::Stars,rect(),QPointF(ship.x()/w,ship.y()/h));
+    if (graphicsReduction() < 2) {
+        painter.save();
+        const bool aligned = std::abs(offset) <= tolerance();
+        const QColor guide = aligned ? QColor(85,240,195) : QColor(255,182,89);
+        const double reach = port.x()-ship.x();
+        if (reach > 42*u) {
+            painter.setPen(QPen(guide,1.6*u));
+            for (int i=1; i<=3; ++i) {
+                const double t = i*0.25;
+                const QPointF pos = ship+(port-ship)*t;
+                const double size = (7-3*t)*u;
+                const QPointF mark[] = {pos-QPointF(size,size),pos,pos+QPointF(-size,size)};
+                painter.drawPolyline(mark,3);
+            }
+        }
+        // Solar array wings behind the station, outside the approach corridor.
+        if (!graphicsReduction()) {
+            painter.setPen(QPen(QColor(112,163,197),3*u));
+            painter.drawLine(port+QPointF(28*u,-119*u),port+QPointF(28*u,119*u));
+            for (int side : {-1,1}) {
+                const QPointF base = port+QPointF(28*u,side*96*u);
+                painter.fillRect(QRectF(base.x()-37*u,base.y()-20*u,74*u,40*u),QColor(116,172,209));
+                for (int row=0; row<3; ++row)
+                    for (int col=0; col<6; ++col)
+                        painter.fillRect(QRectF(base.x()+(12*col-35)*u,base.y()+(13*row-18)*u,
+                                                10*u,11*u),QColor(25,57+6*col,123+15*row));
+            }
+        }
+        painter.restore();
+    }
     painter.setBrush(QColor(144, 178, 215));
     painter.setPen(QPen(QColor(75, 181, 190, 130), 1.0, Qt::DashLine));
     const double corridor = tolerance() * h * 0.60;
@@ -263,6 +309,12 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
     QPolygonF hull;
     hull << ship + QPointF(16*u, 0) << ship + QPointF(-11*u, -9*u)
          << ship + QPointF(-7*u, 0) << ship + QPointF(-11*u, 9*u);
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.setBrush(QColor(0,8,19,qRound(140*qBound(0.0,1-distance*6,1.0))));
+        painter.drawPolygon(hull.translated(9*u,(6+offset*12)*u));
+        painter.restore();
+    }
     painter.drawPolygon(hull);
     if (m_approachSpeed > 0.03) {
         if (graphicsReduction() == 0)

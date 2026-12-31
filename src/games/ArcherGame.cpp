@@ -162,7 +162,7 @@ void ArcherGame::update(double deltaTime)
         fireArrow();
         m_fireCooldown = m_autoFireInterval;
     }
-    m_target.translate(0.0, m_targetDirection * m_targetSpeed * deltaTime);
+    m_target.translate(0.0, m_targetDirection * m_targetSpeed * deltaTime * (1.0 + 0.65 * surge()));
     if (m_target.top() < height() * 0.18) {
         m_target.moveTop(height() * 0.18);
         m_targetDirection = 1.0;
@@ -243,6 +243,7 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
 {
     alpha = qBound(0.0, alpha, 1.0);
     art::sky(painter, rect(), QColor(28, 42, 34), QColor(55, 87, 67), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Hills,rect(),QPointF(.5,m_target.center().y()/qMax(1,height())));
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const double scaleX = qMax(0.25, width() / 640.0);
     const double scaleY = qMax(0.25, height() / 480.0);
@@ -256,6 +257,13 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setBrush(QColor(210, 70, 65));
     const QRectF displayTarget = alpha == 1.0 ? m_target :
         QRectF(blendPosition(m_previousTarget.topLeft(), m_target.topLeft(), alpha), m_target.size());
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(4,17,26,95));
+        painter.drawEllipse(displayTarget.translated(5*scaleX,3*scaleY+displayTarget.y()*0.02));
+        painter.restore();
+    }
     painter.drawEllipse(displayTarget);
     painter.setBrush(QColor(235, 205, 90));
     painter.drawEllipse(displayTarget.center(), displayTarget.width() * 0.275, displayTarget.height() * 0.275);

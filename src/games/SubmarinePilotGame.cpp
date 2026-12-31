@@ -115,7 +115,7 @@ void SubmarinePilotGame::update(double dt)
     m_previousProgress = m_progress;
 
     // Neutral input slows the craft, but loss of input freezes both axes.
-    const double targetDepth = kSurfaceDepth + kDepthPerPercent * m_force;
+    const double targetDepth = kSurfaceDepth + kDepthPerPercent * m_force + 0.07 * m_live.current();
     const double nextDepth = m_depth + (targetDepth - m_depth) *
         (1.0 - std::exp(-5.0 * dt));
     const double speed = m_force <= kNeutral ? 0.15 : 0.32 + 0.035 * (sector() - 1);
@@ -191,6 +191,7 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     painter.setPen(Qt::NoPen);
     art::sky(painter, QRectF(0, top, w, seaHeight), QColor(13, 105, 135),
              QColor(7, 34, 73), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Sea, QRectF(0,top,w,seaHeight),QPointF(subX/w,depth));
     if (graphicsReduction() == 0) {
         // A slower, distant layer stays behind gates and the hull.
         painter.setBrush(QColor(92, 207, 220, 22));
@@ -210,6 +211,22 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
         }
         painter.setPen(Qt::NoPen);
     }
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.setBrush(Qt::NoBrush);
+        painter.setClipRect(QRectF(0,top,w,seaHeight),Qt::IntersectClip);
+        const double age = std::fmod(progress*1.6,1.0);
+        const double current = m_live.current();
+        for (int i=0; i<2; ++i) {
+            const double phase = std::fmod(age+i*0.5,1.0);
+            const double radius = (28+112*phase)*u;
+            painter.setPen(QPen(QColor(126,255,229,qRound(125*(1-phase))),1.6));
+            const QPointF center(subX,y(depth)+current*radius*0.35);
+            painter.drawArc(QRectF(center.x()-radius,center.y()-radius,2*radius,2*radius),
+                            -36*16,72*16);
+        }
+        painter.restore();
+    }
     painter.setBrush(QColor(119, 190, 188, 100));
     for (int i = 0; i < 13; ++i) {
         const double x = w * std::fmod(1.0 + ((i*19+3)%37)/37.0 -
@@ -221,6 +238,21 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
         painter.drawPolygon(tail);
     }
 
+    if (graphicsReduction() < 2) {
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        for (int layer=1;layer<=2;++layer) {
+            painter.setBrush(layer==1 ? QColor(20,88,111,125) : QColor(6,47,74,185));
+            const double span = w/7.0;
+            const double drift = std::fmod(progress*layer*0.19,7.0);
+            for (int i=0;i<15;++i) {
+                const double r = span*(0.75+0.08*((i%7)*3%5));
+                painter.drawEllipse(QPointF((i-drift)*span,top+seaHeight),
+                                    r,seaHeight*(0.12-0.035*layer)*(r/span));
+            }
+        }
+        painter.restore();
+    }
     // Gates are vertical rock walls with a visible navigable opening. Collision
     // uses their central plane and the same normalized hull clearance.
     for (int i = qMax(0, m_passed - 1); i < qMin(kTotalGates, m_passed + 3); ++i) {
@@ -244,6 +276,14 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
     }
     const double sy = y(depth), hullHeight = 2*kCraftHalfHeight*seaHeight;
     painter.setPen(Qt::NoPen);
+    if (graphicsReduction() == 0) {
+        painter.setBrush(QColor(126,242,248,45));
+        const QPointF beam[] = {{subX+9*u,sy},{subX+103*u,sy-16*u},{subX+103*u,sy+16*u}};
+        painter.drawConvexPolygon(beam,3);
+        painter.setBrush(QColor(1,17,29,qRound(35+80*qBound(0.0,double(depth),1.0))));
+        painter.drawEllipse(QPointF(subX+12*u*(1-depth),top+seaHeight-3*u),
+                            (22-6*depth)*u,3*u);
+    }
     painter.setBrush(QColor(244, 180, 62));
     painter.drawRoundedRect(QRectF(subX-17*u, sy-hullHeight/2, 34*u, hullHeight), hullHeight/2, hullHeight/2);
     painter.drawRect(QRectF(subX-5*u, sy-hullHeight/2-5*u, 10*u, 6*u));

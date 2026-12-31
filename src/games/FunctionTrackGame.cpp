@@ -233,7 +233,10 @@ void FunctionTrackGame::update(double deltaTime)
         return; // Freeze phase, elapsed time, cursor and scoring until valid input.
     }
     m_elapsed += dt;
-    m_phase = std::fmod(m_phase + dt * (0.75 + m_difficulty * 0.12), 2.0 * kPi);
+    const double tempo = m_mode == Mode::Cotangent ? 1.0 - 0.45 * surge()
+                       : m_mode == Mode::Trapezoid ? 1.0 + 0.36 * surge()
+                       : 1.0 + 0.42 * m_live.current();
+    m_phase = std::fmod(m_phase + dt * tempo * (0.75 + m_difficulty * 0.12), 2.0 * kPi);
     updateTarget();
 
     const double desiredY = height() * (1.0 - m_force);
@@ -280,6 +283,7 @@ void FunctionTrackGame::render(QPainter& painter)
     const int w = width(), h = height();
     if (w <= 0 || h <= 0) { painter.restore(); return; }
     art::sky(painter, rect(), QColor(15, 22, 36), QColor(17, 47, 57), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(.5,.4+.2*m_cursorY/qMax(1,height())));
     QPainterPath path;
     for (int x = 0; x <= w; ++x) {
         const double y = targetAt(x);
@@ -309,6 +313,9 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.setBrush(cursor); painter.setPen(QPen(Qt::white, 2));
     if (graphicsReduction() == 0)
         art::glow(painter, QPointF(gateX, m_cursorY), 28, QColor(101, 223, 255, 150));
+    // Keep the high-contrast rim and the original status colour.
+    if (drawGpuObject(painter,QPointF(gateX,m_cursorY),10,cursor,false))
+        painter.setBrush(Qt::NoBrush);
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));

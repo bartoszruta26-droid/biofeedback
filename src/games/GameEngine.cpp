@@ -17,6 +17,8 @@
 #include <QGuiApplication>
 #ifndef QT_NO_OPENGL
 #include <QOpenGLWidget>
+#include <QDebug>
+#include "games/ArcadeGpu.hpp"
 #include <QOpenGLFunctions>
 #include <QOpenGLContext>
 #endif
@@ -35,6 +37,17 @@ class GameEngine::GlSurface final : public QOpenGLWidget {
     GameEngine& game;
     bool painted{false};
 public:
+    std::unique_ptr<ArcadeGpu> effects;
+    ~GlSurface() override {
+        if (context()) disconnect(context(),nullptr,this,nullptr);
+        releaseEffects();
+    }
+    void releaseEffects() {
+        if (!effects) return;
+        makeCurrent();
+        effects.reset();
+        doneCurrent();
+    }
     explicit GlSurface(GameEngine& owner) : QOpenGLWidget(&owner), game(owner) {
         setObjectName(QStringLiteral("biofeedbackGlScene"));
         setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -54,9 +67,17 @@ protected:
         });
     }
     void initializeGL() override {
+        connect(context(), &QOpenGLContext::aboutToBeDestroyed, this,
+                &GlSurface::releaseEffects, Qt::DirectConnection);
+        if (!qEnvironmentVariableIsSet("BIOFEEDBACK_DISABLE_SHADERS")) {
+            effects.reset(new ArcadeGpu);
+            if (!effects->initialize()) effects.reset();
+        }
+        setProperty("arcadeShaders",bool(effects));
         const auto* name = context()->functions()->glGetString(GL_RENDERER);
         game.m_glRenderer = name ? QString::fromLatin1(reinterpret_cast<const char*>(name))
                                       .replace(';', ',') : QStringLiteral("unknown");
+        qInfo() << "Arcade OpenGL" << game.m_glRenderer << "shaders" << bool(effects);
     }
     void paintGL() override {
         if (!game.isRunning() || game.m_glSurface != this) return;
@@ -441,6 +462,8 @@ void GameEngine::reset()
     m_gestureStartNs = 0;
     skipPrologue();
     m_gate = {nullptr,0};
+    m_sceneSeconds = 0;
+    m_live = {};
     m_lesson = {};
     m_rewardTime.invalidate();
     m_result = SessionState::Ready;
@@ -522,6 +545,10 @@ void GameEngine::gameLoop()
     int steps = 0;
     const quint64 revision = m_simulationRevision;
     while (m_simulationAccumulator >= fixedStep && steps < 24 && m_isRunning && !m_isPaused && !obstacleActive()) {
+        if (m_live.tick(fixedStep) && !m_live.timingGame())
+            emit soundCue(420);
+        m_sceneSeconds += fixedStep;
+        if (m_sceneSeconds >= 96) m_sceneSeconds -= 96;
         update(fixedStep);
         // Synchronous callbacks may restart/reset the game or resume it.
         // The new timing state must not inherit work from this old pump.
@@ -622,6 +649,9 @@ void GameEngine::prepareObstacle(const QString& game, int stage)
 {
     const Course* course = courseFor(canonicalGameId(game).toLatin1().constData());
     m_gate = {nullptr,0};
+    m_live = {};
+    if (course && stage >= 0 && isRunning())
+        m_live = {course, std::min(stage, 2)};
     if (course && stage >= 0 && stage < 3 && isRunning()) m_gate = {course,stage};
     refreshScene();
 }
@@ -894,6 +924,101 @@ void GameEngine::drawHud(QPainter& painter, const QRectF& box, int flags, const 
     painter.drawPixmap(bounds.topLeft(), label.cachedTexture);
 }
 
+void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPointF focus)
+{
+    if (graphicsReduction() >= 2 || width()<32 || height()<32) return;
+    if (field.isEmpty()) field = rect();
+    focus.setX(qBound(0.0,focus.x(),1.0));
+    focus.setY(qBound(0.0,focus.y(),1.0));
+    // Keep the focus in scene coordinates, including inset lakes.
+    m_lightFocus = QPointF((field.x()+focus.x()*field.width())/width(),
+                           (field.y()+focus.y()*field.height())/height());
+    if (style == Atmosphere::Quiet) field.setHeight(field.height()*0.10);
+    p.save();
+    p.setPen(Qt::NoPen);
+    if (style == Atmosphere::Hills) {
+        // Two tiled ridgelines travel at different speeds, wrapping at 96 s.
+        for (int plane=1; plane<=2; ++plane) {
+            p.setBrush(plane==1 ? QColor(85,123,155,72) : QColor(23,67,86,90));
+            const double step = field.width()/6;
+            const double travel = m_sceneSeconds*plane/96.0 + (focus.x()-.5)*.045*plane;
+            const double shift = (travel-std::floor(travel))*field.width();
+            QPointF ridge[16];
+            ridge[0] = QPointF(field.left()-shift,field.bottom());
+            for (int i=0;i<13;++i) {
+                const double peak = ((i*5+plane)%6)*0.032;
+                ridge[i+1] = QPointF(field.left()+i*step-shift,
+                    field.top()+field.height()*(0.35+0.13*plane+peak));
+            }
+            ridge[14] = QPointF(field.right()+field.width()-shift,field.bottom());
+            ridge[15] = ridge[0];
+            p.drawPolygon(ridge,16);
+            if (!graphicsReduction()) {
+                // Pick the sun-facing slopes using the same light cycle as the GPU.
+                const double sunX = -0.44+0.38*std::sin(m_sceneSeconds*0.5235987756);
+                p.setPen(QPen(QColor(255,230,174,qRound(24-46*sunX)),plane));
+                for (int i=1;i<13;++i)
+                    if (ridge[i+1].y()<ridge[i].y()) p.drawLine(ridge[i],ridge[i+1]);
+                p.setPen(Qt::NoPen);
+            }
+        }
+    }
+    const bool sea = style == Atmosphere::Sea;
+    const QColor tint = style == Atmosphere::Stars ? QColor(194,226,255,225)
+                      : style == Atmosphere::Quiet ? QColor(140,210,255,65)
+                      : sea ? QColor(173,254,255,180) : QColor(255,230,161,150);
+    bool drawn = false;
+#ifndef QT_NO_OPENGL
+    const bool balanced = m_profileReduction == 1 && !m_heatLevel && !m_loadLevel;
+    if ((!graphicsReduction() || balanced) && m_glSurface && p.device() == m_glSurface) {
+        auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
+        const int environment = sea ? 1 : style == Atmosphere::Stars ? 2 :
+                                style == Atmosphere::Hills ? 3 : style == Atmosphere::Quiet ? 4 : 0;
+        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,
+                                   sea,m_sceneSeconds,focus,environment,balanced);
+    }
+#endif
+    if (!drawn && sea) {
+        p.setPen(QPen(QColor(132,245,255,91),1.5));
+        QPointF wave[49];
+        for (int i=0;i<=48;++i)
+        {
+            const double x = i/48.0;
+            const double d = std::abs(x-focus.x());
+            const double wake = qMax(0.0,1.0-5*d)*std::sin(46*d-m_sceneSeconds*6.2831853);
+            wave[i] = QPointF(field.left()+field.width()*x,
+                              field.top()+6+3*std::sin(i*.65+m_sceneSeconds*3.14159265)+2*wake);
+        }
+        p.drawPolyline(wave,49);
+        if (field.height()>24) {
+            p.setPen(QPen(QColor(106,202,234,64),1));
+            for (int i=0;i<=48;++i)
+                wave[i].ry() += 9+2*std::sin(i*.33-m_sceneSeconds*1.570796327);
+            p.drawPolyline(wave,49);
+        }
+    }
+    p.restore();
+}
+
+bool GameEngine::drawGpuObject(QPainter& painter, QPointF center, double radius,
+                               QColor tint, bool crystal, double rotation)
+{
+#ifndef QT_NO_OPENGL
+    if (!graphicsReduction() && m_glSurface && painter.device() == m_glSurface &&
+        !painter.hasClipping() && painter.opacity() == 1.0) {
+        auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
+        if (gpu) {
+            const auto mapped = painter.combinedTransform().map(center);
+            return gpu->draw(painter,size(),crystal,rotation/270.0,radius,tint,&mapped,nullptr,false,m_sceneSeconds,m_lightFocus);
+        }
+    }
+#else
+    Q_UNUSED(painter); Q_UNUSED(center); Q_UNUSED(radius); Q_UNUSED(tint);
+    Q_UNUSED(crystal); Q_UNUSED(rotation);
+#endif
+    return false;
+}
+
 void GameEngine::renderMeasured(QPainter& painter, double alpha)
 {
     if (auto* engine = painter.paintEngine()) {
@@ -904,6 +1029,7 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
     }
     QElapsedTimer renderTimer;
     renderTimer.start();
+    m_lightFocus = QPointF(.5,.5);
     if (showingPrologue()) {
         painter.save();
         painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
@@ -923,8 +1049,79 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
         painter.save();
         renderInterpolated(painter, alpha);
         painter.restore();
-        if (m_rewardTime.isValid())
-            paintReward(painter, rect(), m_rewardTime.elapsed()/480.0, graphicsReduction(), m_medalReward);
+        const auto gpuEffect = [&](bool gem, float time, float extent, QColor tint) {
+#ifndef QT_NO_OPENGL
+            if (graphicsReduction() == 0 && m_glSurface && painter.device() == m_glSurface) {
+                auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
+                if (gpu) return gpu->draw(painter,size(),gem,time,extent,tint,nullptr,nullptr,false,m_sceneSeconds,m_lightFocus);
+            }
+#else
+            Q_UNUSED(gem); Q_UNUSED(time); Q_UNUSED(extent); Q_UNUSED(tint);
+#endif
+            return false;
+        };
+        if (m_live.visible()) {
+            painter.save();
+            const bool warning = m_live.time < 4.0;
+            const QColor accent = warning ? QColor(255,209,94) : QColor(86,228,255);
+            const QRectF strip(0, height()-23, width(), 23);
+            const double fraction = warning ? (m_live.time-3.0) : (7.0-m_live.time)/3.0;
+            painter.fillRect(strip, QColor(7,16,36,195));
+            painter.fillRect(QRectF(strip.left(),strip.bottom()-2,width()*fraction,2), accent);
+            if (graphicsReduction() < 2) {
+                const QPointF point(width()*fraction,strip.bottom());
+                if (!graphicsReduction()) art::glow(painter,point,28,accent);
+                painter.setBrush(accent);
+                painter.setPen(Qt::NoPen);
+                painter.drawEllipse(point,3,3);
+                const double span = height() * 0.24 * (warning ? fraction : surge());
+                if (!gpuEffect(false, m_live.time, 2*span/qMax(1,height()), accent)) {
+                    for (int side : {0, width()-4})
+                        painter.fillRect(QRectF(side,height()*0.5-span,4,2*span),accent);
+                }
+            }
+            // Preview the same envelope as the simulation, without advancing it.
+            if (width() >= 440 && graphicsReduction() < 2) {
+                QPointF curve[25];
+                for (int i = 0; i <= 24; ++i) {
+                    curve[i] = QPointF(12 + i * 3, strip.bottom()-5-13*m_live.previewPower(i/24.0));
+                }
+                painter.setPen(QPen(accent,1.5));
+                painter.drawPolyline(curve,25);
+                if (!warning) {
+                    const double x = 12 + 72 * (1-fraction);
+                    painter.setPen(QPen(Qt::white,2));
+                    painter.drawLine(QPointF(x,strip.top()+2),QPointF(x,strip.bottom()-4));
+                }
+            }
+            painter.setPen(accent);
+            auto font = painter.font();
+            font.setPixelSize(13);
+            painter.setFont(font);
+            painter.drawText(strip, Qt::AlignCenter, (warning ? QStringLiteral("Uwaga! ") : QString())
+                             + QString::fromUtf8(m_live.course->warning));
+            painter.restore();
+        }
+        if (m_rewardTime.isValid()) {
+            const double t = m_rewardTime.elapsed()/480.0;
+            if (t < 1) {
+                QColor tint = m_medalReward ? QColor(255,209,94) : QColor(89,239,206);
+                tint.setAlphaF(1-t);
+                const double radius = qMin(18.0,width()*0.045)*(0.6+0.4*std::sin(3.14159265*t));
+                const bool drawn = gpuEffect(true,t,radius,tint);
+                if (!drawn && !graphicsReduction()) {
+                    painter.save();
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(4,10,24,qRound(105*(1-t))));
+                    const double dx = radius*(0.44-0.38*std::sin(m_sceneSeconds*0.52359878));
+                    for (double side : {0.055,0.945})
+                        painter.drawEllipse(QPointF(width()*side+dx,height()*.48+radius*.8),
+                                            radius*(1.0+0.12*std::cos(t*9.42478)),radius*.32);
+                    painter.restore();
+                }
+                paintReward(painter, rect(), t, graphicsReduction(), m_medalReward, drawn);
+            }
+        }
     }
     const qint64 renderNs = renderTimer.nsecsElapsed();
     if (m_adaptiveGraphics && m_isRunning && !m_isPaused) {

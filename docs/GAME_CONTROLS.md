@@ -276,6 +276,12 @@ W zakładce Trening wybierz „Obraz i dźwięk”. Profil oszczędny ogranicza 
 
 Opcjonalne sygnały dźwiękowe wymagają aplay. W Rhythm Force złoty pas pulsuje w takcie również przy wyłączonym dźwięku. Car Race używa cyklu 24 zdarzeń, po osiem na pas.
 
+### Przeszkody w trakcie treningu swobodnego
+
+Po próbie wprowadzającej dolny pasek ostrzega przez sekundę. Następnie przez trzy sekundy działa przeszkoda. Ruch i punktacja trwają. Kolejne etapy powtarzają cykl co 10, 9 i 8 sekund. Po kampanii zostaje trzeci wariant. Próba stabilizacji daje stałe obciążenie, slalom dwie fale, impuls trzy, dryf narasta, a mina słabnie. Pauza zatrzymuje zegar. W Rhythm Force i Reaction Force ostrzeżenie jest wyłącznie wizualne.
+
+W Car Race zostaw miejsce na zjazd auta w prawo (z prawego pasa w lewo). W platformówce obserwuj wysokość skoku przeciwnika. W Galadze własne strzały lecą prosto. W Scorched Earth wskaźnik wiatru uwzględnia podmuch. W Reaction Force nadal czekaj na sygnał startu.
+
 ### Próby przed etapami kampanii
 
 Dolny wiersz pokazuje kolejny zakres nacisku. Na ostatnim kroku wróć do wskazanej pozycji i utrzymaj ją przez 160 ms. Krótkie wyjście do 2 punktów procentowych poza cel wstrzymuje pasek. Jeśli wrócisz w ciągu 120 ms od ostatniej poprawnej próbki, zachowasz dotychczasowy czas. Dłuższe lub większe wychylenie zeruje pasek bieżącego kroku. Wejście w czerwoną strefę lub przerwa w próbkach wynosząca co najmniej 250 ms zeruje całą próbę.

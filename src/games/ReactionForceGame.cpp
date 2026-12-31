@@ -412,7 +412,7 @@ void ReactionForceGame::update(double deltaTime)
         return;
     }
 
-    if (m_phase == Delay && m_phaseTime >= delayForTrial(m_trialIndex)) {
+    if (m_phase == Delay && m_phaseTime >= delayForTrial(m_trialIndex) + 0.38 * surge()) {
         m_phase = Go;
         m_phaseTime = 0.0;
         m_status = QStringLiteral("TERAZ — osiągnij wskazany zakres siły");
@@ -460,6 +460,7 @@ void ReactionForceGame::render(QPainter& painter)
     painter.setRenderHint(QPainter::TextAntialiasing, true);
 
     art::sky(painter, rect(), QColor(8, 19, 38), QColor(11, 51, 75), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(.5+.1*std::sin(m_visualTime*.72),.5));
     // Low-cost animated light pools use a small fixed number of translucent
     // solid ellipses instead of per-frame gradient shader work.
     const QPointF glowA(w * (0.18 + 0.025 * std::sin(m_visualTime * 0.31)), h * 0.18);
@@ -520,6 +521,10 @@ void ReactionForceGame::render(QPainter& painter)
     const QColor accent = m_phase == Go ? QColor(76, 255, 174)
         : (m_phase == Delay ? QColor(90, 190, 255) : QColor(242, 190, 92));
     painter.setPen(Qt::NoPen);
+    if (graphicsReduction()<2) {
+        painter.setBrush(QColor(3,12,24,125));
+        painter.drawEllipse(target+QPointF(radius*(travel-.5)*.4,radius*.23),radius,radius);
+    }
     painter.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 16));
     painter.drawEllipse(target, radius * 2.8, radius * 2.8);
     painter.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 28));

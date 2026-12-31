@@ -326,7 +326,7 @@ void SinGame::update(double deltaTime)
     const double w = static_cast<double>(width());
     const double h = static_cast<double>(height());
     refreshGeometryParameters();
-    m_phase -= m_scrollSpeed * m_frequency * dt;
+    m_phase -= m_scrollSpeed * m_frequency * dt * (1.0 + 0.32 * surge());
     m_inputAge = m_lastValidInputClock.isValid()
         ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;
@@ -425,6 +425,7 @@ void SinGame::render(QPainter& painter)
         layer.setPen(QPen(QColor(74, 91, 112), 1));
         layer.drawLine(0, static_cast<int>(centerY), w, static_cast<int>(centerY));
     });
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(.5,.4+.2*m_cursorY/qMax(1,height())));
     QPainterPath targetPath;
     QPainterPath targetBand;
     bool first = true;
@@ -471,6 +472,9 @@ void SinGame::render(QPainter& painter)
     painter.setPen(QPen(Qt::white, 2));
     if (graphicsReduction() == 0)
         art::glow(painter, QPointF(gateX, m_cursorY), 28, QColor(101, 223, 255, 150));
+    // Keep the high-contrast rim and the original status colour.
+    if (drawGpuObject(painter,QPointF(gateX,m_cursorY),10,cursorColor,false))
+        painter.setBrush(Qt::NoBrush);
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(255, 255, 255, 190), 1.5));

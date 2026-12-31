@@ -117,6 +117,8 @@ void MarioGame::updateEnemies(double deltaTime)
     for (int i = m_enemies.size() - 1; i >= 0; --i) {
         Enemy& enemy = m_enemies[i];
         enemy.phase += deltaTime * (enemy.type == Enemy::GOOMBA ? 5.0 : 2.8);
+        if (m_live.course && enemy.type == Enemy::GOOMBA)
+            enemy.rect.moveBottom(height()*GROUND_Y_RATIO - surge()*height()*0.08*std::abs(std::sin(enemy.phase)));
         enemy.rect.translate(-PLAYER_SPEED * qMax(0.5, width() / 640.0) * deltaTime, 0.0);
         if (enemy.rect.right() < -4.0 || !enemy.alive) {
             m_enemies.removeAt(i);
@@ -170,6 +172,21 @@ void MarioGame::renderEnemies(QPainter& painter, double alpha)
         if (!enemy.alive) continue;
         const QRectF r = enemy.rect;
         if (enemy.type == Enemy::GOOMBA) {
+            const double floorY = height() * GROUND_Y_RATIO;
+            const double lift = qMax(0.0, floorY - r.bottom());
+            if (lift > 1.0) {
+                const double radius = r.width()*0.52/(1.0+lift/r.height());
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(19,31,34,132));
+                painter.drawEllipse(QPointF(r.center().x(),floorY+1),radius,2.5);
+                if (!graphicsReduction() && lift > 9) {
+                    painter.setPen(QPen(QColor(255,238,169,180),1.5));
+                    for (int side : {-1,1}) {
+                        const double x = r.center().x()+side*radius;
+                        painter.drawLine(QPointF(x,r.bottom()+2),QPointF(x,floorY-3));
+                    }
+                }
+            }
             const double squash = 1.0 + 0.08 * std::sin(enemy.phase);
             const QRectF body(r.left(), r.top() + (1.0 - squash) * 8.0,
                               r.width(), r.height() * squash);
@@ -1187,6 +1204,7 @@ void MarioGame::renderBackground(QPainter& painter, double alpha)
     painter.drawRect(sunRect);
 
     renderParallaxBackground(painter, alpha);
+    drawAtmosphere(painter, Atmosphere::Dust,rect(),QPointF(.5,m_player.body.center().y()/qMax(1,height())));
     renderClouds(painter, alpha);
 }
 

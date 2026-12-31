@@ -75,7 +75,7 @@ double RhythmForceGame::beatTimeSeconds(int beatIndex) const
 
 double RhythmForceGame::timingWindowSeconds() const
 {
-    return 0.28 - static_cast<double>(m_difficulty - 1) * 0.025;
+    return 0.28 - 0.025 * surge() - static_cast<double>(m_difficulty - 1) * 0.025;
 }
 
 double RhythmForceGame::perfectWindowSeconds() const
@@ -426,6 +426,7 @@ void RhythmForceGame::render(QPainter &painter)
             layer.drawLine(QPointF(0, y), QPointF(w, y));
         }
     });
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(.5+.12*std::sin(m_visualTime),.5));
     const int margin = qBound(12, w / 28, 28);
     const int titleSize = qBound(12, h / 22, 24);
     painter.setPen(QColor(240, 244, 255));
@@ -480,8 +481,16 @@ void RhythmForceGame::render(QPainter &painter)
             painter.setBrush(QColor(67, 208, 255, 35));
             painter.drawEllipse(QPointF(x, y), radius * 2.0, radius * 2.0);
         }
+        const bool lit = active && drawGpuObject(painter,QPointF(x,y),radius,accent,false);
+        if (!lit && graphicsReduction()<2) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(3,10,26,qRound(60+70*depth)));
+            painter.drawEllipse(QPointF(x+radius*.23,y+radius*.83),radius*.92,radius*.34);
+        }
         painter.setPen(QPen(accent, active ? 2.2 : 1.0));
         painter.setBrush(active ? QColor(38, 160, 205) : QColor(45, 82, 122));
+        if (lit)
+            painter.setBrush(Qt::NoBrush);
         painter.drawEllipse(QPointF(x, y), radius, radius);
         painter.setPen(QColor(232, 243, 255));
         painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(7, qRound((hudSize - 1) * perspective))));

@@ -248,7 +248,7 @@ void ScorchedEarthGame::update(double deltaTime)
         // segment so fast shells cannot tunnel through tanks or terrain.
         const QPointF oldPosition = projectile.position;
         const QPointF oldVelocity = projectile.velocity;
-        const QPointF acceleration(m_wind * 0.08 * scaleX, m_gravity);
+        const QPointF acceleration((m_wind + 42.0 * m_live.current()) * 0.08 * scaleX, m_gravity);
         projectile.velocity = oldVelocity + acceleration * deltaTime;
         const QPointF displacement = oldVelocity * deltaTime + acceleration * (0.5 * deltaTime * deltaTime);
         // Endpoint displacement can vanish at the apex of a curved sweep.
@@ -324,6 +324,7 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
                      QColor(202, 133, 83));
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
 
+    drawAtmosphere(painter, Atmosphere::Hills,rect(),QPointF(.5+m_wind/100.0,.5));
     QPolygonF ground = m_terrain;
     ground << QPointF(width(), height()) << QPointF(0.0, height());
     painter.setPen(Qt::NoPen);
@@ -347,8 +348,16 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     const bool blendShots = alpha < 1.0 && m_previousProjectilePositions.size() == m_projectiles.size();
     for (int i = 0; i < m_projectiles.size(); ++i) {
         const auto& pos = m_projectiles.at(i).position;
-        painter.drawEllipse(blendShots ? blendPosition(m_previousProjectilePositions.at(i), pos, alpha)
-                                       : pos, 4.0, 4.0);
+        const QPointF shot = blendShots ? blendPosition(m_previousProjectilePositions.at(i),pos,alpha) : pos;
+        if (graphicsReduction()<2) {
+            const double groundY = terrainY(shot.x());
+            const double lift = qBound(0.0,(groundY-shot.y())/qMax(1,height()),1.0);
+            painter.setBrush(QColor(30,18,14,qRound(148-106*lift)));
+            painter.drawEllipse(QPointF(shot.x(),groundY+2),5.0+lift*6,2.0+lift);
+            painter.setBrush(Qt::white);
+        }
+        if (!drawGpuObject(painter,shot,4,QColor(255,230,156),false))
+            painter.drawEllipse(shot,4.0,4.0);
     }
 
     painter.setPen(Qt::white);
@@ -362,7 +371,7 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     painter.setFont(QFont(QStringLiteral("Arial"), 10));
     painter.drawText(14, height() - 12,
         QStringLiteral("Tensometr: kąt | Strzał automatyczny za: %1 s | Wiatr: %2")
-            .arg(qMax(0.0, m_playerShotDelay), 0, 'f', 1).arg(qRound(m_wind)));
+            .arg(qMax(0.0, m_playerShotDelay), 0, 'f', 1).arg(qRound(m_wind + 42.0 * m_live.current())));
 }
 
 } // namespace games

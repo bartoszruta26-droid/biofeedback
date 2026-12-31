@@ -427,6 +427,7 @@ void PongGame::update(double deltaTime)
 
         const QPointF previousBallPos = m_ballPos;
         m_ballPos += m_ballVel * stepTime;
+        m_ballPos.ry() += m_live.current() * height() * 0.16 * stepTime;
         updateAIPaddle(stepTime);
         checkCollisions(previousBallPos);
     }
@@ -503,6 +504,8 @@ void PongGame::render(QPainter &painter)
         layer.drawLine(w / 2, 8, w / 2, h - 8);
     });
     painter.setPen(Qt::NoPen);
+    drawAtmosphere(painter,Atmosphere::Quiet,rect(),
+                   QPointF(m_ballPos.x()/qMax(w,1),m_ballPos.y()/qMax(h,1)));
     painter.setBrush(getDifficultyColor());
     painter.drawRoundedRect(m_leftPaddle, 4, 4);
     painter.setBrush(QColor(235, 100, 100));
@@ -520,7 +523,8 @@ void PongGame::render(QPainter &painter)
     painter.setBrush(Qt::white);
     if (graphicsReduction() == 0)
         art::glow(painter, m_ballPos, m_ballRadius * 4.5, QColor(101, 223, 255, 190));
-    painter.drawEllipse(m_ballPos, m_ballRadius, m_ballRadius);
+    if (!drawGpuObject(painter,m_ballPos,m_ballRadius,QColor(167,240,255),false))
+        painter.drawEllipse(m_ballPos, m_ballRadius, m_ballRadius);
 
     const int scoreFont = qBound(10, h / 17, 22);
     painter.setPen(Qt::white);

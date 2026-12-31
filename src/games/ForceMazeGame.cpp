@@ -367,7 +367,7 @@ void ForceMazeGame::update(double deltaTime)
 
     const double smoothing = 1.0 - std::exp(-deltaTime * 12.0);
     m_playerColumn += (m_targetColumn - m_playerColumn) * smoothing;
-    m_progressRows += m_forwardSpeed * deltaTime;
+    m_progressRows += m_forwardSpeed * deltaTime * (1.0 + 0.28 * surge());
 
     const int currentRow = static_cast<int>(std::floor(m_progressRows));
     while (m_lastProcessedRow < currentRow && m_lastProcessedRow < kRowsPerLevel - 1) {
@@ -412,6 +412,7 @@ void ForceMazeGame::render(QPainter &painter)
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const QRectF bounds = rect();
     art::sky(painter, bounds, QColor(11, 28, 43), QColor(12, 49, 64), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(m_playerColumn/8.0,.5));
     painter.save();
     if (m_cameraShake > 0.0) {
         const qreal shake = m_cameraShake * 9.0;
@@ -479,7 +480,9 @@ void ForceMazeGame::render(QPainter &painter)
                 << QPointF(crystal.x() - radius * 0.65, crystal.y());
             painter.setPen(QPen(QColor(180, 250, 255), 1.0 + depth));
             painter.setBrush(QColor(74, 219, 235));
-            painter.drawPolygon(gem);
+            if (!drawGpuObject(painter,crystal,radius*0.85,QColor(74,219,235),true,
+                               m_visualTime*95.0+row*23.0))
+                painter.drawPolygon(gem);
         }
 
         if (((row + m_level) % 4) == 2) {
@@ -529,12 +532,20 @@ void ForceMazeGame::render(QPainter &painter)
         painter.drawEllipse(QPointF(playerX, playerY + offset), ballRadius * (0.16 + 0.05 * particle),
                             ballRadius * (0.16 + 0.05 * particle));
     }
-    painter.setBrush(QColor(92, 247, 229));
-    painter.drawEllipse(QPointF(playerX, playerY), ballRadius, ballRadius);
-    painter.setPen(QPen(QColor(200, 255, 250, 220), 1.2));
-    painter.setBrush(QColor(255, 255, 255, 210));
-    painter.drawEllipse(QPointF(playerX - ballRadius * 0.28, playerY - ballRadius * 0.32),
-                        ballRadius * 0.25, ballRadius * 0.25);
+    if (!drawGpuObject(painter,QPointF(playerX,playerY),ballRadius,QColor(92,247,229),false)) {
+        if (graphicsReduction()<2) {
+            const double displacement = (playerX-horizonX)*0.05 + ballRadius*0.35*std::sin(m_sceneSeconds*0.52359878);
+            painter.setBrush(QColor(2,10,19,135));
+            painter.drawEllipse(QPointF(playerX+displacement,playerY+ballRadius*0.85),
+                                ballRadius*1.14,ballRadius*0.42);
+        }
+        painter.setBrush(QColor(92, 247, 229));
+        painter.drawEllipse(QPointF(playerX, playerY), ballRadius, ballRadius);
+        painter.setPen(QPen(QColor(200, 255, 250, 220), 1.2));
+        painter.setBrush(QColor(255, 255, 255, 210));
+        painter.drawEllipse(QPointF(playerX - ballRadius * 0.28, playerY - ballRadius * 0.32),
+                            ballRadius * 0.25, ballRadius * 0.25);
+    }
     painter.setPen(QPen(QColor(50, 160, 170, 180), 1.0));
     painter.setBrush(Qt::NoBrush);
     painter.drawArc(QRectF(playerX - ballRadius * 0.72, playerY - ballRadius * 0.72,

@@ -289,7 +289,7 @@ void TanGame::update(double deltaTime)
     m_previousTargetY = m_targetY;
     updateSpatialFrequency();
     m_phase = std::remainder(
-        m_phase - m_scrollSpeed * m_frequency * dt, 2.0 * kPi);
+        m_phase - m_scrollSpeed * m_frequency * dt * (1.0 - 0.38 * surge()), 2.0 * kPi);
     m_inputAge = m_lastValidInputClock.isValid()
         ? static_cast<double>(m_lastValidInputClock.nsecsElapsed()) / 1.0e9 : 1.0;
     m_sessionSeconds += dt;
@@ -389,6 +389,7 @@ void TanGame::render(QPainter& painter)
         layer.setPen(QPen(QColor(78, 91, 112), 1));
         layer.drawLine(0, h / 2, w, h / 2);
     });
+    drawAtmosphere(painter, Atmosphere::Quiet,rect(),QPointF(.5,.4+.2*m_cursorY/qMax(1,height())));
     QPainterPath tangentPath;
     bool hasPrevious = false;
     m_waveSamples.resize(w + 1);
@@ -441,6 +442,9 @@ void TanGame::render(QPainter& painter)
     painter.setPen(QPen(Qt::white, 2));
     if (graphicsReduction() == 0)
         art::glow(painter, QPointF(gateX, m_cursorY), 28, QColor(101, 223, 255, 150));
+    // Keep the high-contrast rim and the original status colour.
+    if (drawGpuObject(painter,QPointF(gateX,m_cursorY),10,cursorColor,false))
+        painter.setBrush(Qt::NoBrush);
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(255, 255, 255, 190), 1.5));

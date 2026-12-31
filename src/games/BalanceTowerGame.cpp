@@ -332,7 +332,7 @@ void BalanceTowerGame::update(double deltaTime)
     // Sensor samples update a destination, not the rendered position directly.
     // Exponential smoothing makes control continuous at any sensor/report rate.
     const double follow = 1.0 - std::exp(-qMin(deltaTime, 0.1) * 14.0);
-    m_targetPosition += (m_targetPositionGoal - m_targetPosition) * follow;
+    m_targetPosition += (m_targetPositionGoal + 0.065 * m_live.current() - m_targetPosition) * follow;
     m_targetDepth += (m_targetDepthGoal - m_targetDepth) * follow;
 
     m_stability = qBound(0.0, m_stability - qAbs(m_tilt) * deltaTime * 0.012, 1.0);
@@ -370,6 +370,7 @@ void BalanceTowerGame::render(QPainter &painter)
 {
     const QRectF bounds = rect();
     art::sky(painter, bounds, QColor(18, 39, 58), QColor(48, 83, 107), graphicsReduction());
+    drawAtmosphere(painter, Atmosphere::Hills,rect(),QPointF(.5+m_targetPosition,.5));
     painter.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);
     const qreal scale = qMin(width() * 0.31, height() * 0.055);
     const qreal baseX = width() * 0.5;
@@ -386,6 +387,12 @@ void BalanceTowerGame::render(QPainter &painter)
         const qreal w = block.width * scale;
         const qreal depthShift = block.z * scale * 0.22;
         const QRectF face(x + depthShift, y, w, blockH - 2);
+        if (graphicsReduction()<2) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(6,20,36,95));
+            const double dx = (face.center().x()-baseX)*0.07+4*std::sin(m_visualTime*.5);
+            painter.drawRoundedRect(face.translated(dx,4),4,4);
+        }
         QColor fill = QColor::fromHsv((i * 29 + 165) % 360, 170, 225);
         painter.setPen(QPen(fill.lighter(145), 1.2));
         painter.setBrush(fill);

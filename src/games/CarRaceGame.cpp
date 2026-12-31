@@ -1,4 +1,5 @@
 #include "games/ArcadeArt.hpp"
+#include "games/Crystal3D.hpp"
 #include "games/SceneSprite.hpp"
 #include "games/CarRaceGame.hpp"
 #include "games/ForceInputSmoothing.hpp"
@@ -290,6 +291,12 @@ void CarRaceGame::update(double deltaTime)
 
     for (Obstacle& obstacle : m_obstacles) {
         obstacle.rect.translate(0.0, m_roadSpeed * scaleY * deltaTime);
+        if (m_live.course && !obstacle.boostCell && !obstacle.passed) {
+            const double direction = obstacle.lane == 2 ? -1.0 : 1.0;
+            const double origin = laneRect(obstacle.lane, obstacle.rect.top(),
+                                           obstacle.rect.width(), obstacle.rect.height()).left();
+            obstacle.rect.moveLeft(origin + direction * surge() * width() * kRoadWidthRatio * 0.13);
+        }
         if (obstacle.boostCell && !obstacle.passed && obstacle.rect.intersects(m_player)) {
             obstacle.passed = true;
             obstacle.rect = QRectF();
@@ -412,6 +419,7 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     painter.fillRect(QRectF(roadLeft - 6.0, 0.0, 6.0, h), QColor(226, 67, 57));
     painter.fillRect(QRectF(roadLeft + roadWidth, 0.0, 6.0, h), QColor(226, 67, 57));
 
+    drawAtmosphere(painter,Atmosphere::Dust,rect(),QPointF(displayLane*.5,.5));
     const double markerOffset = std::fmod(displayDistance * 0.95, 72.0);
     painter.setBrush(QColor(235, 239, 224));
     for (double y = -72.0 + markerOffset; y < h + 72.0; y += 72.0) {
@@ -490,13 +498,42 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
                                obstacle.rect.width() * 0.60, obstacle.rect.height() * 0.60);
             painter.setPen(QPen(QColor(255, 245, 180), 2.0));
             painter.setBrush(QColor(255, 183, 42, 220));
-            painter.drawEllipse(token);
+            if (graphicsReduction() == 0) {
+                painter.setBrush(QColor(48,34,19,180));
+                painter.drawEllipse(token);
+                const double angle = m_animationTime*115.0;
+                const QColor gold(255,168,28);
+                if (!drawGpuObject(painter,token.center(),token.width()*0.47,gold,true,angle))
+                    art::crystal(painter,token.center(),token.width()*0.47,angle,gold);
+            } else {
+                painter.drawEllipse(token);
+            }
             painter.setPen(QPen(QColor(255, 255, 225), 2.0));
             const QPointF centre = token.center();
             const double arm = qMin(token.width(), token.height()) * .28;
             painter.drawLine(centre - QPointF(0, arm), centre + QPointF(0, arm));
             painter.drawLine(centre - QPointF(arm, 0), centre + QPointF(arm, 0));
             continue;
+        }
+        if (m_live.visible() && !obstacle.passed) {
+            // Point towards the lane displacement, then back towards the home lane.
+            const double home = laneRect(obstacle.lane,0,obstacle.rect.width(),1).center().x();
+            LiveHazard ahead = m_live;
+            ahead.time = m_live.time < 4 ? 4.35 : m_live.time + 0.18;
+            const double shift = (obstacle.lane == 2 ? -1 : 1) * w * kRoadWidthRatio * 0.13;
+            const double dx = home + shift * ahead.power() - obstacle.rect.center().x();
+            if (std::abs(dx) > 0.8) {
+                painter.save();
+                painter.translate(obstacle.rect.center());
+                painter.scale(dx > 0 ? 1 : -1,1);
+                const double edge = obstacle.rect.width()*0.5;
+                const QPointF arrow[] = {{edge+3,-6},{edge+9,0},{edge+3,6}};
+                painter.setPen(QPen(QColor(48,27,19),6));
+                painter.drawPolyline(arrow,3);
+                painter.setPen(QPen(QColor(255,215,85),3));
+                painter.drawPolyline(arrow,3);
+                painter.restore();
+            }
         }
         const double pulse = 0.5 + 0.5 * std::sin(m_animationTime * 7.0 + obstacle.rect.y() * 0.02);
         painter.setBrush(QColor(190 + static_cast<int>(pulse * 35.0), 61, 58));
@@ -527,6 +564,19 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
     if (m_cameraShakeTimer > 0.0) {
         const double shake = m_cameraShakeTimer * 18.0;
         painter.translate(std::sin(m_animationTime * 65.0) * shake, std::cos(m_animationTime * 53.0) * shake * 0.45);
+    }
+    if (graphicsReduction() == 0) {
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(193,239,255,42));
+        for (double side : {-1.0,1.0}) {
+            const QPointF lamp(car.center().x()+side*car.width()*0.29,car.top()+car.height()*0.10);
+            const double length = car.height()*(m_boostTimer > 0 ? 1.15 : 0.72);
+            const QPointF cone[] = {lamp,lamp+QPointF(-length*.23,-length),
+                                    lamp+QPointF(length*.23,-length)};
+            painter.drawConvexPolygon(cone,3);
+        }
+        painter.restore();
     }
     if (m_boostTimer > 0.0) {
         const double flame = 7.0 + 5.0 * (0.5 + 0.5 * std::sin(m_animationTime * 32.0));

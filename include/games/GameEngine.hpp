@@ -272,6 +272,14 @@ protected:
                       const std::function<void(QPainter&)>& paint);
     bool vectorWaves() const { return m_vectorWaves; }
     std::vector<double> m_waveSamples;
+    LiveHazard m_live;
+    double surge() const { return m_live.power(); }
+    enum class Atmosphere { Dust, Sea, Stars, Hills, Quiet };
+    void drawAtmosphere(QPainter&, Atmosphere, QRectF field = {}, QPointF focus = QPointF(.5,.5));
+    double m_sceneSeconds = 0;
+    QPointF m_lightFocus{.5,.5};
+    bool drawGpuObject(QPainter&, QPointF center, double radius, QColor tint,
+                       bool crystal, double rotation = 0);
     int graphicsReduction() const { return m_graphicsReduction; }
     void enableGlPresentation();
     bool glSceneVisible() const {

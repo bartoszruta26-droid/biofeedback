@@ -1,5 +1,6 @@
 #pragma once
 #include "games/ArcadeArt.hpp"
+#include "games/Crystal3D.hpp"
 #include "games/ArcadeJourney.hpp"
 #include <QProcess>
 #include <QStandardPaths>
@@ -71,7 +72,7 @@ inline void paintLesson(QPainter& p, const QRectF& r, const Rehearsal& lesson, i
     p.restore();
 }
 
-inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reduction, bool medal)
+inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reduction, bool medal, bool gpuCrystal = false)
 {
     if (t < 0 || t >= 1 || reduction >= 2) return;
     p.save();
@@ -81,7 +82,13 @@ inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reducti
     p.setBrush(color);
     for (double side : {.055, .945}) {
         QPointF center(bounds.width()*side, bounds.height()*.48);
-        if (!reduction) art::glow(p,center,44,color);
+        if (!reduction) {
+            art::glow(p,center,44,color);
+            const double size = qMin(18.0,bounds.width()*0.045);
+            if (!gpuCrystal) art::crystal(p,center,size*(0.6+0.4*std::sin(3.14159265*t)),
+                         (side<0.5 ? 1 : -1)*270*t,color);
+        }
+        if (gpuCrystal) continue; // GPU already drew the burst.
         const int count = reduction ? 5 : (medal ? 18 : 10);
         for (int i=0; i<count; ++i) {
             const double a = 6.283185307*i/count;

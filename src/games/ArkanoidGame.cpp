@@ -121,7 +121,9 @@ void ArkanoidGame::updatePhysicsStep(double dt){
   return;
  }
  if(m_comboRemaining>0.0){m_comboRemaining=qMax(0.0,m_comboRemaining-dt);if(m_comboRemaining<=0.0)m_combo=0;}
- const QPointF previous=m_ballPosition;m_ballPosition+=m_ballVelocity*dt;m_ballTrail.push_front(m_ballPosition);while(m_ballTrail.size()>7)m_ballTrail.removeLast();
+ const QPointF previous=m_ballPosition;m_ballPosition+=m_ballVelocity*dt;
+ m_ballPosition.rx() += m_live.current()*width()*0.13*dt;
+ m_ballTrail.push_front(m_ballPosition);while(m_ballTrail.size()>7)m_ballTrail.removeLast();
  if(m_ballPosition.x()-m_ballRadius<0){m_ballPosition.setX(m_ballRadius);m_ballVelocity.setX(std::abs(m_ballVelocity.x()));}
  else if(m_ballPosition.x()+m_ballRadius>width()){m_ballPosition.setX(width()-m_ballRadius);m_ballVelocity.setX(-std::abs(m_ballVelocity.x()));}
  if(m_ballPosition.y()-m_ballRadius<0){m_ballPosition.setY(m_ballRadius);m_ballVelocity.setY(std::abs(m_ballVelocity.y()));}
@@ -174,6 +176,7 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
 }
 void ArkanoidGame::render(QPainter& p){
  p.setRenderHint(QPainter::Antialiasing, graphicsReduction() < 2);art::sky(p, rect(), QColor(12,18,32), QColor(34, 30, 66), graphicsReduction());
+ drawAtmosphere(p,Atmosphere::Quiet,rect(),QPointF(m_paddle.center().x()/qMax(1,width()),.5));
  if(!hasPlayableGeometry()){
   p.setPen(Qt::white);p.drawText(rect(),Qt::AlignCenter|Qt::TextWordWrap,QStringLiteral("Powiększ widok — gra wstrzymana"));return;
  }
@@ -210,7 +213,10 @@ void ArkanoidGame::render(QPainter& p){
  for(int i=m_ballTrail.size()-1;i>=0;--i){const int alpha=18+(m_ballTrail.size()-i)*17;const double radius=m_ballRadius*(0.35+0.07*(m_ballTrail.size()-i));p.setBrush(QColor(120,220,255,alpha));p.drawEllipse(m_ballTrail.at(i),radius,radius);}
  if (graphicsReduction() == 0)
      art::glow(p, m_ballPosition, m_ballRadius * 4.5, QColor(101, 223, 255, 190));
- p.setBrush(Qt::white);p.drawEllipse(m_ballPosition,m_ballRadius,m_ballRadius);p.setPen(Qt::white);p.setFont(QFont(QStringLiteral("Arial"),14,QFont::Bold));
+ p.setBrush(Qt::white);
+ if (!drawGpuObject(p,m_ballPosition,m_ballRadius,QColor(205,241,255),false))
+     p.drawEllipse(m_ballPosition,m_ballRadius,m_ballRadius);
+ p.setPen(Qt::white);p.setFont(QFont(QStringLiteral("Arial"),14,QFont::Bold));
  drawHud(p, 18,28,QStringLiteral("Wynik: %1").arg(getScore()));drawHud(p, 18,50,QStringLiteral("Poziom: %1").arg(m_level), true);p.drawText(width()-130,28,QStringLiteral("Życia: %1").arg(m_lives));
  if(m_combo>=2){p.setPen(QColor(255,220,100));p.drawText(width()/2-65,28,QStringLiteral("SERIA x%1").arg(qBound(1,1+(m_combo-1)/4,5)));}
  p.setPen(QColor(185,205,225));p.setFont(QFont(QStringLiteral("Arial"),9));p.drawText(18,height()-12,QStringLiteral("Tensometr: położenie paletki"));p.drawText(width()-150,height()-12,QStringLiteral("Trudność: %1").arg(m_difficultyLevel));
