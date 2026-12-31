@@ -57,9 +57,11 @@ for y in range(64):
         cross = math.cos(3*a+2*b)
         dx = .58*math.cos(a)*math.sin(b)+.36*cross
         dy = .58*math.sin(a)*math.cos(b)+.24*cross
-        pixels.extend((round(128-127*dx),round(128-127*dy),255,255))
+        height = .58*math.sin(a)*math.sin(b)+.12*math.sin(3*a+2*b)
+        pixels.extend((round(128-127*dx),round(128-127*dy),round(128+180*height),255))
 gl.glTexImage2D(0x0de1,0,0x1908,64,64,0,0x1908,0x1401,(c.c_ubyte*len(pixels))(*pixels))
 uniform('lamp',-.48,.64,.60)
+uniform('environmentType',0)
 uniform('waterAspect',1.65)
 uniform('strength',1)
 uniform('focus',0,0)
@@ -71,12 +73,12 @@ data = (c.c_float*12)(-1,-1,0,1,-1,0,-1,1,0,1,1,0)
 gl.glEnableVertexAttribArray(0)
 gl.glVertexAttribPointer(0,3,0x1406,0,0,data)
 gl.glVertexAttrib3f(1,*map(c.c_float,(-0.48,0.64,0.6)))
-def render(solid,phase):
+def render(solid,phase,particle_count=48):
     uniform('solid',solid)
     uniform('phase',phase)
     gl.glClear(0x4000)
     if solid in (4,5):
-        gl.glDrawArrays(4,0,144)
+        gl.glDrawArrays(4,0,particle_count*3)
     elif solid == 1:
         gl.glDrawArrays(4,0,24)
     else:
@@ -134,6 +136,13 @@ gl.glVertexAttribPointer(1,3,0x1406,0,24,c.byref(seeds,12))
 uniform('spin',0.045,0.045)
 assert render(4,0) != render(4,0.1)
 assert render(4,0) == render(4,1)
+profiles = []
+for environment in range(5):
+    uniform('environmentType',environment)
+    assert render(4,0) == render(4,1)
+    profiles.append(render(4,.21,12 if environment == 4 else 48))
+assert len(set(profiles)) == 5
+uniform('environmentType',0)
 fixed = render(4,0)
 uniform('focus',.75,-.4)
 assert fixed != render(4,0)
@@ -158,6 +167,14 @@ gl.glVertexAttribPointer(0,3,0x1406,0,24,mesh)
 gl.glVertexAttribPointer(1,3,0x1406,0,24,c.byref(mesh,12))
 gl.glEnable(0x0b44)
 first = render(1,0)
+flat = pixels.copy()
+flat[2::4] = [128]*(64*64)
+def replace_map(values):
+    gl.glTexSubImage2D(0x0de1,0,0,0,64,64,0x1908,0x1401,(c.c_ubyte*len(values))(*values))
+replace_map(flat)
+assert first != render(1,0)
+replace_map(pixels)
+assert first == render(1,0)
 uniform('strength',0)
 assert first != render(1,0)
 uniform('strength',1)

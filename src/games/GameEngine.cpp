@@ -959,15 +959,23 @@ void GameEngine::drawAtmosphere(QPainter& p, Atmosphere style, QRectF field, QPo
 #ifndef QT_NO_OPENGL
     if (!graphicsReduction() && m_glSurface && p.device() == m_glSurface) {
         auto& gpu = static_cast<GlSurface*>(m_glSurface)->effects;
-        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,sea,m_sceneSeconds,focus);
+        const int environment = sea ? 1 : style == Atmosphere::Stars ? 2 :
+                                style == Atmosphere::Hills ? 3 : style == Atmosphere::Quiet ? 4 : 0;
+        if (gpu) drawn = gpu->draw(p,size(),false,m_sceneSeconds,1,tint,nullptr,&field,
+                                   sea,m_sceneSeconds,focus,environment);
     }
 #endif
     if (!drawn && sea) {
         p.setPen(QPen(QColor(132,245,255,91),1.5));
         QPointF wave[49];
         for (int i=0;i<=48;++i)
-            wave[i] = QPointF(field.left()+field.width()*i/48,
-                              field.top()+6+3*std::sin(i*.65+m_sceneSeconds*3.14159265));
+        {
+            const double x = i/48.0;
+            const double d = std::abs(x-focus.x());
+            const double wake = qMax(0.0,1.0-5*d)*std::sin(46*d-m_sceneSeconds*6.2831853);
+            wave[i] = QPointF(field.left()+field.width()*x,
+                              field.top()+6+3*std::sin(i*.65+m_sceneSeconds*3.14159265)+2*wake);
+        }
         p.drawPolyline(wave,49);
     }
     p.restore();

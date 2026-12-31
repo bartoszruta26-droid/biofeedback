@@ -27,7 +27,10 @@ class ArcadeGpu {
             const double cross = std::cos(3*a+2*b);
             const double dx = 0.58*std::cos(a)*std::sin(b)+0.36*cross;
             const double dy = 0.58*std::sin(a)*std::cos(b)+0.24*cross;
-            tile.setPixelColor(x,y,QColor(qRound(128-127*dx),qRound(128-127*dy),255));
+            // B carries the matching height, leaving alpha opaque on upload.
+            const double height = .58*std::sin(a)*std::sin(b)+.12*std::sin(3*a+2*b);
+            tile.setPixelColor(x,y,QColor(qRound(128-127*dx),qRound(128-127*dy),
+                                         qRound(128+180*height)));
         }
         relief.reset(new QOpenGLTexture(tile,QOpenGLTexture::DontGenerateMipMaps));
         if (!relief->isStorageAllocated()) return false;
@@ -45,6 +48,7 @@ precision mediump float;
 attribute vec3 position;
 attribute vec3 normal;
 uniform vec3 lamp;
+uniform float environmentType;
 uniform vec2 anchor;
 uniform vec2 scale;
 uniform vec2 spin;
@@ -78,7 +82,13 @@ void main() {
     } else if (solid > 3.5) {
         // Static seed and depth, with three speed planes. One triangle per mote.
         float depth = position.z;
-        vec2 drift = fract(phase)*vec2(-(1.0+depth*2.0),2.0);
+        vec2 velocity = vec2(-(1.0+depth*2.0),2.0);
+        // Integral cycle counts keep the 96-second loop continuous.
+        if (environmentType == 1.0) velocity = vec2(-1.0,4.0+depth*6.0);
+        if (environmentType == 2.0) velocity = vec2(-1.0,-2.0-depth*4.0);
+        if (environmentType == 3.0) velocity = vec2(-2.0-depth*2.0,-1.0);
+        if (environmentType == 4.0) velocity = vec2(-1.0,0.0);
+        vec2 drift = fract(phase)*velocity;
         // Camera motion shifts near particles more than distant ones.
         float cycle = fract(fract(phase)*4.0+position.y);
         vec2 sway = vec2(sin(cycle*6.2831853),cos(cycle*6.2831853));
@@ -86,7 +96,10 @@ void main() {
                           -focus*(0.018+0.065*depth));
         vec2 screen = seed*2.0-1.0;
         float proximity = max(0.0,1.0-length(screen-focus));
-        xy = screen + normal.xy*spin*(1.0+depth+0.42*proximity);
+        vec2 footprint = normal.xy*spin*(1.0+depth+0.42*proximity);
+        if (environmentType == 2.0) footprint.y *= 1.0+depth*1.6;
+        if (environmentType == 1.0) footprint *= 1.45;
+        xy = screen + footprint;
         surface = vec3(normal.xy,depth);
         // Fade at the wrap boundary and keep each mote on its own cycle.
         uv = vec2(smoothstep(0.0,0.09,1.0-max(abs(screen.x),abs(screen.y))),
@@ -108,6 +121,7 @@ precision mediump float;
 #endif
 uniform vec4 tint;
 uniform sampler2D reliefMap;
+uniform float environmentType;
 uniform float waterAspect;
 uniform vec2 spin;
 uniform vec3 lamp;
@@ -127,18 +141,28 @@ void main() {
         vec2 offset = vec2(surface.x/widthFactor,surface.y);
         float distance2 = dot(offset,offset);
         float shade = 1.0-smoothstep(0.06,1.0,distance2);
-        gl_FragColor = vec4(0.015,0.035,0.075,tint.a*shade*0.57);
+        float contact = 1.0-smoothstep(0.0,0.26,distance2);
+        gl_FragColor = vec4(0.015,0.035,0.075,tint.a*(shade*0.42+contact*0.26));
     } else if (solid > 3.5) {
         float glow = 1.0-smoothstep(0.0,1.0,dot(surface.xy,surface.xy));
-        if (solid < 4.5) glow *= uv.x*uv.y;
-        else glow *= 1.0-smoothstep(0.55,1.0,phase);
+        if (solid < 4.5) {
+            if (environmentType == 1.0) {
+                float ring = abs(dot(surface.xy,surface.xy)-0.50);
+                float glint = max(0.0,dot(surface.xy,lamp.xy));
+                glow = (1.0-smoothstep(0.02,0.42,ring))*(0.52+glint);
+            } else if (environmentType == 2.0) {
+                glow *= 1.0-0.65*abs(surface.y);
+            }
+            glow *= uv.x*uv.y;
+        } else glow *= 1.0-smoothstep(0.55,1.0,phase);
         gl_FragColor = vec4(tint.rgb,tint.a*glow*(0.5+0.5*surface.z));
     } else if (solid > 2.5) {
         float t = phase*6.2831853;
         float x = surface.x*14.0;
         float y = surface.y*7.0;
         float ripple = sin(x+t+sin(2.0*y-t))+sin(1.7*x-2.0*t+y);
-        vec2 flow = slopes(uv*vec2(4.0,2.0)+vec2(phase,-phase));
+        vec3 swell = texture2D(reliefMap,uv*vec2(4.0,2.0)+vec2(phase,-phase)).rgb;
+        vec2 flow = (swell.rg*2.0-1.0)*strength;
         // Cross-current at a different scale and speed, still one render pass.
         flow += 0.48*slopes(uv*vec2(7.0,3.0)+vec2(-2.0*phase,phase));
         vec2 delta = surface.xy-focus;
@@ -153,7 +177,9 @@ void main() {
         float sunlight = pow(caustic,12.0);
         // Narrow foam lines follow the disturbed normal field.
         float foam = smoothstep(1.15,1.65,ripple+flow.y)*envelope*max(wake,0.0);
-        crest += foam*0.65;
+        // Height-dependent light bands under the surface.
+        float band = abs(swell.b-0.5+0.16*ripple);
+        crest += foam*0.65 + (1.0-smoothstep(0.01,0.085,band))*caustic*0.45*strength;
         gl_FragColor = vec4(mix(tint.rgb,vec3(1.0),sunlight),
                             tint.a*(crest+sunlight*0.65+0.38*max(wake,0.0))*(0.5+0.5*surface.y));
     } else if (solid > 1.5) {
@@ -171,8 +197,12 @@ void main() {
                    +vec3(0.05,0.12,0.18)*bounce*bounce;
         gl_FragColor = vec4(rgb,tint.a*(1.0-smoothstep(0.86,1.0,r2)));
     } else if (solid > 0.5) {
-        vec2 slope = slopes(uv)*0.28 + slopes(vec2(uv.y,-uv.x)*2.0)*0.10;
         vec3 bitangent = cross(surface,tangent);
+        vec3 material = texture2D(reliefMap,uv).rgb;
+        float height = (material.b-0.5)*strength;
+        vec2 view = vec2(tangent.z,bitangent.z);
+        vec2 detail = vec2(uv.y,-uv.x)*2.0 + view*height*0.23;
+        vec2 slope = (material.rg*2.0-1.0)*strength*0.28 + slopes(detail)*0.10;
         vec3 n = normalize(surface+tangent*slope.x+bitangent*slope.y);
         float key = max(0.0,dot(n,lamp));
         vec3 halfway = normalize(lamp+vec3(0,0,1));
@@ -182,7 +212,8 @@ void main() {
         float edge = pow(1.0-clamp(n.z,0.0,1.0),3.0);
         float reflected = max(0.0,dot(n,vec3(-lamp.xy,lamp.z)));
         vec3 cool = vec3(0.13,0.23,0.32)*(edge+0.58*reflected*reflected);
-        gl_FragColor = vec4(tint.rgb*(0.46+0.65*key)+vec3(flash)+cool,tint.a);
+        float occlusion = 1.0+min(height,0.0)*0.38;
+        gl_FragColor = vec4(tint.rgb*(0.46+0.65*key)*occlusion+vec3(flash)+cool,tint.a);
     } else {
         float wave = abs(fract(phase-abs(surface.y)*1.6)-0.5);
         float beam = 1.0-smoothstep(0.0,0.28,wave);
@@ -232,7 +263,7 @@ void main() {
 
     bool draw(QPainter& painter, QSize size, bool gem, float time, float extent, QColor color,
               const QPointF* center = nullptr, const QRectF* field = nullptr, bool water = false, double seconds = 0,
-              QPointF focus = QPointF(.5,.5)) {
+              QPointF focus = QPointF(.5,.5), int environment = 0) {
         if (size.isEmpty() || extent <= 0) return false;
         painter.beginNativePainting();
         auto* gl = QOpenGLContext::currentContext()->functions();
@@ -256,6 +287,7 @@ void main() {
                 gl->glGetIntegerv(GL_TEXTURE_BINDING_2D,&previousTexture);
                 relief->bind();
             }
+            program.setUniformValue("environmentType",float(environment));
             program.setUniformValue("focus",QVector2D(2*focus.x()-1,1-2*focus.y()));
             program.setUniformValue("reliefMap",0);
             program.setUniformValue("strength",1.f);
@@ -279,7 +311,7 @@ void main() {
                 program.setUniformValue("solid",4.f);
                 program.setUniformValue("phase",time/96.f);
                 program.setUniformValue("tint",color);
-                gl->glDrawArrays(GL_TRIANGLES,28,144);
+                gl->glDrawArrays(GL_TRIANGLES,28,environment == 4 ? 36 : 144);
             } else {
             const bool sphere = center && !gem;
             program.setUniformValue("solid",sphere ? 2.f : (gem ? 1.f : 0.f));
