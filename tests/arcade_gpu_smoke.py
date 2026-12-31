@@ -73,7 +73,7 @@ def render(solid,phase):
     uniform('solid',solid)
     uniform('phase',phase)
     gl.glClear(0x4000)
-    if solid == 4:
+    if solid in (4,5):
         gl.glDrawArrays(4,0,144)
     elif solid == 1:
         gl.glDrawArrays(4,0,24)
@@ -108,6 +108,11 @@ gl.glVertexAttribPointer(1,3,0x1406,0,24,c.byref(seeds,12))
 uniform('spin',0.045,0.045)
 assert render(4,0) != render(4,0.1)
 assert render(4,0) == render(4,1)
+def spread(frame):
+    return sum((x-32)**2+(y-32)**2 for y in range(64) for x in range(64)
+               if frame[4*(64*y+x)]>30)
+assert spread(render(5,0.75)) > spread(render(5,0.1))
+
 gl.glDisable(0x0be2)
 uniform('spin',1,0)
 vertices = []

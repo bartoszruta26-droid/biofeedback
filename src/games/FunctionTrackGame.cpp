@@ -313,6 +313,9 @@ void FunctionTrackGame::render(QPainter& painter)
     painter.setBrush(cursor); painter.setPen(QPen(Qt::white, 2));
     if (graphicsReduction() == 0)
         art::glow(painter, QPointF(gateX, m_cursorY), 28, QColor(101, 223, 255, 150));
+    // Keep the high-contrast rim and the original status colour.
+    if (drawGpuObject(painter,QPointF(gateX,m_cursorY),10,cursor,false))
+        painter.setBrush(Qt::NoBrush);
     painter.drawEllipse(QPointF(gateX, m_cursorY), 10, 10);
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(12, h / 34), QFont::Bold));

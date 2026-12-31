@@ -61,7 +61,14 @@ void main() {
     surface = position;
     uv = position.xy;
     tangent = vec3(1.0,0.0,0.0);
-    if (solid > 3.5) {
+    if (solid > 4.5) {
+        // Reuse the static particle seeds for a radial burst with gravity.
+        float a = position.x*6.2831853;
+        float reach = (0.32+position.y*0.68)*(0.12+phase*(1.6-0.7*phase));
+        xy = vec2(cos(a),sin(a))*reach + normal.xy*spin*(1.0+position.z);
+        xy.y -= 0.38*phase*phase;
+        surface = vec3(normal.xy,position.z);
+    } else if (solid > 3.5) {
         // Static seed and depth, with three speed planes. One triangle per mote.
         float depth = position.z;
         vec2 drift = fract(phase)*vec2(-(1.0+depth*2.0),2.0);
@@ -106,10 +113,14 @@ void main() {
         float y = surface.y*7.0;
         float ripple = sin(x+t+sin(2.0*y-t))+sin(1.7*x-2.0*t+y);
         vec2 flow = slopes(uv*vec2(4.0,2.0)+vec2(phase,-phase));
+        // Cross-current at a different scale and speed, still one render pass.
+        flow += 0.48*slopes(uv*vec2(7.0,3.0)+vec2(-2.0*phase,phase));
         vec3 waterNormal = normalize(vec3(flow,1.0));
         float caustic = max(0.0,dot(waterNormal,lamp));
         float crest = smoothstep(0.9,1.9,ripple+flow.x)*0.75 + 0.35*caustic*caustic;
-        gl_FragColor = vec4(tint.rgb,tint.a*crest*(0.5+0.5*surface.y));
+        float sunlight = pow(caustic,12.0);
+        gl_FragColor = vec4(mix(tint.rgb,vec3(1.0),sunlight),
+                            tint.a*(crest+sunlight*0.65)*(0.5+0.5*surface.y));
     } else if (solid > 1.5) {
         float r2 = dot(surface.xy,surface.xy);
         if (r2 > 1.0) discard;
@@ -121,11 +132,12 @@ void main() {
         vec3 rgb = tint.rgb*(0.54+0.58*diffuse)+vec3(highlight+0.35*rim);
         gl_FragColor = vec4(rgb,tint.a*(1.0-smoothstep(0.86,1.0,r2)));
     } else if (solid > 0.5) {
-        vec2 slope = slopes(uv)*0.34;
+        vec2 slope = slopes(uv)*0.28 + slopes(vec2(uv.y,-uv.x)*2.0)*0.10;
         vec3 n = normalize(surface+tangent*slope.x+cross(surface,tangent)*slope.y);
         float key = max(0.0,dot(n,lamp));
         float flash = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),16.0);
-        gl_FragColor = vec4(tint.rgb*(0.52+0.60*key)+vec3(flash),tint.a);
+        float edge = pow(1.0-clamp(n.z,0.0,1.0),3.0);
+        gl_FragColor = vec4(tint.rgb*(0.52+0.60*key)+vec3(flash)+edge*vec3(0.13,0.23,0.32),tint.a);
     } else {
         float wave = abs(fract(phase-abs(surface.y)*1.6)-0.5);
         float beam = 1.0-smoothstep(0.0,0.28,wave);
@@ -230,6 +242,17 @@ void main() {
                 program.setUniformValue("spin",QVector2D(std::cos(angle),side*std::sin(angle)));
                 gl->glDrawArrays(gem ? GL_TRIANGLES : GL_TRIANGLE_STRIP,gem ? 4 : 0,gem ? 24 : 4);
                 if (center) break;
+            }
+            if (gem && !center) {
+                gl->glDisable(GL_CULL_FACE);
+                const float reach = qMin(68.f,0.12f*size.width());
+                program.setUniformValue("solid",5.f);
+                program.setUniformValue("scale",QVector2D(2*reach/size.width(),2*reach/size.height()));
+                program.setUniformValue("spin",QVector2D(2.2f/reach,2.2f/reach));
+                for (float side : {-1.f,1.f}) {
+                    program.setUniformValue("anchor",QVector2D(side*.89f,.04f));
+                    gl->glDrawArrays(GL_TRIANGLES,28,144);
+                }
             }
             }
             gl->glDisable(GL_CULL_FACE);

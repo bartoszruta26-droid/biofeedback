@@ -504,6 +504,30 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
         layer.drawEllipse(w * 0.75, h * 0.17, 55, 28);
     });
     drawAtmosphere(painter, Atmosphere::Hills);
+    if (graphicsReduction()<2 && w>32 && h>100) {
+        const QRectF lake(0,h*.865,w,h*.135);
+        painter.fillRect(lake,QColor(26,104,141,175));
+        painter.save();
+        painter.setClipRect(lake);
+        painter.setPen(Qt::NoPen);
+        // Two moving banks and broken reflections stay behind the obstacles.
+        for (int layer=1; layer<=2; ++layer) {
+            const double span = w/8.0;
+            const double travel = std::fmod(m_sceneSeconds*layer/12.0,1.0);
+            painter.setBrush(QColor(21,72,83,layer==1 ? 80 : 130));
+            for (int i=0;i<=9;++i)
+                painter.drawEllipse(QPointF((i-travel)*span,lake.top()),span*.61,
+                                    lake.height()*(layer==1 ? .17 : .08));
+        }
+        painter.setBrush(QColor(255,222,128,95));
+        for (int i=0;i<5;++i) {
+            const double drift = std::sin(i*1.6+m_sceneSeconds*3.14159265)*m_birdRadius*.34;
+            const double y = lake.top()+(lake.bottom()-bird.y())*.06+i*lake.height()*.10;
+            painter.drawEllipse(QPointF(bird.x()+drift,y),m_birdRadius*(.85-.1*i),1.25);
+        }
+        painter.restore();
+        drawAtmosphere(painter,Atmosphere::Sea,lake);
+    }
     painter.setPen(Qt::NoPen);
     // 3. Przeszkody (gałęzie drzew)
     for (const auto& current : m_obstacles) {

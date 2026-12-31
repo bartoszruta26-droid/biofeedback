@@ -348,8 +348,16 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     const bool blendShots = alpha < 1.0 && m_previousProjectilePositions.size() == m_projectiles.size();
     for (int i = 0; i < m_projectiles.size(); ++i) {
         const auto& pos = m_projectiles.at(i).position;
-        painter.drawEllipse(blendShots ? blendPosition(m_previousProjectilePositions.at(i), pos, alpha)
-                                       : pos, 4.0, 4.0);
+        const QPointF shot = blendShots ? blendPosition(m_previousProjectilePositions.at(i),pos,alpha) : pos;
+        if (graphicsReduction()<2) {
+            const double groundY = terrainY(shot.x());
+            const double lift = qBound(0.0,(groundY-shot.y())/qMax(1,height()),1.0);
+            painter.setBrush(QColor(30,18,14,qRound(148-106*lift)));
+            painter.drawEllipse(QPointF(shot.x(),groundY+2),5.0+lift*6,2.0+lift);
+            painter.setBrush(Qt::white);
+        }
+        if (!drawGpuObject(painter,shot,4,QColor(255,230,156),false))
+            painter.drawEllipse(shot,4.0,4.0);
     }
 
     painter.setPen(Qt::white);

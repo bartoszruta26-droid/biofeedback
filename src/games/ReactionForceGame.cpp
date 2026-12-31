@@ -511,6 +511,10 @@ void ReactionForceGame::render(QPainter& painter)
     const QColor accent = m_phase == Go ? QColor(76, 255, 174)
         : (m_phase == Delay ? QColor(90, 190, 255) : QColor(242, 190, 92));
     painter.setPen(Qt::NoPen);
+    if (graphicsReduction()<2) {
+        painter.setBrush(QColor(3,12,24,125));
+        painter.drawEllipse(target+QPointF(radius*(travel-.5)*.4,radius*.23),radius,radius);
+    }
     painter.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 16));
     painter.drawEllipse(target, radius * 2.8, radius * 2.8);
     painter.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 28));

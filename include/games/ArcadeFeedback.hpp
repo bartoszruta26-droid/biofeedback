@@ -88,6 +88,7 @@ inline void paintReward(QPainter& p, const QRectF& bounds, double t, int reducti
             if (!gpuCrystal) art::crystal(p,center,size*(0.6+0.4*std::sin(3.14159265*t)),
                          (side<0.5 ? 1 : -1)*270*t,color);
         }
+        if (gpuCrystal) continue; // GPU already drew the burst.
         const int count = reduction ? 5 : (medal ? 18 : 10);
         for (int i=0; i<count; ++i) {
             const double a = 6.283185307*i/count;

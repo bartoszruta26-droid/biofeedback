@@ -475,8 +475,15 @@ void RhythmForceGame::render(QPainter &painter)
             painter.setBrush(QColor(67, 208, 255, 35));
             painter.drawEllipse(QPointF(x, y), radius * 2.0, radius * 2.0);
         }
+        if (graphicsReduction()<2) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(3,10,26,qRound(60+70*depth)));
+            painter.drawEllipse(QPointF(x+radius*.23,y+radius*.83),radius*.92,radius*.34);
+        }
         painter.setPen(QPen(accent, active ? 2.2 : 1.0));
         painter.setBrush(active ? QColor(38, 160, 205) : QColor(45, 82, 122));
+        if (active && drawGpuObject(painter,QPointF(x,y),radius,accent,false))
+            painter.setBrush(Qt::NoBrush);
         painter.drawEllipse(QPointF(x, y), radius, radius);
         painter.setPen(QColor(232, 243, 255));
         painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(7, qRound((hudSize - 1) * perspective))));
