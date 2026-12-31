@@ -94,6 +94,8 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 
 ### 3. Pong Force Trainer
 
+Przed serwisem strzałka pokazuje kierunek lotu. Na poziomach trudności 1 i 2 złoty znacznik przy lewej paletce wskazuje przewidywaną wysokość odbicia z uwzględnieniem ścian.
+
 **Cel:** odbijaj piłkę lewą paletką i zdobywaj punkty przeciwko paletce sterowanej przez komputer.
 
 - **Tensometr:** zmienia pionowe położenie lewej paletki. Reguluj nacisk, aby ustawić paletkę na torze piłki.
@@ -103,6 +105,8 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 - **Punktacja:** punkt gracza jest naliczany po tym, gdy piłka minie stronę przeciwnika; odbicia od paletek i ścian nie są punktami.
 
 ### 4. Arkanoid
+
+Po utracie życia masz sekundę na ustawienie paletki z piłką. Brak świeżego sygnału zatrzymuje odliczanie. Na poziomach trudności 1 i 2 złoty znacznik pokazuje miejsce powrotu piłki, gdy minie ona ostatni aktywny rząd klocków.
 
 **Cel:** odbijaj piłkę paletką i rozbijaj wszystkie klocki.
 
@@ -115,6 +119,8 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 
 ### 5. Flappy Bird
 
+Przed startem zwolnij nacisk do 8% lub mniej. Lot rozpocznie się dopiero po pierwszym impulsie co najmniej 12%. Po pauzie lub przerwie w sygnale powyżej 350 ms wróć do 8% lub mniej. Lot zostanie wznowiony bez wymuszonego skoku.
+
 **Cel:** przeprowadź ptaka przez szczeliny między przeszkodami, unikając zderzeń.
 
 - **Tensometr:** krótki nacisk wywołuje skok ptaka. Skok jest wyzwalany przejściem z braku nacisku do nacisku, a nie samym ciągłym utrzymywaniem sygnału.
@@ -123,6 +129,8 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 - **Sterowanie:** skok jest wywoływany wyłącznie impulsem tensometru. Każdy nowy skok wymaga zwolnienia nacisku i ponownego przekroczenia progu aktywacji. Klawiatura i mysz nie wywołują skoku.
 
 ### 6. Mario Run
+
+Na starcie, po pauzie i po przerwie w sygnale powyżej 350 ms zwolnij nacisk do 20% lub mniej. Do tego czasu trasa oraz przeszkody pozostają nieruchome. Przerwane ładowanie skoku zostaje anulowane.
 
 <!-- Aktualizacja dokumentacji po wyrównaniu bazowej regresji silnika 240 Hz. -->
 
@@ -143,12 +151,12 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 **Cel:** prowadź samochód przez trzy pasy, omijaj ruch uliczny, utrzymuj serię bezkolizyjnych minięć i rozsądnie wykorzystuj dopalacz.
 
 - **Tensometr:** wybiera pas na podstawie wartości siły: niska wartość — lewy pas, środkowa — pas środkowy, wysoka — prawy pas. Sygnał jest filtrowany, a progi histerezy ograniczają przypadkowe przełączanie przy wahaniach pomiaru.
-- **Dopalacz gestem:** przytrzymaj siłę na poziomie co najmniej 95% przez 0,25–1,2 s, a następnie zwolnij do 60% lub mniej. Samochód zachowuje dotychczasowy pas w trakcie gestu; po jego zakończeniu zwykłe mapowanie siły ponownie wybiera pas. Dopalacz działa przez 1,8 s i ma 5 s odnowienia.
+- **Dopalacz gestem:** przytrzymaj siłę na poziomie co najmniej 95% przez 0,25–1,2 s, a następnie zwolnij do 60% lub mniej. Samochód zachowuje dotychczasowy pas w trakcie gestu; po jego zakończeniu zwykłe mapowanie siły ponownie wybiera pas. Dopalacz działa przez 1,8 s i ma 5 s odnowienia. W trakcie odnowienia nacisk od 95% służy do skrętu w prawo.
 - **Płynność kierowania:** samochód wizualnie dojeżdża do wybranego pasa z krótką animacją. Kolizje i zbieranie żetonów podążają za ruchem samochodu.
 - **Dopalacz:** przez 1,8 s zwiększa prędkość ruchu planszy. Po użyciu obowiązuje 5 s odnowienia; pasek HUD pokazuje stopień gotowości. Animowany płomień za samochodem sygnalizuje aktywne przyspieszenie.
 - **Punktacja:** punkty są przyznawane za pokonany dystans oraz za bezpieczne minięcie pojazdu. Kolejne bezkolizyjne minięcia budują serię i zwiększają premię punktową. Kolizja zeruje serię.
 - **Żetony dopalacza:** co kilka pojazdów pojawia się złoty żeton. Zebranie go daje 25 punktów i skraca czas odnowienia dopalacza o 2 sekundy. Żetony trzeba zebrać, przejeżdżając przez ich pas.
-- **Kolizje:** zderzenie odbiera jedno życie. Po uderzeniu działa ochrona przez 1,1 s; miganie samochodu i lekkie drżenie obrazu sygnalizują trafienie.
+- **Kolizje:** zderzenie odbiera jedno życie. Po uderzeniu działa ochrona przez 1,1 s; licznik pokazuje pozostały czas ochrony. Kontakt w tym czasie nie odbiera życia, nie przerywa serii i nie daje punktów za minięcie.
 - **Animacja i perspektywa:** tło ma kilka warstw przesuwających się z różną prędkością. Odległe pasma krajobrazu poruszają się wolniej niż drzewa przy drodze; znaczniki pobocza i przerywane linie pasa przesuwają się w rytmie prędkości, a ich rozmiar rośnie ku dolnej krawędzi ekranu. Koła, zawieszenie, światła pojazdów i płomień dopalacza są animowane.
 - **Wskaźniki:** wynik, dystans, prędkość, liczba żyć, poziom trudności, liczba zebranych żetonów, seria minięć i pasek gotowości dopalacza. Po utracie wszystkich żyć pojawia się ekran końca gry.
 - **Wskazówka:** planuj zmianę pasa z wyprzedzeniem. Nie zmieniaj pasa w ostatniej chwili, gdy pojazd jest już blisko dolnej części ekranu.
@@ -248,11 +256,13 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 - Jedyny kontroler: wspólny strumień skalibrowanej siły 0–100%. Po starcie, pauzie lub utracie sygnału wymagane jest zwolnienie do 18% lub mniej.
 - Wyrównanie: siła w zakresie 18–85% reguluje kierunek i prędkość poprzeczną; około 50% oznacza środek, a strefa spoczynku hamuje.
 - Podejście: siła reguluje prędkość zbliżania się. Zwolnienie nacisku hamuje z bezwładnością; przed kontaktem należy zmniejszyć prędkość.
-- Zmiana osi: przytrzymanie ≥85% przez 0,65–2 s i zwolnienie do ≤18%; w trakcie gestu statek hamuje. Przerwany lub zbyt długi gest nie przełącza osi.
+- Zmiana osi: przytrzymanie ≥85% przez 0,65–2 s i zwolnienie do ≤18%; w trakcie gestu statek hamuje. Po prawidłowym przytrzymaniu masz 0,25 s od zejścia poniżej 85% na powrót do 18% lub mniej. Ponowne przekroczenie progu 85% w trakcie zwalniania anuluje gest.
 - Pięć dokowań, trzy próby, 100–150 punktów za udane dokowanie, rosnąca trudność przez zwężenie tolerancji położenia i prędkości. Brak świeżej próbki przez 350 ms zamraża ruch i anuluje gest.
 - Gra rozrywkowa; wartości prędkości to jednostki symulacji, nie parametry kliniczne. Korzysta ze wspólnej symulacji 240 Hz i interpolacji renderowania.
 
 ### Submarine Pilot — Łódź podwodna
+
+Porównuj bieżący nacisk z wartością dla środka najbliższej bramy. Strzałka w dół oznacza zanurzenie, a w górę wynurzenie. Zmień nacisk z wyprzedzeniem, bo łódź stopniowo osiąga wybraną głębokość.
 
 - Jedyny kontroler: skalibrowana siła 0–100% przekazywana przez wspólny silnik gry. Większa siła zwiększa głębokość, a strefa spoczynku (≤18%) spowalnia ruch do przodu.
 - Przepłyń przez 15 skalnych bram w pięciu sektorach. Szczeliny zwężają się, a prędkość rośnie wraz z sektorem.
@@ -271,3 +281,24 @@ Opcjonalne sygnały dźwiękowe wymagają aplay. W Rhythm Force złoty pas pulsu
 Po próbie wprowadzającej dolny pasek ostrzega przez sekundę. Następnie przez trzy sekundy działa przeszkoda. Ruch i punktacja trwają. Kolejne etapy powtarzają cykl co 10, 9 i 8 sekund. Po kampanii zostaje trzeci wariant. Próba stabilizacji daje stałe obciążenie, slalom dwie fale, impuls trzy, dryf narasta, a mina słabnie. Pauza zatrzymuje zegar. W Rhythm Force i Reaction Force ostrzeżenie jest wyłącznie wizualne.
 
 W Car Race zostaw miejsce na zjazd auta w prawo (z prawego pasa w lewo). W platformówce obserwuj wysokość skoku przeciwnika. W Galadze własne strzały lecą prosto. W Scorched Earth wskaźnik wiatru uwzględnia podmuch. W Reaction Force nadal czekaj na sygnał startu.
+
+### Próby przed etapami kampanii
+
+Dolny wiersz pokazuje kolejny zakres nacisku. Na ostatnim kroku wróć do wskazanej pozycji i utrzymaj ją przez 160 ms. Krótkie wyjście do 2 punktów procentowych poza cel wstrzymuje pasek. Jeśli wrócisz w ciągu 120 ms od ostatniej poprawnej próbki, zachowasz dotychczasowy czas. Dłuższe lub większe wychylenie zeruje pasek bieżącego kroku. Wejście w czerwoną strefę lub przerwa w próbkach wynosząca co najmniej 250 ms zeruje całą próbę.
+
+
+### Podpowiedzi podczas gestów
+
+W Balance Tower i Precision Crane przed zwolnieniem nacisku sprawdź dolny komunikat. Pokazuje, jaką czynność wykona gra. W wieży krótki gest (0,12–0,85 s) upuszcza element, a dłuższy zmienia oś. Zwolnij do 30% lub mniej. Pośrednie wartości podczas zwalniania nie przesuwają celu. W dźwigu zwolnij do 18% lub mniej. Od 0,15 s możesz chwycić lub odłożyć ładunek, a od 0,85 s zmieniasz oś.
+
+### Informacja po impulsie
+
+W Reaction Force po próbie sprawdź wynik przed kolejnym sygnałem „TERAZ!”. Przy błędzie siły gra podaje szczyt nacisku i zakres poprzedniej próby. Po zbyt długim przytrzymaniu zwolnij nacisk do 18% lub mniej, aby rozpocząć oczekiwanie na kolejny sygnał. Dalsze trzymanie nie powoduje kolejnego falstartu.
+
+W Rhythm Force prawidłowy impuls trwa 60–750 ms. Po pominięciu taktu gra wyświetla jego numer i wygasza błysk poprzedniego trafienia.
+
+### Powrót do gry w Force Maze i korekta strzału w Archer
+
+Każdy z pięciu poziomów labiryntu ma własny układ zakrętów. Po kolizji wracasz do ostatniego zaliczonego punktu kontrolnego lub na start. Ustaw nacisk w zakresie 10–30%, by wznowić ruch. Samo zderzenie w rzędzie punktu kontrolnego nie odblokowuje go.
+
+W Archer dolny pasek pokazuje czas do kolejnego strzału oraz wynik poprzedniego. Jeśli strzała przeleciała za wysoko, zmniejsz nacisk. Gdy przeleciała za nisko, zwiększ go. Uwzględnij też ruch tarczy.

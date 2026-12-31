@@ -219,7 +219,10 @@ void RhythmForceGame::finishPulse()
             advanceBeat();
             finishRoundIfReady();
         }
-        m_status = QStringLiteral("Nieprawidłowa długość impulsu");
+        if (!m_roundCompleted)
+            m_status = duration < kMinimumPulseSeconds
+                ? QStringLiteral("Za krótko • minimum 60 ms")
+                : QStringLiteral("Za długo • maks. 750 ms");
         return;
     }
 
@@ -290,6 +293,7 @@ void RhythmForceGame::registerMiss()
     ++m_misses;
     m_combo = 0;
     m_lastGrade = Miss;
+    m_hitFlashSeconds = 0.0;
 }
 
 void RhythmForceGame::advanceBeat()
@@ -384,6 +388,8 @@ void RhythmForceGame::update(double deltaTime)
         if (activePulseBelongsToBeat)
             break;
         registerMiss();
+        if (!m_pulseActive)
+            m_status = QStringLiteral("Pominięty takt %1").arg(m_nextBeatIndex);
         advanceBeat();
     }
     finishRoundIfReady();
@@ -536,7 +542,7 @@ void RhythmForceGame::render(QPainter &painter)
     painter.setPen(QColor(215, 225, 240));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), hudSize));
     const QString status = hasFreshSignal()
-        ? m_status
+        ? (m_pulseNeedsRelease ? QStringLiteral("Za długo — zwolnij do 18%") : m_status)
         : (m_awaitingNeutral ? m_status : QStringLiteral("Oczekiwanie na sygnał tensometru"));
     painter.drawText(QRect(margin, h * 0.80, w - 2 * margin, hudSize + 12),
                      Qt::AlignHCenter | Qt::AlignVCenter, status);

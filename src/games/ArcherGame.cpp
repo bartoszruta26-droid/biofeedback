@@ -48,6 +48,7 @@ void ArcherGame::initialize()
     m_shotsFired = 0;
     m_successfulHits = 0;
     m_missedShots = 0;
+    m_shotFeedback.clear();
     repositionTarget();
     m_previousTarget = m_target;
     m_previousArrowPositions.clear();
@@ -196,10 +197,17 @@ void ArcherGame::update(double deltaTime)
             const QPointF contact = positionAt(t);
             const double centerY = targetStart.center().y() + targetTravel.y() * (t / deltaTime);
             const double radial = std::abs(contact.y() - centerY) / qMax(1.0, targetEnd.height() * 0.5);
-            if (radial > 1.0) continue;
+            if (radial > 1.0) {
+                arrow.active = false;
+                ++m_missedShots;
+                m_shotFeedback = contact.y() < centerY ? QStringLiteral("Za wysoko") : QStringLiteral("Za nisko");
+                continue;
+            }
             arrow.active = false;
             arrow.position = contact;
-            addScore(radial <= 0.22 ? 30 : (radial <= 0.55 ? 20 : 10));
+            const int points = radial <= 0.22 ? 30 : (radial <= 0.55 ? 20 : 10);
+            m_shotFeedback = QStringLiteral("Trafienie +%1").arg(points);
+            addScore(points);
             ++m_successfulHits;
             const double targetScaleY = qMax(0.25, height() / 480.0);
             m_targetSpeed = qMin(150.0 * targetScaleY, m_targetSpeed + 4.0 * targetScaleY);
@@ -209,7 +217,12 @@ void ArcherGame::update(double deltaTime)
             continue;
         }
         if (arrow.position.x() > width() || arrow.position.y() > height() ||
-            arrow.position.y() < -20.0) { arrow.active = false; ++m_missedShots; }
+            arrow.position.y() < -20.0) {
+            arrow.active = false;
+            ++m_missedShots;
+            m_shotFeedback = arrow.position.y() > height() ? QStringLiteral("Za nisko") :
+                arrow.position.y() < 0 ? QStringLiteral("Za wysoko") : QStringLiteral("Pudło");
+        }
     }
 
     const auto previousCount = m_arrows.size();
@@ -289,9 +302,13 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
     }
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), 10));
-    painter.drawText(14, height() - 12,
-        QStringLiteral("Tensometr: celowanie | Strzał automatyczny co %1 s")
-            .arg(m_autoFireInterval, 0, 'f', 1));
+    const bool ready = isRunning() && !isPaused() && m_hasSensorSample &&
+                       m_sensorClock.isValid() && m_sensorClock.elapsed() <= 350;
+    const QString timer = ready
+        ? QStringLiteral("Strzał za %1 s").arg(std::ceil(m_fireCooldown*10)/10,0,'f',1)
+        : isPaused() ? QStringLiteral("Pauza") : QStringLiteral("Czekam na sygnał");
+    drawHud(painter, QRectF(8,height()-28,width()-16,24), Qt::AlignCenter,
+            ready && !m_shotFeedback.isEmpty() ? timer + QStringLiteral(" • ") + m_shotFeedback : timer);
 }
 
 } // namespace games

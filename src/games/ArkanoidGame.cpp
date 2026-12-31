@@ -1,3 +1,4 @@
+#include "games/PaddleGuide.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/ArkanoidGame.hpp"
 #include <QPainter>
@@ -22,6 +23,7 @@ void ArkanoidGame::initialize() {
  m_previousBallPosition=m_ballPosition; m_previousPaddle=m_paddle;
 }
 void ArkanoidGame::setDifficultyLevel(int level) {
+ m_serveDelayRemaining=0.0;
  m_difficultyLevel=qBound(1,level,5);
  const double scaleX=qMax(0.5,width()/640.0), scaleY=qMax(0.5,height()/480.0);
  m_ballSpeed=205.0+m_difficultyLevel*25.0;
@@ -113,6 +115,11 @@ void ArkanoidGame::updatePhysicsStep(double dt){
  const double sensorX=10.0+m_currentForce*qMax(0.0,static_cast<double>(width())-20.0-m_paddle.width());
  const double alpha=1.0-std::exp(-dt/0.025);
  m_paddle.moveLeft(qBound(10.0,m_paddle.left()+(sensorX-m_paddle.left())*alpha,maxX));
+ if(m_serveDelayRemaining>0.0){
+  m_serveDelayRemaining=qMax(0.0,m_serveDelayRemaining-dt);
+  m_ballPosition=QPointF(m_paddle.center().x(),m_paddle.top()-m_ballRadius-1.0);
+  return;
+ }
  if(m_comboRemaining>0.0){m_comboRemaining=qMax(0.0,m_comboRemaining-dt);if(m_comboRemaining<=0.0)m_combo=0;}
  const QPointF previous=m_ballPosition;m_ballPosition+=m_ballVelocity*dt;
  m_ballPosition.rx() += m_live.current()*width()*0.13*dt;
@@ -120,7 +127,7 @@ void ArkanoidGame::updatePhysicsStep(double dt){
  if(m_ballPosition.x()-m_ballRadius<0){m_ballPosition.setX(m_ballRadius);m_ballVelocity.setX(std::abs(m_ballVelocity.x()));}
  else if(m_ballPosition.x()+m_ballRadius>width()){m_ballPosition.setX(width()-m_ballRadius);m_ballVelocity.setX(-std::abs(m_ballVelocity.x()));}
  if(m_ballPosition.y()-m_ballRadius<0){m_ballPosition.setY(m_ballRadius);m_ballVelocity.setY(std::abs(m_ballVelocity.y()));}
- if(m_ballPosition.y()-m_ballRadius>height()){--m_lives;m_combo=0;m_comboRemaining=0;if(m_lives<=0){finishSession(false);return;}resetBall();return;}
+ if(m_ballPosition.y()-m_ballRadius>height()){--m_lives;m_combo=0;m_comboRemaining=0;if(m_lives<=0){finishSession(false);return;}resetBall();m_serveDelayRemaining=1.0;return;}
  QRectF bounds(m_ballPosition.x()-m_ballRadius,m_ballPosition.y()-m_ballRadius,2*m_ballRadius,2*m_ballRadius);
  if(m_ballVelocity.y()>0&&previous.y()+m_ballRadius<=m_paddle.top()+2.0&&bounds.intersects(m_paddle)){
   const double half=qMax(1.0,m_paddle.width()/2.0);const double offset=qBound(-1.0,(m_ballPosition.x()-m_paddle.center().x())/half,1.0);
@@ -155,13 +162,14 @@ void ArkanoidGame::renderInterpolated(QPainter& p,double alpha){
  // Use the remaining fraction of the fixed step to predict only the visual
  // ball position. The simulation state and collision handling stay untouched;
  // unlike previous/current interpolation this avoids a one-step visual lag.
- const double presentationLead=hasPlayableGeometry()&&isRunning()&&!isPaused()&&hasFreshInput()?alpha*kFixedSimulationStepSeconds:0.0;
+ const double presentationLead=m_serveDelayRemaining<=0.0&&hasPlayableGeometry()&&isRunning()&&!isPaused()&&hasFreshInput()?alpha*kFixedSimulationStepSeconds:0.0;
  m_ballPosition=currentBall+m_ballVelocity*presentationLead;
  m_ballPosition.setX(qBound(m_ballRadius,m_ballPosition.x(),
                             qMax(m_ballRadius,width()-m_ballRadius)));
  m_ballPosition.setY(qBound(m_ballRadius,m_ballPosition.y(),
                             qMax(m_ballRadius,height()-m_ballRadius)));
  m_paddle=QRectF(blendPosition(m_previousPaddle.topLeft(), currentPaddle.topLeft(), alpha), currentPaddle.size());
+ if(m_serveDelayRemaining>0.0)m_ballPosition.setX(m_paddle.center().x());
  render(p);
  m_ballPosition=currentBall;
  m_paddle=currentPaddle;
@@ -182,6 +190,26 @@ void ArkanoidGame::render(QPainter& p){
      }
      if(b.hits>1){p.setPen(QPen(QColor(255,235,235),1.5));p.drawLine(b.rect.left()+5,b.rect.center().y(),b.rect.right()-5,b.rect.center().y());}}
  p.setPen(Qt::NoPen);p.setBrush(QColor(90,210,235,35));p.drawRoundedRect(m_paddle.adjusted(-4,-3,4,3),8,8);p.setBrush(QColor(90,210,235));p.drawRoundedRect(m_paddle,6,6);
+ if(isRunning() && !isPaused() && hasFreshInput()){
+  if(m_serveDelayRemaining>0.0){
+   p.save();
+   p.setPen(QColor(255,220,110));
+   drawHud(p,QRectF(4,m_paddle.top()-62,width()-8,28),Qt::AlignCenter,
+           QStringLiteral("Ustaw paletkę • %1 s").arg(std::ceil(m_serveDelayRemaining*10)/10,0,'f',1));
+   p.restore();
+  } else if(m_difficultyLevel<=2 && m_ballVelocity.y()>0){
+   const double face=m_paddle.top()-m_ballRadius;
+   const double eta=(face-m_ballPosition.y())/m_ballVelocity.y();
+   // Only predict once no brick can divert the falling ball.
+   if(eta>=0 && std::none_of(m_bricks.cbegin(),m_bricks.cend(),[this](const Brick& b){
+       return b.active && b.rect.bottom()>=m_ballPosition.y()-m_ballRadius;
+   })){
+    const double x=paddle::rebound(m_ballPosition.x()+eta*m_ballVelocity.x(),width(),m_ballRadius);
+    p.setBrush(QColor(255,215,90));
+    p.drawRoundedRect(QRectF(x-7,face-6,14,4),2,2);
+   }
+  }
+ }
  for(int i=m_ballTrail.size()-1;i>=0;--i){const int alpha=18+(m_ballTrail.size()-i)*17;const double radius=m_ballRadius*(0.35+0.07*(m_ballTrail.size()-i));p.setBrush(QColor(120,220,255,alpha));p.drawEllipse(m_ballTrail.at(i),radius,radius);}
  if (graphicsReduction() == 0)
      art::glow(p, m_ballPosition, m_ballRadius * 4.5, QColor(101, 223, 255, 190));

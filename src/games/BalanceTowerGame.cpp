@@ -95,7 +95,7 @@ bool BalanceTowerGame::handleInput(double value)
     if (m_awaitingNeutral) {
         if (force >= kNeutralMin && force <= kNeutralMax) {
             m_awaitingNeutral = false;
-            m_status = QStringLiteral("Gotowy — ustaw element i wykonaj krótki gest, aby go upuścić");
+            m_status = QStringLiteral("≥82% • krótko: upuść • długo: zmień oś");
         } else {
             m_status = QStringLiteral("Oczekiwanie na strefę neutralną 10–30%");
         }
@@ -112,7 +112,9 @@ bool BalanceTowerGame::handleInput(double value)
         return true;
     }
 
-    if (m_gestureActive && force <= kNeutralMax) {
+    if (m_gestureActive) {
+        // Intermediate samples on release must not retarget the block.
+        if (force > kNeutralMax) return true;
         const double duration = gestureSeconds(m_gestureDuration);
         m_gestureActive = false;
         m_gestureDuration = 0.0;
@@ -120,6 +122,8 @@ bool BalanceTowerGame::handleInput(double value)
             placeBlock();
         else if (duration > 0.85)
             toggleAxis();
+        else
+            m_status = QStringLiteral("Za krótko — przytrzymaj co najmniej 0,12 s");
         return true;
     }
 
@@ -427,8 +431,12 @@ void BalanceTowerGame::render(QPainter &painter)
             .arg(qRound(m_stability*100.0))
             .arg(m_depthAxis ? QStringLiteral("głębokość") : QStringLiteral("pozioma"))
             .arg(hasFreshSignal() ? QStringLiteral("SYGNAŁ AKTYWNY") : QStringLiteral("PAUZA — oczekiwanie na sygnał")));
-    painter.drawText(QRectF(18,height()-20,width()-36,18),Qt::AlignCenter,
-        QStringLiteral("10–30% neutralnie • krótki gest ≥82%: upuść • długi gest: zmień oś"));
+    const QString hint = !hasFreshSignal() ? QStringLiteral("Ustaw nacisk 10–30%") :
+        !m_gestureActive ? m_status :
+        m_gestureDuration < 0.12 ? QStringLiteral("Przytrzymaj ≥82%") :
+        m_gestureDuration <= 0.85 ? QStringLiteral("Zwolnij do 30% — upuść element")
+                                  : QStringLiteral("Zwolnij do 30% — zmień oś");
+    drawHud(painter, QRectF(18,height()-20,width()-36,18),Qt::AlignCenter,hint,true);
     if (m_gameOver || m_roundCompleted) {
         painter.fillRect(bounds,QColor(3,10,20,205));
         painter.setFont(QFont(QStringLiteral("Sans Serif"),qMax(16,height()/18),QFont::Bold));

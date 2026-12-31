@@ -91,7 +91,7 @@ struct StageObstacle {
     const Course* course;
     int level;
     int passed = 0;
-    std::uint64_t last = 0, since = 0, origin = 0;
+    std::uint64_t last = 0, held = 0, origin = 0, lastInside = 0;
     double force = 0;
     Trial trial() const { return course->stages[level]; }
     int steps() const {
@@ -126,20 +126,35 @@ struct StageObstacle {
     }
     double radius() const { return returning() || (trial()==Trial::Pulse && passed%2==0) ? 5 : 8-level; }
     double hazard() const { return course->center+21; }
+    bool inTarget() const { return last && std::abs(force-target(last)) <= radius(); }
+    double progress() const { return double(held)/(holdMs()*1e6); }
     bool feed(double value, std::uint64_t ns) {
         if (done() || ns<=last || !std::isfinite(value) || value<0 || value>100) return false;
+        constexpr std::uint64_t graceNs = 120000000ULL;
+        const auto previous = last;
         if (!last || ns-last>=250000000ULL) {
             passed=0;
-            since=0;
+            held=lastInside=0;
             origin=ns;
         }
         last=ns;
         force=value;
-        if (trial()==Trial::Mine && force>=hazard()) passed=0;
-        if (std::abs(force-target(ns))>radius()) { since=0; return false; }
-        if (!since) since=ns;
-        if (ns-since < std::uint64_t(holdMs())*1000000ULL) return false;
-        since=0;
+        if (trial()==Trial::Mine && force>=hazard()) {
+            passed=0;
+            held=lastInside=0;
+            return false;
+        }
+        // Freeze the timer across a small excursion. Never credit the gap.
+        if (!inTarget()) {
+            if (std::abs(force-target(ns)) > radius()+2 || ns-lastInside > graceNs)
+                held=lastInside=0;
+            return false;
+        }
+        if (lastInside && lastInside==previous) held+=ns-previous;
+        else if (ns-lastInside > graceNs) held=0;
+        lastInside=ns;
+        if (held < std::uint64_t(holdMs())*1000000ULL) return false;
+        held=lastInside=0;
         ++passed;
         return done();
     }

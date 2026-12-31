@@ -44,6 +44,7 @@ private:
  bool hasActiveBricks() const;
  QColor brickColor(const Brick& brick) const;
  QRectF m_paddle;
+ double m_serveDelayRemaining = 0.0;
  QPointF m_ballPosition;
  QPointF m_previousBallPosition;
  QPointF m_ballVelocity;

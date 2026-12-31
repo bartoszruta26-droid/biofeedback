@@ -15,6 +15,9 @@ namespace games {
 namespace {
 constexpr double kNeutral = 18.0;
 constexpr double kSwitchForce = 85.0;
+constexpr double kMinHold = 0.65;
+constexpr double kMaxHold = 2.0;
+constexpr double kReleaseWindow = 0.25;
 constexpr double kSignalTimeout = 0.35;
 constexpr int kMissionCount = 5;
 }
@@ -54,6 +57,7 @@ void SpaceDockingGame::invalidateInput()
     m_inputClock.invalidate();
     m_armed = false;
     m_hold = m_interrupted = false;
+    m_releaseStart = -1.0;
     m_holdSeconds = m_force = 0.0;
     m_approachSpeed = m_alignmentSpeed = 0.0;
     m_previousDistance = m_distance;
@@ -78,16 +82,26 @@ bool SpaceDockingGame::handleInput(double value)
         return true;
     }
     if (m_hold) {
+        const double elapsed = gestureSeconds(m_holdSeconds);
+        // A real release passes through intermediate samples. Only accept
+        // a single descent after a valid hold, with a bounded release time.
+        if (m_releaseStart < 0 && m_force < kSwitchForce) {
+            m_releaseStart = elapsed;
+            m_interrupted = elapsed < kMinHold || elapsed > kMaxHold;
+        }
+        if (m_releaseStart >= 0 &&
+            (elapsed - m_releaseStart > kReleaseWindow + 1e-9 || m_force >= kSwitchForce))
+            m_interrupted = true;
         if (m_force <= kNeutral) {
-            m_holdSeconds = gestureSeconds(m_holdSeconds);
-            if (!m_interrupted && m_holdSeconds >= 0.65 && m_holdSeconds <= 2.0) {
+            if (!m_interrupted) {
                 m_axis = m_axis == Axis::Alignment ? Axis::Approach : Axis::Alignment;
                 m_feedback = QStringLiteral("Zmieniono oś sterowania");
+            } else {
+                m_feedback = QStringLiteral("Gest anulowany — powtórz zmianę osi");
             }
             m_hold = m_interrupted = false;
+            m_releaseStart = -1.0;
             m_holdSeconds = 0.0;
-        } else if (m_force < kSwitchForce) {
-            m_interrupted = true;
         }
     } else if (m_force >= kSwitchForce) {
         beginGesture();
@@ -332,7 +346,12 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
     const QString status = m_docked >= kMissionCount ? QStringLiteral("MISJA UKOŃCZONA") :
         m_lives <= 0 ? QStringLiteral("KONIEC MISJI") :
         !hasFreshSignal() ? QStringLiteral("Wstrzymano — zwolnij nacisk do 18%") :
-        m_hold ? QStringLiteral("Zmiana osi — przytrzymaj, następnie zwolnij") : m_feedback;
+        !m_hold ? m_feedback :
+        m_interrupted || (m_releaseStart < 0 && m_holdSeconds > kMaxHold)
+            ? QStringLiteral("Zwolnij i spróbuj ponownie") :
+        m_releaseStart >= 0 || m_holdSeconds >= kMinHold
+            ? QStringLiteral("Zwolnij do 18% — zmiana osi")
+            : QStringLiteral("Przytrzymaj jeszcze %1 ms").arg(int(std::ceil((kMinHold-m_holdSeconds)*1000)));
     painter.setPen(QColor(116, 229, 204));
     painter.drawText(QRectF(8, h-66*u, w-16, 25*u), Qt::AlignCenter, status);
     painter.setPen(Qt::white);

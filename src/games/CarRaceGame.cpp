@@ -163,7 +163,7 @@ bool CarRaceGame::handleInput(double value)
     m_inputAge = 0.0;
     // A short high-force hold followed by neutral release activates the boost.
     // The car stays in its current lane throughout the gesture.
-    if (force >= 95.0) {
+    if (force >= 95.0 && m_boostCooldown <= 0.0) {
         if (!m_boostGestureActive) {
             beginGesture();
             m_boostGestureActive = true;
@@ -313,7 +313,12 @@ void CarRaceGame::update(double deltaTime)
                 addScore(5 + qMin(m_passStreak - 1, 5) * 2);
             }
         }
-        if (!obstacle.boostCell && m_collisionTimer <= 0.0 && obstacle.rect.intersects(m_player)) {
+        if (!obstacle.boostCell && obstacle.rect.intersects(m_player)) {
+            // Consume protected contacts once, without a pass reward or delayed hit.
+            if (m_collisionTimer > 0.0) {
+                obstacle.rect = QRectF();
+                continue;
+            }
             obstacle.rect = QRectF();
             m_passStreak = 0;
             m_cameraShakeTimer = 0.32;
@@ -701,6 +706,8 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         else if (release) line(24, QStringLiteral("Zwolnij do 60% lub mniej"));
         else if (holding) line(24, m_boostGestureSeconds < 0.25
             ? QStringLiteral("Przytrzymaj…") : QStringLiteral("Zwolnij i spróbuj ponownie"));
+        else if (m_collisionTimer > 0.0)
+            line(24, QStringLiteral("Ochrona · %1 s").arg(m_collisionTimer, 0, 'f', 1));
         else if (m_boostTimer > 0.0) line(24, QStringLiteral("Dopalacz aktywny"));
         else if (m_boostCooldown > 0.0)
             line(24, QStringLiteral("Dopalacz za %1 s").arg(static_cast<int>(std::ceil(m_boostCooldown))));
