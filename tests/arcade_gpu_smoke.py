@@ -60,6 +60,7 @@ for y in range(64):
         pixels.extend((round(128-127*dx),round(128-127*dy),255,255))
 gl.glTexImage2D(0x0de1,0,0x1908,64,64,0,0x1908,0x1401,(c.c_ubyte*len(pixels))(*pixels))
 uniform('lamp',-.48,.64,.60)
+uniform('waterAspect',1.65)
 uniform('strength',1)
 uniform('focus',0,0)
 uniform('anchor',0,0)
@@ -82,9 +83,27 @@ def render(solid,phase):
         gl.glDrawArrays(5,0,4)
     pixels = (c.c_ubyte*(64*64*4))()
     gl.glReadPixels(0,0,64,64,0x1908,0x1401,pixels)
-    assert gl.glGetError()==0 and max(pixels[::4])>100
+    assert gl.glGetError()==0
+    if solid != 6:
+        assert max(pixels[::4])>100
     return bytes(pixels)
-assert render(0,0)!=render(0,0.5)
+strip = render(0,0)
+assert strip != render(0,0.5)
+uniform('strength',0)
+assert strip != render(0,0)
+uniform('strength',1)
+def shadow_center(x):
+    uniform('lamp',x,.64,.60)
+    # White background, compare the centroid of the darkened pixels.
+    gl.glClearColor(*map(c.c_float,(1,1,1,1)))
+    gl.glEnable(0x0be2)
+    gl.glBlendFunc(0x0302,0x0303)
+    weights = [255-v for v in render(6,0)[::4]]
+    gl.glDisable(0x0be2)
+    gl.glClearColor(*map(c.c_float,(0,0,0,0)))
+    return sum(i%64*w for i,w in enumerate(weights))/sum(weights)
+assert shadow_center(.48) < 32 < shadow_center(-.48)
+
 sphere = render(2,0)
 def red(x,y):
     return sphere[4*(64*y+x)]
@@ -94,6 +113,9 @@ gl.glEnable(0x0be2)  # GL_BLEND
 gl.glBlendFunc(0x0302,0x0303)
 water = render(3,0)
 assert water != render(3,0.25)
+uniform('waterAspect',7.0)
+assert water != render(3,0)
+uniform('waterAspect',1.65)
 uniform('focus',-.55,.35)
 assert water != render(3,0)
 uniform('focus',0,0)

@@ -44,6 +44,7 @@ precision mediump float;
 #endif
 attribute vec3 position;
 attribute vec3 normal;
+uniform vec3 lamp;
 uniform vec2 anchor;
 uniform vec2 scale;
 uniform vec2 spin;
@@ -62,7 +63,12 @@ void main() {
     surface = position;
     uv = position.xy;
     tangent = vec3(1.0,0.0,0.0);
-    if (solid > 4.5) {
+    if (solid > 5.5) {
+        // Project a contact patch opposite the light in local object units.
+        xy *= vec2(1.35,0.52);
+        xy -= lamp.xy * 0.62;
+        xy.y -= 0.47;
+    } else if (solid > 4.5) {
         // Reuse the static particle seeds for a radial burst with gravity.
         float a = position.x*6.2831853;
         float reach = (0.32+position.y*0.68)*(0.12+phase*(1.6-0.7*phase));
@@ -74,9 +80,17 @@ void main() {
         float depth = position.z;
         vec2 drift = fract(phase)*vec2(-(1.0+depth*2.0),2.0);
         // Camera motion shifts near particles more than distant ones.
-        vec2 seed = fract(position.xy+drift-focus*(0.018+0.065*depth));
-        xy = seed*2.0-1.0 + normal.xy*spin*(1.0+depth);
+        float cycle = fract(fract(phase)*4.0+position.y);
+        vec2 sway = vec2(sin(cycle*6.2831853),cos(cycle*6.2831853));
+        vec2 seed = fract(position.xy+drift+sway*(0.004+0.014*depth)
+                          -focus*(0.018+0.065*depth));
+        vec2 screen = seed*2.0-1.0;
+        float proximity = max(0.0,1.0-length(screen-focus));
+        xy = screen + normal.xy*spin*(1.0+depth+0.42*proximity);
         surface = vec3(normal.xy,depth);
+        // Fade at the wrap boundary and keep each mote on its own cycle.
+        uv = vec2(smoothstep(0.0,0.09,1.0-max(abs(screen.x),abs(screen.y))),
+                  0.68+0.16*sway.x+0.16*proximity);
     } else if (solid > 0.5 && solid < 1.5) {
         vec3 v = rotateGem(position);
         surface = rotateGem(normal);
@@ -94,6 +108,8 @@ precision mediump float;
 #endif
 uniform vec4 tint;
 uniform sampler2D reliefMap;
+uniform float waterAspect;
+uniform vec2 spin;
 uniform vec3 lamp;
 uniform vec2 focus;
 uniform float strength;
@@ -106,9 +122,16 @@ uniform float solid;
 uniform float phase;
 varying vec3 surface;
 void main() {
-    if (solid > 3.5) {
+    if (solid > 5.5) {
+        float widthFactor = 0.74+0.18*abs(spin.x*spin.x-spin.y*spin.y);
+        vec2 offset = vec2(surface.x/widthFactor,surface.y);
+        float distance2 = dot(offset,offset);
+        float shade = 1.0-smoothstep(0.06,1.0,distance2);
+        gl_FragColor = vec4(0.015,0.035,0.075,tint.a*shade*0.57);
+    } else if (solid > 3.5) {
         float glow = 1.0-smoothstep(0.0,1.0,dot(surface.xy,surface.xy));
-        glow *= 0.78+0.22*sin(fract(phase*24.0)*6.2831853+surface.z*5.0);
+        if (solid < 4.5) glow *= uv.x*uv.y;
+        else glow *= 1.0-smoothstep(0.55,1.0,phase);
         gl_FragColor = vec4(tint.rgb,tint.a*glow*(0.5+0.5*surface.z));
     } else if (solid > 2.5) {
         float t = phase*6.2831853;
@@ -119,7 +142,7 @@ void main() {
         // Cross-current at a different scale and speed, still one render pass.
         flow += 0.48*slopes(uv*vec2(7.0,3.0)+vec2(-2.0*phase,phase));
         vec2 delta = surface.xy-focus;
-        delta.x *= 1.65;
+        delta.x *= waterAspect;
         float radial = length(delta);
         float envelope = 1.0-smoothstep(0.02,0.54,radial);
         float wake = envelope*sin(46.0*radial-4.0*t);
@@ -128,6 +151,9 @@ void main() {
         float caustic = max(0.0,dot(waterNormal,lamp));
         float crest = smoothstep(0.9,1.9,ripple+flow.x)*0.75 + 0.35*caustic*caustic;
         float sunlight = pow(caustic,12.0);
+        // Narrow foam lines follow the disturbed normal field.
+        float foam = smoothstep(1.15,1.65,ripple+flow.y)*envelope*max(wake,0.0);
+        crest += foam*0.65;
         gl_FragColor = vec4(mix(tint.rgb,vec3(1.0),sunlight),
                             tint.a*(crest+sunlight*0.65+0.38*max(wake,0.0))*(0.5+0.5*surface.y));
     } else if (solid > 1.5) {
@@ -146,9 +172,13 @@ void main() {
         gl_FragColor = vec4(rgb,tint.a*(1.0-smoothstep(0.86,1.0,r2)));
     } else if (solid > 0.5) {
         vec2 slope = slopes(uv)*0.28 + slopes(vec2(uv.y,-uv.x)*2.0)*0.10;
-        vec3 n = normalize(surface+tangent*slope.x+cross(surface,tangent)*slope.y);
+        vec3 bitangent = cross(surface,tangent);
+        vec3 n = normalize(surface+tangent*slope.x+bitangent*slope.y);
         float key = max(0.0,dot(n,lamp));
-        float flash = pow(max(0.0,dot(n,normalize(lamp+vec3(0,0,1)))),16.0);
+        vec3 halfway = normalize(lamp+vec3(0,0,1));
+        float facet = max(0.0,dot(n,halfway));
+        float grain = dot(bitangent,halfway);
+        float flash = pow(facet,12.0)*max(0.0,1.0-3.0*grain*grain);
         float edge = pow(1.0-clamp(n.z,0.0,1.0),3.0);
         float reflected = max(0.0,dot(n,vec3(-lamp.xy,lamp.z)));
         vec3 cool = vec3(0.13,0.23,0.32)*(edge+0.58*reflected*reflected);
@@ -157,7 +187,10 @@ void main() {
         float wave = abs(fract(phase-abs(surface.y)*1.6)-0.5);
         float beam = 1.0-smoothstep(0.0,0.28,wave);
         float fade = 1.0-smoothstep(0.65,1.0,abs(surface.y));
-        gl_FragColor = vec4(tint.rgb+vec3(beam*0.4),tint.a*fade*(0.3+0.7*beam));
+        vec2 relief = slopes(vec2(uv.x*0.25,uv.y*5.0));
+        float bevel = dot(normalize(vec3(uv.x+relief.x,relief.y,1.0)),lamp);
+        gl_FragColor = vec4(tint.rgb*(0.84+0.24*bevel)+vec3(beam*0.4),
+                            tint.a*fade*(0.3+0.7*beam));
     }
 }
 )GLSL";
@@ -216,7 +249,7 @@ void main() {
                 gl->glCullFace(GL_BACK);
             } else gl->glDisable(GL_CULL_FACE);
             GLint previousUnit = 0, previousTexture = 0;
-            const bool textured = water || gem || center;
+            const bool textured = water || !field;
             if (textured) {
                 gl->glGetIntegerv(GL_ACTIVE_TEXTURE,&previousUnit);
                 gl->glActiveTexture(GL_TEXTURE0);
@@ -237,6 +270,7 @@ void main() {
                 program.setUniformValue("scale",QVector2D(field->width()/size.width(),field->height()/size.height()));
                 program.setUniformValue("spin",QVector2D(2.8/field->width(),2.8/field->height()));
                 if (water) {
+                    program.setUniformValue("waterAspect",float(field->width()/field->height()));
                     program.setUniformValue("solid",3.f);
                     program.setUniformValue("phase",float(std::fmod(time,6.f)/6.f));
                     program.setUniformValue("tint",QColor(98,239,250,86));
@@ -260,6 +294,11 @@ void main() {
                     : QVector2D(side*(gem ? .89f : 1-4.f/size.width()),gem ? .04f : 0.f);
                 program.setUniformValue("anchor",anchor);
                 program.setUniformValue("spin",QVector2D(std::cos(angle),side*std::sin(angle)));
+                if (gem) {
+                    program.setUniformValue("solid",6.f);
+                    gl->glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+                    program.setUniformValue("solid",1.f);
+                }
                 gl->glDrawArrays(gem ? GL_TRIANGLES : GL_TRIANGLE_STRIP,gem ? 4 : 0,gem ? 24 : 4);
                 if (center) break;
             }

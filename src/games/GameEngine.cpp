@@ -1080,7 +1080,8 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                 QColor tint = m_medalReward ? QColor(255,209,94) : QColor(89,239,206);
                 tint.setAlphaF(1-t);
                 const double radius = qMin(18.0,width()*0.045)*(0.6+0.4*std::sin(3.14159265*t));
-                if (!graphicsReduction()) {
+                const bool drawn = gpuEffect(true,t,radius,tint);
+                if (!drawn && !graphicsReduction()) {
                     painter.save();
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(4,10,24,qRound(105*(1-t))));
@@ -1090,7 +1091,6 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                                             radius*(1.0+0.12*std::cos(t*9.42478)),radius*.32);
                     painter.restore();
                 }
-                const bool drawn = gpuEffect(true,t,radius,tint);
                 paintReward(painter, rect(), t, graphicsReduction(), m_medalReward, drawn);
             }
         }
