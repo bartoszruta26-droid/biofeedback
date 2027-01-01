@@ -16,3 +16,22 @@ Limitations: no claim of simulated disk-full or commit-time I/O fault coverage; 
 **Próba na fikcyjnych danych.** W testowym profilu wybierz plan oraz przygotowane fikcyjne wyniki, bez podłączania urządzenia. Po zakończeniu sesji otwórz oba dialogi eksportu po kolei. Najpierw je anuluj: plik w wybranym testowym katalogu nie powinien zostać utworzony. Następnie zapisz plan i wyniki pod dwiema różnymi nazwami. Sprawdź, czy komunikat nazywa właściwy rodzaj pliku, i czy oba pliki da się odczytać. Nie używaj eksportu planu jako kopii wyników ani nie uznawaj eksportu wyników za potwierdzenie zapisu historii.
 
 [Źródło obu poleceń i komunikatów](../../src/tab/TrainingTab.cpp). To scenariusz do wykonania, nie wynik ręcznej próby w Qt.
+
+## Plik z samym nagłówkiem nie przywróci planu
+
+Eksport pustego planu może zapisać CSV z samym nagłówkiem. Oznacza to,
+że powstał plik, ale nie zawiera żadnego ćwiczenia do przywrócenia.
+Import wymaga co najmniej jednego poprawnego wiersza ćwiczenia.
+Plik z samym nagłówkiem nie zastąpi aktualnego planu i nie jest
+poleceniem wyczyszczenia listy.
+
+Próba w izolowanym profilu, bez sprzętu i bez uruchamiania treningu:
+wyeksportuj pustą listę lub przygotuj kopię fikcyjnego CSV, z której
+usuniesz wszystkie wiersze poza nagłówkiem. Następnie otwórz profil
+z fikcyjnym planem i wybierz ten plik w dialogu wczytywania. Oczekuj
+komunikatu błędu i zachowania planu. W osobnym przebiegu wczytaj
+oryginalny niepusty plik kontrolny. Nie używaj rzeczywistych danych.
+
+[Źródło eksportu i importu](../../src/tab/TrainingTab.cpp) potwierdza
+różnicę między zapisaniem nagłówka a zaakceptowaniem planu. Nie wykonano
+próby w Qt.
