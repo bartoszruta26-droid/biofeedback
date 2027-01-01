@@ -8,6 +8,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <set>
 namespace {
 void expect(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
@@ -26,6 +27,21 @@ int main() {
         }
         using tui::Screen; using tui::TuiModel;
         expect(TuiModel::screenCount() == 7, "TUI should expose seven modules");
+        // Menu rows and their descriptions must stay distinguishable in a
+        // narrow terminal and must not add hidden line breaks or controls.
+        std::set<std::string> menuTitles;
+        std::set<std::string> menuDescriptions;
+        for (const auto& screen : TuiModel::screens()) {
+            expect(screen.title && screen.subtitle, "menu labels must be present");
+            const std::string title = screen.title;
+            const std::string description = screen.subtitle;
+            expect(!title.empty() && title == tui::singleLineText(title),
+                   "each menu row has a single-line title");
+            expect(!description.empty() && description == tui::singleLineText(description),
+                   "each menu row has a single-line description");
+            expect(menuTitles.insert(title).second, "menu titles identify distinct modules");
+            expect(menuDescriptions.insert(description).second, "menu descriptions identify distinct modules");
+        }
         const std::string selectionHint = TuiModel::navigationHint();
         expect(selectionHint.find("GORA/DOL: wybor") != std::string::npos,
                "global navigation must tell users how to move the highlighted row");
