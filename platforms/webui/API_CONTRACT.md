@@ -44,6 +44,14 @@ Aktualizacja wymaga treści `{"expected_version":1,"record":{...}}`. Usunięcie 
 
 Rekord pacjenta wymaga niepustych pól `firstName`, `lastName` i `pesel`; identyfikator ma maksymalnie 32 znaki i musi być unikalny. Ścieżka rekordu używa UUID, nigdy PESEL.
 
+### Niepotwierdzony zapis i jawny konflikt
+
+| Sygnał w kliencie WebUI | Co zrobić |
+| --- | --- |
+| Limit czasu, utrata połączenia lub nieczytelna odpowiedź po wysłaniu zapisu | Wynik może być nieznany: serwer mógł zapisać rekord, zanim odpowiedź dotarła do klienta. Klient nie ponawia zapisu automatycznie. Odśwież właściwą listę i sprawdź stan przed ponowną próbą. Jeśli odczyt też się nie powiedzie, nie traktuj błędu jak pustej listy. |
+| HTTP 409 przy zmianie wersjonowanego rekordu | Bieżące żądanie zostało odrzucone z powodu konfliktu wersji. Pobierz aktualny rekord, porównaj go z zachowaną zmianą i dopiero wtedy zdecyduj, czy wysłać nową zmianę na podstawie aktualnej wersji. Nie ponawiaj żądania ze starą wersją. |
+| Formularz ręczny potwierdził sesję, ale nie potwierdził wyniku | Sesja i wynik to dwa osobne zapisy. Sprawdź obie listy historii; nie wysyłaj od nowa całego formularza tylko dlatego, że wynik nie został potwierdzony. |
+
 ## 2. Sesja akwizycji
 
 Rozpoczęcie sesji wymaga obiektu zawierającego:
