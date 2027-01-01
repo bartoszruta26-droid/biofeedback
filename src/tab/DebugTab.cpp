@@ -379,6 +379,12 @@ void DebugTab::addDebugMessage(const QString& message, const QString& type)
         // Bound both the number and size of retained entries. One plain-text
         // block per message makes eviction independent of the selected filter.
         auto singleLine = [](QString value, int limit) {
+            // A supplementary character occupies two UTF-16 code units.
+            // If truncation would split it, leave the entire character out.
+            if (limit > 0 && value.size() > limit &&
+                value.at(limit - 1).isHighSurrogate() && value.at(limit).isLowSurrogate()) {
+                --limit;
+            }
             value = value.left(limit);
             value.replace(QChar('\r'), QChar(' '));
             value.replace(QChar('\n'), QChar(' '));
