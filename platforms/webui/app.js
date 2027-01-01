@@ -26,8 +26,9 @@
 
   function updatePageLabel(name) {
     const title = pageNames[name];
-    breadcrumb.textContent = title;
-    document.title = title + " | Biofeedback";
+    if (breadcrumb.textContent !== title) breadcrumb.textContent = title;
+    const windowTitle = title + " | Biofeedback";
+    if (document.title !== windowTitle) document.title = windowTitle;
   }
 
   function openPage(name, { focusDestination = false } = {}) {
@@ -42,8 +43,9 @@
     navItems.forEach((item) => {
       const active = item.dataset.page === name;
       item.classList.toggle("active", active);
-      if (active) item.setAttribute("aria-current", "page");
-      else item.removeAttribute("aria-current");
+      const current = item.getAttribute("aria-current");
+      if (active && current !== "page") item.setAttribute("aria-current", "page");
+      else if (!active && (current ?? null) !== null) item.removeAttribute("aria-current");
     });
     updatePageLabel(name);
     // A queued viewport event may leave the mobile open flag set on desktop.
@@ -91,8 +93,9 @@
     navItems.forEach((item) => {
       const active = item.dataset.page === name;
       item.classList.toggle("active", active);
-      if (active) item.setAttribute("aria-current", "page");
-      else item.removeAttribute("aria-current");
+      const current = item.getAttribute("aria-current");
+      if (active && current !== "page") item.setAttribute("aria-current", "page");
+      else if (!active && (current ?? null) !== null) item.removeAttribute("aria-current");
     });
     updatePageLabel(name);
     const closesOverlay = fromHistory && sidebar.classList.contains("open");
@@ -533,7 +536,7 @@
       container.append(empty);
       return;
     }
-    container.setAttribute("role", "list");
+    if (container.getAttribute("role") !== "list") container.setAttribute("role", "list");
     const titleId = containerId + "Title";
     if (document.getElementById(titleId)) container.setAttribute("aria-labelledby", titleId);
     items.forEach((record) => {
