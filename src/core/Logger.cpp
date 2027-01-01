@@ -265,7 +265,11 @@ Logger::~Logger() {
         }
     } catch (...) {
         // Swallow exceptions in destructor - nothing we can do
-        std::cerr << "[LOGGER] WARNING: Exception in destructor" << std::endl;
+        // A failed warning stream must not escape the noexcept destructor.
+        try {
+            std::cerr << "[LOGGER] WARNING: Exception in destructor" << std::endl;
+        } catch (...) {
+        }
     }
 }
 
@@ -698,17 +702,24 @@ void Logger::invokeCallbacks(LogLevel level, const std::string& message, const s
         std::lock_guard<std::mutex> lock(m_callbackMutex);
         callbacks = m_callbacks;
     }
+    // A failed warning stream must not prevent the remaining callbacks.
+    const auto warnCallback = [](const std::string& id, const char* detail) noexcept {
+        try {
+            std::cerr << "[LOGGER] WARNING: Callback '" << id << "' threw ";
+            if (detail) std::cerr << "exception: " << detail;
+            else std::cerr << "unknown exception";
+            std::cerr << std::endl;
+        } catch (...) {
+            // The callback warning is best-effort.
+        }
+    };
     for (const auto& [id, callback] : callbacks) {
         try {
             callback(level, message, timestamp);
         } catch (const std::exception& e) {
-            std::cerr << "[LOGGER] WARNING: Callback '" << id << "' threw exception: " 
-                      << e.what() << std::endl;
-            // Continue with other callbacks
+            warnCallback(id, e.what());
         } catch (...) {
-            std::cerr << "[LOGGER] WARNING: Callback '" << id << "' threw unknown exception" 
-                      << std::endl;
-            // Continue with other callbacks
+            warnCallback(id, nullptr);
         }
     }
 }
