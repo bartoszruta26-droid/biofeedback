@@ -2202,6 +2202,12 @@ int main(int argc, char **argv)
     REQUIRE(balance->awaitingNeutral());
     balance->handleSensorInput(20.0);
     REQUIRE(!balance->awaitingNeutral());
+    balance->handleSensorInput(0.0);
+    REQUIRE(games::BalanceTowerGameTestAccess::targetPositionGoal(*balance) == -0.42);
+    balance->handleSensorInput(80.0);
+    REQUIRE(games::BalanceTowerGameTestAccess::targetPositionGoal(*balance) == 0.42);
+    balance->handleSensorInput(81.0);
+    REQUIRE(games::BalanceTowerGameTestAccess::targetPositionGoal(*balance) == 0.42);
     balance->handleSensorInput(70.0);
     const double requestedTowerPosition = games::BalanceTowerGameTestAccess::targetPositionGoal(*balance);
     REQUIRE(requestedTowerPosition > 0.0);
@@ -2257,6 +2263,25 @@ int main(int argc, char **argv)
     REQUIRE(balance->sessionState() == games::GameEngine::SessionState::Completed);
     REQUIRE(balance->hasAchievement(QStringLiteral("tower_master")));
     balance->stop();
+
+    {
+        games::PrecisionCraneGame batch;
+        batch.resize(640, 480);
+        batch.start();
+        batch.handleTimedInput(0, 1000000000ULL);
+        batch.handleTimedInput(90, 1010000000ULL);
+        batch.handleTimedInput(0, 1110000000ULL);
+        REQUIRE(batch.controlAxis() == games::PrecisionCraneGame::HorizontalAxis);
+        batch.handleTimedInput(90, 1200000000ULL);
+        for (int i = 1; i <= 4; ++i)
+            batch.handleTimedInput(90, 1200000000ULL + i*200000000ULL);
+        batch.handleTimedInput(45, 2050000000ULL);
+        batch.handleTimedInput(0, 2060000000ULL);
+        REQUIRE(batch.controlAxis() == games::PrecisionCraneGame::VerticalAxis);
+        batch.handleTimedInput(0, 2070000000ULL);
+        REQUIRE(batch.controlAxis() == games::PrecisionCraneGame::VerticalAxis);
+        batch.stop();
+    }
 
     // The entire burst is delivered before a simulation tick.
     {

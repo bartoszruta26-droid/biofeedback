@@ -203,6 +203,9 @@ bool PrecisionCraneGame::handleInput(double value)
     m_force = normalized;
     if (signalWasStale)
         m_status = QStringLiteral("Sygnał przywrócony — steruj położeniem haka i wózka");
+    // Both edges may arrive before the next physics step. The sample timestamp
+    // is available only here, while GameEngine dispatches this input.
+    processGesture();
     return true;
 }
 
@@ -231,6 +234,8 @@ void PrecisionCraneGame::processGesture()
                 : QStringLiteral("Oś pionowa — sterowanie wysokością haka");
         } else if (duration >= kMinimumGestureSeconds) {
             toggleGrip();
+        } else {
+            m_status = QStringLiteral("Za krótko — przytrzymaj przez co najmniej 150 ms");
         }
     }
 }
@@ -326,7 +331,6 @@ void PrecisionCraneGame::update(double deltaTime)
     m_obstacleClock += dt;
     if (m_gestureActive && m_inputAge <= kSignalTimeoutSeconds)
         m_gestureSeconds += dt;
-    processGesture();
 
     if (m_inputAge <= kSignalTimeoutSeconds && !m_gestureActive &&
         m_force > kReleaseForce && m_force < kGestureForce) {
