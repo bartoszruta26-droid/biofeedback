@@ -13,6 +13,8 @@ Dotyczy WebUI, nie klienta Qt. Przykłady nie wymagają danych pacjentów ani po
 
 **Ostatnia zakończona próba** pokazuje czas zakończenia kontroli, również nieudanej. To nie czas ostatniego udanego połączenia ani ostatniej próbki.
 
+Jeżeli przy pierwszym otwarciu widnieje **Klient API niedostępny**, a czas zakończenia nie jest pokazany, WebUI nie wykonał jeszcze żądania do usługi. **Sprawdź API ponownie** jest w tym stanie nieaktywne. Sprawdź najpierw, czy pliki klienta WebUI zostały poprawnie załadowane, i odśwież stronę. To inny przypadek niż ponawianie kontroli po nieudanym żądaniu.
+
 **Brak strumienia na żywo** na pulpicie WebUI nie oznacza zerowej siły czy rozłączenia czujnika. Ten widok nie odczytuje strumienia na żywo. Stan urządzenia sprawdza się w kliencie **Desktop**.
 
 Po odświeżeniu archiwum rozróżnij trzy przypadki: **puste archiwum** (serwer poprawnie zwrócił pustą listę), **brak dopasowań** (pobrano wyniki, ale nie pasują do filtra) oraz **błąd odczytu** (nie wiadomo, co jest w archiwum). Wyczyść filtr tylko w drugim przypadku. Błąd odczytu nie jest dowodem braku rekordów.
