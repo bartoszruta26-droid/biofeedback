@@ -163,7 +163,8 @@
     // Read current storage even if the notification carries an invalid old value.
     restoreThemePreference();
   });
-  mobileMenu.addEventListener("click", () => {
+  mobileMenu.addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
     if (compactLayout?.matches === false) {
       setMobileMenuOpen(false);
       if (document.activeElement === mobileMenu) breadcrumb.focus();
@@ -973,8 +974,21 @@
     let visible = 0;
     let total = 0;
     const order = document.getElementById("trainingHistoryOrder")?.value;
-    for (const [id, { rows, emptyText }] of trainingHistoryRows) {
-      const filtered = terms.length ? rows.filter(row => terms.every(term => row.searchText.includes(term))) : rows;
+    for (const [id, panel] of trainingHistoryRows) {
+      const { rows, emptyText } = panel;
+      let filtered = rows;
+      // A late panel or sort change may reuse the same normalized filter.
+      // Refresh discards the panel entries along with their cached matches.
+      if (terms.length) {
+        if (panel.filterQuery !== query) {
+          panel.filtered = rows.filter(row => terms.every(term => row.searchText.includes(term)));
+          panel.filterQuery = query;
+        }
+        filtered = panel.filtered;
+      } else {
+        panel.filterQuery = undefined;
+        panel.filtered = undefined;
+      }
       total += rows.length;
       visible += filtered.length;
       if (onlyId === null || id === onlyId) {

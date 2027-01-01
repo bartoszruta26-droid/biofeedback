@@ -743,8 +743,12 @@ void OutlineTab::setupUI()
     gridCheck->setObjectName(QStringLiteral("outlineGraphGrid"));
     gridCheck->setAccessibleDescription(tr("Włącza lub wyłącza linie pomocnicze wykresu. Nie zmienia próbek."));
     gridCheck->setToolTip(gridCheck->accessibleDescription());
+    gridCheck->setToolTip(tr("Pokazuje linie pomocnicze wykresu. Program zapamiętuje wybór."));
+    gridCheck->setAccessibleDescription(gridCheck->toolTip());
     auto* valuesCheck = new QCheckBox(tr("Etykiety wartości"), graphSettings);
     valuesCheck->setObjectName(QStringLiteral("outlineGraphValues"));
+    valuesCheck->setToolTip(tr("Pokazuje etykiety liczbowe na wykresie. Nie zmienia próbek; program zapamiętuje wybór."));
+    valuesCheck->setAccessibleDescription(valuesCheck->toolTip());
     valuesCheck->setAccessibleDescription(tr("Włącza lub wyłącza etykiety liczbowe na wykresie. Nie zmienia próbek."));
     valuesCheck->setToolTip(valuesCheck->accessibleDescription());
     // Store only non-destructive presentation choices, never samples,
@@ -772,6 +776,8 @@ void OutlineTab::setupUI()
     graphSettingsLayout->addRow(gridCheck);
     graphSettingsLayout->addRow(valuesCheck);
     graphSettingsLayout->addRow(resetView);
+    yMinSpin->setAccessibleName(tr("Minimum osi Y w niutonach"));
+    yMaxSpin->setAccessibleName(tr("Maksimum osi Y w niutonach"));
     settingsTabs->addTab(graphSettings, tr("Wykres"));
 
     auto* exportGraphButton = new QPushButton(tr("Eksport przebiegu CSV…"), graphGroup);

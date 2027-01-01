@@ -183,7 +183,9 @@
         return { close: function () {} };
       }
       let closed = false;
-      socket.addEventListener("open", () => onState && onState({ state: "connected" }));
+      socket.addEventListener("open", () => {
+        if (!closed) onState?.({ state: "connected" });
+      });
       socket.addEventListener("message", (event) => {
         if (closed) return;
         let payload;
@@ -204,12 +206,15 @@
           reportHandlerError(error);
         }
       });
-      socket.addEventListener("error", () => onState && onState({ state: "error" }));
+      socket.addEventListener("error", () => {
+        if (!closed) onState?.({ state: "error" });
+      });
       socket.addEventListener("close", (event) => {
         closed = true;
         onState?.({ state: "disconnected", code: event.code });
       });
       return { close: () => {
+        if (closed) return;
         closed = true;
         socket.close();
       } };

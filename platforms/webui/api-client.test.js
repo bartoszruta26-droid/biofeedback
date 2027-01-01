@@ -135,6 +135,40 @@ test("a missing fetch transport fails before allocating a read deadline", async 
   assert.equal(deadlines, 0);
 });
 
+test("a server error retains its HTTP status when reading the body fails", async () => {
+  let requests = 0;
+  const api = createApiClient({
+    fetchImpl: async () => {
+      requests += 1;
+      if (requests > 1) return response(200, { ready: true });
+      return { ok: false, status: 503, text: async () => { throw new TypeError("synthetic body read failure"); } };
+    }
+  });
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 503);
+    assert.equal(error.message, "API request failed");
+    assert.equal(error.payload, null);
+    return true;
+  });
+  assert.equal(requests, 1);
+  assert.deepEqual(await api.getStatus(), { ready: true });
+  assert.equal(requests, 2);
+});
+
+test("an aborted 503 body is not recast as a completed HTTP failure", async () => {
+  const api = createApiClient({ fetchImpl: async () => ({
+    ok: false,
+    status: 503,
+    text: async () => { throw Object.assign(new Error("synthetic cancellation"), { name: "AbortError" }); }
+  }) });
+  await assert.rejects(api.getStatus(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 0);
+    return true;
+  });
+});
+
 test("device identifiers are URL encoded and commands are POST", async () => {
   let call;
   const api = createApiClient({
@@ -958,6 +992,26 @@ test("a write whose 201 body times out is not replayed or mistaken for a confirm
   assert.equal(timers.size, 0);
 });
 
+test("closing a live WebSocket subscription twice closes its transport only once", () => {
+  const callbacks = {};
+  const states = [];
+  let closeCalls = 0;
+  class FixtureSocket {
+    addEventListener(name, callback) { callbacks[name] = callback; }
+    close() { closeCalls++; }
+  }
+  const api = createApiClient({ WebSocketImpl: FixtureSocket });
+  const subscription = api.subscribeEvents(() => {}, state => states.push(state));
+
+  subscription.close();
+  subscription.close();
+  assert.equal(closeCalls, 1);
+  callbacks.close({ code: 1000 });
+  subscription.close();
+  assert.equal(closeCalls, 1);
+  assert.deepEqual(states, [{ state: "disconnected", code: 1000 }]);
+});
+
 test("WebSocket separates invalid JSON from a local message handler error", () => {
   let receive;
   class FixtureSocket {
@@ -1123,6 +1177,29 @@ test("HTTP reads preserve a configured mount path with or without a final slash"
     });
     assert.deepEqual(await api.getStatus(), { ok: true });
     assert.deepEqual(urls, ["https://service.example.test/demo/api/v1/status"]);
+  }
+});
+
+test("closed event subscriptions ignore stale connection and transport status", async (t) => {
+  for (const localClose of [true, false]) {
+    await t.test(localClose ? "local close requested" : "remote close received", () => {
+      const callbacks = {};
+      class FixtureSocket {
+        addEventListener(name, callback) { callbacks[name] = callback; }
+        close() {}
+      }
+      const api = createApiClient({ WebSocketImpl: FixtureSocket });
+      const states = [];
+      const subscription = api.subscribeEvents(() => {}, ({ state }) => states.push(state));
+      callbacks.open();
+      callbacks.error();
+      if (localClose) subscription.close();
+      else callbacks.close({ code: 1000 });
+      callbacks.open();
+      callbacks.error();
+      if (localClose) callbacks.close({ code: 1000 });
+      assert.deepEqual(states, ["connected", "error", "disconnected"]);
+    });
   }
 });
 

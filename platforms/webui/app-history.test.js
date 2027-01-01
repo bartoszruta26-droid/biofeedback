@@ -858,6 +858,29 @@ test("measurement date ordering validates each new day and preserves offsets wit
   ]);
 });
 
+test("impossible calendar days never sort as normalized measurement dates", async () => {
+  const validLeap = "2024-02-29T12:00:00Z";
+  const validMarch = "2024-03-01T10:00:00Z";
+  const invalidLeap = "2026-02-29T10:00:00Z";
+  const invalidDay = "2024-04-31T12:00:00Z";
+  let calls = 0;
+  const view = page({ listResources: async () => {
+    calls += 1;
+    return { items: [invalidLeap, validMarch, invalidDay, validLeap]
+      .map((started_at, i) => ({ id: "fixture-" + i, started_at })) };
+  } });
+  await view.refreshMeasurements();
+  const sort = view.select("measurementSort");
+  const order = value => {
+    sort.value = value;
+    sort.invoke("change");
+    return view.select("measurementRecords").children.map(card => card.children[0].children[0].textContent);
+  };
+  assert.deepEqual(order("newest"), [validMarch, validLeap, invalidLeap, invalidDay]);
+  assert.deepEqual(order("oldest"), [validLeap, validMarch, invalidLeap, invalidDay]);
+  assert.equal(calls, 1);
+});
+
 test("measurement history busy state follows the current request, not a stale one", async () => {
   let load, finishOld, finishCurrent;
   const old = new Promise((resolve) => { finishOld = resolve; });
@@ -2227,6 +2250,47 @@ test("preordered numeric results reuse the input while an inversion is sorted st
   assert.deepEqual(Array.from(mixed), [na, a, z, b]);
 });
 
+test("a late history panel uses the newest filter and preserves the earlier filtered rows", async () => {
+  let finishGames;
+  const waiting = new Promise((resolve) => { finishGames = resolve; });
+  const view = page({
+    getTrainingSessions: empty,
+    getTrainingResults: async () => ({ items: [
+      { exercise_name: "Synthetic alpha", maximum_peak_force_n: 8 },
+      { exercise_name: "Synthetic beta", maximum_peak_force_n: 13 }
+    ] }),
+    getGameSessions: () => waiting,
+    getGameResults: empty
+  });
+  const search = view.select("trainingHistorySearch");
+  const order = view.select("trainingHistoryOrder");
+  const filter = (value) => { search.value = value; search.invoke("input"); };
+  const pending = view.refresh();
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    filter("alpha");
+    assert.match(view.text("trainingResults"), /Synthetic alpha/);
+    filter("beta");
+    assert.match(view.text("trainingResults"), /Synthetic beta/);
+    assert.doesNotMatch(view.text("trainingResults"), /Synthetic alpha/);
+    order.value = "result-desc";
+    order.invoke("change");
+    const rendered = view.select("trainingResults").children[0];
+    finishGames({ items: [{ game_id: "alpha-game" }, { game_id: "beta-game" }] });
+    await pending;
+    assert.strictEqual(view.select("trainingResults").children[0], rendered);
+    assert.match(view.text("gameSessions"), /beta-game/);
+    assert.doesNotMatch(view.text("gameSessions"), /alpha-game/);
+    assert.match(view.text("trainingSearchMessage"), /Widoczne: 2\/4/);
+    filter("");
+    assert.match(view.text("trainingResults"), /Synthetic alpha/);
+    assert.match(view.text("gameSessions"), /alpha-game/);
+  } finally {
+    finishGames({ items: [] });
+    await pending;
+  }
+});
+
 test("training history ordering is numeric with unknown values last, stable ties and reversible server order", async () => {
   let calls = 0;
   const read = items => async () => { calls++; return {items}; };
@@ -2435,6 +2499,24 @@ test("measurement sorting after a successful refresh never reuses prior sorted r
   assert.match(lines()[1][1], /Match second/);
   selectOrder("server");
   assert.deepEqual(lines().map(([title]) => title), [tie, tie, "fixture-new-c"]);
+});
+
+test("a mixed training results response is unavailable without hiding the other histories", async () => {
+  const view = page({
+    getTrainingSessions: withId("visible-training-session"),
+    getTrainingResults: async () => ({ items: [{ id: "partial-result" }, []] }),
+    getGameSessions: empty,
+    getGameResults: withId("visible-game-result")
+  });
+  await view.refresh();
+  assert.match(view.text("trainingResults"), /Nie udało się odświeżyć tej listy/);
+  assert.doesNotMatch(view.text("trainingResults"), /partial-result|Brak zapisanych wyników/);
+  assert.match(view.text("trainingSessions"), /visible-training-session/);
+  assert.match(view.text("gameResults"), /visible-game-result/);
+  assert.match(view.text("gameSessions"), /Brak zapisanych sesji gier/);
+  assert.match(view.text("trainingMessage"), /Odświeżono część historii/);
+  assert.equal(view.attr("trainingResults", "aria-busy"), "false");
+  assert.equal(view.select("trainingHistorySearch").disabled, false);
 });
 
 
