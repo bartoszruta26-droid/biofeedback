@@ -79,6 +79,43 @@ test("status and device endpoints use the v1 API contract", async () => {
   assert.equal(calls[1].url, "/api/v1/devices");
 });
 
+test("cancelling a read does not cancel an independent pending write", async () => {
+  const caller = new AbortController();
+  const calls = [];
+  let finishWrite;
+  const api = createApiClient({
+    fetchImpl: (url, init) => {
+      const method = init.method ?? "GET";
+      calls.push({ url, method, signal: init.signal });
+      return new Promise((resolve, reject) => {
+        init.signal.addEventListener("abort", () =>
+          reject(Object.assign(new Error("synthetic cancellation"), { name: "AbortError" })),
+          { once: true });
+        if (method === "POST") finishWrite = () => resolve(response(201, { id: "fixture-result" }));
+      });
+    }
+  });
+  const pendingRead = api.request("/api/v1/status", { signal: caller.signal });
+  const readCheck = assert.rejects(pendingRead, (error) =>
+    error instanceof ApiError && error.status === 0 && error.code !== "REQUEST_TIMEOUT");
+  const pendingWrite = api.createTrainingResult({ fixtureLabel: "independent" });
+  const both = Promise.all([readCheck, pendingWrite]);
+  const settled = assert.doesNotReject(async () => {
+    caller.abort();
+    finishWrite();
+    const [, result] = await both;
+    assert.deepEqual(result, { id: "fixture-result" });
+  });
+  await settled;
+  assert.notEqual(calls[0].signal, calls[1].signal);
+  assert.equal(calls[0].signal.aborted, true);
+  assert.equal(calls[1].signal.aborted, false);
+  assert.deepEqual(calls.map(({ url, method }) => [url, method]), [
+    ["/api/v1/status", "GET"],
+    ["/api/v1/training-results", "POST"]
+  ]);
+});
+
 test("a missing fetch transport fails before allocating a read deadline", async () => {
   const source = require("node:fs").readFileSync(require.resolve("./api-client.js"), "utf8");
   let deadlines = 0;
