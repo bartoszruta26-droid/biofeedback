@@ -514,10 +514,16 @@ void PongGame::render(QPainter &painter)
     if (m_difficultyLevel <= 2 && isRunning() && !isPaused() && sensorInputFresh() && m_ballVel.x() < 0) {
         const double face = m_leftPaddle.right() + m_ballRadius;
         const double eta = (face - m_ballPos.x()) / m_ballVel.x();
-        if (eta >= 0) {
-            const double y = paddle::rebound(m_ballPos.y() + eta*m_ballVel.y(), h, m_ballRadius);
-            painter.setBrush(QColor(255,215,90));
-            painter.drawRoundedRect(QRectF(face+2, y-7, 4, 14), 2, 2);
+        const double delay = m_serveDelayRemaining;
+        if (eta >= 0 && (!m_live.course || eta + delay <= 2.0)) {
+            auto preview = m_live;
+            preview.tick(delay);
+            const double y = paddle::intercept(m_ballPos.y(), m_ballVel.y(), eta, h,
+                                                m_ballRadius, preview, 0.16);
+            const bool aligned = y >= m_leftPaddle.top() && y <= m_leftPaddle.bottom();
+            painter.setBrush(aligned ? QColor(85,240,155) : QColor(255,215,90));
+            if (aligned) painter.drawEllipse(QPointF(face+4,y),5,5);
+            else painter.drawRoundedRect(QRectF(face+2, y-7, 4, 14), 2, 2);
         }
     }
     painter.setBrush(Qt::white);

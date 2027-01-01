@@ -116,6 +116,7 @@ void ArkanoidGame::updatePhysicsStep(double dt){
  const double alpha=1.0-std::exp(-dt/0.025);
  m_paddle.moveLeft(qBound(10.0,m_paddle.left()+(sensorX-m_paddle.left())*alpha,maxX));
  if(m_serveDelayRemaining>0.0){
+  m_ballVelocity.setX(paddle::serveVelocity(m_ballVelocity.x(),m_paddle.center().x(),width()));
   m_serveDelayRemaining=qMax(0.0,m_serveDelayRemaining-dt);
   m_ballPosition=QPointF(m_paddle.center().x(),m_paddle.top()-m_ballRadius-1.0);
   return;
@@ -195,18 +196,21 @@ void ArkanoidGame::render(QPainter& p){
    p.save();
    p.setPen(QColor(255,220,110));
    drawHud(p,QRectF(4,m_paddle.top()-62,width()-8,28),Qt::AlignCenter,
-           QStringLiteral("Ustaw paletkę • %1 s").arg(std::ceil(m_serveDelayRemaining*10)/10,0,'f',1));
+           (m_ballVelocity.x()<0 ? QStringLiteral("← Serwis • %1 s") :
+                                   QStringLiteral("Serwis → • %1 s")).arg(std::ceil(m_serveDelayRemaining*10)/10,0,'f',1));
    p.restore();
   } else if(m_difficultyLevel<=2 && m_ballVelocity.y()>0){
    const double face=m_paddle.top()-m_ballRadius;
    const double eta=(face-m_ballPosition.y())/m_ballVelocity.y();
    // Only predict once no brick can divert the falling ball.
-   if(eta>=0 && std::none_of(m_bricks.cbegin(),m_bricks.cend(),[this](const Brick& b){
+   if(eta>=0 && (!m_live.course || eta<=2.0) && std::none_of(m_bricks.cbegin(),m_bricks.cend(),[this](const Brick& b){
        return b.active && b.rect.bottom()>=m_ballPosition.y()-m_ballRadius;
    })){
-    const double x=paddle::rebound(m_ballPosition.x()+eta*m_ballVelocity.x(),width(),m_ballRadius);
-    p.setBrush(QColor(255,215,90));
-    p.drawRoundedRect(QRectF(x-7,face-6,14,4),2,2);
+    const double x=paddle::intercept(m_ballPosition.x(),m_ballVelocity.x(),eta,width(),m_ballRadius,m_live,0.13);
+    const bool aligned=x>=m_paddle.left() && x<=m_paddle.right();
+    p.setBrush(aligned ? QColor(85,240,155) : QColor(255,215,90));
+    if(aligned) p.drawEllipse(QPointF(x,face-4),5,5);
+    else p.drawRoundedRect(QRectF(x-7,face-6,14,4),2,2);
    }
   }
  }

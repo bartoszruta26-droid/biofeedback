@@ -94,7 +94,7 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 
 ### 3. Pong Force Trainer
 
-Przed serwisem strzałka pokazuje kierunek lotu. Na poziomach trudności 1 i 2 złoty znacznik przy lewej paletce wskazuje przewidywaną wysokość odbicia z uwzględnieniem ścian.
+Przed serwisem strzałka pokazuje kierunek lotu. Na poziomach trudności 1 i 2 znacznik przy lewej paletce uwzględnia odbicia od ścian i prąd pionowy. Złota kreska wskazuje miejsce dojazdu, a zielona kropka oznacza, że paletka jest na przewidywanym torze piłki. Przy włączonych utrudnieniach prognoza obejmuje ostatnie dwie sekundy przed kontaktem.
 
 **Cel:** odbijaj piłkę lewą paletką i zdobywaj punkty przeciwko paletce sterowanej przez komputer.
 
@@ -106,7 +106,9 @@ Przed serwisem strzałka pokazuje kierunek lotu. Na poziomach trudności 1 i 2 z
 
 ### 4. Arkanoid
 
-Po utracie życia masz sekundę na ustawienie paletki z piłką. Brak świeżego sygnału zatrzymuje odliczanie. Na poziomach trudności 1 i 2 złoty znacznik pokazuje miejsce powrotu piłki, gdy minie ona ostatni aktywny rząd klocków.
+Po utracie życia masz sekundę na ustawienie paletki z piłką. Brak świeżego sygnału zatrzymuje odliczanie. Przesuń paletkę na lewo od środka, aby serwować w prawo, lub na prawo, aby serwować w lewo. W środkowych 10% planszy kierunek pozostaje bez zmian. Strzałka pokazuje aktualny wybór.
+
+Na poziomach trudności 1 i 2 po minięciu ostatniego aktywnego rzędu klocków złota kreska wskazuje przewidywane miejsce powrotu piłki. Gdy paletka znajdzie się na jej torze, zobaczysz zieloną kropkę. Prognoza uwzględnia boczny dryf i przy włączonych utrudnieniach obejmuje ostatnie dwie sekundy lotu.
 
 **Cel:** odbijaj piłkę paletką i rozbijaj wszystkie klocki.
 
