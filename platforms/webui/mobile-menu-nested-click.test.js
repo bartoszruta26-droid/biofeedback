@@ -50,15 +50,16 @@ function compactNavigation() {
     querySelectorAll: selector => selector === "[data-page]" ? [link] : selector === ".page" ? [dashboard] : [],
     addEventListener(kind, fn) { if (kind === "click") documentClick = fn; },
   };
+  const layout = {matches: true, addEventListener() {}};
   const window = {
     location: {hash: ""},
     localStorage: {getItem: () => null},
     addEventListener() {},
-    matchMedia: () => ({matches: true, addEventListener() {}}),
+    matchMedia: () => layout,
   };
   vm.runInNewContext(source.slice(0, end) + "\n})();", {document, window});
   assert.equal(typeof documentClick, "function");
-  return {toggle, link, linkGlyph, toggleGlyph, outsideGlyph, sidebar, active: () => active,
+  return {toggle, link, breadcrumb, widenWithoutNotification() { layout.matches = false; }, linkGlyph, toggleGlyph, outsideGlyph, sidebar, active: () => active,
     bubbleClick: target => documentClick({target, defaultPrevented: false})};
 }
 
@@ -79,5 +80,26 @@ for (const target of ["linkGlyph", "toggleGlyph"]) {
     assert.equal(view.toggle.getAttribute("aria-expanded"), "false");
     assert.equal(view.sidebar.classList.contains("open"), false);
     assert.equal(view.active(), view.toggle);
+  });
+}
+
+for (const focused of ["toggle", "link"]) {
+  test(`a queued compact toggle click after widening retains visible ${focused} focus`, () => {
+    const view = compactNavigation();
+    view.toggle.focus();
+    view.toggle.click();
+    assert.equal(view.active(), view.link);
+    assert.equal(view.sidebar.classList.contains("open"), true);
+    view[focused].focus();
+    view.widenWithoutNotification();
+
+    view.toggle.click();
+    assert.equal(view.toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(view.sidebar.classList.contains("open"), false);
+    assert.equal(view.active(), focused === "toggle" ? view.breadcrumb : view.link);
+
+    view.toggle.click();
+    assert.equal(view.sidebar.classList.contains("open"), false);
+    assert.equal(view.active(), focused === "toggle" ? view.breadcrumb : view.link);
   });
 }
