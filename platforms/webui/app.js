@@ -787,19 +787,25 @@
     }
   }
 
-  function measurementStartTime(value) {
+  function measurementStartTime(value, dayCache) {
     // Do not infer a timezone for legacy or malformed timestamps.
     if (typeof value !== "string" ||
         !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)) return null;
-    const day = Date.parse(value.slice(0, 10));
-    if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== value.slice(0, 10)) return null;
-    const time = Date.parse(value);
+    const dayText = value.slice(0, 10);
+    if (dayText !== dayCache.text) {
+      // Reuse calendar validation for consecutive rows on the same day.
+      const day = Date.parse(dayText);
+      dayCache.text = dayText;
+      dayCache.time = Number.isFinite(day) && new Date(day).toISOString().slice(0, 10) === dayText ? day : null;
+    }
+    if (dayCache.time === null) return null;
+    const time = value.length === 10 ? dayCache.time : Date.parse(value);
     return Number.isFinite(time) ? time : null;
   }
 
   function renderMeasurementHistory() {
     if (measurementHistoryRows === null) return;
-    const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "");
+    const query = resourceSearchKey(document.getElementById("measurementSearch")?.value || "").replace(/\s+/g, " ");
     const order = document.getElementById("measurementSort")?.value;
     const container = document.getElementById("measurementRecords");
     if (container && lastMeasurementRender?.container === container &&
@@ -852,6 +858,7 @@
         markMeasurementsUnavailable();
         return;
       }
+      const dayCache = { text: null, time: null };
       measurementHistoryRows = items.map(item => {
         const parts = [];
         parts.push("Status: " + historyStatus(item.status));
@@ -863,7 +870,7 @@
         if (version !== undefined) parts.push("Wersja: " + version);
         return {
           title: firstHistoryLabel(item.started_at, item.session_id, item.id),
-          startTime: measurementStartTime(item.started_at),
+          startTime: measurementStartTime(item.started_at, dayCache),
           detail: parts.join(" · "),
           searchText: historySearchKey([item.started_at, item.session_id, item.id, item.status])
         };
@@ -1371,10 +1378,11 @@
       const label = httpError ? "Błąd HTTP " + status
         : unreadableReply ? "Odpowiedź API nieczytelna"
           : timedOut ? "Przekroczono czas oczekiwania na API" : "API nieosiągalne";
-      const detail = httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
-        : unreadableReply ? "Serwer odpowiedział, ale nie odczytano stanu usługi."
-          : timedOut ? "Kontrola nie zakończyła się w limicie czasu. Można ją ponowić."
-            : "Nie potwierdzono połączenia z API.";
+      const detail = status === 429 ? "Serwer ogranicza liczbę prób. Odczekaj przed ponowieniem kontroli."
+        : httpError ? "Serwer odpowiedział, ale kontrola zwróciła błąd HTTP."
+          : unreadableReply ? "Serwer odpowiedział, ale nie odczytano stanu usługi."
+            : timedOut ? "Kontrola nie zakończyła się w limicie czasu. Można ją ponowić."
+              : "Nie potwierdzono połączenia z API.";
       settleApiStatus(label, false, detail);
       document.getElementById("apiSummary").textContent = label;
       document.getElementById("apiSummaryDetail").textContent = detail;

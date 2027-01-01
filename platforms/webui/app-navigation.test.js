@@ -6,6 +6,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+test("form controls use a system focus color when colors are forced", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{\s*button:focus-visible,\s*input:focus-visible,\s*select:focus-visible,\s*textarea:focus-visible\s*\{\s*outline-color:\s*Highlight;/);
+});
+
 function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQuery = false, withMatchMedia = true, withSettings = false) {
   const elements = new Map(), keys = {};
   let focus = null, themeWrites = 0, created = 0;
@@ -667,6 +672,14 @@ test("navigation focus uses a system outline color in forced-colors mode", () =>
   }
 });
 
+
+test("skip navigation and its heading use the system focus color in forced-colors mode", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rule = /@media\s*\(forced-colors:\s*active\)\s*\{\s*\.skip-to-page:focus,\s*\.page h1\[tabindex="-1"\]:focus,\s*\.page \.page-heading h1\[tabindex="-1"\]:focus-visible\s*\{[^}]*outline-color:\s*Highlight\s*;/.exec(css);
+  assert.ok(rule, "skip control and destination heading should use the system focus color");
+  assert.doesNotMatch(rule[0], /forced-color-adjust\s*:\s*none/);
+});
+
 test("page breadcrumb has a visible keyboard focus after navigation", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
@@ -1158,6 +1171,15 @@ test("dashboard chart offers a named shortcut to archived measurements", () => {
   assert.match(css, /\.chart-history-link:focus-visible\s*\{[^}]*outline:\s*2px solid currentColor/);
 });
 
+
+test("measurement search names the keyboard shortcut for clearing its local filter", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const input = html.match(/<input\b[^>]*\bid="measurementSearch"[^>]*>/)?.[0];
+  assert.ok(input);
+  assert.match(input, /\baria-describedby="measurementSearchHint measurementSearchClearHint"/);
+  assert.match(html, /<p\b[^>]*\bid="measurementSearchClearHint"[^>]*>W polu wyszukiwania Esc czyści filtr bez ponownego pobierania danych\.<\/p>/);
+});
+
 test("dashboard measurement panel is a named region without changing its empty state", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const region = html.match(/<section class="panel chart-panel" aria-labelledby="measurementChartTitle">([\s\S]*?)<\/section>/);
@@ -1185,6 +1207,17 @@ test("keyboard focus on dashboard shortcuts has an explicit theme-aware outline"
   assert.ok(rule, "dashboard shortcut needs an explicit visible focus rule");
   assert.match(rule[1], /outline:\s*2px solid currentColor;/);
   assert.match(rule[1], /outline-offset:\s*2px;/);
+});
+
+
+test("dashboard links use a system focus outline in forced-colors mode", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const rules = [...css.matchAll(/@media\s*\(forced-colors:\s*active\)\s*\{\s*([^{}]+)\{([^{}]*)\}/g)];
+  const rule = rules.find(([, selectors]) => selectors.includes(".chart-history-link:focus-visible") &&
+    selectors.includes(".activity-panel .module-link:focus-visible"));
+  assert.ok(rule, "both dashboard link types need the forced-color focus treatment");
+  assert.match(rule[2], /outline-color:\s*Highlight;/);
+  assert.doesNotMatch(rule[2], /forced-color-adjust:\s*none/);
 });
 
 test("activating a focused dashboard shortcut moves focus to the destination only once", () => {
@@ -1445,6 +1478,33 @@ test("diagnostic detail and time stay in wrapping paragraphs of the diagnostics 
   const rule = css.match(/\.diagnostics\s*>\s*p\s*\{([^}]+)\}/);
   assert.match(rule?.[1] ?? "", /min-width:\s*0(?=\s*[;}]|\s*$)/, "allow details to shrink in the grid");
   assert.match(rule?.[1] ?? "", /overflow-wrap:\s*anywhere(?=\s*[;}]|\s*$)/, "allow a long status token to wrap");
+});
+
+test("API diagnostics distinguish a rate-limited check and wait for a manual retry", async () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let calls = 0;
+  const { createApiClient } = require("./api-client.js");
+  const api = createApiClient({ fetchImpl: async () => {
+    const throttled = ++calls === 1;
+    return {
+      ok: !throttled, status: throttled ? 429 : 200,
+      text: async () => throttled ? '{"message":"synthetic private transport detail"}' : '{"status":"ready"}'
+    };
+  } });
+  const ui = loadMenu(undefined, "#diagnostics", undefined, { createApiClient: () => api });
+  await turn();
+  const advice = "Serwer ogranicza liczbę prób. Odczekaj przed ponowieniem kontroli.";
+  assert.equal(ui.apiStatus.textContent, "Błąd HTTP 429");
+  assert.equal(ui.apiStatus.classList.contains("status-unavailable"), true);
+  assert.equal(ui.apiDiagnosticDetail.textContent, advice);
+  assert.equal(ui.apiSummaryDetail.textContent, advice);
+  assert.equal(ui.reopenApi.getAttribute("aria-disabled"), "false");
+  assert.equal(calls, 1);
+  ui.reopenApi.click();
+  await turn();
+  assert.equal(calls, 2);
+  assert.equal(ui.apiStatus.textContent, "Gotowe");
+  assert.equal(ui.apiDiagnosticDetail.textContent, "API zgłosiło gotowość.");
 });
 
 test("diagnostics retry identifies all outputs after the trigger", () => {
@@ -2021,6 +2081,15 @@ test("a dashboard shortcut with an unknown destination leaves route and focus un
   assert.deepEqual(view.focusCalls, originalFocusCalls);
 });
 
+
+
+test("training history ordering describes the exception for highest scores", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const order = html.match(/<select\b[^>]*\bid="trainingHistoryOrder"[^>]*>/)?.[0];
+  assert.ok(order);
+  assert.match(order, /\baria-describedby="trainingHistoryOrderHelp"/);
+  assert.match(html, /<p\b[^>]*\bid="trainingHistoryOrderHelp"[^>]*>Sortowanie wyników nie zmienia kolejności sesji treningowych\.<\/p>/);
+});
 
 test("WebUI accessibility references identify exactly one element", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
