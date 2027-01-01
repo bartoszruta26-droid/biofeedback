@@ -20,6 +20,7 @@
 #include <QTimer>
 #include <QMutex>
 #include <atomic>
+#include <array>
 #include <cmath>
 #include <algorithm>
 #include <limits>
@@ -247,6 +248,11 @@ private:
     int m_timeRangeSeconds;
     bool m_wheelTimeRangeEnabled{true};
     
+    // Only the formatted ticks are cached; pixel positions remain per-paint.
+    std::array<QString, 6> m_yAxisTickLabels;
+    double m_yAxisTickMin{std::numeric_limits<double>::quiet_NaN()};
+    double m_yAxisTickMax{std::numeric_limits<double>::quiet_NaN()};
+
     // Wygląd
     QString m_title;
     QString m_yLabel;
