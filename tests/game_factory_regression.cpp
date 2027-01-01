@@ -1423,6 +1423,8 @@ int main(int argc, char **argv)
             double maximum = 0;
             for (int step=0; step<120*(10-level); ++step) {
                 if (live.tick(1.0/120)) ++warnings;
+                REQUIRE((live.tenthsLeft() > 0) == live.visible());
+                REQUIRE(live.tenthsLeft() <= (live.time < 4 ? 10 : 30));
                 REQUIRE(live.power() >= 0 && live.power() <= 1);
                 if (step < 470 || step > 850) REQUIRE(live.power() == 0);
                 maximum = std::max(maximum,live.power());
@@ -1469,11 +1471,24 @@ int main(int argc, char **argv)
             obstacle.fill(Qt::transparent);
             canonical->QWidget::render(&obstacle);
             REQUIRE(obstacle.pixelColor(320,240).alpha() == 255);
+            bool pausedOnce = false;
             for (int i=0; i<400 && !model.done(); ++i) {
+                REQUIRE(model.lowerPercent() >= 0 && model.upperPercent() <= 100);
+                if (!pausedOnce && model.passed == 1 && model.held) {
+                    const double target = model.target(now);
+                    canonical->pause();
+                    model.pause();
+                    canonical->handleTimedInput(100,now+500000000ULL);
+                    canonical->resume();
+                    sample(target,3000000000ULL);
+                    REQUIRE(model.passed == 1 && model.held == 0);
+                    REQUIRE(model.target(now) == target);
+                    pausedOnce = true;
+                }
                 REQUIRE(canonical->obstacleActive());
                 sample(model.target(now+12500000),12500000);
             }
-            REQUIRE(model.done() && !canonical->obstacleActive());
+            REQUIRE(pausedOnce && model.done() && !canonical->obstacleActive());
             REQUIRE(canonical->getScore() == 0);
             REQUIRE(run.stage == level);
             REQUIRE(!run.advance(*mission,-10));

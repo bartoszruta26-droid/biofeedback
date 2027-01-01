@@ -134,27 +134,32 @@ inline void paintObstacle(QPainter& p, QRectF box, const StageObstacle& g, int q
     p.drawRoundedRect(QRectF(x,y-16,100*unit,32),8,8);
     if (g.trial()==Trial::Mine)
         p.fillRect(QRectF(x+g.hazard()*unit,y-16,(100-g.hazard())*unit,32),QColor(226,74,89));
-    p.fillRect(QRectF(x+(center-radius)*unit,y-23,2*radius*unit,46),mint);
+    const double left = qMax(0.0,center-radius);
+    const double right = qMin(100.0,center+radius);
+    p.fillRect(QRectF(x+left*unit,y-23,(right-left)*unit,46),mint);
     const QPointF marker(x+g.force*unit,y);
-    if (!quality) art::glow(p,marker,38,QColor(150,205,255,190));
-    p.setBrush(Qt::white);
-    p.setPen(QPen(QColor(10,27,51),3));
-    p.drawEllipse(marker,12,12);
-    caption(.30,QStringLiteral("Cel %1–%2%   •   %3 ms").arg(qRound(center-radius))
-        .arg(qRound(center+radius)).arg(g.holdMs()),mint,font);
+    if (g.last && !g.awaitingResume) {
+        if (!quality) art::glow(p,marker,38,QColor(150,205,255,190));
+        p.setBrush(Qt::white);
+        p.setPen(QPen(QColor(10,27,51),3));
+        p.drawEllipse(marker,12,12);
+    }
+    caption(.30,QStringLiteral("Cel %1–%2%   •   %3 ms").arg(g.lowerPercent())
+        .arg(g.upperPercent()).arg(g.holdMs()-int(g.held/1000000ULL)),mint,font);
     const double progress=g.progress();
     p.fillRect(QRectF(w*.2,h*.67,w*.6,7),QColor(48,72,109));
     p.fillRect(QRectF(w*.2,h*.67,w*.6*progress,7),amber);
-    caption(.70,!g.last ? QStringLiteral("Czekam na sygnał") :
+    const QString reading = !g.last || g.awaitingResume ? QString() :
+        QStringLiteral("%1%  •  ").arg(qRound(g.force));
+    caption(.70,reading + (!g.last || g.awaitingResume ? QStringLiteral("Czekam na sygnał") :
         g.trial()==Trial::Mine && g.force>=g.hazard() ? QStringLiteral("Czerwona strefa! Zmniejsz nacisk") :
         g.inTarget() ? QStringLiteral("Utrzymaj nacisk") :
-        g.force < center ? QStringLiteral("Zwiększ nacisk") : QStringLiteral("Zmniejsz nacisk"),amber,font);
+        g.force < center ? QStringLiteral("Zwiększ nacisk") : QStringLiteral("Zmniejsz nacisk")),amber,font);
     if (!g.returning()) {
         auto next = g;
         ++next.passed;
-        const double goal = next.target(g.last);
         caption(.85,QStringLiteral("Następnie: %1–%2%")
-            .arg(qRound(goal-next.radius())).arg(qRound(goal+next.radius())),Qt::white,font);
+            .arg(next.lowerPercent()).arg(next.upperPercent()),Qt::white,font);
     } else {
         caption(.85,QStringLiteral("Ostatni krok przed grą"),Qt::white,font);
     }
