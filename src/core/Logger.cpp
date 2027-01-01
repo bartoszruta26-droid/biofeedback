@@ -201,14 +201,24 @@ Logger::Logger(ConfigManager& config)
                     std::cout << "[LOGGER] Created log directory: " << dir << std::endl;
 #endif
                 } else {
-                    // Check if directory already exists (errno == EEXIST)
-                    if (errno == EEXIST) {
+                    const int mkdirError = errno;
+                    if (mkdirError == EEXIST) {
+                        struct stat existing{};
+                        if (stat(dir.c_str(), &existing) != 0) {
+                            const int statError = errno;
+                            std::cerr << "[LOGGER] ERROR: Cannot inspect log directory '" << dir
+                                      << "': " << std::strerror(statError) << std::endl;
+                        } else if (!S_ISDIR(existing.st_mode)) {
+                            std::cerr << "[LOGGER] ERROR: Log parent path is not a directory: '" << dir
+                                      << "'" << std::endl;
+                        } else {
 #if DEBUG_FILE_OPS
-                        std::cout << "[LOGGER] Log directory already exists: " << dir << std::endl;
+                            std::cout << "[LOGGER] Log directory already exists: " << dir << std::endl;
 #endif
+                        }
                     } else {
                         std::cerr << "[LOGGER] ERROR: Failed to create log directory '" << dir 
-                                  << "': " << std::strerror(errno) << std::endl;
+                                  << "': " << std::strerror(mkdirError) << std::endl;
                         // Continue anyway - file open might still work
                     }
                 }
