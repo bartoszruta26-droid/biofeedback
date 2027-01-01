@@ -643,13 +643,13 @@ void TrainingTab::setupUI()
             {"pong","arkanoid","flappy","mario","car_race"},
             {"sin","tan","cotangent","trapezoid","mixed_functions"},
             {"archer","scorched_earth","galaga","space_docking","submarine_pilot"},
-            {"precision_crane","balance_tower","force_maze","reaction_force","rhythm_force"}
+            {"precision_crane","balance_tower","force_maze","reaction_force","rhythm_force","memory_force"}
         };
         const QStringList chapters{tr("I · Zręczność"),tr("II · Tory matematyczne"),
                                    tr("III · Wyprawy"),tr("IV · Precyzja i rytm")};
         QSettings settings("Biofeedback","Biofeedback");
         QTreeWidgetItem* next = nullptr;
-        int medals = 0;
+        int medals = 0, available = 0;
         for (int chapter=0; chapter<4; ++chapter) {
             auto* section = new QTreeWidgetItem(tree);
             section->setFlags(section->flags() & ~Qt::ItemIsSelectable);
@@ -678,10 +678,11 @@ void TrainingTab::setupUI()
                 earned += mission->rank(record);
                 if (!next && stage < 3) next = item;
             }
-            section->setText(0, chapters.at(chapter) + tr("   %1/15").arg(earned));
+            section->setText(0, chapters.at(chapter) + tr("   %1/%2").arg(earned).arg(3 * section->childCount()));
+            available += 3 * section->childCount();
             medals += earned;
         }
-        progress->setText(tr("Medale %1/60    •    Zdobądź wskazany wynik w jednej rozgrywce.").arg(medals));
+        progress->setText(tr("Medale %1/%2    •    Zdobądź wskazany wynik w jednej rozgrywce.").arg(medals).arg(available));
         tree->expandAll();
         tree->setCurrentItem(next ? next : tree->topLevelItem(0)->child(0));
         connect(actions, &QDialogButtonBox::rejected, &map, &QDialog::reject);

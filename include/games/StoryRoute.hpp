@@ -31,7 +31,8 @@ inline const Story* storyFor(const QString& name)
         {"balance_tower",0,{"Ustaw fundament latarni","Wznieś wieżę nad falochronem","Zamontuj lampę na szczycie","Latarnia wskazuje drogę statkom"}},
         {"reaction_force",3,{"Rozpoznaj sygnał centrali","Przechwyć serię alarmów","Przekaż ostatni komunikat","Centrala potwierdziła odbiór"}},
         {"space_docking",4,{"Połącz się z modułem zwiadu","Uzupełnij zapasy na orbicie","Zacumuj przy stacji powrotnej","Misja orbitalna zakończona"}},
-        {"submarine_pilot",0,{"Zanurz się przy rafie","Przeszukaj zatopiony wrak","Wyprowadź sondę z głębin","Sonda wróciła na pokład"}}
+        {"submarine_pilot",0,{"Zanurz się przy rafie","Przeszukaj zatopiony wrak","Wyprowadź sondę z głębin","Sonda wróciła na pokład"}},
+        {"memory_force",2,{"Odczytaj sygnał sondy","Powtórz kod dostępu","Przywróć łączność z bazą","Baza potwierdziła odbiór"}}
     };
     const auto id = canonicalGameId(name);
     for (const auto& item : stories) if (id == QLatin1String(item.id)) return &item;
