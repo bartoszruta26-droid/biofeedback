@@ -41,6 +41,24 @@ W menu **Diagnostyka** wybierz **Sprawdź API ponownie**. To sprawdza odpowiedź
 
 **Ostatnia zakończona próba** pokazuje czas z przeglądarki, także po nieudanej kontroli. Podczas nowej próby może nadal pokazywać czas poprzedniej, a gdy klient się nie załadował, czas nie jest wyświetlany. Nie jest to czas ostatniego pomiaru ani ostatniego poprawnego połączenia.
 
+## Gdy po zapisie nie ma potwierdzenia
+
+Zerwane połączenie albo nieczytelna odpowiedź po wysłaniu zapisu nie
+rozstrzygają, czy serwer zapisał zmianę. Nie klikaj od razu **Zapisz**
+ponownie. Jeżeli masz identyfikator zmienianego rekordu, odśwież listę
+i porównaj jego aktualną treść (oraz wersję, jeśli jest widoczna)
+z oczekiwaną zmianą. Gdy odczyt też się nie powiedzie, zapisz wynik
+jako **niepotwierdzony**, a nie „zapisano” lub „nic nie zapisano”.
+
+Przy tworzeniu nowego wpisu brak pewnego identyfikatora lub niepełna
+lista utrudniają taką weryfikację. Nie traktuj braku dopasowania
+jako potwierdzenia, że można bezpiecznie utworzyć wpis ponownie.
+
+[Lokalny test klienta](api-client.test.js) pokazuje konkretny wariant:
+fikcyjna aktualizacja zostaje zapisana przez atrapę, treści odpowiedzi
+nie da się odczytać, a klient wykonuje odrębny odczyt dopiero na żądanie.
+Test nie obejmuje niepewnego utworzenia nowego wpisu ani rzeczywistej usługi.
+
 ## Ograniczenia integracji
 
 - WebUI nie otwiera portu szeregowego i nie prowadzi akwizycji czujnika.
