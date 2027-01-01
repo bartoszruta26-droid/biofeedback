@@ -119,6 +119,8 @@ Po utracie życia masz sekundę na ustawienie paletki z piłką. Brak świeżego
 
 ### 5. Flappy Bird
 
+Żółte kreski wyznaczają dopuszczalną wysokość środka ptaka przy wejściu w szczelinę. Zielona klamra oznacza, że wysokość jest teraz dobra. Utrzymaj ją do minięcia przeszkody. Przed kolejnym skokiem zwolnij nacisk do 8% lub mniej.
+
 Przed startem zwolnij nacisk do 8% lub mniej. Lot rozpocznie się dopiero po pierwszym impulsie co najmniej 12%. Po pauzie lub przerwie w sygnale powyżej 350 ms wróć do 8% lub mniej. Lot zostanie wznowiony bez wymuszonego skoku.
 
 **Cel:** przeprowadź ptaka przez szczeliny między przeszkodami, unikając zderzeń.
@@ -180,6 +182,7 @@ Na starcie, po pauzie i po przerwie w sygnale powyżej 350 ms zwolnij nacisk do 
 - **Tensometr:** ustawia poziome położenie statku w obrębie planszy. Wartość 0–100% odpowiada położeniu od lewej do prawej krawędzi.
 - **Automatyczny ogień:** przy świeżym sygnale tensometru statek oddaje strzał co 0,30 s. Po utracie sygnału ogień zostaje zatrzymany.
 - **Impuls EMP gestem:** przytrzymaj co najmniej 95% siły przez 0,35–1,2 s, a następnie zwolnij do 30% lub mniej. Gest zużywa jeden ładunek EMP. Na początku sesji dostępne są 2 ładunki; po ukończeniu fali przywracany jest 1, maksymalnie do 4.
+- Podczas gestu licznik podpowiada, kiedy zwolnić nacisk. Bez ładunków EMP nacisk od 95% nadal steruje statkiem i nie przerywa automatycznego ognia.
 - **Efekt EMP:** usuwa aktywne pociski przeciwników i zadaje jedno uszkodzenie każdemu aktywnemu przeciwnikowi. Ładunki są ograniczone; ich stan jest widoczny w HUD.
 - **Ulepszenia:** co piąty pokonany przeciwnik może pozostawić premię. Niebieska premia daje potrójny strzał, zielona uruchamia osłonę, a żółta zwiększa szybkostrzelność. Premie zbiera się przez zetknięcie statku z opadającym symbolem.
 - **Punktacja i seria:** kolejne eliminacje w krótkim odstępie zwiększają premię punktową. Seria wygasa po przerwie.

@@ -1,3 +1,4 @@
+#include "games/FlightGap.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/FlappyBirdGame.hpp"
 #include "games/RenderIdentity.hpp"
@@ -426,16 +427,7 @@ void FlappyBirdGame::checkCollisions() {
         if (m_birdPos.x() + m_birdRadius > obs.xPosition && 
             m_birdPos.x() - m_birdRadius < obs.xPosition + m_obstacleWidth) {
             
-            // Sprawdzenie kolizji z górną gałęzią
-            if (m_birdPos.y() - m_birdRadius < obs.gapY - obs.gapHeight / 2.0f) {
-                // Kolizja z górną gałęzią - koniec gry
-                finishSession(false);
-                return;
-            }
-            
-            // Sprawdzenie kolizji z dolną gałęzią
-            if (m_birdPos.y() + m_birdRadius > obs.gapY + obs.gapHeight / 2.0f) {
-                // Kolizja z dolną gałęzią - koniec gry
+            if (!flightGap(obs.gapY, obs.gapHeight, m_birdRadius).contains(m_birdPos.y())) {
                 finishSession(false);
                 return;
             }
@@ -559,6 +551,20 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
         QRectF bottomBranch(obs.xPosition, obs.gapY + obs.gapHeight / 2.0f, 
                            m_obstacleWidth, h - (obs.gapY + obs.gapHeight / 2.0f));
         painter.drawRect(bottomBranch);
+
+        // Mark the interval for the centre, allowing for the bird's radius.
+        if (!obs.passed && obs.xPosition + m_obstacleWidth >= bird.x() - m_birdRadius) {
+            const auto gap = flightGap(obs.gapY, obs.gapHeight, m_birdRadius);
+            const double x = obs.xPosition;
+            const bool aligned = gap.contains(bird.y());
+            painter.save();
+            painter.setPen(QPen(aligned ? QColor(78,255,177) : QColor(255,211,95), 2));
+            for (double y : {gap.top, gap.bottom})
+                painter.drawLine(QPointF(x,y), QPointF(x+9,y));
+            if (aligned)
+                painter.drawLine(QPointF(x,gap.top), QPointF(x,gap.bottom));
+            painter.restore();
+        }
         
         // Detale gałęzi (liście/dekoracje)
         painter.setBrush(QBrush(getDifficultyColor()));
@@ -646,6 +652,11 @@ void FlappyBirdGame::drawFrame(QPainter& painter, double alpha) {
         drawHud(painter, prompt, Qt::AlignCenter,
                 !m_inputClock.isValid() ? tr("Czekam na sygnał") :
                 m_awaitingNeutral ? tr("Zwolnij do 8% lub mniej") : tr("Start — nacisk ≥12%"));
+    }
+
+    if (isRunning() && !isPaused() && !m_awaitingNeutral && !m_waitingForTakeoff && m_wasFlapping) {
+        painter.setFont(QFont("Arial", qBound(8, w / 48, 12), QFont::Bold));
+        drawHud(painter, QRectF(4, h-52, w-8, 24), Qt::AlignCenter, tr("Kolejny skok • zwolnij do 8%"));
     }
 
     // 9. Status połączenia serial

@@ -226,7 +226,7 @@ bool GalagaGame::handleInput(double value)
     m_sensorInputValid = true;
     if (m_specialGestureActive) {
         if (target <= 0.30) {
-            const double duration = m_specialGestureSeconds;
+            const double duration = gestureSeconds(m_specialGestureSeconds);
             m_specialGestureActive = false;
             m_specialGestureSeconds = 0.0;
             m_force = m_forceBeforeSpecialGesture;
@@ -235,7 +235,8 @@ bool GalagaGame::handleInput(double value)
         }
         return true;
     }
-    if (target >= 0.95) {
+    if (target >= 0.95 && m_specialCharges > 0) {
+        beginGesture();
         m_specialGestureActive = true;
         m_specialGestureSeconds = 0.0;
         m_forceBeforeSpecialGesture = m_force;
@@ -656,9 +657,19 @@ void GalagaGame::renderInterpolated(QPainter& painter, double alpha)
     painter.drawText(QRect(2 * width() / 3, 5, width() / 3 - 8, hudSize + 10),
                      Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("Życia: %1").arg(m_lives));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qBound(7, hudSize - 2, 10)));
-    const QString controls = width() < 300
-        ? QStringLiteral("Tensometr: ruch  •  ogień automatyczny  •  gest 95%: EMP")
-        : QStringLiteral("Tensometr: ruch statku  •  ogień automatyczny  •  gest 95%: EMP");
+    QString controls;
+    if (m_specialGestureActive) {
+        if (m_specialGestureSeconds < 0.35)
+            controls = QStringLiteral("EMP • trzymaj jeszcze %1 ms")
+                .arg(int(std::ceil((0.35 - m_specialGestureSeconds) * 1000)));
+        else if (m_specialGestureSeconds <= 1.2)
+            controls = QStringLiteral("EMP • zwolnij do 30% lub mniej");
+        else
+            controls = QStringLiteral("Za długo • zwolnij do 30%");
+    } else {
+        controls = m_specialCharges > 0 ? QStringLiteral("Ogień auto • EMP od 95%")
+                                        : QStringLiteral("Brak EMP • ogień auto");
+    }
     painter.drawText(QRect(6, height() - hudSize - 7, width() - 12, hudSize + 4),
                      Qt::AlignHCenter | Qt::AlignVCenter, controls);
     painter.drawText(QRect(8, hudSize + 8, width() - 16, hudSize + 4), Qt::AlignLeft,
