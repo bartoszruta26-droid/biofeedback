@@ -4,7 +4,6 @@
 #include "application/DeviceService.hpp"
 #include "sensor/SerialCommunication.hpp"
 
-#include <atomic>
 #include <memory>
 #include <string>
 
@@ -29,6 +28,7 @@ public:
     void disconnect() noexcept override;
     bool isConnected() const noexcept override;
 
+    // Manual input is independent of the transport connection.
     // False clears output. True indicates admission, including frames with
     // invalid measurement quality. Check output.isValid() before use.
     bool processSample(const SensorData& data,
@@ -36,13 +36,10 @@ public:
 
 private:
     SerialCommunication m_serial;
-    std::shared_ptr<biofeedback::application::AcquisitionService> m_acquisition;
-    std::string m_deviceId;
-    std::string m_source;
-    std::string m_unit;
+    struct Receiver;
+    std::shared_ptr<Receiver> m_receiver;
     SerialConfig m_config;
     SerialCommunication::CallbackToken m_dataToken{0};
-    std::shared_ptr<std::atomic<bool>> m_active;
 };
 
 } // namespace sensor

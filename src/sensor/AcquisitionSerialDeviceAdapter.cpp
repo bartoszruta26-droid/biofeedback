@@ -1,9 +1,28 @@
 #include "sensor/AcquisitionSerialDeviceAdapter.hpp"
 #include "sensor/Hx711MeasurementInput.hpp"
 
+#include <atomic>
 #include <utility>
 
 namespace sensor {
+
+// SerialCommunication snapshots callbacks before invoking them. A snapshot
+// can outlive removal, so its work must not depend on the adapter's lifetime.
+struct AcquisitionSerialDeviceAdapter::Receiver {
+    std::shared_ptr<biofeedback::application::AcquisitionService> acquisition;
+    std::string deviceId;
+    std::string source;
+    std::string unit;
+    std::atomic<bool> reading{false};
+
+    bool submit(const SensorData& data, biofeedback::measurement::MeasurementSample& output) const {
+        if (!data.hasFrame) {
+            output = {};
+            return false;
+        }
+        return acquisition->ingest(deviceId, detail::makeHx711Input(data, source, unit), output);
+    }
+};
 
 AcquisitionSerialDeviceAdapter::AcquisitionSerialDeviceAdapter(
     std::shared_ptr<biofeedback::application::AcquisitionService> acquisition,
@@ -11,29 +30,30 @@ AcquisitionSerialDeviceAdapter::AcquisitionSerialDeviceAdapter(
     SerialConfig config,
     std::string source,
     std::string unit)
-    : m_acquisition(std::move(acquisition)),
-      m_deviceId(std::move(deviceId)),
-      m_source(std::move(source)),
-      m_unit(std::move(unit)),
-      m_config(std::move(config)) {
-    if (!m_acquisition || m_deviceId.empty() || m_source.empty() ||
-        !detail::canonicalizeHx711Unit(m_unit)) return;
-    m_active = std::make_shared<std::atomic<bool>>(true);
-    m_dataToken = m_serial.addDataCallback([this, active = m_active](const SensorData& data) {
-        if (!active->load(std::memory_order_acquire)) return;
+    : m_config(std::move(config)) {
+    if (!acquisition || deviceId.empty() || source.empty() ||
+        !detail::canonicalizeHx711Unit(unit)) return;
+    auto receiver = std::make_shared<Receiver>();
+    receiver->acquisition = std::move(acquisition);
+    receiver->deviceId = std::move(deviceId);
+    receiver->source = std::move(source);
+    receiver->unit = std::move(unit);
+    m_dataToken = m_serial.addDataCallback([weak = std::weak_ptr<Receiver>(receiver)](const SensorData& data) {
+        const auto target = weak.lock();
+        if (!target || !target->reading.load(std::memory_order_acquire)) return;
         biofeedback::measurement::MeasurementSample ignored;
-        (void)processSample(data, ignored);
+        (void)target->submit(data, ignored);
     });
+    if (m_dataToken != 0) m_receiver = std::move(receiver);
 }
 
 AcquisitionSerialDeviceAdapter::~AcquisitionSerialDeviceAdapter() {
     disconnect();
-    if (m_active) m_active->store(false, std::memory_order_release);
     if (m_dataToken != 0) m_serial.removeDataCallback(m_dataToken);
 }
 
 bool AcquisitionSerialDeviceAdapter::connect(std::string& error) {
-    if (!m_acquisition || !m_active || m_dataToken == 0) {
+    if (!m_receiver) {
         error = "INVALID_SERIAL_ACQUISITION_ADAPTER";
         return false;
     }
@@ -46,12 +66,14 @@ bool AcquisitionSerialDeviceAdapter::connect(std::string& error) {
         if (error.empty()) error = "SERIAL_CONNECTION_FAILED";
         return false;
     }
+    m_receiver->reading.store(true, std::memory_order_release);
     m_serial.startAsyncReading();
     error.clear();
     return true;
 }
 
 void AcquisitionSerialDeviceAdapter::disconnect() noexcept {
+    if (m_receiver) m_receiver->reading.store(false, std::memory_order_release);
     m_serial.stopAsyncReading();
     m_serial.disconnect();
 }
@@ -63,14 +85,11 @@ bool AcquisitionSerialDeviceAdapter::isConnected() const noexcept {
 bool AcquisitionSerialDeviceAdapter::processSample(
     const SensorData& data,
     biofeedback::measurement::MeasurementSample& output) {
-    if (!m_acquisition || !m_active || !m_active->load(std::memory_order_acquire) ||
-        !data.hasFrame) {
-        output = biofeedback::measurement::MeasurementSample{};
+    if (!m_receiver) {
+        output = {};
         return false;
     }
-
-    return m_acquisition->ingest(m_deviceId,
-        detail::makeHx711Input(data, m_source, m_unit), output);
+    return m_receiver->submit(data, output);
 }
 
 } // namespace sensor
