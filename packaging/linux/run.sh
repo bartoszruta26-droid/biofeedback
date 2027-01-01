@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Do not change the caller's options or replace its process if sourced.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+  printf '%s\n' 'Biofeedback: uruchom run.sh jako polecenie, nie przez source.' >&2
+  return 2
+fi
 set -euo pipefail
 script=${BASH_SOURCE[0]}
 if [[ -L "$script" ]]; then
