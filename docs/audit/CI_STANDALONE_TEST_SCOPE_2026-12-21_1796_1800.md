@@ -1,0 +1,16 @@
+# Zakres CI: pięć samodzielnych testów Biofeedback
+
+21.12.2026. Sprawdzono istniejące przebiegi. We wszystkich 21 logach polecenie `git log -1 --format=%H` wykazało dokładny checkout próbnego scalenia. Pierwszy rodzic to `f9c6ce1c7d7c441cb0970ab9d2108ca211ff3855`, drugi to dokładny commit odpowiadającego PR. Drzewa checkoutu i commitu PR są identyczne.
+
+| PR | Commit PR | Checkout CI | Zaliczone zadania | Logi główne | Nowy samodzielny test |
+| --- | --- | --- | --- | --- | --- |
+| [#1796](https://github.com/bartoszruta26-droid/biofeedback/pull/1796) | `619d964cf687857fb0cd2a68352acf89b920d379` | `f4b5b7788b25a6f41fff204abdf4f6c2bcfe365e` | 5/5 | [ARM64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50854279373/job/156959021273) / [x86-64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50854278939/job/156959019147) | `tests/test_logger_reopen_append.py` |
+| [#1797](https://github.com/bartoszruta26-droid/biofeedback/pull/1797) | `885bbb80459e803af58fb8afc6215a75a4b8a756` | `bb1470a11e0fb85c9a324bfdd6708d065f4ae4d3` | 5/5 | [x86-64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50857170596/job/156969073355) / [ARM64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50857170385/job/156969072656) | `tests/test_tui_panel_screen_bounds_ncurses.py` |
+| [#1798](https://github.com/bartoszruta26-droid/biofeedback/pull/1798) | `853e56b411564e3b1869b2698ec4fe9d999711c5` | `7242a7e9cc6300c0fc5f63578c68a1bd7066d8d8` | 3/3 | [WebUI](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50860190606/job/156979692115) | `platforms/webui/api-client-caller-late-success.test.js` |
+| [#1799](https://github.com/bartoszruta26-droid/biofeedback/pull/1799) | `86e4fbb1bdbfc1aef37b85a51ea86cab031db1c3` | `6ac36aef4a0efdc371c362c1ce10cae2fdf37611` | 5/5 | [ARM64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50861728615/job/156985059095) / [x86-64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50861728479/job/156985059147) | `tests/test_linux_launcher_closed_output.py` |
+| [#1800](https://github.com/bartoszruta26-droid/biofeedback/pull/1800) | `1fd5ac9d9e6f66001d8ae9f5172cbb0ca6710ccd` | `331ac2a11026b58f4dae65cee238303bc5998f52` | 3/3 | [WebUI](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50864532769/job/156994921976) | `platforms/webui/editor-modal-unavailable-accessibility.test.js` |
+
+- **#1796, #1797 i #1799:** x86-64 i ARM64 odnotowały po 52/52 w Release i 52/52 w Debug. Każdy PR miał także 52/52 testów rdzenia, 4/4 z sanitizerami i zakończoną kontrolę prywatności. Nie znaleziono w logach wykonania wskazanych nowych skryptów Python.
+- **#1798 i #1800:** WebUI odnotowało 292/292. Polecenie Node wskazało jawnie trzy istniejące pliki: `api-client.test.js`, `app-history.test.js` i `app-navigation.test.js`. Nie wskazało nowych plików z tabeli. Pozostałe zadania to testy rdzenia 52/52 i kontrola prywatności.
+
+Zielony przebieg potwierdza zakres powyższych zestawów, nie automatyczne wykonanie samodzielnych plików. Wyniki lokalne zgłoszone w źródłowych PR-ach nie są wynikami CI. Nie uruchomiono nowych zadań, nie pobierano paczek i niczego nie scalono ani nie instalowano.
