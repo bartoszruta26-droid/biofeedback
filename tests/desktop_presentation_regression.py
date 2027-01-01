@@ -64,6 +64,15 @@ for action, name in (
 
 
 
+# Keep the separate views and destructive exit visible in their intended menus.
+assert (
+    0 <= menu_action_ids.find("m_actionConfig = appMenu->addAction(")
+    < menu_action_ids.find("appMenu->addSeparator();")
+    < menu_action_ids.find("m_actionExit = appMenu->addAction(")
+), "the exit action must stay separated from preferences in the Application menu"
+assert "m_actionFullscreen = viewMenu->addAction(" in menu_action_ids, "fullscreen belongs in View"
+assert "m_actionAbout = helpMenu->addAction(" in menu_action_ids, "About belongs in Help"
+
 assert 'currentData().toInt()' in patient
 assert 'patientIcfAssessmentChanged' in patient
 assert 'patientIcfAssessmentChanged' in application
