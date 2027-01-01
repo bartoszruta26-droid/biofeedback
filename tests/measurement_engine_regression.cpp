@@ -66,6 +66,41 @@ int main() {
         assert(units.ingest(unitInput).quality == Quality::InvalidUnit);
     }
 
+    // Exercise every ASCII case permutation and an in-place conversion.
+    for (const auto& fixture : unitCases) {
+        const std::string alias = fixture.input;
+        for (unsigned mask = 0; mask < (1u << alias.size()); ++mask) {
+            auto spelling = alias;
+            for (std::size_t i = 0; i < spelling.size(); ++i)
+                if (mask & (1u << i)) spelling[i] = static_cast<char>(spelling[i] - 'a' + 'A');
+            double scale = -1;
+            assert(MeasurementEngine::normalizeUnit(spelling, spelling, scale));
+            assert(spelling == fixture.canonical && scale == fixture.factor);
+        }
+    }
+
+    // A previous conversion must not leak its unit into an unsuccessful one.
+    for (const auto& invalid : {std::string{}, std::string("kg\0g", 4), std::string("N "),
+                                std::string("\xFF", 1), std::string("kilogramsX"),
+                                std::string(1024 * 1024, 'N')}) {
+        std::string canonical;
+        double scale = 0;
+        assert(MeasurementEngine::normalizeUnit("mV", canonical, scale));
+        assert(canonical == "V" && scale == 0.001);
+        assert(!MeasurementEngine::normalizeUnit(invalid, canonical, scale));
+        assert(canonical.empty() && scale == 1.0);
+        auto inPlace = invalid;
+        assert(!MeasurementEngine::normalizeUnit(inPlace, inPlace, scale));
+        assert(inPlace.empty() && scale == 1.0);
+        unitInput.unit = invalid;
+        const auto rejected = units.ingest(unitInput);
+        assert(rejected.quality == Quality::InvalidUnit && rejected.unit.empty());
+        assert(units.history().back().unit.empty());
+    }
+    unitInput.unit = "KiLoGrAmS";
+    const auto recoveredUnit = units.ingest(unitInput);
+    assert(recoveredUnit.isValid() && recoveredUnit.unit == "kg" && recoveredUnit.value == -12.0);
+
     // BF-034: exceptions are isolated but must not be silently invisible.
     MeasurementEngine diagnosticEngine;
     MeasurementInput diagnosticInput;
@@ -226,6 +261,51 @@ int main() {
     assert(unsubscribeReturned.load(std::memory_order_acquire));
     concurrentEngine.ingest(concurrentInput);
     assert(concurrentEngine.history().size() == 2);
+
+    // Keep a persistent prefix while a batch retires itself. The first
+    // one-shot listener queues a second sample before the others retire.
+    {
+        MeasurementEngine batch;
+        assert(batch.subscribe({}) == 0);
+        batch.unsubscribe(0);
+        constexpr std::size_t count = 256;
+        std::vector<MeasurementEngine::CallbackToken> tokens(count);
+        std::vector<int> persistent(count), once(count);
+        int replacement = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            batch.subscribe([&, i](const MeasurementSample& item) {
+                ++persistent[i];
+                assert(item.sequence == static_cast<std::uint64_t>(persistent[i]));
+            });
+        }
+        auto resource = std::make_shared<int>(42);
+        std::weak_ptr<int> observed = resource;
+        for (std::size_t i = 0; i < count; ++i) {
+            tokens[i] = batch.subscribe([&, i, resource](const MeasurementSample& item) {
+                assert(item.sequence == 1 && *resource == 42);
+                ++once[i];
+                if (i == 0) assert(batch.ingest(concurrentInput).sequence == 2);
+                batch.unsubscribe(tokens[i]);
+                if (i == count - 1) {
+                    const auto next = batch.subscribe([&](const MeasurementSample& sample) {
+                        assert(sample.sequence == 3);
+                        ++replacement;
+                    });
+                    assert(next > tokens.back());
+                    throw std::runtime_error("retired subscriber");
+                }
+            });
+            assert(tokens[i] != 0 && (i == 0 || tokens[i] > tokens[i - 1]));
+        }
+        resource.reset();
+        assert(batch.ingest(concurrentInput).sequence == 1);
+        assert(observed.expired() && replacement == 0);
+        for (auto stale : tokens) batch.unsubscribe(stale);
+        assert(batch.ingest(concurrentInput).sequence == 3);
+        assert(batch.subscriberFailureCount() == 1 && replacement == 1);
+        for (std::size_t i = 0; i < count; ++i)
+            assert(once[i] == 1 && persistent[i] == 3);
+    }
 
     // BF-032: self-removal must finish and prevent future admission.
     MeasurementEngine selfEngine;

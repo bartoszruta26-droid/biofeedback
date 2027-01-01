@@ -1,6 +1,7 @@
 #include "measurement/MeasurementEngine.hpp"
 
 #include <algorithm>
+#include <string_view>
 #include <chrono>
 #include <cmath>
 #include <utility>
@@ -42,12 +43,9 @@ std::int64_t nowUnixMilliseconds() {
         std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
-std::string lowerAscii(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
-        return static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
-    });
-    return value;
-}
+// The longest accepted ASCII spelling is "kilograms". Reject longer
+// inputs by size before inspecting or copying any bytes.
+constexpr std::size_t maxUnitLength = std::string_view{"kilograms"}.size();
 }
 
 const char* qualityName(Quality quality) noexcept {
@@ -81,8 +79,18 @@ MeasurementEngine::MeasurementEngine(MeasurementEngineConfig config)
 bool MeasurementEngine::normalizeUnit(const std::string& inputUnit,
                                       std::string& canonicalUnit,
                                       double& multiplier) {
-    const std::string unit = lowerAscii(inputUnit);
     multiplier = 1.0;
+    if (inputUnit.empty() || inputUnit.size() > maxUnitLength) {
+        canonicalUnit.clear();
+        return false;
+    }
+
+    // Snapshot before assigning: callers may normalize a string in place.
+    char folded[maxUnitLength];
+    std::transform(inputUnit.begin(), inputUnit.end(), folded, [](char c) {
+        return static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+    });
+    const std::string_view unit(folded, inputUnit.size());
     if (unit == "n" || unit == "newton" || unit == "newtons") canonicalUnit = "N";
     else if (unit == "kg" || unit == "kilogram" || unit == "kilograms") canonicalUnit = "kg";
     else if (unit == "g" || unit == "gram" || unit == "grams") { canonicalUnit = "kg"; multiplier = 0.001; }
@@ -94,7 +102,10 @@ bool MeasurementEngine::normalizeUnit(const std::string& inputUnit,
     else if (unit == "mv") { canonicalUnit = "V"; multiplier = 0.001; }
     else if (unit == "uv") { canonicalUnit = "V"; multiplier = 0.000001; }
     else if (unit == "count" || unit == "counts" || unit == "raw") canonicalUnit = "count";
-    else return false;
+    else {
+        canonicalUnit.clear();
+        return false;
+    }
     return true;
 }
 
@@ -266,29 +277,24 @@ void MeasurementEngine::publish(const Publication& publication) {
             }
         }
         if (!retire) continue;
-        // Retire inactive entries only after the final invocation drains.
-        // Lock order is state then entry; external waiters retain shared ownership.
-        {
-            std::lock_guard<std::mutex> stateLock(m_mutex);
-            std::lock_guard<std::mutex> entryLock(entry->mutex);
-            if (!entry->active && entry->inFlight == 0) {
-                for (auto it = m_callbacks.begin(); it != m_callbacks.end(); ++it) {
-                    if (it->second == entry) {
-                        m_callbacks.erase(it);
-                        break;
-                    }
-                }
-            }
-        }
+        // Inactive entries cannot be admitted again. The snapshot keeps
+        // this entry alive even if an external waiter already erased it.
+        std::lock_guard<std::mutex> stateLock(m_mutex);
+        m_callbacks.erase(entry->token);
     }
 }
 
 MeasurementEngine::CallbackToken MeasurementEngine::subscribe(SampleCallback callback) {
     if (!callback) return 0;
+    // Keep an owner outside the lock so failed insertion cannot destroy
+    // user captures while the state mutex is held.
+    auto entry = std::make_shared<CallbackEntry>(std::move(callback));
     std::lock_guard<std::mutex> lock(m_mutex);
-    const CallbackToken token = m_nextToken++;
-    m_callbacks.emplace(token, std::make_shared<CallbackEntry>(std::move(callback)));
-    return token;
+    if (m_nextToken == 0) return 0;
+    entry->token = m_nextToken;
+    if (!m_callbacks.emplace(entry->token, entry).second) return 0;
+    ++m_nextToken;
+    return entry->token;
 }
 
 void MeasurementEngine::unsubscribe(CallbackToken token) {
