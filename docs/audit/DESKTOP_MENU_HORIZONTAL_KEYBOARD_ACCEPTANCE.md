@@ -17,3 +17,17 @@ platformę i wersję Qt oraz rzeczywiste zachowanie. Próba dotyczy ruchu
 między nadrzędnymi menu, nie pionowego przeglądania ich poleceń.
 [Kod okna](../../src/gui/MainWindow.cpp) potwierdza kolejność menu;
 zachowanie klawiatury w Qt pozostaje do sprawdzenia.
+
+## Najpierw ustal, który pasek ma fokus
+
+W oknie Qt **Menu programu Biofeedback** i **Główna nawigacja** to dwa
+różne elementy. W menu strzałki przesuwają wybór między **Aplikacja**,
+**Widok** i **Pomoc**. Jeżeli strzałka zmienia **Diagnostykę** na inną
+kartę, sprawdź, czy fokus nie jest na głównym pasku zakładek. Powtórz próbę
+po ponownym wejściu na pasek menu właściwym skrótem danego pulpitu.
+
+Z czytnikiem zanotuj, który pasek został ogłoszony; bez czytnika zapisz,
+co zostało podświetlone przed pierwszą strzałką. Na pulpicie z menu
+natywnym zapisuj faktycznie ogłoszoną nazwę, nie wymuszaj etykiety Qt.
+Zachowanie strzałek w samych zakładkach sprawdza
+[oddzielna próba głównej nawigacji](DESKTOP_MAIN_TAB_KEYBOARD_ACCEPTANCE.md).
