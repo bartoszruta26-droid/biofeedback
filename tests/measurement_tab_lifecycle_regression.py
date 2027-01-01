@@ -113,6 +113,25 @@ if "m_sampleJournal.write(" in source or "m_sampleJournal.flush(" in source:
     raise SystemExit("Disk I/O must be owned by SampleJournalWriter, not the GUI thread")
 if "m_sampleJournalPendingWrites" in source or "QFile m_sampleJournal" in header:
     raise SystemExit("Legacy synchronous sample journal state remains in MeasurementTab")
+# The recovery journal is only disposable after the JSON archive is committed
+# and closing the journal succeeds. A write failure must return before either.
+json_export = source[source.index("bool MeasurementTab::exportToJSON("):
+                     source.index("bool MeasurementTab::importFromJSON(")]
+export_gate = ("if (!file.open(QIODevice::WriteOnly) ||\n"
+               "        file.write(payload) != payload.size() ||\n"
+               "        !file.commit()) {")
+assert export_gate in json_export, "partial JSON writes must not be committed"
+before_close, after_close = json_export.split("closeSampleJournal();", 1)
+failure = before_close[before_close.index(export_gate):]
+assert "return false;" in failure.split("\n    }", 1)[0], (
+    "failed JSON write or commit must return before the journal is closed")
+assert "QFile::remove(m_sampleJournalPath)" not in before_close, (
+    "JSON export must not remove its journal before committing and closing")
+close_failed, removal = after_close.split("if (!m_sampleJournalPath.isEmpty())", 1)
+assert "if (m_sampleJournalFailed)" in close_failed and "return true;" in close_failed, (
+    "a saved JSON with a failed journal close must retain its recovery file")
+assert "QFile::remove(m_sampleJournalPath)" in removal
+
 # Recovery of an already-loaded session must stop at its validated header.
 # Do not read its entire sample stream or materialize another archive.
 journal_recovery = source[source.index("bool MeasurementTab::recoverSampleJournals("):
