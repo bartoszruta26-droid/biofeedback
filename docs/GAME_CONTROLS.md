@@ -189,6 +189,8 @@ Na starcie, po pauzie i po przerwie w sygnale powyżej 350 ms zwolnij nacisk do 
 
 ### 10. Scorched Earth
 
+Żółte punkty pokazują pierwsze 0,9 s lotu przy obecnym kącie i wietrze. Podmuch może się zmienić. Odliczanie widać tylko podczas celowania. Po strzale sprawdź poprzedni kąt i wynik. Przy zmianie kąta pamiętaj, że większy kąt nie zawsze wydłuża lot w poziomie.
+
 **Cel:** w turowej rozgrywce artyleryjskiej traf przeciwnika, ustawiając kąt działa tensometrem i uwzględniając wiatr.
 
 - **Tensometr:** jest jedynym kontrolerem kąta działa. Siła strzału jest stała i zbalansowana; żadna klawiatura, mysz ani ekran dotykowy nie sterują rozgrywką.
