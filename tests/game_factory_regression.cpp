@@ -478,13 +478,17 @@ struct ArkanoidGameTestAccess
         game.handleInput(80);
         game.update(0.1);
         if (game.m_ballPosition.x()!=game.m_paddle.center().x() ||
-            game.m_ballPosition.x()<=game.width()/2.0) return false;
+            game.m_ballPosition.x()<=game.width()/2.0 || game.m_ballVelocity.x()>=0) return false;
+        const double speedX=std::abs(game.m_ballVelocity.x());
+        game.handleInput(20);
+        game.update(0.1);
+        if(game.m_ballVelocity.x()!=speedX) return false;
         const double startY=game.m_ballPosition.y();
         for(int i=0;i<10;++i){
             game.handleInput(80);
             game.update(0.1);
         }
-        return game.m_ballPosition.y()<startY && game.m_lives==2;
+        return game.m_ballPosition.y()<startY && game.m_lives==2 && game.m_ballVelocity.x()<0;
     }
     static bool paddleFits(const ArkanoidGame& game)
     {
@@ -1943,6 +1947,20 @@ int main(int argc, char **argv)
     matchingRace.stop();
 
     // BF-112–115: compact geometry, campaign speed, and corrected collisions.
+    {
+        using namespace games::paddle;
+        REQUIRE(serveVelocity(-80,44,100)==80);
+        REQUIRE(serveVelocity(80,56,100)==-80);
+        REQUIRE(serveVelocity(-80,50,100)==-80);
+        REQUIRE(serveVelocity(80,50,100)==80);
+        games::LiveHazard drift{games::courseFor("pong"),0};
+        REQUIRE(intercept(50,60,1,100,5,drift,0.16)==80);
+        drift.time=3.9;
+        REQUIRE(intercept(50,0,0.8,100,5,drift,0.16)>50);
+        REQUIRE(drift.time==3.9);
+        drift.time=5.6;
+        REQUIRE(intercept(50,0,0.6,100,5,drift,0.13)<50);
+    }
     REQUIRE(games::paddle::rebound(-10,100,5)==20);
     REQUIRE(games::paddle::rebound(110,100,5)==80);
     REQUIRE(games::paddle::rebound(205,100,5)==25);
