@@ -40,6 +40,38 @@ int main() {
     config.setValue("logging.console_output",false);
     biofeedback::Logger logger(config);
     assert(logger.isInitialized());
+    {
+        // Receiver failures are independent of file I/O and of later receivers.
+        const auto before=logger.getStatistics().totalMessages.load();
+        const auto writeErrors=logger.getStatistics().writeErrors.load();
+        int received=0;
+        logger.registerCallback([](auto,const auto&,const auto&) {
+            throw std::runtime_error("synthetic standard receiver failure");
+        },"a-standard-fixture");
+        logger.registerCallback([](auto,const auto&,const auto&) {
+            throw 41;
+        },"b-unknown-fixture");
+        logger.registerCallback([&](auto level,const auto& message,const auto& timestamp) {
+            assert(!timestamp.empty());
+            if(received==0) {
+                assert(level==biofeedback::LogLevel::INFO);
+                assert(message=="first synthetic receiver event");
+            } else {
+                assert(level==biofeedback::LogLevel::WARNING);
+                assert(message=="second synthetic receiver event");
+            }
+            ++received;
+        },"z-healthy-fixture");
+        logger.info("first synthetic receiver event");
+        assert(received==1);
+        logger.warning("second synthetic receiver event");
+        assert(received==2);
+        assert(logger.getStatistics().totalMessages.load()==before+2);
+        assert(logger.getStatistics().writeErrors.load()==writeErrors);
+        assert(logger.unregisterCallback("a-standard-fixture"));
+        assert(logger.unregisterCallback("b-unknown-fixture"));
+        assert(logger.unregisterCallback("z-healthy-fixture"));
+    }
     const auto initialMessages=logger.getStatistics().totalMessages.load();
     int calls=0;
     logger.registerCallback([&](auto,const auto&,const auto&) {
