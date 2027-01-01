@@ -45,7 +45,7 @@ function loadMenu(savedTheme, initialHash = "", getStatus, bridge, legacyMediaQu
       },
       focus: () => { focus = id; focusCalls.push(id); },
       querySelector: selector => selector === "h1" ? element(id + "-title") : null,
-      contains: other => other === node || (id === "sidebar" && (other?.id === "nav-measurements" || (withSettings && other?.id === "nav-settings"))) ||
+      contains: other => other === node || (id.startsWith("page-") && other?.id === id + "-title") || (id === "sidebar" && (other?.id === "nav-measurements" || (withSettings && other?.id === "nav-settings"))) ||
         ((id === "page-dashboard" || id === "quickModules") && other?.id === "module"),
     };
     elements.set(id, node);
@@ -983,6 +983,12 @@ test("inactive module content stays hidden instead of only visually transparent"
   assert.deepEqual(display(".page.active"), ["block"]);
 });
 
+test("sidebar reserves space around links scrolled into view by keyboard focus", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  assert.match(css, /\.sidebar\s*\{[^}]*scroll-padding-block:\s*\.5rem[;}]/,
+    "scroll padding keeps the focused link from meeting the viewport edge");
+});
+
 test("every page section is labelled by its own unique focusable title", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const pages = Array.from(html.matchAll(/<section\b[^>]*\bid="page-([^"]+)"[^>]*>[\s\S]*?<\/section>/g));
@@ -1537,6 +1543,13 @@ test("patient and history refresh controls expose their targets before the resul
       assert.ok(section.indexOf(status) < section.indexOf('id="' + target + '"'), target);
     }
   }
+});
+
+test("device empty state distinguishes reachable API from a connected sensor", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const devices = html.split('<section class="page" id="page-devices"', 2)[1]?.split("</section>", 1)[0] || "";
+  assert.match(devices, /Dostępne API nie oznacza, że czujnik jest podłączony\./);
+  assert.match(devices, /Sprawdź połączenie w aplikacji Desktop\./);
 });
 
 test("the device shortcut does not advertise hardware controls in WebUI", () => {
@@ -2138,6 +2151,17 @@ test("widening gives a hidden dashboard shortcut a heading fallback when its sid
   assert.equal(view.dashboard.classList.contains("active"), true);
 });
 
+test("compact dashboard shortcuts reserve room for their icons and wrap long labels", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const label = css.match(/\.activity-panel \.module-link > span:nth-child\(2\)\s*\{([^}]+)\}/);
+  const icon = css.match(/\.activity-panel \.module-link > \.module-icon\s*\{([^}]+)\}/);
+  assert.ok(label, "shortcut labels need a reflow rule");
+  assert.match(label[1], /min-width:\s*0\s*;/);
+  assert.match(label[1], /overflow-wrap:\s*anywhere\s*;/);
+  assert.ok(icon, "shortcut icons need to retain their width");
+  assert.match(icon[1], /flex-shrink:\s*0\s*;/);
+});
+
 test("dashboard shortcuts appear only where the permanent sidebar is unavailable", () => {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
@@ -2145,6 +2169,15 @@ test("dashboard shortcuts appear only where the permanent sidebar is unavailable
   assert.match(css, /\.content-grid\s*\{grid-template-columns:1fr\}/);
   assert.match(css, /\.activity-panel\s*\{display:none\}/);
   assert.match(css, /@media\(max-width:700px\)\s*\{\s*\.activity-panel\s*\{display:block\}\s*\}/);
+});
+
+
+test("compact header can grow beyond its usual height when labels wrap", () => {
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const compact = css.match(/@media\s*\(max-width:\s*700px\)\s*\{(?:[^{}]|\{[^{}]*\})*?\.topbar\s*\{([^}]+)\}/);
+  assert.ok(compact, "find the compact header rule");
+  assert.match(compact[1], /(?:^|;)\s*height:\s*auto\s*;/);
+  assert.match(compact[1], /(?:^|;)\s*min-height:\s*64px\s*;/);
 });
 
 test("compact navigation does not exceed the viewport at high zoom", () => {
@@ -2201,6 +2234,49 @@ test("a dashboard shortcut with an unknown destination leaves route and focus un
   assert.equal(view.measurements.classList.contains("active"), false);
   assert.equal(view.active(), "module");
   assert.deepEqual(view.focusCalls, originalFocusCalls);
+});
+
+test("training history filters have a unique visible group label", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const section = html.slice(html.indexOf('id="page-training"'), html.indexOf('id="page-devices"'));
+  const group = section.match(/<div class="panel" role="group" aria-labelledby="trainingHistoryFiltersTitle">([\s\S]*?)<\/div>/);
+  assert.ok(group, "history filter controls need a named group");
+  assert.match(group[1], /^<h2 id="trainingHistoryFiltersTitle">Filtry historii treningów i gier<\/h2>/);
+  assert.equal((html.match(/\bid="trainingHistoryFiltersTitle"/g) || []).length, 1);
+  for (const id of ["trainingHistorySearch", "trainingHistoryOrder"]) {
+    assert.ok(group[1].includes('for="' + id + '"'));
+    assert.ok(group[1].includes('id="' + id + '"'));
+  }
+  assert.match(group[1], /id="trainingSearchMessage"[^>]+role="status"/);
+});
+
+test("diagnostics panel is named by its visible heading without losing retry and status", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const section = html.match(/<section\b[^>]*\bid="page-diagnostics"[^>]*>([\s\S]*?)<\/section>/);
+  assert.ok(section);
+  const panel = section[1].match(/<article\b[^>]*\baria-labelledby="diagnosticsStatusTitle"[^>]*>([\s\S]*?)<\/article>/);
+  assert.ok(panel, "Diagnostics status panel must have an accessible name");
+  assert.match(panel[1], /^\s*<h2 id="diagnosticsStatusTitle">Stan usług i integracji<\/h2>/);
+  assert.equal((html.match(/\bid="diagnosticsStatusTitle"/g) || []).length, 1);
+  assert.match(panel[1], /id="retryApiStatus"[^>]*aria-controls="apiStatus apiDiagnosticDetail apiLastCheckTime"/);
+  assert.match(panel[1], /<div role="status" aria-atomic="true">[^]*?id="apiStatus"/);
+});
+
+test("a canceled menu toggle preserves compact navigation state and focus", () => {
+  const view = loadMenu();
+  view.menu.focus();
+  const closedFocus = [...view.focusCalls];
+  view.menu.click({ defaultPrevented: true });
+  assert.equal(view.menu.getAttribute("aria-expanded"), "false");
+  assert.equal(view.sidebar.classList.contains("open"), false);
+  assert.deepEqual(view.focusCalls, closedFocus);
+
+  view.menu.click();
+  const openFocus = [...view.focusCalls];
+  view.menu.click({ defaultPrevented: true });
+  assert.equal(view.menu.getAttribute("aria-expanded"), "true");
+  assert.equal(view.sidebar.classList.contains("open"), true);
+  assert.deepEqual(view.focusCalls, openFocus);
 });
 
 
@@ -2275,6 +2351,24 @@ test("compact menu opener has a spoken label and remains outside the collapsible
   assert.doesNotMatch(toggle, /\s(?:hidden|inert|disabled|tabindex)(?=[\s=>])/);
 });
 
+test("Back and Forward move focus from the heading reached by Skip to content", () => {
+  const view = loadMenu(undefined, "#measurements");
+  view.skip.click();
+  assert.equal(view.active(), "page-measurements-title");
+  const calls = view.focusCalls.length;
+  view.restore("#dashboard");
+  assert.equal(view.active(), "breadcrumb");
+  assert.equal(view.breadcrumb.textContent, "Pulpit");
+  assert.equal(view.nav.getAttribute("aria-current"), undefined);
+  view.skip.click();
+  assert.equal(view.active(), "page-dashboard-title");
+  view.restore("#measurements");
+  assert.equal(view.active(), "breadcrumb");
+  assert.equal(view.breadcrumb.textContent, "Pomiary");
+  assert.equal(view.nav.getAttribute("aria-current"), "page");
+  assert.deepEqual(view.focusCalls.slice(calls), ["breadcrumb", "page-dashboard-title", "breadcrumb"]);
+});
+
 
 test("compact action buttons can wrap labels without exceeding the row", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
@@ -2302,7 +2396,10 @@ test("toolbar heights are minima so wrapped navigation text can grow", () => {
   assert.ok(rules.some(rule => /(?:^|;)\s*min-height:\s*76px(?:;|$)/.test(rule)));
   const compact = rules.find(rule => /margin-bottom:\s*24px/.test(rule));
   assert.match(compact ?? "", /(?:^|;)\s*min-height:\s*64px(?:;|$)/);
-  for (const rule of rules) assert.doesNotMatch(rule, /(?:^|;)\s*(?:max-)?height:/);
+  for (const rule of rules) {
+    assert.doesNotMatch(rule, /(?:^|;)\s*max-height:/);
+    for (const [, value] of rule.matchAll(/(?:^|;)\s*height:\s*([^;]+)/g)) assert.equal(value.trim(), "auto");
+  }
 });
 
 

@@ -308,6 +308,8 @@ assert "m_mainLayout->insertWidget(0, m_controlGroup);" in outline
 assert 'settingsTabs->addTab(graphSettings, tr("Wykres"));' in outline
 assert 'gridCheck->setAccessibleDescription(tr("Włącza lub wyłącza linie pomocnicze wykresu. Nie zmienia próbek."));' in outline, "the grid setting must describe its presentation scope"
 assert 'valuesCheck->setAccessibleDescription(tr("Włącza lub wyłącza etykiety liczbowe na wykresie. Nie zmienia próbek."));' in outline, "the value-label setting must describe its presentation scope"
+assert 'yMinSpin->setAccessibleName(tr("Minimum osi Y w niutonach"));' in outline, "the vertical-axis setting lacks its distinct accessible name"
+assert 'yMaxSpin->setAccessibleName(tr("Maksimum osi Y w niutonach"));' in outline, "the vertical-axis setting lacks its distinct accessible name"
 assert 'QPair<QWidget*, QString>(m_controlGroup' not in outline
 assert 'QMessageBox::Yes | QMessageBox::No, QMessageBox::No' in outline
 assert "m_leftLayout->addWidget(m_exerciseGroup);" in outline
@@ -687,6 +689,25 @@ assert 'bar->setAccessibleName(tr("Menu programu Biofeedback"));' in menu, "the 
 assert 'm_actionExit->setStatusTip(tr("Zamknij program. Jeśli trwa sesja, program poprosi o potwierdzenie."));' in menu, "Quit action should explain confirmation during an active session"
 assert "QKeySequence::Delete" not in menu
 assert 'm_actionAbout->setStatusTip(tr("Pokaż wersję i informacje o programie"));' in menu, "About action should describe the version dialog in the status bar"
+# The top-level commands retain a single callback and the platform shortcut.
+# Quit must pass through closeEvent instead of bypassing the active-session prompt.
+connections = main[main.index("void MainWindow::createConnections()"):]
+for action, shortcut, callback in (
+    ("m_actionConfig", "Preferences", "showSettingsDialog"),
+    ("m_actionExit", "Quit", "close"),
+    ("m_actionAbout", "HelpContents", "showAbout"),
+):
+    assert f"{action}->setShortcut(QKeySequence::{shortcut});" in menu
+    route = f"connect({action}, &QAction::triggered, this, &MainWindow::{callback});"
+    assert connections.count(route) == 1
+    assert connections.count(f"connect({action}, &QAction::triggered,") == 1
+
+close_handler = main[main.index("void MainWindow::closeEvent("):main.index("void MainWindow::onSamplingRateChanged(")]
+assert "m_trainingTab->isTrainingPaused()" in close_handler
+assert "QMessageBox::Yes | QMessageBox::No, QMessageBox::No" in close_handler
+cancel_path = close_handler[close_handler.index("if (reply != QMessageBox::Yes)"):]
+assert cancel_path.index("event->ignore();") < cancel_path.index("return;") < cancel_path.index("saveSettings();")
+
 assert "showFullScreen();" in menu and "showNormal();" in menu
 # F11 uses the actual window state even if the menu was never opened.
 window_change = main[main.index("void MainWindow::changeEvent("):main.index("void MainWindow::showSettingsDialog()")]
@@ -717,6 +738,10 @@ assert 'applyNavigationStyle(settings.value("navigation/comfortable", false).toB
 assert 'settings.setValue("sampling/rate"' not in main
 assert 'settings.setValue("graph/duration"' not in main
 assert 'settings.setValue("measurement/unit"' not in main
+connection_ui = main[main.index('m_connectDeviceButton->setText(connected'):main.index('void MainWindow::refreshSerialPorts()')]
+assert connection_ui.index("m_connectDeviceButton->setToolTip(") < connection_ui.find(
+    "m_connectDeviceButton->setAccessibleDescription(m_connectDeviceButton->toolTip());"
+), "connection button must refresh its accessible guidance with its visible tooltip"
 # About belongs to the main window and must not navigate away from the current card.
 about = main[main.index("void MainWindow::showAbout()"):main.index("void MainWindow::closeEvent(")]
 assert 'QMessageBox::about(this, tr("O aplikacji")' in about, "About must have the main window as parent"
