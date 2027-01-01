@@ -126,6 +126,7 @@ inline void paintObstacle(QPainter& p, QRectF box, const StageObstacle& g, int q
     case Trial::Drift: instruction=QStringLiteral("Podążaj za ruchomym oknem"); break;
     }
     if (g.returning()) instruction=QStringLiteral("Wróć do pozycji początkowej");
+    if (g.signalResetVisible()) instruction=QStringLiteral("Przerwa sygnału • powtórz od początku");
     caption(.17,instruction,Qt::white,font);
     const double unit=w*.008, x=w*.1, y=h*.5;
     const double center=g.target(g.last), radius=g.radius();
@@ -154,6 +155,12 @@ inline void paintObstacle(QPainter& p, QRectF box, const StageObstacle& g, int q
     }
     caption(.30,QStringLiteral("Cel %1–%2%   •   %3 ms").arg(g.lowerPercent())
         .arg(g.upperPercent()).arg(g.holdMs()-int(g.held/1000000ULL)),mint,font);
+    // Keep completed steps visible alongside the current hold timer.
+    const double segment = w*.6/g.count();
+    for (int step=0; step<g.count(); ++step) {
+        const QColor color = step < g.passed ? mint : step == g.passed ? amber : QColor(89,112,140);
+        p.fillRect(QRectF(w*.2+step*segment,h*.92+font+3,qMax(1.0,segment-3),4),color);
+    }
     const double progress=g.progress();
     p.fillRect(QRectF(w*.2,h*.67,w*.6,7),QColor(48,72,109));
     p.fillRect(QRectF(w*.2,h*.67,w*.6*progress,7),amber);

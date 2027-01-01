@@ -422,6 +422,23 @@ struct MarioGameTestAccess
         game.updateCollectibles(0.1);
         return item.rect.x() - game.m_collectibles.first().rect.x();
     }
+    static bool edgeJump(MarioGame& game) {
+        for (int frames : {5,15}) {
+            game.initPlayer();
+            game.handleInput(0);
+            game.handleInput(60);
+            game.updatePlayer(0.05);
+            game.m_obstacles.push_back({game.m_player.body, MarioGame::Obstacle::GAP, false});
+            for (int i=0; i<frames; ++i) game.updatePlayer(0.01);
+            game.handleInput(0);
+            game.m_obstacles.clear();
+            if (game.playerCharging() || game.playerOnGround()) return false;
+            if ((game.playerVerticalVelocity()<0) != (frames==5)) return false;
+            if (frames==5 && !game.doubleJumpAvailable()) return false;
+        }
+        game.initPlayer();
+        return true;
+    }
     static bool landingCharge(MarioGame& game) {
         for (int mode = 0; mode < 3; ++mode) {
             game.initPlayer();
@@ -1138,6 +1155,17 @@ struct CarRaceGameTestAccess
     }
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
     static double distance(const CarRaceGame& game) { return game.m_distance; }
+    static bool cancelLongBoost(CarRaceGame& game) {
+        game.m_boostCooldown = game.m_boostTimer = 0;
+        game.handleTimedInput(98,1000000000ULL);
+        for (int i=1;i<=7;++i) game.handleTimedInput(98,1000000000ULL+i*200000000ULL);
+        if (game.m_boostGestureActive || !game.m_boostNeedsRelease || game.boostActive()) return false;
+        game.handleTimedInput(50,2500000000ULL);
+        game.handleTimedInput(98,2600000000ULL);
+        game.handleTimedInput(98,2800000000ULL);
+        game.handleTimedInput(50,3000000000ULL);
+        return game.boostActive() && !game.m_boostGestureActive;
+    }
     static bool trafficWarning(CarRaceGame& game) {
         game.m_obstacles.clear();
         game.m_roadSpeed = 200;
@@ -1567,7 +1595,9 @@ int main(int argc, char **argv)
                 sample(model.hazard(),12500000);
                 REQUIRE(model.passed == 0);
             }
+            const bool lostProgress = model.passed != 0;
             sample(100,250000000);
+            REQUIRE(model.signalResetVisible() == lostProgress);
             REQUIRE(model.passed == 0);
             QImage obstacle(640,480,QImage::Format_ARGB32_Premultiplied);
             obstacle.fill(Qt::transparent);
@@ -1997,6 +2027,7 @@ int main(int argc, char **argv)
     REQUIRE(games::CarRaceGameTestAccess::boostedDistance(staleCar));
     REQUIRE(games::CarRaceGameTestAccess::protectedContact(staleCar));
     REQUIRE(games::CarRaceGameTestAccess::trafficWarning(staleCar));
+    REQUIRE(games::CarRaceGameTestAccess::cancelLongBoost(staleCar));
     staleArkanoid.stop(); staleFlappy.stop(); staleCar.stop();
     games::PrecisionCraneGame staleCrane;
     staleCrane.resize(640,480); staleCrane.start(); staleCrane.handleSensorInput(90.0);
@@ -2236,6 +2267,7 @@ int main(int argc, char **argv)
     arcadeMario.resize(640, 480);
     REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
     arcadeMario.start();
+    REQUIRE(games::MarioGameTestAccess::edgeJump(arcadeMario));
     REQUIRE(games::MarioGameTestAccess::landingCharge(arcadeMario));
     const double initialInterval = games::MarioGameTestAccess::spawnInterval(arcadeMario);
     games::MarioGameTestAccess::levelUp(arcadeMario);

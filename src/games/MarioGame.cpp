@@ -229,7 +229,8 @@ void MarioGame::renderEnemies(QPainter& painter, double alpha)
 
 void MarioGame::launchJump(double force)
 {
-    const bool launchedFromGround = m_player.isOnGround;
+    const bool launchedFromGround = m_player.isOnGround || m_edgeGrace > 0.0;
+    m_edgeGrace = 0.0;
     m_player.velocityY = -qBound(180.0, force, JUMP_FORCE);
     m_player.isJumping = true;
     m_player.isOnGround = false;
@@ -242,6 +243,7 @@ void MarioGame::applyDamage()
 {
     if (m_invulnerabilityRemaining > 0.0 || !isRunning())
         return;
+    m_edgeGrace = 0.0;
     m_landingPressRemaining = 0.0;
     --m_lives;
     m_coinStreak = 0;
@@ -542,6 +544,7 @@ void MarioGame::initPlayer()
     m_player.isCharging = false;
     m_player.frame = 0;
     m_player.frameTimer = 0.0;
+    m_edgeGrace = 0.0;
     m_landingPressRemaining = 0.0;
     m_sensorPressed = false;
     m_player.doubleJumpAvailable = true;
@@ -560,6 +563,7 @@ void MarioGame::resetLevel()
     m_obstacleSpawnInterval = 2.0;
     m_currentLevel = 1;
     m_obstaclesToNextLevel = 10;
+    m_edgeGrace = 0.0;
     m_landingPressRemaining = 0.0;
     m_sensorPressed = false;
     m_lives = STARTING_LIVES;
@@ -700,6 +704,18 @@ void MarioGame::updatePlayer(double deltaTime)
         m_player.isOnGround = true;
     } else {
         m_player.isOnGround = false;
+    }
+
+    // A charged jump can still be released just after the support moves away.
+    if (m_player.isOnGround) {
+        m_edgeGrace = 0.0;
+    } else if (m_player.isCharging) {
+        if (wasGrounded) m_edgeGrace = 0.12;
+        m_edgeGrace = qMax(0.0, m_edgeGrace - deltaTime);
+        if (m_edgeGrace <= 0.0) {
+            m_player.isCharging = false;
+            m_player.chargeLevel = 0.0;
+        }
     }
 
     m_landingPressRemaining = qMax(0.0, m_landingPressRemaining - deltaTime);
@@ -869,6 +885,7 @@ bool MarioGame::checkCollision(const Player& player, const Obstacle& obstacle)
 void MarioGame::cancelJumpGesture()
 {
     m_jumpInputClock.invalidate();
+    m_edgeGrace = 0.0;
     m_landingPressRemaining = 0.0;
     m_sensorPressed = false;
     m_player.isCharging = false;
@@ -911,7 +928,8 @@ bool MarioGame::handleInput(double value)
         return true;
     }
 
-    if (wasPressed && !m_sensorPressed && m_player.isCharging && m_player.isOnGround) {
+    if (wasPressed && !m_sensorPressed && m_player.isCharging &&
+        (m_player.isOnGround || m_edgeGrace > 0.0)) {
         const double chargeRatio = qBound(0.0, gestureSeconds(m_player.chargeLevel * MAX_CHARGE_TIME) / MAX_CHARGE_TIME, 1.0);
         const double jumpForce = JUMP_FORCE * (0.43 + 0.57 * chargeRatio);
         launchJump(jumpForce);
@@ -1237,12 +1255,12 @@ void MarioGame::renderUI(QPainter& painter, const Player& player)
         
         // Poziom naładowania
         int fillWidth = static_cast<int>(barWidth * player.chargeLevel);
-        QColor chargeColor = player.chargeLevel < 0.5 ? COLOR_CHARGE_EMPTY : 
+        QColor chargeColor = player.chargeLevel < 0.5 ? QColor(85, 204, 255) : 
                             (player.chargeLevel < 0.8 ? QColor(0xFC, 0xC8, 0x00) : COLOR_CHARGE_FULL);
         painter.fillRect(QRectF(x, y, fillWidth, barHeight), chargeColor);
         
         // Obramowanie
-        painter.setPen(Qt::white);
+        painter.setPen(m_edgeGrace > 0 ? QColor(255,185,70) : QColor(Qt::white));
         painter.drawRect(QRectF(x, y, barWidth, barHeight));
     }
     

@@ -335,3 +335,11 @@ Obok wskazówki zobaczysz aktualny nacisk, a przy celu pozostały czas w milisek
 - Mario — po wykorzystaniu drugiego skoku możesz ponownie nacisnąć czujnik w ostatnich 160 ms opadania. Przytrzymaj go do lądowania. Ładowanie zaczyna się na ziemi, a zwolnienie przed lądowaniem anuluje zamiar skoku.
 - Car Race — żółte linie przy aucie sygnalizują, że przy obecnej prędkości i torze jazdy do kontaktu pozostała najwyżej sekunda. Przy 0,45 s zmieniają się w czerwone strzałki. Zmiana toru może usunąć ostrzeżenie. Ogniwa dopalacza nie wywołują alarmu.
 - Przeszkody we wszystkich grach — biały znacznik pod skalą zapowiada następny cel. Gdy wychylisz się nieznacznie poza okno w trakcie przytrzymania, strzałka wskazuje kierunek poprawki, a licznik pokazuje pozostały czas na powrót według ostatniej próbki.
+
+### Sterowanie przy krawędzi i po długim geście
+
+W Mario możesz zwolnić ładowany skok przez krótki czas po zejściu z krawędzi (około 120 ms). Pomarańczowa ramka oznacza ostatni moment na skok. Zachowujesz dodatkowy skok w powietrzu.
+
+W Car Race po przekroczeniu 1,2 s przytrzymania dopalacz zostaje anulowany i możesz znów zmieniać pas. Przed kolejną próbą zwolnij do 60% lub mniej. Przytrzymanie rozpoczęte w czasie regeneracji nie włącza dopalacza po jej zakończeniu.
+
+W przeszkodach segmenty pod podpowiedzią pokazują ukończone kroki i krok bieżący. Po utracie postępu wskutek przerwy w próbkach pojawia się komunikat o powtórzeniu sekwencji.

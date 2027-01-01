@@ -66,6 +66,7 @@ void CarRaceGame::initialize()
     m_boostCooldown = 0.0;
     m_boostGestureSeconds = 0.0;
     m_boostGestureLane = 1;
+    m_boostNeedsRelease = false;
     m_boostGestureActive = false;
     m_collisionTimer = 0.0;
     m_scoreDistanceAccumulator = 0.0;
@@ -163,7 +164,14 @@ bool CarRaceGame::handleInput(double value)
     m_inputAge = 0.0;
     // A short high-force hold followed by neutral release activates the boost.
     // The car stays in its current lane throughout the gesture.
-    if (force >= 95.0 && m_boostCooldown <= 0.0) {
+    if (force <= 60.0) m_boostNeedsRelease = false;
+    if (force >= 95.0 && m_boostCooldown > 0.0) m_boostNeedsRelease = true;
+    if (m_boostGestureActive && gestureSeconds(m_boostGestureSeconds) > 1.2 + 1e-9) {
+        m_boostGestureActive = false;
+        m_boostGestureSeconds = 0.0;
+        m_boostNeedsRelease = force > 60.0;
+    }
+    if (force >= 95.0 && m_boostCooldown <= 0.0 && !m_boostNeedsRelease) {
         if (!m_boostGestureActive) {
             beginGesture();
             m_boostGestureActive = true;
@@ -736,6 +744,8 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         }
         if (waiting) line(24, QStringLiteral("Jazda wstrzymana"));
         else if (isPaused()) line(24, QStringLiteral("Pauza"));
+        else if (m_boostNeedsRelease && m_boostCooldown <= 0.0)
+            line(24, QStringLiteral("Dopalacz • wróć do 60%"));
         else if (release) line(24, QStringLiteral("Zwolnij do 60% lub mniej"));
         else if (holding) line(24, m_boostGestureSeconds < 0.25
             ? QStringLiteral("Przytrzymaj…") : QStringLiteral("Zwolnij i spróbuj ponownie"));
