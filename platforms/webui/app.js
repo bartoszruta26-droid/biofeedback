@@ -546,6 +546,9 @@
     if (container.getAttribute("role") !== "list") container.setAttribute("role", "list");
     const titleId = containerId + "Title";
     if (document.getElementById(titleId)) container.setAttribute("aria-labelledby", titleId);
+    // Bound the variadic call size while reducing writes to the live list.
+    const batchSize = 128;
+    const batch = [];
     items.forEach((record) => {
       const card = document.createElement("div");
       card.setAttribute("role", "listitem");
@@ -557,8 +560,13 @@
       detail.textContent = detailFor(record);
       content.append(title, detail);
       card.append(content);
-      container.append(card);
+      batch.push(card);
+      if (batch.length === batchSize) {
+        container.append(...batch);
+        batch.length = 0;
+      }
     });
+    if (batch.length) container.append(...batch);
   }
 
   let patientRefreshId = 0;
