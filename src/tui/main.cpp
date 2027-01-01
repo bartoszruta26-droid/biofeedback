@@ -745,9 +745,11 @@ void drawModule(tui::Screen screen,
         break;
     }
     case tui::Screen::Settings:
-        drawText(8, x + 2, "Nawigacja: strzalki, Home/End, Enter, Q lub Esc");
-        drawText(10, x + 2, "Urzadzenia: lewo/prawo, C - polacz, D - rozlacz, R - skanuj");
-        drawText(12, x + 2, "Predkosc transmisji: 115200 baud");
+        drawText(8, x + 2, "Nawigacja: strzalki, Home/End, Enter", width - 4);
+        drawText(9, x + 2, "Wyjscie: Q lub Esc", width - 4);
+        drawText(10, x + 2, "Urzadzenia: lewo/prawo, R - skanuj", width - 4);
+        drawText(11, x + 2, "C - polacz, D - rozlacz", width - 4);
+        drawText(12, x + 2, "Predkosc transmisji: 115200 baud", width - 4);
         break;
     case tui::Screen::Dashboard:
         drawDashboard(serial, live);
