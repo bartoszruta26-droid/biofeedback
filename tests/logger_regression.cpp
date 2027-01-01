@@ -9,7 +9,43 @@
 #endif
 #include <cassert>
 #include <stdexcept>
+#include <sstream>
+#include <map>
+
+static void testDiagnosticSummary() {
+    biofeedback::LoggerStatistics counters;
+    counters.verboseCount = 101;
+    counters.debugCount = 202;
+    counters.infoCount = 303;
+    counters.warningCount = 404;
+    counters.errorCount = 505;
+    counters.criticalCount = 606;
+    counters.totalMessages = 2121;
+    counters.rotationCount = 707;
+    counters.writeErrors = 808;
+    counters.flushOperations = 909;
+
+    std::istringstream input(counters.getSummary());
+    std::map<std::string, std::string> rows;
+    for (std::string row; std::getline(input, row);) {
+        const auto separator = row.find(':');
+        if (separator == std::string::npos) continue;
+        const auto value = row.find_first_not_of(' ', separator + 1);
+        assert(value != std::string::npos);
+        assert(rows.emplace(row.substr(0, separator), row.substr(value)).second);
+    }
+    const std::map<std::string, std::string> expected{
+        {"VERBOSE messages", "101"}, {"DEBUG messages", "202"},
+        {"INFO messages", "303"}, {"WARNING messages", "404"},
+        {"ERROR messages", "505"}, {"CRITICAL messages", "606"},
+        {"TOTAL messages", "2121"}, {"Rotations", "707"},
+        {"Write errors", "808"}, {"Flush operations", "909"},
+    };
+    assert(rows == expected);
+}
+
 int main() {
+    testDiagnosticSummary();
     // BF-RPI-C06: reset per-message counters, not lifetime I/O counters.
     biofeedback::LoggerStatistics counters;
     counters.verboseCount = 1;
