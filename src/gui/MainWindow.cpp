@@ -516,6 +516,7 @@ void MainWindow::showSettingsDialog()
         deviceLayout->addWidget(baudLabel);
         baudLabel->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
         baudLabel->setFocusPolicy(Qt::StrongFocus);
+        baudLabel->setAccessibleDescription(tr("To informacja tylko do odczytu. Tekst można zaznaczyć i skopiować."));
         layout->addWidget(devices);
 
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
