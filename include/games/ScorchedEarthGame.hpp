@@ -47,6 +47,11 @@ private:
     void buildTerrain();
     double terrainY(double x) const;
     void updateTankPositions();
+    Projectile launchState(bool playerOwned) const;
+    bool freshInput() const;
+    QString turnLabel() const;
+    QString m_lastResult;
+    double m_lastAngle = 0.0;
     void fireProjectile(bool playerOwned);
     void resolveImpact(const QPointF& point, bool playerOwned);
     void applyCrater(double x);

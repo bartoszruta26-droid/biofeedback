@@ -705,6 +705,23 @@ struct ArcherGameTestAccess
 };
 struct ScorchedEarthGameTestAccess
 {
+    static bool turnFeedback(ScorchedEarthGame& game)
+    {
+        if (!game.turnLabel().contains(QStringLiteral("sygnał"))) return false;
+        game.handleSensorInput(40);
+        if (!game.turnLabel().startsWith(QStringLiteral("Strzał za"))) return false;
+        const auto preview = game.launchState(true);
+        if (game.activeProjectileCount() != 0) return false;
+        game.fireProjectile(true);
+        if (game.activeProjectileCount()!=1 || preview.velocity != game.m_projectiles.first().velocity ||
+            !game.turnLabel().contains(QStringLiteral("w locie"))) return false;
+        game.handleSensorInput(80);
+        injectHit(game,true);
+        if (game.m_lastAngle != 41.0 || !game.m_lastResult.contains(QStringLiteral("Trafienie")) ||
+            game.turnLabel()!=QStringLiteral("Ruch przeciwnika")) return false;
+        injectHit(game,false);
+        return !game.m_lastResult.isEmpty() && game.turnLabel().startsWith(QStringLiteral("Strzał za"));
+    }
     static void step(ScorchedEarthGame& game) { game.update(0.1); }
     static void injectHit(ScorchedEarthGame& game, bool playerOwned)
     {
@@ -1938,6 +1955,11 @@ int main(int argc, char **argv)
     replacementArcher.start();
     REQUIRE(games::ArcherGameTestAccess::replacementDoesNotInterpolateOldArrow(replacementArcher));
     replacementArcher.stop();
+    games::ScorchedEarthGame feedbackArtillery;
+    feedbackArtillery.resize(640,480);
+    feedbackArtillery.start();
+    REQUIRE(games::ScorchedEarthGameTestAccess::turnFeedback(feedbackArtillery));
+    feedbackArtillery.stop();
     games::ScorchedEarthGame curvedArtillery;
     curvedArtillery.resize(640, 480);
     curvedArtillery.start();

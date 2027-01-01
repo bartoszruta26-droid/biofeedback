@@ -35,6 +35,8 @@ void ScorchedEarthGame::initialize()
 {
     m_projectiles.clear();
     m_previousProjectilePositions.clear();
+    m_lastResult.clear();
+    m_lastAngle = 0.0;
     m_aimDegrees = 45.0;
     m_power = 0.82;
     m_wind = 0.0;
@@ -146,10 +148,25 @@ bool ScorchedEarthGame::handleInput(double value)
     return true;
 }
 
-void ScorchedEarthGame::fireProjectile(bool playerOwned)
+bool ScorchedEarthGame::freshInput() const
 {
-    if (!isRunning() || !m_projectiles.isEmpty())
-        return;
+    return m_hasSensorSample && m_sensorClock.isValid() && m_sensorClock.elapsed() <= 350;
+}
+
+QString ScorchedEarthGame::turnLabel() const
+{
+    if (isPaused()) return QStringLiteral("Pauza");
+    if (!isRunning()) return QStringLiteral("Koniec tury");
+    if (!freshInput()) return QStringLiteral("Czekam na sygnał");
+    if (!m_projectiles.isEmpty())
+        return m_projectiles.first().playerOwned ? QStringLiteral("Twój pocisk w locie")
+                                                 : QStringLiteral("Pocisk rywala w locie");
+    if (!m_playerTurn) return QStringLiteral("Ruch przeciwnika");
+    return QStringLiteral("Strzał za %1 s").arg(std::ceil(m_playerShotDelay*10)/10,0,'f',1);
+}
+
+ScorchedEarthGame::Projectile ScorchedEarthGame::launchState(bool playerOwned) const
+{
     const QRectF& tank = playerOwned ? m_playerTank : m_enemyTank;
     const double angle = (playerOwned ? m_aimDegrees : 42.0) * 3.14159265358979323846 / 180.0;
     const double scaleX = qMax(0.25, width() / 640.0);
@@ -163,9 +180,19 @@ void ScorchedEarthGame::fireProjectile(bool playerOwned)
                                   -std::sin(angle) * speed * scaleY);
     projectile.playerOwned = playerOwned;
     projectile.active = true;
-    m_projectiles.push_back(projectile);
-    if (playerOwned)
+    return projectile;
+}
+
+void ScorchedEarthGame::fireProjectile(bool playerOwned)
+{
+    if (!isRunning() || !m_projectiles.isEmpty())
+        return;
+    m_projectiles.push_back(launchState(playerOwned));
+    if (playerOwned) {
+        m_lastAngle = m_aimDegrees;
+        m_lastResult.clear();
         m_playerTurn = false;
+    }
 }
 
 void ScorchedEarthGame::applyCrater(double x)
@@ -186,6 +213,7 @@ void ScorchedEarthGame::applyCrater(double x)
 void ScorchedEarthGame::resolveImpact(const QPointF& point, bool playerOwned)
 {
     if (playerOwned && m_enemyTank.adjusted(-5, -5, 5, 5).contains(point)) {
+        m_lastResult = QStringLiteral("Trafienie +25");
         m_enemyHealth -= 25;
         addScore(25);
         if (m_enemyHealth <= 0) {
@@ -202,6 +230,10 @@ void ScorchedEarthGame::resolveImpact(const QPointF& point, bool playerOwned)
             return; // update() publishes the terminal state after projectile cleanup.
         }
     }
+    if (playerOwned && !m_enemyTank.adjusted(-5,-5,5,5).contains(point))
+        m_lastResult = point.x() < m_enemyTank.left() ? QStringLiteral("Za krótko") :
+                       point.x() > m_enemyTank.right() ? QStringLiteral("Za daleko") :
+                       QStringLiteral("Trafienie w teren");
     applyCrater(point.x());
     if (playerOwned) {
         m_enemyDelay = 0.75;
@@ -222,9 +254,7 @@ void ScorchedEarthGame::update(double deltaTime)
     for (const Projectile& projectile : m_projectiles)
         m_previousProjectilePositions.push_back(projectile.position);
 
-    const bool sensorFresh = m_hasSensorSample && m_sensorClock.isValid() &&
-                             m_sensorClock.elapsed() <= 350;
-    if (!sensorFresh) { m_playerShotDelay = m_playerShotInterval; return; }
+    if (!freshInput()) { m_playerShotDelay = m_playerShotInterval; return; }
     if (m_projectiles.isEmpty() && m_playerTurn) {
         m_playerShotDelay -= deltaTime;
         if (m_playerShotDelay <= 0.0) {
@@ -275,6 +305,7 @@ void ScorchedEarthGame::update(double deltaTime)
                   m_playerTank.adjusted(-5, -5, 5, 5).contains(current)));
 
             if (outside) {
+                if (projectile.playerOwned) m_lastResult = QStringLiteral("Poza planszą");
                 projectile.active = false;
                 if (projectile.playerOwned)
                     m_enemyDelay = 0.75;
@@ -345,6 +376,18 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(Qt::white);
+    if (isRunning() && !isPaused() && freshInput() && m_playerTurn && m_projectiles.isEmpty()) {
+        const auto shot = launchState(true);
+        const QPointF acceleration((m_wind + 42.0*m_live.current()) * 0.08 * scaleX, m_gravity);
+        painter.setBrush(QColor(255,230,130));
+        for (int i=1; i<=12; ++i) {
+            const double time = 0.075 * i;
+            const QPointF p = shot.position + shot.velocity*time + acceleration*(0.5*time*time);
+            if (p.x() >= width() || p.y() >= terrainY(p.x())) break;
+            painter.drawEllipse(p, 2.5, 2.5);
+        }
+        painter.setBrush(Qt::white);
+    }
     const bool blendShots = alpha < 1.0 && m_previousProjectilePositions.size() == m_projectiles.size();
     for (int i = 0; i < m_projectiles.size(); ++i) {
         const auto& pos = m_projectiles.at(i).position;
@@ -366,12 +409,15 @@ void ScorchedEarthGame::renderInterpolated(QPainter& painter, double alpha)
     drawHud(painter, 14, 46, QStringLiteral("Twoje HP: %1").arg(m_playerHealth), true);
     painter.drawText(width() - 150, 24, QStringLiteral("Wróg HP: %1").arg(m_enemyHealth));
     painter.drawText(width() - 150, 46, QStringLiteral("Runda: %1").arg(m_round));
-    painter.drawText(width() / 2 - 65, 24, QStringLiteral("Moc: %1%").arg(qRound(m_power * 100.0)));
-    painter.drawText(width() / 2 - 65, 46, m_playerTurn ? QStringLiteral("TWOJA TURA") : QStringLiteral("RUCH PRZECIWNIKA"));
     painter.setFont(QFont(QStringLiteral("Arial"), 10));
-    painter.drawText(14, height() - 12,
-        QStringLiteral("Tensometr: kąt | Strzał automatyczny za: %1 s | Wiatr: %2")
-            .arg(qMax(0.0, m_playerShotDelay), 0, 'f', 1).arg(qRound(m_wind + 42.0 * m_live.current())));
+    const int row = qBound(16, height()/20, 26);
+    if (!m_lastResult.isEmpty() && height() >= 220)
+        drawHud(painter, QRectF(4,height()-3*row,width()-8,row), Qt::AlignCenter,
+                QStringLiteral("%1° • %2").arg(qRound(m_lastAngle)).arg(m_lastResult));
+    drawHud(painter, QRectF(4,height()-2*row,width()-8,row), Qt::AlignCenter,
+            QStringLiteral("Kąt %1° • Moc %2% • Wiatr %3").arg(qRound(m_aimDegrees))
+                .arg(qRound(m_power*100)).arg(qRound(m_wind+42.0*m_live.current())));
+    drawHud(painter, QRectF(4,height()-row,width()-8,row), Qt::AlignCenter, turnLabel());
 }
 
 } // namespace games
