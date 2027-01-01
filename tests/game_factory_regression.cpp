@@ -417,6 +417,29 @@ struct MarioGameTestAccess
         game.updateCollectibles(0.1);
         return item.rect.x() - game.m_collectibles.first().rect.x();
     }
+    static bool landingCharge(MarioGame& game) {
+        for (int mode = 0; mode < 3; ++mode) {
+            game.initPlayer();
+            game.handleInput(0);
+            game.m_player.isOnGround = false;
+            game.m_player.doubleJumpAvailable = false;
+            game.m_player.velocityY = 100;
+            game.m_player.body.translate(0, mode == 2 ? -40 : -1);
+            game.handleInput(60);
+            if (mode == 1) game.handleInput(0);
+            for (int i = 0; i < 40 && !game.playerOnGround(); ++i)
+                game.updatePlayer(0.01);
+            if (!game.playerOnGround() || game.playerCharging() != (mode == 0)) return false;
+            if (mode == 0) {
+                game.updatePlayer(0.02);
+                if (game.jumpCharge() <= 0) return false;
+                game.handleInput(0);
+                if (game.playerOnGround() || !game.doubleJumpAvailable()) return false;
+            }
+        }
+        game.initPlayer();
+        return true;
+    }
     static bool finalCollisionFreezesEnemies(MarioGame& game)
     {
         game.m_lives = 1;
@@ -1081,6 +1104,20 @@ struct CarRaceGameTestAccess
     }
     static void advance(CarRaceGame& game, double deltaTime) { game.update(deltaTime); }
     static double distance(const CarRaceGame& game) { return game.m_distance; }
+    static bool trafficWarning(CarRaceGame& game) {
+        game.m_obstacles.clear();
+        game.m_roadSpeed = 200;
+        game.m_collisionTimer = 0;
+        auto rect = game.m_player;
+        rect.moveBottom(game.m_player.top()-80);
+        game.m_obstacles.push_back({rect, game.m_lane, false, true, 1});
+        game.m_obstacles.push_back({rect.translated(160,0), 2, false, false, 2});
+        if (game.trafficSecondsAhead() >= 0) return false;
+        game.m_obstacles.push_back({rect, game.m_lane, false, false, 3});
+        if (std::abs(game.trafficSecondsAhead()-0.4) > 1e-6) return false;
+        game.m_collisionTimer = 0.5;
+        return game.trafficSecondsAhead() < 0;
+    }
     static bool protectedContact(CarRaceGame& game) {
         game.m_collisionTimer = .05;
         game.m_passStreak = 2;
@@ -1448,6 +1485,7 @@ int main(int argc, char **argv)
                 REQUIRE(!jitter.feed(jitter.target(t)+excess,t));
                 const int expected = ms==0 || ms==120 ? 0 : ms==110 ? 50 : 40;
                 REQUIRE(jitter.held == expected*1000000ULL);
+                REQUIRE(jitter.recoveryMs() == (ms==60 ? 100 : 0));
             }
             games::StageObstacle model{course,level};
             canonical->prepareObstacle(entry.id,level);
@@ -1869,6 +1907,7 @@ int main(int argc, char **argv)
     staleCar.handleSensorInput(50.0);
     REQUIRE(games::CarRaceGameTestAccess::boostedDistance(staleCar));
     REQUIRE(games::CarRaceGameTestAccess::protectedContact(staleCar));
+    REQUIRE(games::CarRaceGameTestAccess::trafficWarning(staleCar));
     staleArkanoid.stop(); staleFlappy.stop(); staleCar.stop();
     games::PrecisionCraneGame staleCrane;
     staleCrane.resize(640,480); staleCrane.start(); staleCrane.handleSensorInput(90.0);
@@ -2081,6 +2120,7 @@ int main(int argc, char **argv)
     arcadeMario.resize(640, 480);
     REQUIRE(!games::MarioGameTestAccess::directInput(arcadeMario, 100.0));
     arcadeMario.start();
+    REQUIRE(games::MarioGameTestAccess::landingCharge(arcadeMario));
     const double initialInterval = games::MarioGameTestAccess::spawnInterval(arcadeMario);
     games::MarioGameTestAccess::levelUp(arcadeMario);
     REQUIRE(games::MarioGameTestAccess::spawnInterval(arcadeMario) < initialInterval);

@@ -225,6 +225,22 @@ void CarRaceGame::spawnObstacle()
     m_obstacles.push_back(obstacle);
 }
 
+double CarRaceGame::trafficSecondsAhead() const
+{
+    const double speed = m_roadSpeed * qMax(0.5, height() / 480.0);
+    if (speed <= 0.0) return -1.0;
+    double nearest = -1.0;
+    for (const auto& vehicle : m_obstacles) {
+        if (vehicle.boostCell || vehicle.passed || vehicle.rect.isEmpty() ||
+            vehicle.rect.right() <= m_player.left() || vehicle.rect.left() >= m_player.right())
+            continue;
+        const double seconds = (m_player.top() - vehicle.rect.bottom()) / speed;
+        if (seconds < 0.0 || seconds > 1.0 || seconds < m_collisionTimer) continue;
+        if (nearest < 0.0 || seconds < nearest) nearest = seconds;
+    }
+    return nearest;
+}
+
 void CarRaceGame::loseLife()
 {
     if (m_collisionTimer > 0.0 || m_lives <= 0)
@@ -557,6 +573,23 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         painter.setBrush(QColor(155, 228, 255, 190));
         painter.drawRoundedRect(QRectF(laneRect(m_lane, 0, player.width(), 1).left(), player.bottom() + 4,
                                        m_player.width(), 3), 1.5, 1.5);
+    }
+    // Mark the current path without hiding the gesture instructions in the footer.
+    if (isRunning() && !isPaused() && m_inputAge <= 0.35) {
+        const double eta = trafficSecondsAhead();
+        if (eta >= 0.0) {
+            painter.save();
+            const QColor alert = eta <= 0.45 ? QColor(255,83,70) : QColor(255,202,68);
+            painter.setPen(QPen(alert, 3));
+            const double span = player.width() * 0.65;
+            for (double side : {-1.0, 1.0}) {
+                const double x = player.center().x() + side * span;
+                painter.drawLine(QPointF(x,player.top()),QPointF(x,player.center().y()));
+                if (eta <= 0.45)
+                    painter.drawLine(QPointF(x,player.top()),QPointF(x+side*6,player.top()+8));
+            }
+            painter.restore();
+        }
     }
     const double carLeft = roadLeft + laneWidth * displayLane + (laneWidth - player.width()) / 2.0;
     QRectF car(carLeft, player.top(), player.width(), player.height());

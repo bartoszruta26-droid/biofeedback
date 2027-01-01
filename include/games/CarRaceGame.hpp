@@ -51,6 +51,7 @@ private:
         int id{0}; // Stable across spawn, movement and vector compaction.
     };
 
+    double trafficSecondsAhead() const;
     void setLane(int lane);
     void spawnObstacle();
     void loseLife();

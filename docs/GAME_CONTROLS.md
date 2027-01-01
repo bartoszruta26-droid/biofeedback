@@ -308,3 +308,9 @@ W Archer dolny pasek pokazuje czas do kolejnego strzału oraz wynik poprzedniego
 Pauza zachowuje zaliczone kroki i położenie ruchomego celu. Po wznowieniu utrzymaj nacisk przez pełny czas bieżącego kroku. Przerwa w sygnale poza pauzą nadal zeruje próbę po 250 ms.
 
 Obok wskazówki zobaczysz aktualny nacisk, a przy celu pozostały czas w milisekundach. Zakres podaje całe wartości procentowe mieszczące się w oknie. Podczas gry „Za” odlicza czas do rozpoczęcia utrudnienia, a „Jeszcze” do jego końca.
+
+### Przygotowanie ruchu i ostrzeżenia
+
+- Mario — po wykorzystaniu drugiego skoku możesz ponownie nacisnąć czujnik w ostatnich 160 ms opadania. Przytrzymaj go do lądowania. Ładowanie zaczyna się na ziemi, a zwolnienie przed lądowaniem anuluje zamiar skoku.
+- Car Race — żółte linie przy aucie sygnalizują, że przy obecnej prędkości i torze jazdy do kontaktu pozostała najwyżej sekunda. Przy 0,45 s zmieniają się w czerwone strzałki. Zmiana toru może usunąć ostrzeżenie. Ogniwa dopalacza nie wywołują alarmu.
+- Przeszkody we wszystkich grach — biały znacznik pod skalą zapowiada następny cel. Gdy wychylisz się nieznacznie poza okno w trakcie przytrzymania, strzałka wskazuje kierunek poprawki, a licznik pokazuje pozostały czas na powrót według ostatniej próbki.

@@ -221,6 +221,7 @@ private:
     double m_sensorThreshold;      // Próg aktywacji (skala 0–100)
     bool m_sensorPressed = false;  // Histereza wejścia tensometru
     QElapsedTimer m_jumpInputClock;
+    double m_landingPressRemaining = 0.0;
     bool m_jumpNeedsNeutral{false};
     void cancelJumpGesture();
     
