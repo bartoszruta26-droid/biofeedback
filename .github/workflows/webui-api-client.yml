@@ -35,4 +35,4 @@ jobs:
           node --check platforms/webui/api-client.js
           node --check platforms/webui/app.js
       - name: API client, history and navigation tests
-        run: node --test platforms/webui/api-client.test.js platforms/webui/app-history.test.js platforms/webui/app-navigation.test.js
+        run: node --test platforms/webui/api-client.test.js platforms/webui/app-history.test.js platforms/webui/app-navigation.test.js platforms/webui/api-client-item-id.test.js
