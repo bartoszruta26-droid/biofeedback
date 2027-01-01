@@ -92,6 +92,34 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
     select: id => document.getElementById(id) };
 }
 
+
+test("Polish title sorting reuses the collator comparator without changing stable ties", () => {
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const declaration = app.match(/  const \w+ = new Intl\.Collator[^\n]+/)?.[0];
+  const orderSource = app.match(/  function orderTrainingRows\(id, rows, order\) \{[\s\S]*?\n  \}/)?.[0];
+  assert.ok(declaration && orderSource);
+  const getCompare = Object.getOwnPropertyDescriptor(Intl.Collator.prototype, "compare").get;
+  let accesses = 0;
+  const order = vm.runInNewContext(declaration + "\n" + orderSource + "\norderTrainingRows", {
+    Intl: { Collator: function(...options) {
+      const collator = new Intl.Collator(...options);
+      Object.defineProperty(collator, "compare", { get() {
+        accesses++;
+        return getCompare.call(collator);
+      } });
+      return collator;
+    } }
+  });
+  const a = {title:"Łódź 2"}, b = {title:"łódź 2"}, c = {title:"Łódź 10"}, d = {title:"Śnieg"};
+  const rows = Object.freeze([d, a, c, b]);
+  for (const id of ["trainingResults", "gameSessions"]) {
+    assert.deepEqual(Array.from(order(id, rows, "title-asc")), [a, b, c, d]);
+  }
+  assert.equal(order("trainingResults", rows, "server"), rows);
+  assert.deepEqual(Array.from(rows), [d, a, c, b]);
+  assert.equal(accesses, 1, "read the bound comparator once, not once per comparison");
+});
+
 const failure = () => Promise.reject(new Error("synthetic transport error"));
 const empty = async () => ({ items: [] });
 const withId = (id) => async () => ({ items: [{ id }] });
