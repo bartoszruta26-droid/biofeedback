@@ -9,6 +9,7 @@
 #include "games/SinGame.hpp"
 #include "games/ArkanoidGame.hpp"
 #include "games/FlappyBirdGame.hpp"
+#include "games/ControlGuide.hpp"
 #include "games/PongGame.hpp"
 #include "games/GalagaGame.hpp"
 #include "games/ArcherGame.hpp"
@@ -1205,6 +1206,22 @@ struct SpaceDockingGameTestAccess {
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    for (int i = -100; i <= 100; ++i) {
+        const double current = i / 100.0;
+        const double trim = games::controlGuide::trimForce(current);
+        REQUIRE(std::abs(0.30*(trim-50)/32 + 0.08*current) < 1e-10);
+        for (double nominal : {20.0, 50.0, 80.0}) {
+            const double force = games::controlGuide::depthForce(nominal,current,0.008);
+            REQUIRE(std::abs(0.008*(force-nominal)+0.07*current) < 1e-10);
+        }
+    }
+    for (int port=0; port<5; ++port) {
+        const double speed = 0.12-0.008*port;
+        const int limit = games::controlGuide::approachLimit(speed,18,85);
+        REQUIRE(0.30*(limit-18)/67 <= speed);
+        REQUIRE(0.30*(limit+1-18)/67 > speed);
+    }
+
     const auto crystalFrame = [](double angle) {
         QImage image(64,64,QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);

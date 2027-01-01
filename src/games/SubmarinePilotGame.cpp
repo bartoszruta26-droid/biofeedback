@@ -1,3 +1,4 @@
+#include "games/ControlGuide.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/SubmarinePilotGame.hpp"
 
@@ -308,12 +309,16 @@ void SubmarinePilotGame::drawScene(QPainter& painter, double progress, double de
         status = isPaused() ? QStringLiteral("Pauza") : QStringLiteral("Zwolnij nacisk do 18% lub mniej");
         if (!m_armed && !m_feedback.isEmpty() && !isPaused()) guide = m_feedback;
     } else {
-        const double delta = nextGateForce() - m_force;
+        const double target = controlGuide::depthForce(nextGateForce(), m_live.current(), kDepthPerPercent);
+        const double delta = target - m_force;
+        const double margin = (gateHalfGap(m_passed) - kCraftHalfHeight) / kDepthPerPercent;
+        const int low = qMax(0, int(std::ceil(target - margin)));
+        const int high = qMin(100, int(std::floor(target + margin)));
         status = std::abs(delta) <= kTreasureRadius/kDepthPerPercent ? QStringLiteral("Utrzymaj nacisk")
             : delta > 0 ? QStringLiteral("Zwiększ nacisk ↓") : QStringLiteral("Zmniejsz nacisk ↑");
         if (m_progress - m_passed < 0.25 && !m_feedback.isEmpty()) status = m_feedback;
-        guide = QStringLiteral("Nacisk %1%  •  Środek bramy %2%")
-            .arg(qRound(m_force)).arg(qRound(nextGateForce()));
+        guide = QStringLiteral("Nacisk %1%  •  Cel %2%  •  Brama %3–%4%")
+            .arg(qRound(m_force)).arg(qRound(target)).arg(low).arg(high);
     }
     painter.setPen(QColor(149, 231, 210));
     painter.drawText(QRectF(8, h*0.79, w-16, h*0.09), Qt::AlignCenter|Qt::TextWordWrap,status);
