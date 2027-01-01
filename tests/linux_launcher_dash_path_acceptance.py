@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the wrapper on an option-looking relative bundle directory."""
+"""Exercise the wrapper with option-looking names and trailing newlines."""
 import json
 from pathlib import Path
 import shutil
@@ -10,10 +10,10 @@ import tempfile
 WRAPPER = Path(__file__).resolve().parents[1] / "packaging/linux/run.sh"
 
 
-def main():
+def verify_bundle(name):
     with tempfile.TemporaryDirectory(prefix="biofeedback-launch-dash-") as work:
         root = Path(work)
-        bundle = root / "-pakiet próbny"
+        bundle = root / name
         other = root / "elsewhere"
         bundle.mkdir()
         other.mkdir()
@@ -41,7 +41,12 @@ def main():
             assert result.returncode == 0, (script, result.returncode, result.stderr)
             assert result.stderr == "", result.stderr
             assert json.loads(result.stdout) == [str(bundle.resolve()), ["--fixture", ""]]
-    print("Three paths resolve to the same launch directory and fixture arguments.")
+
+
+def main():
+    for name in ("-pakiet próbny", "pakiet z LF\n"):
+        verify_bundle(name)
+    print("Three invocation paths per bundle preserve directory bytes and fixture arguments.")
 
 
 if __name__ == "__main__":
