@@ -64,6 +64,9 @@ private:
     int m_totalSeries;
     int m_currentRep;
     int m_totalReps;
+    QString m_exerciseLabel;
+    QString m_seriesLabel;
+    QString m_repLabel;
     double m_targetForce;
     double m_currentForce;
     bool m_forceAvailable{false};
