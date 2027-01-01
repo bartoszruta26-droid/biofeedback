@@ -255,6 +255,8 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 
 ### Space Docking — Dokowanie statku
 
+Na osi wyrównania korzystaj z zakresu nacisku przy strzałce. Punkt równowagi zmienia się z prądem. Na osi podejścia górny próg nacisku wynika z limitu prędkości portu. Jeśli statek już płynie za szybko, zwolnij do 18% lub mniej i poczekaj na wyhamowanie.
+
 - Jedyny kontroler: wspólny strumień skalibrowanej siły 0–100%. Po starcie, pauzie lub utracie sygnału wymagane jest zwolnienie do 18% lub mniej.
 - Wyrównanie: siła w zakresie 18–85% reguluje kierunek i prędkość poprzeczną; około 50% oznacza środek, a strefa spoczynku hamuje.
 - Podejście: siła reguluje prędkość zbliżania się. Zwolnienie nacisku hamuje z bezwładnością; przed kontaktem należy zmniejszyć prędkość.
@@ -264,7 +266,7 @@ Przy zmianie sterowania w kodzie należy zaktualizować ten plik oraz teksty ins
 
 ### Submarine Pilot — Łódź podwodna
 
-Porównuj bieżący nacisk z wartością dla środka najbliższej bramy. Strzałka w dół oznacza zanurzenie, a w górę wynurzenie. Zmień nacisk z wyprzedzeniem, bo łódź stopniowo osiąga wybraną głębokość.
+Cel uwzględnia bieżący prąd. Zakres „Brama” pokazuje nacisk, przy którym po ustabilizowaniu głębokości cała łódź zmieści się w przejściu, jeśli prąd się nie zmieni. Strzałka w dół oznacza zanurzenie, a w górę wynurzenie. Zmień nacisk z wyprzedzeniem, bo łódź stopniowo osiąga wybraną głębokość.
 
 - Jedyny kontroler: skalibrowana siła 0–100% przekazywana przez wspólny silnik gry. Większa siła zwiększa głębokość, a strefa spoczynku (≤18%) spowalnia ruch do przodu.
 - Przepłyń przez 15 skalnych bram w pięciu sektorach. Szczeliny zwężają się, a prędkość rośnie wraz z sektorem.

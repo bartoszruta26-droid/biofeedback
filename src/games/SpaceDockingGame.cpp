@@ -1,3 +1,4 @@
+#include "games/ControlGuide.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/SpaceDockingGame.hpp"
 
@@ -324,15 +325,26 @@ void SpaceDockingGame::drawScene(QPainter& painter, double distance, double offs
     }
 
     // Keep the approach guidance outside the flight corridor.
-    if (isRunning() && hasFreshSignal() && !m_hold) {
+    if (isRunning() && !isPaused() && hasFreshSignal() && !m_hold) {
         const bool aligned = std::abs(offset) <= tolerance();
         const bool fast = m_approachSpeed > speedLimit() || std::abs(m_alignmentSpeed) > speedLimit();
         painter.setPen(aligned && !fast ? QColor(115,240,193) : QColor(255,208,110));
         painter.setFont(QFont(QStringLiteral("Arial"), qMax(9, qRound(11*u)), QFont::Bold));
-        painter.drawText(QRectF(8, h*0.14, w-16, h*0.07), Qt::AlignCenter,
-            fast ? QStringLiteral("Zwolnij — prędkość ponad limitem") :
-            !aligned ? (offset < 0 ? QStringLiteral("Wyrównaj w dół ↓") : QStringLiteral("Wyrównaj w górę ↑")) :
-            QStringLiteral("W osi portu • prędkość w normie"));
+        const int trim = qRound(controlGuide::trimForce(m_live.current()));
+        const int limit = controlGuide::approachLimit(speedLimit(), kNeutral, kSwitchForce);
+        QString hint;
+        if (fast)
+            hint = QStringLiteral("Hamuj • zwolnij do 18%");
+        else if (m_axis == Axis::Approach && !aligned)
+            hint = QStringLiteral("Zatrzymaj podejście • zmień oś");
+        else if (m_axis == Axis::Approach)
+            hint = QStringLiteral("Podejście 19–%1% • teraz %2%").arg(limit).arg(qRound(m_force));
+        else if (!aligned)
+            hint = (offset < 0 ? QStringLiteral("W dół ↓ %1–84%") :
+                                 QStringLiteral("W górę ↑ 19–%1%")).arg(trim + (offset < 0 ? 1 : -1));
+        else
+            hint = QStringLiteral("W osi • równowaga %1% • zmień oś").arg(trim);
+        painter.drawText(QRectF(8, h*0.14, w-16, h*0.07), Qt::AlignCenter, hint);
     }
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, qRound(13*u)), QFont::Bold));
     painter.setPen(Qt::white);
