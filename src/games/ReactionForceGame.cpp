@@ -1,3 +1,4 @@
+#include "games/PulseCue.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/ReactionForceGame.hpp"
 
@@ -599,8 +600,31 @@ void ReactionForceGame::render(QPainter& painter)
         ? (m_lastGrade == Miss ? QColor(255, 112, 112) : QColor(105, 248, 174))
         : QColor(169, 193, 218));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), bodySize, QFont::DemiBold));
+    QString prompt = m_status;
+    if (m_pulseActive && m_phase == Go && hasFreshSignal() && isRunning() && !isPaused()) {
+        const auto cue = pulseCue(m_pulseElapsed, kMinimumPulse, kMaximumPulse,
+                                  m_pulsePeakForce, targetLowerPercent(), targetUpperPercent());
+        switch (cue) {
+        case PulseCue::Hold:
+            prompt = QStringLiteral("Trzymaj jeszcze %1 ms").arg(holdMilliseconds(m_pulseElapsed, kMinimumPulse));
+            break;
+        case PulseCue::Increase:
+            prompt = QStringLiteral("Zwiększ do %1–%2%").arg(int(std::ceil(targetLowerPercent())))
+                .arg(int(std::floor(targetUpperPercent())));
+            break;
+        case PulseCue::Release:
+            prompt = QStringLiteral("Zwolnij do 18% • szczyt %1%").arg(qRound(m_pulsePeakForce));
+            break;
+        case PulseCue::TooStrong:
+            prompt = QStringLiteral("Za mocno • zwolnij do 18%");
+            break;
+        case PulseCue::TooLong:
+            prompt = QStringLiteral("Za długo • zwolnij do 18%");
+            break;
+        }
+    }
     painter.drawText(footer, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(painter.font()).elidedText(
-        m_status, Qt::ElideRight, qMax(1, qRound(footer.width() * 0.76))));
+        prompt, Qt::ElideRight, qMax(1, qRound(footer.width() * 0.76))));
     painter.setPen(QColor(134, 163, 193));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), qMax(9, bodySize - 1)));
     painter.drawText(footer, Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("%1/5").arg(m_difficulty));
