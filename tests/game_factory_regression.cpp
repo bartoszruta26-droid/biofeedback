@@ -12,6 +12,7 @@
 #include "games/FlappyBirdGame.hpp"
 #include "games/ControlGuide.hpp"
 #include "games/PongGame.hpp"
+#include "games/FlightGap.hpp"
 #include "games/GalagaGame.hpp"
 #include "games/AimGeometry.hpp"
 #include "games/ArcherGame.hpp"
@@ -528,6 +529,14 @@ struct ArkanoidGameTestAccess
 
 struct GalagaGameTestAccess
 {
+    static bool emptyPulseKeepsControl(GalagaGame& game)
+    {
+        game.m_specialCharges = 0;
+        game.m_inputClock.invalidate();
+        game.m_force = 0.5;
+        game.handleTimedInput(100, 2000000000ULL);
+        return !game.m_specialGestureActive && game.m_force > 0.5;
+    }
     static double elapsed(const GalagaGame& game) { return game.m_elapsed; }
     static void step(GalagaGame& game) { game.update(0.1); }
     static bool resizeScalesMovingActors(GalagaGame& game)
@@ -1821,6 +1830,26 @@ int main(int argc, char **argv)
 
     // BF-121/128/129: a real elapsed stall must cancel gestures and freeze Galaga.
     games::MarioGame staleMario;
+    {
+        const auto gap = games::flightGap(200, 120, 15);
+        REQUIRE(gap.contains(155) && gap.contains(245));
+        REQUIRE(!gap.contains(154.99) && !gap.contains(245.01));
+        REQUIRE(games::flightGap(100,30,15).contains(100));
+        REQUIRE(!games::flightGap(100,29,15).contains(100));
+        games::GalagaGame batch;
+        batch.resize(640,480);
+        batch.start();
+        batch.handleTimedInput(96,1000000000ULL);
+        batch.handleTimedInput(20,1200000000ULL);
+        REQUIRE(batch.specialCharges()==2);
+        batch.handleTimedInput(96,1300000000ULL);
+        batch.handleTimedInput(96,1500000000ULL);
+        batch.handleTimedInput(20,1700000000ULL);
+        batch.handleTimedInput(20,1710000000ULL);
+        REQUIRE(batch.specialCharges()==1);
+        REQUIRE(games::GalagaGameTestAccess::emptyPulseKeepsControl(batch));
+        batch.stop();
+    }
     games::GalagaGame staleGalaga;
     staleMario.resize(640,480); staleGalaga.resize(640,480);
     staleMario.start(); staleGalaga.start();
