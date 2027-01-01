@@ -139,10 +139,15 @@ struct StageObstacle {
     int lowerPercent() const { return std::max(0, int(std::ceil(target(last)-radius()))); }
     int upperPercent() const { return std::min(100, int(std::floor(target(last)+radius()))); }
     bool inTarget() const { return last && std::abs(force-target(last)) <= radius(); }
+    static constexpr std::uint64_t graceNs = 120000000ULL;
+    int recoveryMs() const {
+        if (!held || !lastInside || awaitingResume || last == lastInside ||
+            last-lastInside >= graceNs) return 0;
+        return int((graceNs-(last-lastInside)+999999ULL)/1000000ULL);
+    }
     double progress() const { return double(held)/(holdMs()*1e6); }
     bool feed(double value, std::uint64_t ns) {
         if (done() || ns<=last || !std::isfinite(value) || value<0 || value>100) return false;
-        constexpr std::uint64_t graceNs = 120000000ULL;
         const auto previous = last;
         if (awaitingResume && last) {
             // Freeze the moving target during an explicit pause only.

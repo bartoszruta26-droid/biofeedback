@@ -137,6 +137,14 @@ inline void paintObstacle(QPainter& p, QRectF box, const StageObstacle& g, int q
     const double left = qMax(0.0,center-radius);
     const double right = qMin(100.0,center+radius);
     p.fillRect(QRectF(x+left*unit,y-23,(right-left)*unit,46),mint);
+    // Show the next window on the same scale, below the active goal.
+    if (!g.returning()) {
+        auto next = g;
+        ++next.passed;
+        const double low = qMax(0.0,next.target(g.last)-next.radius());
+        const double high = qMin(100.0,next.target(g.last)+next.radius());
+        p.fillRect(QRectF(x+low*unit,y+25,(high-low)*unit,4),Qt::white);
+    }
     const QPointF marker(x+g.force*unit,y);
     if (g.last && !g.awaitingResume) {
         if (!quality) art::glow(p,marker,38,QColor(150,205,255,190));
@@ -149,10 +157,14 @@ inline void paintObstacle(QPainter& p, QRectF box, const StageObstacle& g, int q
     const double progress=g.progress();
     p.fillRect(QRectF(w*.2,h*.67,w*.6,7),QColor(48,72,109));
     p.fillRect(QRectF(w*.2,h*.67,w*.6*progress,7),amber);
+    if (g.recoveryMs() > 0)
+        p.fillRect(QRectF(w*.2,h*.67-5,w*.6*g.recoveryMs()/120.0,3),Qt::white);
     const QString reading = !g.last || g.awaitingResume ? QString() :
         QStringLiteral("%1%  •  ").arg(qRound(g.force));
     caption(.70,reading + (!g.last || g.awaitingResume ? QStringLiteral("Czekam na sygnał") :
         g.trial()==Trial::Mine && g.force>=g.hazard() ? QStringLiteral("Czerwona strefa! Zmniejsz nacisk") :
+        g.recoveryMs() > 0 ? (g.force < center ? QStringLiteral("Wróć ↑ %1 ms") :
+            QStringLiteral("Wróć ↓ %1 ms")).arg(g.recoveryMs()) :
         g.inTarget() ? QStringLiteral("Utrzymaj nacisk") :
         g.force < center ? QStringLiteral("Zwiększ nacisk") : QStringLiteral("Zmniejsz nacisk")),amber,font);
     if (!g.returning()) {

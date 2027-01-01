@@ -242,6 +242,7 @@ void MarioGame::applyDamage()
 {
     if (m_invulnerabilityRemaining > 0.0 || !isRunning())
         return;
+    m_landingPressRemaining = 0.0;
     --m_lives;
     m_coinStreak = 0;
     if (m_lives <= 0) {
@@ -541,6 +542,7 @@ void MarioGame::initPlayer()
     m_player.isCharging = false;
     m_player.frame = 0;
     m_player.frameTimer = 0.0;
+    m_landingPressRemaining = 0.0;
     m_sensorPressed = false;
     m_player.doubleJumpAvailable = true;
 }
@@ -558,6 +560,7 @@ void MarioGame::resetLevel()
     m_obstacleSpawnInterval = 2.0;
     m_currentLevel = 1;
     m_obstaclesToNextLevel = 10;
+    m_landingPressRemaining = 0.0;
     m_sensorPressed = false;
     m_lives = STARTING_LIVES;
     m_coinsCollected = 0;
@@ -699,13 +702,20 @@ void MarioGame::updatePlayer(double deltaTime)
         m_player.isOnGround = false;
     }
 
+    m_landingPressRemaining = qMax(0.0, m_landingPressRemaining - deltaTime);
     if (landed) {
         m_player.chargeLevel = 0.0;
         m_player.isCharging = false;
         m_player.doubleJumpAvailable = true;
+        if (m_landingPressRemaining > 0.0 && m_sensorPressed) {
+            beginGesture();
+            m_player.isCharging = true;
+            m_player.frame = 0;
+        }
+        m_landingPressRemaining = 0.0;
     }
 
-    if (m_player.isCharging && m_player.isOnGround)
+    if (!landed && m_player.isCharging && m_player.isOnGround)
         m_player.chargeLevel = qMin(1.0, m_player.chargeLevel + deltaTime / MAX_CHARGE_TIME);
 
     if (m_player.isOnGround && !m_player.isCharging) {
@@ -859,6 +869,7 @@ bool MarioGame::checkCollision(const Player& player, const Obstacle& obstacle)
 void MarioGame::cancelJumpGesture()
 {
     m_jumpInputClock.invalidate();
+    m_landingPressRemaining = 0.0;
     m_sensorPressed = false;
     m_player.isCharging = false;
     m_player.chargeLevel = 0.0;
@@ -884,6 +895,7 @@ bool MarioGame::handleInput(double value)
     m_sensorPressed = wasPressed ? value > (m_sensorThreshold * 0.67)
                                  : value >= m_sensorThreshold;
 
+    if (!m_sensorPressed) m_landingPressRemaining = 0.0;
     if (!wasPressed && m_sensorPressed) {
         if (m_player.isOnGround) {
             beginGesture();
@@ -892,6 +904,9 @@ bool MarioGame::handleInput(double value)
             m_player.chargeLevel = 0.0;
         } else if (m_player.doubleJumpAvailable) {
             launchJump(JUMP_FORCE * 0.78);
+        } else if (m_player.velocityY > 0.0) {
+            // Only a new press after the air jump can prepare a landing.
+            m_landingPressRemaining = 0.16;
         }
         return true;
     }
