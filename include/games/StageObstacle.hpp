@@ -54,6 +54,11 @@ struct LiveHazard {
                           !std::strcmp(course->id,"rhythm_force"));
     }
     bool visible() const { return course && time >= 3 && time < 7; }
+    int tenthsLeft() const {
+        if (!visible()) return 0;
+        const double end = time < 4.0 ? 4.0 : 7.0;
+        return std::max(1, int(std::ceil((end-time)*10 - 1e-9)));
+    }
     bool tick(double dt) {
         if (!course) return false;
         const double period = 10.0 - level;
@@ -93,6 +98,11 @@ struct StageObstacle {
     int passed = 0;
     std::uint64_t last = 0, held = 0, origin = 0, lastInside = 0;
     double force = 0;
+    bool awaitingResume = false;
+    void pause() {
+        held = lastInside = 0;
+        awaitingResume = true;
+    }
     Trial trial() const { return course->stages[level]; }
     int steps() const {
         if (trial()==Trial::Pulse) return 2*(level+1)+1;
@@ -126,17 +136,23 @@ struct StageObstacle {
     }
     double radius() const { return returning() || (trial()==Trial::Pulse && passed%2==0) ? 5 : 8-level; }
     double hazard() const { return course->center+21; }
+    int lowerPercent() const { return std::max(0, int(std::ceil(target(last)-radius()))); }
+    int upperPercent() const { return std::min(100, int(std::floor(target(last)+radius()))); }
     bool inTarget() const { return last && std::abs(force-target(last)) <= radius(); }
     double progress() const { return double(held)/(holdMs()*1e6); }
     bool feed(double value, std::uint64_t ns) {
         if (done() || ns<=last || !std::isfinite(value) || value<0 || value>100) return false;
         constexpr std::uint64_t graceNs = 120000000ULL;
         const auto previous = last;
-        if (!last || ns-last>=250000000ULL) {
+        if (awaitingResume && last) {
+            // Freeze the moving target during an explicit pause only.
+            origin += ns-last;
+        } else if (!last || ns-last>=250000000ULL) {
             passed=0;
             held=lastInside=0;
             origin=ns;
         }
+        awaitingResume=false;
         last=ns;
         force=value;
         if (trial()==Trial::Mine && force>=hazard()) {

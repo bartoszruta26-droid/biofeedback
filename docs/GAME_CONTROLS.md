@@ -302,3 +302,9 @@ W Rhythm Force prawidłowy impuls trwa 60–750 ms. Po pominięciu taktu gra wy�
 Każdy z pięciu poziomów labiryntu ma własny układ zakrętów. Po kolizji wracasz do ostatniego zaliczonego punktu kontrolnego lub na start. Ustaw nacisk w zakresie 10–30%, by wznowić ruch. Samo zderzenie w rzędzie punktu kontrolnego nie odblokowuje go.
 
 W Archer dolny pasek pokazuje czas do kolejnego strzału oraz wynik poprzedniego. Jeśli strzała przeleciała za wysoko, zmniejsz nacisk. Gdy przeleciała za nisko, zwiększ go. Uwzględnij też ruch tarczy.
+
+### Pauza i odliczanie przy przeszkodach
+
+Pauza zachowuje zaliczone kroki i położenie ruchomego celu. Po wznowieniu utrzymaj nacisk przez pełny czas bieżącego kroku. Przerwa w sygnale poza pauzą nadal zeruje próbę po 250 ms.
+
+Obok wskazówki zobaczysz aktualny nacisk, a przy celu pozostały czas w milisekundach. Zakres podaje całe wartości procentowe mieszczące się w oknie. Podczas gry „Za” odlicza czas do rozpoczęcia utrudnienia, a „Jeszcze” do jego końca.

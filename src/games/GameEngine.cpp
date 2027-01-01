@@ -332,7 +332,7 @@ void GameEngine::pause()
     // Aktualizacja stanu
     setSensorAdmission(false);
     m_gestureStartNs = 0;
-    if (obstacleActive()) m_gate = {m_gate.course,m_gate.level};
+    if (obstacleActive()) m_gate.pause();
     m_lesson.last = m_lesson.since = 0;
     m_lesson.fraction = 0;
     m_isPaused = true;
@@ -1081,7 +1081,8 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
                 }
             }
             // Preview the same envelope as the simulation, without advancing it.
-            if (width() >= 440 && graphicsReduction() < 2) {
+            const bool preview = width() >= 440 && graphicsReduction() < 2;
+            if (preview) {
                 QPointF curve[25];
                 for (int i = 0; i <= 24; ++i) {
                     curve[i] = QPointF(12 + i * 3, strip.bottom()-5-13*m_live.previewPower(i/24.0));
@@ -1098,8 +1099,13 @@ void GameEngine::renderMeasured(QPainter& painter, double alpha)
             auto font = painter.font();
             font.setPixelSize(13);
             painter.setFont(font);
-            painter.drawText(strip, Qt::AlignCenter, (warning ? QStringLiteral("Uwaga! ") : QString())
-                             + QString::fromUtf8(m_live.course->warning));
+            const int ticks = m_live.tenthsLeft();
+            const QString timer = QStringLiteral("%1,%2 s").arg(ticks/10).arg(ticks%10);
+            const QRectF label = strip.adjusted(preview ? 94 : 4,0,-4,0);
+            const QString message = (warning ? QStringLiteral("Za ") : QStringLiteral("Jeszcze "))
+                + timer + QStringLiteral("  •  ") + QString::fromUtf8(m_live.course->warning);
+            painter.drawText(label,Qt::AlignCenter,painter.fontMetrics().elidedText(
+                message,Qt::ElideRight,qMax(0,int(label.width()))));
             painter.restore();
         }
         if (m_rewardTime.isValid()) {
