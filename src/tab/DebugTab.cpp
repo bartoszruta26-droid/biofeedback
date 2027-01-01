@@ -207,7 +207,7 @@ void DebugTab::setupUI()
     // ============================================
     // Status Arduino (dół)
     // ============================================
-    m_arduinoStatusBox = new QGroupBox(tr("📡 Status Arduino Nano z HX711"), this);
+    m_arduinoStatusBox = new QGroupBox(tr("Stan czujnika"), this);
     m_arduinoStatusLayout = new QVBoxLayout();
     
     m_lblPortName = new QLabel(tr("Port: ---"), this);
