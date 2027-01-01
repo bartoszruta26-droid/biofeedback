@@ -1,8 +1,15 @@
 # WebUI: menu mobilne przy ograniczeniu ruchu
 
-Otwórz WebUI w środowisku testowym bez logowania, urządzeń i danych.
-Użyj obszaru strony o szerokości 600 pikseli CSS, aby menu boczne
-było dostępne jako wysuwany panel.
+Otwórz lokalną instancję WebUI z testowym API i pustą bazą. Zaloguj się
+zwykłym kontem przeznaczonym do testów. Sam statyczny podgląd bez API lub
+ekran logowania nie wystarczą: menu jest ukryte do zakończenia logowania.
+Nie używaj produkcji, prawdziwych danych ani podłączonych urządzeń.
+
+Ustaw obszar strony na szerokość 600 pikseli CSS, aby menu boczne było
+dostępne jako wysuwany panel. Sprawdź, czy na Pulpicie widzisz przycisk
+**Menu nawigacji**. Jeśli nie masz lokalnego konta testowego lub nie
+możesz dotrzeć do Pulpitu, zapisz „próba niewykonana”, zamiast zmieniać
+zabezpieczenia albo uznawać ukryte menu za problem z animacją.
 
 1. Przy standardowym ustawieniu ruchu otwórz menu przyciskiem na pasku.
    Zamknij je przez Escape. Zapisz, czy panel się przesuwa i gdzie po
