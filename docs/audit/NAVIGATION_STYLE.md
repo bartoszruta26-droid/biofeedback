@@ -32,3 +32,17 @@ W pustym profilu testowym, bez czujnika i bez kartotek, otwórz **Aplikacja → 
 4. Zapisz wartości obu pól po każdym kroku, zamiast oceniać jedynie wygląd okna. Na koniec przywróć ustawienia wejściowe w profilu testowym.
 
 Kod zapisuje obie preferencje pod osobnymi kluczami przy **Zastosuj** i wczytuje je przy starcie. To oczekiwanie zweryfikowane w źródle, nie zapis próby na pulpicie.
+
+## Rozmiar okna to nie rozmiar menu i kart
+
+W osobnym profilu testowym ustaw znany rozmiar menu i znany motyw.
+Zmień oba pola w oknie ustawień i wybierz **Anuluj**. Zmień fizycznie
+rozmiar głównego okna, zakończ aplikację zwykłym poleceniem i uruchom ją
+ponownie w tym samym profilu. Oczekuj zapamiętania rozmiaru okna bez
+zapisania odrzuconych wyborów rozmiaru menu ani motywu. Położenie okna
+zanotuj osobno: menedżer okien może ograniczać jego przywracanie.
+
+W [kodzie okna](../../src/gui/MainWindow.cpp) zwykłe zamknięcie zapisuje
+`window/size` i `window/position`; `navigation/comfortable` i
+`navigation/theme` zapisuje ścieżka **Zastosuj**. To oddzielne zapisy
+w tym samym magazynie. Próby na pulpicie nie wykonano.
