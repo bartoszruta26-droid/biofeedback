@@ -225,6 +225,9 @@ void DebugTab::setupUI()
     m_lblLastDataTime->setWordWrap(true);
     m_lblLastDataTime->setTextFormat(Qt::PlainText);
     m_lblLastDataTime->setObjectName(QStringLiteral("diagnosticLastDataTime"));
+    m_lblLastDataTime->setToolTip(tr("Czas odebrania ostatniej poprawnej próbki pokazanej w tym widoku. "
+                                    "To nie jest zegar ani potwierdzenie bieżącej łączności."));
+    m_lblLastDataTime->setAccessibleDescription(m_lblLastDataTime->toolTip());
     m_lblRawValue = new QLabel(tr("Wartość surowa: ---"), this);
     m_lblRawValue->setObjectName(QStringLiteral("diagnosticRawValue"));
     m_lblRawValue->setWordWrap(true);
