@@ -104,7 +104,8 @@ def run_terminal(term):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--term", choices=("xterm", "linux"))
+    parser.add_argument("--term", choices=("xterm", "linux", "rxvt-unicode"),
+                        help="Use one installed terminfo profile; defaults cover xterm and linux.")
     args = parser.parse_args()
     if args.term:
         run_terminal(args.term)
