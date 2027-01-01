@@ -92,6 +92,7 @@ private:
     int m_lives;
     int m_spawnCount;
     bool m_boostGestureActive;
+    bool m_boostNeedsRelease{false};
 };
 
 } // namespace games

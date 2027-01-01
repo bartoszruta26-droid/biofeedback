@@ -98,9 +98,15 @@ struct StageObstacle {
     int passed = 0;
     std::uint64_t last = 0, held = 0, origin = 0, lastInside = 0;
     double force = 0;
+    std::uint64_t signalResetAt = 0;
+    bool signalResetVisible() const {
+        return signalResetAt && !awaitingResume && last >= signalResetAt &&
+               last-signalResetAt < 1000000000ULL && !passed && !held;
+    }
     bool awaitingResume = false;
     void pause() {
         held = lastInside = 0;
+        signalResetAt = 0;
         awaitingResume = true;
     }
     Trial trial() const { return course->stages[level]; }
@@ -153,6 +159,7 @@ struct StageObstacle {
             // Freeze the moving target during an explicit pause only.
             origin += ns-last;
         } else if (!last || ns-last>=250000000ULL) {
+            signalResetAt = (passed || held) ? ns : 0;
             passed=0;
             held=lastInside=0;
             origin=ns;
@@ -176,6 +183,7 @@ struct StageObstacle {
         lastInside=ns;
         if (held < std::uint64_t(holdMs())*1000000ULL) return false;
         held=lastInside=0;
+        signalResetAt = 0;
         ++passed;
         return done();
     }
