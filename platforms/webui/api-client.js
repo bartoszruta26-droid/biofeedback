@@ -53,7 +53,11 @@
         controller.abort();
       }, config.requestTimeoutMs) : null;
       const requestInit = Object.assign({}, init || {});
-      requestInit.headers = Object.assign({ Accept: "application/json" }, requestInit.headers || {});
+      requestInit.headers = Object.assign({}, requestInit.headers || {});
+      // HTTP field names are case-insensitive, even in a plain object.
+      if (!Object.keys(requestInit.headers).some((name) => name.toLowerCase() === "accept")) {
+        requestInit.headers.Accept = "application/json";
+      }
       if (config.accessToken && path !== "/api/v1/auth/login") {
         requestInit.headers.Authorization = "Bearer " + config.accessToken;
       }
