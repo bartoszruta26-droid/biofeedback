@@ -34,3 +34,28 @@ nie przeglądarki. Nie jest to dowód wdrożenia lub scalenia.
 
 Wynik dotyczy wymienionego zadania. Przy kolejnym PR odczytaj jego log
 na nowo zamiast zakładać, że lista plików się nie zmieniła.
+
+## Przykład: nowa asercja w istniejącym teście CTest, 21 grudnia 2026
+
+[PR #1757](https://github.com/bartoszruta26-droid/biofeedback/pull/1757)
+dodaje kontrolę dziesięciu liczników i etykiet w podsumowaniu Loggera.
+Zmiana nie tworzy osobnego testu CTest: `testDiagnosticSummary()` jest
+wywołany na początku programu `logger_regression`.
+
+Dwa zadania pobrały techniczne połączenie
+`87ac7295fcee008dbeb89defae6d0d6c1f1dc440` z podstawą
+`2dc8122a63d91d752ceb02cabb7c41e3304ad57c` i końcówką PR
+`118c5a253c1b92ebec7c75ac5d61e0f7a448e0ba`.
+[Plik testu w pobranej rewizji](https://github.com/bartoszruta26-droid/biofeedback/blob/87ac7295fcee008dbeb89defae6d0d6c1f1dc440/tests/logger_regression.cpp)
+zawiera nową kontrolę i wywołuje ją z włączonymi asercjami.
+
+- [Linux x86-64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50787452615/job/156729010173):
+  Release 52/52, Debug 52/52; `logger_regression` zaliczony w obu.
+- [Linux ARM64](https://github.com/bartoszruta26-droid/biofeedback/actions/runs/50787452433/job/156729008860):
+  Release 52/52, Debug 52/52; `logger_regression` zaliczony w obu.
+
+Sprawdzenie logu, drzewa i wywołania funkcji razem potwierdza wykonanie
+nowej kontroli, choć jej nazwa nie pojawia się osobno w CTest. Nie
+oznacza to scalenia PR do `main`, wdrożenia ani sprawdzenia na urządzeniu
+użytkownika. Pozostałe zielone zadania nie są dodatkowymi dowodami
+wykonania tej asercji bez sprawdzenia ich logów.
