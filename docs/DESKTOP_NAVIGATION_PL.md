@@ -24,11 +24,11 @@ CSV odtwarza statystyki powtórzeń (do 3 serii po 8 powtórzeń), bez tworzenia
 
 Gdy **Diagnostyka** jest ukryta, karta nie odświeża widoku. Po powrocie może pokazać najnowszą oczekującą próbkę wraz z jej wcześniejszym czasem odbioru, a nie czasem ponownego otwarcia karty. Ten czas nie pochodzi z zegara urządzenia i nie potwierdza, że dane nadal napływają.
 
-### Dlaczego skrót na Pulpicie bywa nieaktywny?
+### Dlaczego zakładka bywa niedostępna?
 
-Skróty na **Pulpicie** i odpowiadające im zakładki mają te same ograniczenia:
+Moduły wybiera się na głównym pasku zakładek; **Pulpit** nie ma osobnych skrótów do tych modułów. Dostępność zakładek zależy od stanu sesji:
 
-| Stan sesji | Nieaktywne zakładki i skróty |
+| Stan sesji | Dostępność zakładek |
 |---|---|
 | Trwa pomiar | **Pacjenci**, **Gry** |
 | Trwa trening albo jest wstrzymany | **Pacjenci**, **Pomiary** |
@@ -43,7 +43,7 @@ Wstrzymanie treningu nie kończy sesji i nie odblokowuje **Pomiarów**. Aby otwo
 3. Otwórz **Diagnostykę** z fikcyjnymi wpisami. Naciśnij **Alt+F**: fokus powinien przejść do listy **Filtr wpisów** bez zmiany wybranej opcji. Dopiero zmiana opcji na liście powinna zmienić liczbę widocznych wpisów, nie liczbę wszystkich zachowanych wpisów.
 4. W testowym profilu odznacz **Przewijaj automatycznie**, ustaw filtr inny niż **Wszystkie** i zamknij program. Po ponownym uruchomieniu pole przewijania powinno pozostać odznaczone, a filtr powrócić do **Wszystkie**.
 
-5. W testowej sesji bez rzeczywistych danych porównaj skróty na **Pulpicie** i karty: podczas pomiaru, podczas treningu, po wstrzymaniu treningu i po zakończeniu sesji. Sprawdź, czy oba miejsca odpowiadają tabeli powyżej.
+5. W testowej instancji z atrapami stanów sprawdź dostępność głównych zakładek podczas pomiaru, treningu, pauzy i po zakończeniu sesji. Porównaj stan paska z tabelą powyżej. Nie uruchamiaj rzeczywistego pomiaru ani treningu.
 
 6. W głównym oknie naciśnij **F11** bez wcześniejszego otwierania menu. Otwórz **Widok** i sprawdź zaznaczenie **Pełny ekran**. Zamknij menu i naciśnij **F11** ponownie: okno ma wrócić do zwykłego trybu, a zaznaczenie zniknąć. Jeśli środowisko potrafi zakończyć pełny ekran własnym poleceniem, sprawdź też, czy po takim wyjściu kolejny **F11** znów go włącza.
 
