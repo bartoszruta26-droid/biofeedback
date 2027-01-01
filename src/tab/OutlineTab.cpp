@@ -761,6 +761,9 @@ void OutlineTab::setupUI()
     resetView->setToolTip(tr("Przywróć siatkę, etykiety i autoskalowanie. Nie zmienia okna bufora i nie usuwa próbek."));
     resetView->setAccessibleDescription(resetView->toolTip());
     graphSettingsLayout->addRow(tr("Okno bufora:"), timeRangeCombo);
+    // The label remains available when the combo itself is disabled.
+    if (auto* timeRangeLabel = graphSettingsLayout->labelForField(timeRangeCombo))
+        timeRangeLabel->setToolTip(timeRangeCombo->toolTip());
     graphSettingsLayout->addRow(autoScaleCheck);
     graphSettingsLayout->addRow(tr("&Minimum osi Y [N]:"), yMinSpin);
     graphSettingsLayout->addRow(tr("Ma&ksimum osi Y [N]:"), yMaxSpin);
