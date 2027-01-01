@@ -123,6 +123,8 @@ private:
     int m_visibleCount{0};
     QString m_messageFilter; // GUI-thread filter, not persisted or exported
     bool matchesFilter(const LogEntry& entry) const;
+    bool matchesTextFilter(const LogEntry& entry) const;
+    bool matchesTypeFilter(const LogEntry& entry, const QString& filter) const;
     void appendVisibleEntry(const LogEntry& entry);
     void appendVisibleEntry(QTextCursor& cursor, const LogEntry& entry);
     void removeFirstVisibleEntry();
