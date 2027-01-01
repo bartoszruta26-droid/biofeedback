@@ -848,6 +848,8 @@ int main(int argc, char** argv)
             else for (const auto& port : ports) std::cout << port << std::endl;
             return EXIT_SUCCESS;
         }
+        std::fputs("Unknown option. Use --help for available commands.\n", stderr);
+        return EXIT_FAILURE;
     }
 
     // Interactive HTTP requests need a Qt event dispatcher before login.
