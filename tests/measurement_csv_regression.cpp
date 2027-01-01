@@ -96,6 +96,14 @@ int main()
             assert(parsed[i].metrics == retained[i].metrics);
         }
     };
+    // The patient key is checked on every row, not just the first.
+    // A valid prefix must not replace the retained data if a later row
+    // belongs to another entirely synthetic chart.
+    const QString foreignTail = QStringLiteral(
+        "different-synthetic-chart,1,2,31,2,3,4,5,6,7,8,9,10,11,12,13\n");
+    assert(!parse(prefix + replacementFirst + foreignTail, patient, parsed));
+    assertRetained();
+
     QString duplicateWithoutNewline = replacementSecond;
     duplicateWithoutNewline.chop(1);
     QString truncatedWithoutNewline = replacementSecond;
