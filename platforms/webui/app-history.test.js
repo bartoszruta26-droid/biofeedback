@@ -1388,7 +1388,7 @@ test("manual game entry distinguishes an omitted score from explicit zero", asyn
     const saved = [];
     const view = page({
       createGameSession: async (data) => { saved.push(data.score); return { id: "demo" }; },
-      createGameResult: async (data) => { saved.push(data.score); },
+      createGameResult: async (data) => { saved.push(data.score); return { id: "demo-result" }; },
       getTrainingSessions: empty, getTrainingResults: empty,
       getGameSessions: empty, getGameResults: empty
     }, { withSelectors: true });
@@ -1417,7 +1417,7 @@ test("manual training entry distinguishes omitted counts from explicit zeros", a
         saved.push(counts(data.exercise_results[0]));
         return { id: "demo-session" };
       },
-      createTrainingResult: async data => { saved.push(counts(data)); },
+      createTrainingResult: async data => { saved.push(counts(data)); return { id: "demo-result" }; },
       getTrainingSessions: empty, getTrainingResults: empty,
       getGameSessions: empty, getGameResults: empty
     }, { withSelectors: true });
@@ -1454,7 +1454,7 @@ test("pending manual entries cannot start duplicate writes", async () => {
     const pending = new Promise(resolve => { release = resolve; });
     const view = page({
       [fixture.start]: async () => { ++calls; return pending; },
-      createTrainingResult: async () => {}, createGameResult: async () => {},
+      createTrainingResult: async () => ({id:"demo-result"}), createGameResult: async () => ({id:"demo-result"}),
       getPatients: empty, getTrainingSessions: empty, getTrainingResults: empty,
       getGameSessions: empty, getGameResults: empty
     }, { withSelectors: true });
@@ -2366,4 +2366,40 @@ test("equivalent archive searches keep rendered cards, but a new sort or snapsho
   assert.match(view.text("measurementRecords"), /2026-01-05/);
   assert.doesNotMatch(view.text("measurementRecords"), /2026-01-04|2026-01-03/);
   assert.match(view.text("measurementMessage"), /Widoczne: 1\/1/);
+});
+
+test("manual results need a confirmed identifier before the draft is cleared", async () => {
+  const cases = [
+    {form:"trainingEntryForm", button:"saveTrainingEntry", start:"createTrainingSession", result:"createTrainingResult",
+      field:"trainingExercise", fields:{trainingPatient:"fixture",trainingExercise:"Synthetic exercise",
+        trainingSeries:"1",trainingRepetitions:"2",trainingTargetForce:""}},
+    {form:"gameEntryForm", button:"saveGameEntry", start:"createGameSession", result:"createGameResult",
+      field:"gameIdentifier", fields:{gamePatient:"fixture",gameIdentifier:"synthetic-game",gameExerciseName:"",gameScore:"4"}}
+  ];
+  for (const f of cases) for (const receipt of [null, {}, {id:"  "}, {id:42}, {id:"fixture-result"}]) {
+    const confirmed = receipt?.id === "fixture-result";
+    const calls = [];
+    let resets = 0, reads = 0;
+    const read = async () => { reads++; return {items:[]}; };
+    const view = page({
+      [f.start]: async () => { calls.push("session"); return {id:"fixture-session"}; },
+      [f.result]: async () => { calls.push("result"); return receipt; },
+      getTrainingSessions:read, getTrainingResults:read, getGameSessions:read, getGameResults:read
+    }, {withSelectors:true});
+    for (const [id,value] of Object.entries(f.fields)) view.select(id).value=value;
+    const form = view.select(f.form);
+    form.reset = () => { resets++; };
+    await form.invoke("submit",{preventDefault(){}});
+    assert.deepEqual(calls,["session","result"]);
+    assert.equal(reads,4);
+    assert.equal(view.select(f.button).disabled,false);
+    assert.equal(resets,confirmed?1:0);
+    if (confirmed) assert.match(view.text("trainingMessage"),/zostały zapisane na serwerze/);
+    else {
+      assert.equal(view.select(f.field).value,f.fields[f.field]);
+      assert.match(view.text("trainingMessage"),/Sesja została zapisana.*Nie potwierdzono zapisu wyniku/);
+      assert.match(view.text("trainingMessage"),/Sprawdź historię przed ponowieniem/);
+      assert.doesNotMatch(view.text("trainingMessage"),/zostały zapisane na serwerze/);
+    }
+  }
 });
