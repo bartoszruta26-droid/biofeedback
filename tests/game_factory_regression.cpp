@@ -11,6 +11,7 @@
 #include "games/FlappyBirdGame.hpp"
 #include "games/PongGame.hpp"
 #include "games/GalagaGame.hpp"
+#include "games/AimGeometry.hpp"
 #include "games/ArcherGame.hpp"
 #include "games/CarRaceGame.hpp"
 #include "car_race_rules.hpp"
@@ -2274,6 +2275,16 @@ int main(int argc, char **argv)
     }
 
     // One-axis force steering, wide dead zone, hand switching and fail-closed timeout.
+    {
+        for (int row = 0; row < 32; ++row) {
+            const int column = games::aim::spikeColumn(4,row);
+            REQUIRE(column == (row%8 < 4 ? 3 : 5));
+            REQUIRE(games::aim::columnX(320,40,column) == (column==3 ? 280 : 360));
+        }
+        REQUIRE(games::aim::columnX(320,20,4.5) == 330);
+        REQUIRE(games::aim::flightY(400,-200,260,1.0) == 330);
+        REQUIRE(games::aim::flightY(400,-200,260,0.0) == 400);
+    }
     std::unique_ptr<games::GameEngine> forceMazeBase(games::createGame(QStringLiteral("force_maze")));
     auto* forceMaze = dynamic_cast<games::ForceMazeGame*>(forceMazeBase.get());
     REQUIRE(forceMaze != nullptr);

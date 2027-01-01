@@ -1,3 +1,4 @@
+#include "games/AimGeometry.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/ArcherGame.hpp"
 #include <QResizeEvent>
@@ -183,7 +184,8 @@ void ArcherGame::update(double deltaTime)
         const QPointF previous = arrow.position;
         const QPointF initialVelocity = arrow.velocity;
         const auto positionAt = [&](double t) {
-            return previous + initialVelocity * t + QPointF(0.0, 0.5 * m_gravity * t * t);
+            return QPointF(previous.x() + initialVelocity.x() * t,
+                           aim::flightY(previous.y(), initialVelocity.y(), m_gravity, t));
         };
         arrow.position = positionAt(deltaTime);
         arrow.velocity.ry() += m_gravity * deltaTime;
@@ -293,12 +295,26 @@ void ArcherGame::renderInterpolated(QPainter& painter, double alpha)
                                   std::sin(m_aimAngle) * 780.0 * scaleY);
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(245, 235, 190, 145));
-    for (int i = 1; i <= 18; ++i) {
-        const double t = i * 0.055;
-        const QPointF preview(origin.x() + initialVelocity.x() * t,
-            origin.y() + initialVelocity.y() * t + 0.5 * m_gravity * t * t);
-        if (preview.x() > width() || preview.y() > height()) break;
-        painter.drawEllipse(preview, 2.0, 2.0);
+    // The target moves vertically. Mark the crossing height, not a guaranteed hit.
+    const double planeX = displayTarget.center().x();
+    if (initialVelocity.x() > 0.0 && planeX > origin.x()) {
+        const double flight = (planeX - origin.x()) / initialVelocity.x();
+        for (int i = 1; i <= 18; ++i) {
+            const double t = flight * i / 18.0;
+            const double y = aim::flightY(origin.y(), initialVelocity.y(), m_gravity, t);
+            if (y > height() || y < -20.0) break;
+            if (i < 18) {
+                painter.drawEllipse(QPointF(origin.x() + initialVelocity.x() * t, y), 2.0, 2.0);
+            } else {
+                painter.save();
+                painter.setBrush(Qt::NoBrush);
+                painter.setPen(QPen(QColor(15,28,44), 4));
+                painter.drawEllipse(QPointF(planeX,y), 6.0, 6.0);
+                painter.setPen(QPen(QColor(255,230,110), 2));
+                painter.drawEllipse(QPointF(planeX,y), 6.0, 6.0);
+                painter.restore();
+            }
+        }
     }
     painter.setPen(Qt::white);
     painter.setFont(QFont(QStringLiteral("Arial"), 10));
