@@ -110,3 +110,18 @@ Użyj lokalnej instancji testowej z pustą, fikcyjną listą. Nie podłączaj cz
 4. Sprawdź osobno **uruchomienie** w już za małym terminalu: w lokalnej instancji testowej zakończ pustą sesję, ustaw **71 × 25** i ponownie uruchom interfejs. Po dojściu do ekranu terminalowego program powinien wrócić do powłoki z komunikatem `Terminal must be at least 72x25 characters.` i niezerowym kodem zakończenia. To nie jest ten sam stan co zmniejszenie działającego okna w kroku 3. Zwiększ okno i uruchom program ponownie; samo zwiększenie nie przywróci procesu, który zakończył działanie.
 
 Test `tui_model_regression` sprawdza długość i treść skrótów. Nie zastępuje tej próby: nie sprawdza rysowania w ncurses ani wysyłania klawiszy przez terminal.
+
+### Izolowane próby klawiatury i rozmiaru
+
+Z katalogu repozytorium, w Linuksie z Pythonem 3, kompilatorem C++17,
+nagłówkami i biblioteką ncursesw oraz wpisem terminfo `xterm`:
+
+| Polecenie | Co sprawdza | Czego nie sprawdza |
+| --- | --- | --- |
+| `python3 tests/tui_keypad_pty_regression.py` | Rzeczywiste sekwencje klawiszy w prywatnym pseudoterminalu; oddzielnie zaznaczoną pozycję i otwarty moduł. | Rysowania w wąskim oknie i logowania do API. |
+| `python3 tests/tui_curses_resize_regression.py` | Widok w prywatnym buforze ncurses poniżej minimum oraz przywrócenie znaczników i skrótów po powiększeniu. | Obsługi fizycznych klawiszy w docelowym emulatorze terminala. |
+
+Obie próby budują wyizolowany fragment, nie uruchamiają pełnego TUI i nie
+używają kartoteki ani czujnika. Brak pliku `curses.h` oznacza brak
+nagłówków do kompilacji, a nie niezaliczoną nawigację. Odnotuj oba wyniki
+osobno; do odbioru na docelowym terminalu nadal służy powyższa próba ręczna.
