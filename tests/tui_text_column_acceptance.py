@@ -48,6 +48,11 @@ int main() {
     check(3, 70, 1, u8"éZ", u8"é");
     check(3, 68, 4, u8"A\nąZ*", u8"A ąZ");
     check(3, 69, 0, u8"ą", "");
+    // A clipped UTF-8 input can end in an incomplete code point. Do not write
+    // raw fragments, even when the remaining column budget would allow them.
+    check(3, 62, -1, std::string("\xc4"), "");
+    check(3, 62, -1, std::string(u8"ąZ") + "\xe7\x95", u8"ąZ");
+    check(3, 62, 3, std::string(u8"界") + "\xf0\x9f\x98", u8"界");
     check(-1, 0, -1, "X", "");
     check(25, 0, -1, "X", "");
     check(4, 72, -1, "X", "");
