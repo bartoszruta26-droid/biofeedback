@@ -75,6 +75,8 @@ W Archer liczy się wysokość strzały przy przecięciu osi tarczy. W Force Maz
 
 ### 1. Sinus Force Trainer
 
+W trybach sinus, tangens, kotangens, trapez i funkcje mieszane strzałka wskazuje korektę bieżącego nacisku po kalibracji. Podany zakres dotyczy aktualnego położenia bramki. Gdy zobaczysz „Utrzymaj”, pozostaw nacisk w tym zakresie i poczekaj na kursor. Punkty zależą od położenia kursora.
+
 **Cel:** prowadź kursor położenia siły do ruchomego punktu celu, w miejscu pionowej linii przerywanej.
 
 - **Tensometr/HX711:** jedyny kontroler. Skalibrowana siła 0–100% płynnie ustawia pionowe położenie kursora; brak świeżej próbki przez ponad 350 ms zatrzymuje naliczanie wyniku i zeruje serię.

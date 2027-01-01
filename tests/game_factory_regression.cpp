@@ -6,6 +6,7 @@
 #include "games/ForceInputSmoothing.hpp"
 #include "games/TanGame.hpp"
 #include "games/FunctionTrackGame.hpp"
+#include "games/TrackForceGuide.hpp"
 #include "games/SinGame.hpp"
 #include "games/ArkanoidGame.hpp"
 #include "games/FlappyBirdGame.hpp"
@@ -2025,6 +2026,19 @@ int main(int argc, char **argv)
 
     // BF-101/103: configured difficulty survives start; missing signal is
     // coverage loss, not an unsuccessful movement observation.
+    {
+        const auto band = games::track::guide(0.5, 240, 48, 480);
+        REQUIRE(band.low == 40 && band.high == 60 && band.direction == 0);
+        REQUIRE(games::track::guide(0.39,240,48,480).direction == 1);
+        REQUIRE(games::track::guide(0.61,240,48,480).direction == -1);
+        REQUIRE(games::track::guide(0.40,240,48,480).direction == 0);
+        REQUIRE(games::track::guide(0.60,240,48,480).direction == 0);
+        REQUIRE(games::track::guide(1,0,48,480).high == 100);
+        REQUIRE(games::track::guide(0,480,48,480).low == 0);
+        const auto previous = QStringLiteral("Zwiększ siłę");
+        REQUIRE(games::track::prompt(0.5,240,48,480,350,previous).contains(QStringLiteral("Utrzymaj")));
+        REQUIRE(games::track::prompt(0.8,240,48,480,350,previous).contains(QStringLiteral("Zmniejsz")));
+    }
     games::SinGame configuredSin;
     games::TanGame configuredTan;
     configuredSin.resize(640, 480);

@@ -1,3 +1,4 @@
+#include "games/TrackForceGuide.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/FunctionTrackGame.hpp"
 #include <QPainter>
@@ -322,7 +323,9 @@ void FunctionTrackGame::render(QPainter& painter)
     drawHud(painter, QRect(16, 14, w - 32, 32), Qt::AlignLeft | Qt::AlignVCenter, gameName());
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(11, h / 42)));
     painter.setPen(stale ? QColor(255,190,90) : QColor(170,235,205));
-    drawHud(painter, QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter, m_feedback, true);
+    drawHud(painter, QRect(16, 50, w - 32, 28), Qt::AlignLeft | Qt::AlignVCenter,
+            (stale || !isRunning() || isPaused()) ? m_feedback :
+            track::prompt(m_force, m_targetY, tolerance, h, m_cursorY, m_feedback), true);
     painter.setPen(QColor(210,220,235));
     painter.drawText(QRect(16, h - 38, w - 32, 24), Qt::AlignLeft | Qt::AlignVCenter,
         QStringLiteral("Siła: %1   Wynik: %2   Tolerancja ±%3% wysokości   Poziom: %4")
