@@ -1257,6 +1257,24 @@ test("response parsing failures cancel the request deadline without a late abort
   }
 });
 
+test("version zero stays explicit in synthetic update and delete requests", async () => {
+  const calls = [];
+  const api = createApiClient({
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+      return response(200, {});
+    }
+  });
+  const url = "/api/v1/training-results/synthetic-version-zero";
+  const record = { fixtureLabel: "versioned draft" };
+  await api.updateResource("training-results", "synthetic-version-zero", 0, record);
+  await api.deleteResource("training-results", "synthetic-version-zero", 0);
+  assert.deepEqual(calls, [
+    { url, method: "PUT", body: { expected_version: 0, record } },
+    { url, method: "DELETE", body: { expected_version: 0 } }
+  ]);
+});
+
 
 test("a 429 during a write preserves the rate-limit details without replaying the POST", async () => {
   const calls = [];

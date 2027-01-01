@@ -68,8 +68,8 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   // still need the generation guards that discard stale completions.
   const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8")
     .replaceAll("row.searchText.includes(term)", "window.searchIncludes(row.searchText, term)")
-    .replace('if (order === "result-desc" && id !== "trainingSessions") {\n      return [...rows].sort',
-      'if (order === "result-desc" && id !== "trainingSessions") {\n      window.trainingNumericSorts = (window.trainingNumericSorts || 0) + 1;\n      return [...rows].sort')
+    .replace('if (order === "result-desc" && id !== "trainingSessions") {\n      const compareResults =',
+      'if (order === "result-desc" && id !== "trainingSessions") {\n      window.numericOrderEvaluations = (window.numericOrderEvaluations || 0) + 1;\n      const compareResults =')
     .replace(/\}\)\(\);\s*$/, "window.internalRefresh = { refreshPatients, refreshMeasurements, refreshTraining }; })();");
   vm.runInNewContext(source, {
     document, window, Option: function(text, value) { this.text = text; this.value = String(value); }
@@ -86,7 +86,7 @@ function page(api, { withSelectors = false, confirm = () => false, withRoutes = 
   return { refresh, refreshMeasurements, refreshPatients, text, attr, itemRole,
     internalRefresh: window.internalRefresh,
     searchComparisons: () => searchComparisons,
-    trainingNumericSorts: () => window.trainingNumericSorts || 0,
+    numericOrderEvaluations: () => window.numericOrderEvaluations || 0,
     logout: () => document.getElementById("logoutButton").invoke("click"),
     navigate: hash => { window.location.hash = hash; windowEvents.hashchange(); },
     select: id => document.getElementById(id) };
@@ -409,6 +409,35 @@ test("filtered measurement refresh distinguishes an empty archive from no matche
   assert.match(view.text("measurementRecords"), /fixture-beta/);
   assert.match(view.text("measurementMessage"), /Widoczne: 1\/1/);
   assert.equal(calls, 3);
+});
+
+test("equivalent measurement searches keep rows until order or snapshot changes", async () => {
+  let items = [
+    { id: "Łódź fixture", status: "Match" },
+    { id: "Another fixture", status: "Match" }
+  ];
+  const view = page({ listResources: async () => ({ items }) });
+  await view.refreshMeasurements();
+  const search = view.select("measurementSearch");
+  const rows = view.select("measurementRecords");
+  const filter = value => { search.value = value; search.invoke("input"); };
+  filter("ŁÓDŹ fixture");
+  const first = rows.children[0];
+  const message = view.text("measurementMessage");
+  assert.match(view.text("measurementRecords"), /Łódź fixture/);
+  filter("  lodz   fixture  ");
+  assert.equal(rows.children[0], first);
+  assert.equal(view.text("measurementMessage"), message);
+
+  const sort = view.select("measurementSort");
+  sort.value = "newest";
+  sort.invoke("change");
+  assert.notEqual(rows.children[0], first);
+  items = [{ id: "Łódź fixture new", status: "Match" }];
+  await view.refreshMeasurements();
+  assert.match(view.text("measurementRecords"), /Łódź fixture new/);
+  filter("not-in-fixture");
+  assert.match(view.text("measurementRecords"), /Nie znaleziono pasujących sesji/);
 });
 
 test("measurement history can be sorted locally and unknown dates stay last", async () => {
@@ -767,6 +796,26 @@ test("an older history refresh cannot unlock the button while the current refres
   }
   assert.equal(view.attr("refreshTraining", "aria-disabled"), undefined);
   assert.match(view.text("gameResults"), /current-fixture/);
+});
+
+test("measurement date ordering validates each new day and preserves offsets within the same day", async () => {
+  const view = page({ listResources: async () => ({ items: [
+    { id: "fixture-valid", started_at: "2026-02-28T00:00:00Z" },
+    { id: "fixture-invalid-first", started_at: "2026-02-29T04:00:00Z" },
+    { id: "fixture-invalid-second", started_at: "2026-02-29T10:00:00Z" },
+    { id: "fixture-offset", started_at: "2026-02-28T02:00:00+04:00" },
+    { id: "fixture-date-only", started_at: "2026-02-28" },
+    { id: "fixture-later", started_at: "2026-03-02T00:00:00Z" }
+  ] }) });
+  await view.refreshMeasurements();
+  const sort = view.select("measurementSort");
+  sort.value = "oldest";
+  sort.invoke("change");
+  const titles = view.select("measurementRecords").children.map(card => card.children[0].children[0].textContent);
+  assert.deepEqual(titles, [
+    "2026-02-28T02:00:00+04:00", "2026-02-28T00:00:00Z", "2026-02-28",
+    "2026-03-02T00:00:00Z", "2026-02-29T04:00:00Z", "2026-02-29T10:00:00Z"
+  ]);
 });
 
 test("measurement history busy state follows the current request, not a stale one", async () => {
@@ -2544,21 +2593,21 @@ test("numeric order reuses the full snapshot, but a new refresh invalidates it",
   const order = value => {sort.value=value;sort.invoke("change");};
   await view.refresh();
   order("result-desc");
-  assert.equal(view.trainingNumericSorts(), 1);
+  assert.equal(view.numericOrderEvaluations(), 1);
   assert.match(view.text("trainingResults"), /Inne.*Próba 2.*Próba 1/);
   order("server");
   assert.match(view.text("trainingResults"), /Próba 1.*Inne.*Próba 2/);
   order("result-desc");
-  assert.equal(view.trainingNumericSorts(), 1);
+  assert.equal(view.numericOrderEvaluations(), 1);
   search.value = "proba";search.invoke("input");
   assert.match(view.text("trainingResults"), /Próba 2.*Próba 1/);
   assert.doesNotMatch(view.text("trainingResults"), /Inne/);
-  assert.equal(view.trainingNumericSorts(), 2);
+  assert.equal(view.numericOrderEvaluations(), 2);
   search.value = "";search.invoke("input");
-  assert.equal(view.trainingNumericSorts(), 2);
+  assert.equal(view.numericOrderEvaluations(), 2);
   rows = [{exercise_name:"Po odświeżeniu",maximum_peak_force_n:12}];
   await view.refresh();
-  assert.equal(view.trainingNumericSorts(), 3);
+  assert.equal(view.numericOrderEvaluations(), 3);
   assert.match(view.text("trainingResults"), /Po odświeżeniu/);
   assert.doesNotMatch(view.text("trainingResults"), /Próba|Inne/);
 });
