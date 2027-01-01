@@ -37,7 +37,8 @@ inline const Course* courseFor(const char* id)
         {"balance_tower","Przechył",42,{T::Lock,T::Mine,T::Slalom},"Ruch podstawy celu"},
         {"reaction_force","Fałszywy alarm",33,{T::Pulse,T::Mine,T::Slalom},"Dłuższe oczekiwanie"},
         {"space_docking","Wirujący pierścień",34,{T::Drift,T::Lock,T::Mine},"Dryf orbitalny"},
-        {"submarine_pilot","Sieć podwodna",45,{T::Mine,T::Drift,T::Slalom},"Prąd głębinowy"}
+        {"submarine_pilot","Sieć podwodna",45,{T::Mine,T::Drift,T::Slalom},"Prąd głębinowy"},
+        {"memory_force","Zamek kodowy",52,{T::Pulse,T::Lock,T::Slalom},"Szybszy pokaz"}
     };
     for (const auto& course : courses)
         if (id && !std::strcmp(id,course.id)) return &course;

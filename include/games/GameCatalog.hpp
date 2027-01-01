@@ -36,7 +36,8 @@ inline const QVector<GameCatalogEntry>& gameCatalog()
         {QStringLiteral("balance_tower"), QStringLiteral("Balance Tower — Wieża równowagi"), {QStringLiteral("balance-tower"), QStringLiteral("balance tower")}},
         {QStringLiteral("reaction_force"), QStringLiteral("Reaction Force — Refleks siły"), {QStringLiteral("reaction-force"), QStringLiteral("reaction force")}},
         {QStringLiteral("space_docking"), QStringLiteral("Space Docking — Dokowanie statku"), {QStringLiteral("space-docking"), QStringLiteral("space docking")}},
-        {QStringLiteral("submarine_pilot"), QStringLiteral("Submarine Pilot — Łódź podwodna"), {QStringLiteral("submarine-pilot"), QStringLiteral("submarine pilot")}}
+        {QStringLiteral("submarine_pilot"), QStringLiteral("Submarine Pilot — Łódź podwodna"), {QStringLiteral("submarine-pilot"), QStringLiteral("submarine pilot")}},
+        {QStringLiteral("memory_force"), QStringLiteral("Memory Force — Pamięć sekwencji"), {QStringLiteral("memory-force"), QStringLiteral("memory force")}}
     };
     return entries;
 }
@@ -66,6 +67,7 @@ inline QString controlHint(const QString& id)
     if (id == QStringLiteral("balance_tower")) return QStringLiteral("Zacznij w strefie 10–30%. Krótki gest kładzie klocek, długi zmienia oś. Pilnuj podparcia.");
     if (id == QStringLiteral("reaction_force")) return QStringLiteral("Zwolnij nacisk i poczekaj na sygnał TERAZ. Wykonaj krótki impuls w paśmie celu.");
     if (id == QStringLiteral("space_docking")) return QStringLiteral("Wyrównaj statek z portem. Dłuższy gest zmienia oś. Zwolnij przed kontaktem.");
+    if (id == QStringLiteral("memory_force")) return QStringLiteral("Zwolnij nacisk. Zapamiętaj siłę i długość impulsów. Po pokazie odtwórz je, zwalniając do 18% po każdym.");
     if (id == QStringLiteral("submarine_pilot")) return QStringLiteral("Zwolnij nacisk przed startem. Większy nacisk zwiększa głębokość. Celuj w złote romby.");
     if (id == QStringLiteral("sin")) return QStringLiteral("Prowadź kursor po fali przy pionowej linii. Utrzymuj go w paśmie tolerancji.");
     if (id == QStringLiteral("tan")) return QStringLiteral("Śledź punkt na pionowej linii. Przerwy w wykresie są zamierzone.");

@@ -40,7 +40,8 @@ inline const Mission* missionFor(const QString& name)
         {"balance_tower","Fundament","Przećwicz przesunięcie klocka",38,55,350,100,10,30},
         {"reaction_force","Szybki start","Po sygnale wykonaj impuls",24,48,100,100},
         {"space_docking","Ostatnie metry","Przećwicz korektę położenia",25,42,350,100},
-        {"submarine_pilot","Podwodny szlak","Ustaw głębokość w połowie toru",43,57,500,100}
+        {"submarine_pilot","Podwodny szlak","Ustaw głębokość w połowie toru",43,57,500,100},
+        {"memory_force","Kod sygnału","Utrzymaj średni nacisk przez 0,7 s",45,60,700,200}
     };
     const auto id = canonicalGameId(name);
     for (const auto& mission : missions)
