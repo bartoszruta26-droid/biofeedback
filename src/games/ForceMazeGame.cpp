@@ -1,3 +1,4 @@
+#include "games/AimGeometry.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/ForceMazeGame.hpp"
 
@@ -276,8 +277,8 @@ void ForceMazeGame::processRowCrossing(int row)
         return;
     }
     const bool hazardRow = ((row + m_level) % 4) == 2;
-    const int hazardColumn = center + (((row / 4) % 2) == 0 ? -1 : 1);
-    if (hazardRow && std::abs(m_playerColumn - static_cast<double>(hazardColumn)) < 0.48) {
+    const int hazardColumn = aim::spikeColumn(center, row);
+    if (hazardRow && std::abs(m_playerColumn - static_cast<double>(hazardColumn)) < aim::spikeRadius) {
         hitWall(row);
         return;
     }
@@ -486,8 +487,11 @@ void ForceMazeGame::render(QPainter &painter)
         }
 
         if (((row + m_level) % 4) == 2) {
-            const int hazardColumn = center + (((row / 4) % 2) == 0 ? -1 : 1);
-            const QPointF hazard(rowCenterX + (hazardColumn - center + 0.5) * tileW, y);
+            const int hazardColumn = aim::spikeColumn(center, row);
+            const QPointF hazard(aim::columnX(horizonX, tileW, hazardColumn), y);
+            const qreal halfSpan = tileW * aim::spikeRadius;
+            painter.fillRect(QRectF(hazard.x()-halfSpan, y-rowHeight*0.35,
+                                    2*halfSpan, rowHeight*0.7), QColor(220,48,62,90));
             QPolygonF spike;
             spike << QPointF(hazard.x(), hazard.y() - rowHeight * 0.28)
                   << QPointF(hazard.x() + tileW * 0.22, hazard.y() + rowHeight * 0.20)
@@ -518,9 +522,21 @@ void ForceMazeGame::render(QPainter &painter)
     // rolling highlight and short trailing particles react to movement.
 
     const qreal playerScale = 0.34 + 0.66 * playerDepth;
-    const qreal playerX = horizonX + (m_playerColumn - 4.0) * cellW * playerScale;
+    const qreal playerX = aim::columnX(horizonX, cellW * playerScale, m_playerColumn);
     const qreal playerY = horizonY + (board.bottom() - horizonY) * playerDepth;
     const qreal ballRadius = cellW * ballHalfWidth * playerScale;
+    if (isRunning() && !isPaused() && hasFreshSignal() && !m_awaitingNeutral) {
+        const double destination = aim::columnX(horizonX, cellW * playerScale, m_targetColumn);
+        if (std::abs(destination-playerX) > ballRadius) {
+            painter.save();
+            painter.setPen(QPen(QColor(244,239,177,200), 2, Qt::DashLine));
+            painter.drawLine(QPointF(playerX,playerY), QPointF(destination,playerY));
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(QColor(255,239,151), 2));
+            painter.drawEllipse(QPointF(destination,playerY), ballRadius, ballRadius);
+            painter.restore();
+        }
+    }
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(52, 218, 205, 35));
     painter.drawEllipse(QPointF(playerX, playerY), ballRadius * 2.2, ballRadius * 2.2);

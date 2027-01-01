@@ -165,6 +165,8 @@ Na starcie, po pauzie i po przerwie w sygnale powyżej 350 ms zwolnij nacisk do 
 
 ### 8. Archer Force Trainer
 
+Żółty pierścień pokazuje wysokość, na której strzała przy obecnym kącie przetnie pionową oś tarczy. Tarcza może się do tego czasu przesunąć.
+
 **Cel:** ćwicz precyzję celowania, przewidywanie toru balistycznego i synchronizację strzału z ruchem celu.
 
 - **Tensometr/HX711:** jest jedynym kontrolerem celowania. Wartość siły 0–100% ustawia kąt łuku; nie ma alternatywnego sterowania klawiaturą ani myszą.
@@ -308,6 +310,8 @@ W Reaction Force impuls trwa 70–600 ms. Podczas impulsu gra podpowiada, czy zw
 W Rhythm Force prawidłowy impuls trwa 60–750 ms. Zacznij powyżej 18%. Licznik szacuje czas do najkrótszego prawidłowego impulsu według zegara gry. Po sygnale zwolnij do 18% lub mniej. Wyświetlany szczyt pomaga dopasować siłę kolejnego impulsu. Po pominięciu taktu gra wyświetla jego numer i wygasza błysk poprzedniego trafienia.
 
 ### Powrót do gry w Force Maze i korekta strzału w Archer
+
+W Force Maze czerwony pas wokół kolca oznacza zakres kolizji środka kulki. Przerywana linia prowadzi do wybranego położenia. Po powrocie do strefy neutralnej kulka nadal zmierza do tego celu.
 
 Każdy z pięciu poziomów labiryntu ma własny układ zakrętów. Po kolizji wracasz do ostatniego zaliczonego punktu kontrolnego lub na start. Ustaw nacisk w zakresie 10–30%, by wznowić ruch. Samo zderzenie w rzędzie punktu kontrolnego nie odblokowuje go.
 
