@@ -1,3 +1,4 @@
+#include "games/PulseCue.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/RhythmForceGame.hpp"
 
@@ -192,7 +193,7 @@ bool RhythmForceGame::handleInput(double value)
         m_pulseStartedAt = m_songTime;
         m_pulseElapsed = 0.0;
         m_pulsePeakForce = force;
-        m_status = QStringLiteral("Impuls — zwolnij nacisk");
+        m_status = QStringLiteral("Impuls — przytrzymaj");
     } else if (m_pulseActive) {
         m_pulsePeakForce = qMax(m_pulsePeakForce, force);
         if (force <= kRestThresholdPercent)
@@ -541,9 +542,17 @@ void RhythmForceGame::render(QPainter &painter)
 
     painter.setPen(QColor(215, 225, 240));
     painter.setFont(QFont(QStringLiteral("Sans Serif"), hudSize));
-    const QString status = hasFreshSignal()
+    QString status = hasFreshSignal()
         ? (m_pulseNeedsRelease ? QStringLiteral("Za długo — zwolnij do 18%") : m_status)
         : (m_awaitingNeutral ? m_status : QStringLiteral("Oczekiwanie na sygnał tensometru"));
+    if (m_pulseActive && hasFreshSignal() && isRunning() && !isPaused()) {
+        // Strength affects the bonus only. Never require extra force to release.
+        if (m_pulseElapsed < kMinimumPulseSeconds)
+            status = QStringLiteral("Trzymaj jeszcze %1 ms")
+                .arg(holdMilliseconds(m_pulseElapsed, kMinimumPulseSeconds));
+        else
+            status = QStringLiteral("Zwolnij do 18% • szczyt %1%").arg(qRound(m_pulsePeakForce));
+    }
     painter.drawText(QRect(margin, h * 0.80, w - 2 * margin, hudSize + 12),
                      Qt::AlignHCenter | Qt::AlignVCenter, status);
     if (m_achievementToastSeconds > 0.0 && !m_lastAchievement.isEmpty()) {
@@ -623,7 +632,7 @@ void RhythmForceGame::render(QPainter &painter)
                             : QStringLiteral("ODBLOKOWANE: %1").arg(recent.join(QStringLiteral("  •  "))));
     }
     painter.drawText(QRect(margin, h - hudSize - margin, w - 2 * margin, hudSize + 4),
-        Qt::AlignHCenter, QStringLiteral("Impuls 18–100% • zwolnienie ≤18% • dokładność %1%")
+        Qt::AlignHCenter, QStringLiteral("Impuls >18% • zwolnienie ≤18% • dokładność %1%")
             .arg(accuracyPercent(), 0, 'f', 1));
 }
 

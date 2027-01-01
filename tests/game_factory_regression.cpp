@@ -17,6 +17,7 @@
 #include "games/MarioGame.hpp"
 #include "games/ScorchedEarthGame.hpp"
 #include "games/PrecisionCraneGame.hpp"
+#include "games/PulseCue.hpp"
 #include "games/RhythmForceGame.hpp"
 #include "games/ForceMazeGame.hpp"
 #include "games/BalanceTowerGame.hpp"
@@ -1213,6 +1214,20 @@ int main(int argc, char **argv)
         painter.end();
         return image;
     };
+    {
+        using games::PulseCue;
+        const auto cue = [](double seconds, double peak) {
+            return games::pulseCue(seconds, 0.07, 0.60, peak, 40, 60);
+        };
+        REQUIRE(cue(0.06,50) == PulseCue::Hold);
+        REQUIRE(cue(0.07,40) == PulseCue::Release);
+        REQUIRE(cue(0.60,60) == PulseCue::Release);
+        REQUIRE(cue(0.601,50) == PulseCue::TooLong);
+        REQUIRE(cue(0.10,39) == PulseCue::Increase);
+        REQUIRE(cue(0.10,61) == PulseCue::TooStrong);
+        REQUIRE(games::holdMilliseconds(0.0595,0.06) == 1);
+        REQUIRE(games::holdMilliseconds(0.06,0.06) == 0);
+    }
     const auto gem = crystalFrame(15);
     REQUIRE(qAlpha(gem.pixel(32,32)) > 0);
     REQUIRE(qAlpha(gem.pixel(0,0)) == 0);
