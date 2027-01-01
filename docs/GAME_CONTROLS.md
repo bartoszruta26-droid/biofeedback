@@ -293,6 +293,10 @@ Dolny wiersz pokazuje kolejny zakres nacisku. Na ostatnim kroku wróć do wskaza
 
 ### Podpowiedzi podczas gestów
 
+W Balance Tower 0% i 80% wyznaczają skrajne położenia na aktywnej osi. Zakres 10–30% zachowuje ostatni cel. Od 80% do niecałych 82% element pozostaje na końcu zakresu. Przy 82% zaczyna się gest.
+
+Precision Crane rozpoznaje naciśnięcie i zwolnienie również wtedy, gdy obie próbki dotrą przed kolejną aktualizacją fizyki.
+
 W Balance Tower i Precision Crane przed zwolnieniem nacisku sprawdź dolny komunikat. Pokazuje, jaką czynność wykona gra. W wieży krótki gest (0,12–0,85 s) upuszcza element, a dłuższy zmienia oś. Zwolnij do 30% lub mniej. Pośrednie wartości podczas zwalniania nie przesuwają celu. W dźwigu zwolnij do 18% lub mniej. Od 0,15 s możesz chwycić lub odłożyć ładunek, a od 0,85 s zmieniasz oś.
 
 ### Informacja po impulsie

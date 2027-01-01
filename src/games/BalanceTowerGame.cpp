@@ -103,7 +103,8 @@ bool BalanceTowerGame::handleInput(double value)
     }
 
     // A high-force hold is a gesture, not a second control channel.
-    if (force >= 82.0) {
+    constexpr double gestureThreshold = 82.0;
+    if (force >= gestureThreshold) {
         if (!m_gestureActive) {
             beginGesture();
             m_gestureActive = true;
@@ -130,10 +131,11 @@ bool BalanceTowerGame::handleInput(double value)
     if (force >= kNeutralMin && force <= kNeutralMax)
         return true;
 
-    const double normalized = force < kNeutralMin
-        ? 0.5 * force / kNeutralMin
-        : 0.5 + 0.5 * (force - kNeutralMax) / (100.0 - kNeutralMax);
-    const double position = qBound(-1.0, (normalized - 0.5) * 2.0, 1.0);
+    // Reserve the high-force band for gestures. Reach full travel at 80%.
+    constexpr double fullTravel = gestureThreshold - 2.0;
+    const double position = force < kNeutralMin
+        ? force / kNeutralMin - 1.0
+        : qMin(1.0, (force - kNeutralMax) / (fullTravel - kNeutralMax));
     if (m_depthAxis)
         m_targetDepthGoal = position * 0.42;
     else
