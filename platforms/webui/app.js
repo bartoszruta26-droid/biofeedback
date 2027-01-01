@@ -583,8 +583,16 @@
     const query = resourceSearchKey(document.getElementById("patientSearch")?.value || "");
     if (query === patientSearchQueryRendered) return;
     const terms = query ? [...new Set(query.split(/\s+/))] : [];
-    const shown = terms.length ? patientSearchRows.filter(row =>
-      terms.every(term => row.searchText.includes(term))) : patientSearchRows;
+    let shown = patientSearchRows;
+    if (terms.length === 1) {
+      const term = terms[0];
+      shown = [];
+      for (const row of patientSearchRows) {
+        if (row.searchText.includes(term)) shown.push(row);
+      }
+    } else if (terms.length > 1) {
+      shown = patientSearchRows.filter(row => terms.every(term => row.searchText.includes(term)));
+    }
     if (!shown.length) {
       setCollectionStatus("patientRecords", patientSearchRows.length
         ? "Nie znaleziono pasujących kart pacjentów." : "Brak kart pacjentów.");
@@ -1170,6 +1178,7 @@
           completed_repetitions: repetitions, target_force_n: targetForce }]
       });
       if (!isCurrentEntry()) return;
+      if (historyLabel(session?.id) === undefined) throw new Error("Brak potwierdzonego identyfikatora sesji.");
       writeStage = "result";
       const result = await api.createTrainingResult({
         training_session_id: session.id, patient_id: patientId,
@@ -1233,6 +1242,7 @@
         source_client: "webui", source_mode: "manual_entry"
       });
       if (!isCurrentEntry()) return;
+      if (historyLabel(session?.id) === undefined) throw new Error("Brak potwierdzonego identyfikatora sesji.");
       writeStage = "result";
       const result = await api.createGameResult({
         game_id: gameId, patient_id: patientId,

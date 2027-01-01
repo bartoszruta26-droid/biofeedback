@@ -2112,6 +2112,39 @@ test("compact dashboard shortcuts reserve the icon and allow long labels to wrap
   assert.match(css, /\.activity-panel \.module-icon\s*\{\s*flex-shrink:\s*0;/);
 });
 
+test("login form keeps visible input labels and a single error announcement target", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const gate = html.match(/<section\b[^>]*\bid="authGate"[^>]*>[\s\S]*?<\/section>/i)?.[0];
+  assert.ok(gate, "login region is present");
+  assert.match(gate, /<section\b[^>]*\baria-labelledby="authTitle"/i);
+  assert.match(gate, /<h1\b[^>]*\bid="authTitle"[^>]*>\s*Zaloguj się\s*<\/h1>/i);
+  const form = gate.match(/<form\b[^>]*\bid="loginForm"[^>]*>[\s\S]*?<\/form>/i)?.[0];
+  assert.ok(form, "error and fields belong to the same form");
+  for (const [id, label] of [["loginUsername", "Użytkownik"], ["loginPassword", "Hasło"]]) {
+    const labels = [...form.matchAll(new RegExp('<label\\b[^>]*\\bfor="' + id + '"[^>]*>([^<]+)<\\/label>', "gi"))];
+    const fields = [...html.matchAll(new RegExp('<input\\b[^>]*\\bid="' + id + '"', "gi"))];
+    assert.deepEqual(labels.map(match => match[1].trim()), [label]);
+    assert.equal(fields.length, 1, id + " must remain a unique input");
+  }
+  assert.equal([...html.matchAll(/\bid="loginMessage"/g)].length, 1);
+  assert.match(form, /<p\b(?=[^>]*\bid="loginMessage")(?=[^>]*\brole="alert")[^>]*>/i);
+});
+
+test("compact dashboard shortcuts preserve the same route for native and scripted activation", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const quick = html.match(/<nav\b[^>]*\bid="quickModules"[^>]*>([\s\S]*?)<\/nav>/);
+  assert.ok(quick, "dashboard navigation region must exist");
+  const links = [...quick[1].matchAll(/<a\b[^>]*>/g)].map(([tag]) => tag);
+  assert.equal(links.length, 4);
+  for (const tag of links) {
+    const route = tag.match(/\bdata-open="([^"]+)"/)?.[1];
+    const href = tag.match(/\bhref="([^"]+)"/)?.[1];
+    assert.ok(route, "a shortcut must have a script route");
+    assert.equal(href, "#" + route, "keyboard, modified click and copy link share a destination");
+    assert.ok(html.includes('id="page-' + route + '"'), "the target panel must exist");
+  }
+});
+
 test("custom dashboard controls use the system focus color without changing the normal outline", () => {
   const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
   const selectors = [
