@@ -134,6 +134,17 @@ if "if (discardArmed)" not in tui or "return forcedExit ? EXIT_FAILURE : EXIT_SU
 
 print("Patient routing and device timestamp integration regression passed")
 
+# Horizontal keys belong to the opened module, not to the highlighted menu row.
+horizontal_start = tui.index("case KEY_LEFT:")
+horizontal_middle = tui.index("case KEY_RIGHT:", horizontal_start)
+horizontal_end = tui.index("case 'a':", horizontal_middle)
+for horizontal_key in (tui[horizontal_start:horizontal_middle], tui[horizontal_middle:horizontal_end]):
+    for module in ("Patients", "Devices"):
+        assert f"active == static_cast<std::size_t>(tui::Screen::{module})" in horizontal_key, (
+            f"horizontal navigation must use the opened {module} module"
+        )
+    assert "selected == " not in horizontal_key, "highlighting a row does not open its horizontal actions"
+
 # Reconnect must clear previous session's presentation before the new reader starts.
 connect_path = tui[tui.index("if (serial.connect("):tui.index("case 'd':")]
 for marker in ("live.hasSample = false;", "live.latest = {};", "live.recentForceN.clear();"):
