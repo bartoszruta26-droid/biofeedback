@@ -62,3 +62,11 @@ w oknie oraz zachowanie **Esc** na rozwiniętej liście motywów.
 
 Próby: [litery w menu Aplikacja](audit/DESKTOP_APPLICATION_MENU_MNEMONICS_ACCEPTANCE.md)
 i [Esc na liście i w oknie ustawień](audit/DESKTOP_SETTINGS_ESCAPE_LEVELS_ACCEPTANCE.md).
+
+### Trzy osobne próby zamykania
+
+- **Esc na liście lub w ustawieniach:** najpierw sprawdź listę, potem okno. [Próba dwóch poziomów Esc](audit/DESKTOP_SETTINGS_ESCAPE_LEVELS_ACCEPTANCE.md).
+- **Zamknięcie głównego okna z niezapisanym szkicem:** sprawdź, czy rezygnacja z zamknięcia zachowuje szkic. [Próba ochrony szkicu](audit/DESKTOP_WINDOW_DRAFT_CLOSE_ACCEPTANCE.md).
+- **Zakończenie programu przy wstrzymanym treningu:** pauza nie oznacza zakończenia sesji. [Próba wyjścia przy pauzie](audit/DESKTOP_QUIT_PAUSED_TRAINING_ACCEPTANCE.md).
+
+Zaliczenie jednej próby nie potwierdza pozostałych. To scenariusze dla klienta Qt, nie dla WebUI ani TUI.
