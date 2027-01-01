@@ -1066,3 +1066,7 @@ test("caller cancellation while reading a conflict remains cancellation", async 
   caller.abort();
   await result;
 });
+
+// CI invokes this entry point explicitly; include the branch's two standalone regressions.
+require("./api-client-parse-failure-isolation.test.js");
+require("./api-client.same-route-write-race.test.js");
