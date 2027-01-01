@@ -1125,6 +1125,35 @@ test("caller cancellation while reading a conflict remains cancellation", async 
   await result;
 });
 
+for (const phase of ["headers", "body"]) {
+  test(`a write receipt delivered after its deadline cannot confirm a save (${phase})`, { timeout: 2000 }, async () => {
+    const calls = [];
+    let aborts = 0;
+    const client = createApiClient({
+      requestTimeoutMs: 20,
+      fetchImpl: async (url, init) => {
+        calls.push([url, init.method]);
+        const body = '{"id":"demo","version":2}';
+        if (init.method !== "PUT") return new Response('{"ready":true}');
+        // Simulate an adapter that notices AbortSignal but still fulfills.
+        const late = new Promise((resolve) => init.signal.addEventListener("abort", () => {
+          aborts += 1;
+          resolve(body);
+        }, { once: true }));
+        if (phase === "headers") return new Response(await late, { status: 200 });
+        return { status: 200, ok: true, text: () => late };
+      }
+    });
+
+    await assert.rejects(client.updatePatient("demo", 1, { label: "Fixture" }), {
+      name: "ApiError", status: 0, code: "REQUEST_TIMEOUT"
+    }, phase);
+    assert.deepEqual(await client.getStatus(), { ready: true });
+    assert.equal(aborts, 1, phase);
+    assert.deepEqual(calls, [["/api/v1/patients/demo", "PUT"], ["/api/v1/status", undefined]], phase);
+  });
+}
+
 // CI invokes this entry point explicitly; include the branch's two standalone regressions.
 require("./api-client-parse-failure-isolation.test.js");
 require("./api-client.same-route-write-race.test.js");

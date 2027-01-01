@@ -2396,6 +2396,26 @@ test("equivalent archive searches keep rendered cards, but a new sort or snapsho
   assert.match(view.text("measurementMessage"), /Widoczne: 1\/1/);
 });
 
+test("refresh formats the same name only once across a card and both selectors", async () => {
+  let firstReads = 0, lastReads = 0;
+  let names = ["  Łódź  ", "  Próba  "];
+  const row = { id: "demo-1",
+    get firstName() { firstReads++; return names[0]; },
+    get lastName() { lastReads++; return names[1]; }
+  };
+  const view = page({getPatients: async () => ({items:[row]})}, {withSelectors:true});
+  for (const [index, title] of ["Łódź Próba", "Pacjent"].entries()) {
+    await view.refreshPatients();
+    assert.match(view.text("patientRecords"), new RegExp(title + " Wersja"));
+    for (const id of ["trainingPatient", "gamePatient"]) {
+      assert.deepEqual(view.select(id).children.map(option => option.text),
+        ["Wybierz pacjenta", title + " · demo-1"]);
+    }
+    assert.deepEqual([firstReads, lastReads], [index + 1, index + 1]);
+    names = [undefined, "  "];
+  }
+});
+
 test("manual results need a confirmed identifier before the draft is cleared", async () => {
   const cases = [
     {form:"trainingEntryForm", button:"saveTrainingEntry", start:"createTrainingSession", result:"createTrainingResult",
