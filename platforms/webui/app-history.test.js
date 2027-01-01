@@ -866,6 +866,14 @@ test("patient search filters local cards, preserves selection and clears on logo
   assert.equal(view.select("patientRecords").children[0], original);
   assert.equal(select.value, "synthetic-2");
   assert.equal(select.children.length, 3);
+  filter("  ÓŁĆ ");
+  assert.equal(view.select("patientRecords").children[0], original);
+  assert.match(view.text("patientSearchMessage"), /1\/2/);
+  filter("synthetic");
+  assert.equal(view.select("patientRecords").children[0], original);
+  assert.equal(view.select("patientRecords").children.length, 2);
+  assert.match(view.text("patientSearchMessage"), /2\/2/);
+  assert.equal(select.value, "synthetic-2");
   filter("synthetic-2");
   assert.match(view.text("patientRecords"), /Anna/);
   filter("no-match");
@@ -2265,6 +2273,32 @@ test("repeated normalized patient and training search terms do not repeat compar
     assert.match(first,expected);assert.doesNotMatch(first,excluded);
   }
   assert.equal(patientReads,1);assert.equal(trainingReads,1);
+});
+
+test("manual entries do not write a result without a confirmed session identifier", async () => {
+  const entries = [
+    { form: "trainingEntryForm", button: "saveTrainingEntry", session: "createTrainingSession",
+      result: "createTrainingResult", data: {trainingPatient:"synthetic",trainingExercise:"demo",
+        trainingSeries:"1",trainingRepetitions:"2",trainingTargetForce:""} },
+    { form: "gameEntryForm", button: "saveGameEntry", session: "createGameSession",
+      result: "createGameResult", data: {gamePatient:"synthetic",gameIdentifier:"demo",
+        gameExerciseName:"",gameScore:"0"} }
+  ];
+  for (const c of entries) for (const reply of [null, {}, {id:" "}, {id:false}]) {
+    let writes = 0, resets = 0, sessions = 0;
+    const view = page({
+      [c.session]: async () => { sessions++; return reply; },
+      [c.result]: async () => { writes++; },
+      getTrainingSessions: empty, getTrainingResults: empty,
+      getGameSessions: empty, getGameResults: empty
+    }, { withSelectors: true });
+    for(const [id,value] of Object.entries(c.data))view.select(id).value=value;
+    view.select(c.form).reset=()=>{resets++;};
+    await view.select(c.form).invoke("submit",{preventDefault(){}});
+    assert.equal(sessions,1);assert.equal(writes,0);assert.equal(resets,0);
+    assert.equal(view.select(c.button).disabled,false);
+    assert.match(view.text("trainingMessage"),/Nie potwierdzono zapisu sesji/);
+  }
 });
 
 test("both measurement order caches are retired on failure and logout", async () => {
