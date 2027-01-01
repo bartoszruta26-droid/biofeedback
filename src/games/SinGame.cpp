@@ -1,3 +1,4 @@
+#include "games/TrackForceGuide.hpp"
 #include "games/ArcadeArt.hpp"
 #include "games/GameVisualPolicy.hpp"
 #include "games/SinGame.hpp"
@@ -493,7 +494,9 @@ void SinGame::render(QPainter& painter)
         : (m_isHit ? QColor(90, 245, 165) : QColor(255, 205, 105));
     painter.setPen(feedbackColor);
     drawHud(painter, QRect(margin, margin + 38, w - 2 * margin, 30),
-                     Qt::AlignLeft | Qt::AlignVCenter, m_feedbackText, true);
+                     Qt::AlignLeft | Qt::AlignVCenter,
+            (inputStale() || !isRunning() || isPaused()) ? m_feedbackText :
+            track::prompt(m_currentForce, m_targetY, m_tolerance, h, m_cursorY, m_feedbackText), true);
 
     painter.setPen(QColor(210, 220, 235));
     painter.setFont(QFont(QStringLiteral("Arial"), qMax(10, h / 52)));
