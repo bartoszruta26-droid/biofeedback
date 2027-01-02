@@ -2,16 +2,22 @@
 
 Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `24f52cb24c4d8c3e3d16951e15c29e05973854aa`. Nie dotyczy WebUI, TUI ani klienta Android. Nazwy przycisków mogą się różnić w starszych kompilacjach.
 
+**Narzędzia** (Alt+N) pokazują polecenia otwartej karty. Po przełączeniu karty zmienia się zawartość menu. Niedostępne polecenia pozostają zablokowane podczas sesji.
+
 | Chcę… | Gdzie szukać | Co robi ta opcja |
 |---|---|---|
 | Zmienić motyw lub rozmiar elementów | **Aplikacja → Ustawienia programu → Wygląd i nawigacja** | Motyw obejmuje menu, główne zakładki i pulpit. Nie zmienia kolorów wykresów ani ustawień pomiaru. W polskim oknie ustawień **Alt+R** kieruje fokus do pola rozmiaru menu i kart, a **Alt+M** do pola motywu. **Anuluj** nie zapisuje zmian. |
 | Włączyć pełny ekran głównego okna | **Widok → Pełny ekran** lub **F11** | **F11** przełącza między pełnym ekranem a trybem okna. Zaznaczenie w menu pokazuje bieżący stan głównego okna. |
-| Zobaczyć stan profilu kalibracji | **Pomiary → Ustawienia karty → Szczegóły profilu…** | Pokazuje wynik ostatniego wczytania. Nie wczytuje ponownie pliku i nie potwierdza dokładności czujnika. |
-| Wczytać plik pomiaru | **Pomiary → Wczytaj… → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Zatrzymaj pomiar, zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje istniejących danych. CSV i JSON mają odrębne polecenia. |
-| Przywrócić wygląd wykresu konspektu | **Konspekty → Wykres → Domyślna prezentacja** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
-| Zmienić okno bufora konspektu | **Konspekty → Wykres → Okno bufora** | Dostępne poza sesją, gdy wykres nie zawiera próbek. **Eksport przebiegu CSV…** zapisuje próbki z bufora, nie całą sesję. |
+| Ponownie wyszukać urządzenia | **Pulpit → Narzędzia → Odśwież porty** | Sprawdza listę bez nawiązywania połączenia. |
+| Przenieść kartoteki CSV lub usunąć pacjenta | **Pacjenci → Narzędzia** | Usuwanie dotyczy zaznaczonej kartoteki. |
+| Otworzyć instrukcję, ustawienia gry lub pliki treningu | **Gry → Narzędzia** | Dostępne są też import i eksport planu oraz osobny eksport wyników. |
+| Zresetować sesję | **Pomiary → Narzędzia → Resetuj sesję pomiarową…** | Operacja dotyczy bieżącej sesji. |
+| Zobaczyć stan profilu kalibracji | **Pomiary → Narzędzia → Szczegóły profilu kalibracji…** | Pokazuje wynik ostatniego wczytania. Nie wczytuje ponownie pliku i nie potwierdza dokładności czujnika. |
+| Wczytać plik pomiaru | **Pomiary → Narzędzia → Wczytaj statystyki CSV…** albo **Wczytaj sesję JSON…** | Zatrzymaj pomiar, zapisz potrzebne wyniki i jawnie zresetuj bieżącą sesję. Import nie zastępuje istniejących danych. CSV i JSON mają odrębne polecenia. |
+| Przywrócić wygląd wykresu konspektu | **Konspekty → Narzędzia → Przywróć domyślny widok wykresu** | Przywraca siatkę, etykiety i autoskalowanie, nie usuwa próbek i nie zmienia okna bufora. |
+| Zmienić okno bufora konspektu | **Konspekty → Wykres → Okno bufora** | Dostępne poza sesją, gdy wykres nie zawiera próbek. **Narzędzia → Eksport przebiegu CSV…** zapisuje próbki z bufora, nie całą sesję. |
 | Przejść klawiaturą do filtra logów | **Diagnostyka → Filtr wpisów** lub **Alt+F** w otwartej karcie | Skrót przenosi fokus na listę. Nie zmienia obserwowanego poziomu wpisów ani nie czyści historii. |
-| Wyeksportować lub wyczyścić logi | **Diagnostyka → Eksportuj widok…** albo **Wyczyść logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa historię tej karty, także wpisy ukryte przez filtr oraz starsze komunikaty oczekujące na wyświetlenie. Nie zatrzymuje napływu nowych wpisów i nie usuwa wcześniej zapisanych plików eksportu. |
+| Wyeksportować lub wyczyścić logi | **Diagnostyka → Narzędzia → Eksportuj widok…** albo **Wyczyść wszystkie logi** | Eksport obejmuje wpisy widoczne po filtrowaniu. Czyszczenie usuwa historię tej karty, także wpisy ukryte przez filtr oraz starsze komunikaty oczekujące na wyświetlenie. Nie zatrzymuje napływu nowych wpisów i nie usuwa wcześniej zapisanych plików eksportu. |
 | Zatrzymać automatyczne przewijanie logów | **Diagnostyka → Ustawienia widoku logów → Przewijaj automatycznie** | Odznacz, aby program nie przewijał listy automatycznie na koniec. Program zapamiętuje przewijanie dla bieżącego użytkownika; w nowym profilu jest włączone. Filtr po ponownym uruchomieniu zaczyna od **Wszystkie**. |
 | Sprawdzić, kiedy program otrzymał dane | **Diagnostyka → Status Arduino Nano z HX711 → Ostatnie dane** | To czas odebrania ostatniej poprawnej próbki wyświetlonej w karcie, podany jako godzina lokalna. Samo odświeżenie ekranu go nie zmienia. Pole pokazuje `---` po rozłączeniu. |
 
@@ -46,7 +52,7 @@ Wstrzymanie treningu nie kończy sesji i nie odblokowuje **Pomiarów**. Aby otwo
 ## Kontrola po zmianie menu
 
 1. W testowym profilu otwórz polskie **Ustawienia programu**. Sprawdź kolejno **Alt+R** i **Alt+M**: każdy skrót powinien przenieść fokus do właściwego pola, nie zmieniając wyboru. Zmień motyw i kliknij **Anuluj**. Po ponownym otwarciu poprzedni wybór powinien pozostać bez zmian.
-2. Przejdź do karty **Pomiary** i sprawdź, czy menu **Wczytaj…** wyraźnie odróżnia CSV od JSON. Nie używaj rzeczywistych danych.
+2. Przejdź do karty **Pomiary** i sprawdź, czy menu **Narzędzia** wyraźnie odróżnia CSV od JSON. Nie używaj rzeczywistych danych.
 3. Otwórz **Diagnostykę** z fikcyjnymi wpisami. Naciśnij **Alt+F**: fokus powinien przejść do listy **Filtr wpisów** bez zmiany wybranej opcji. Dopiero zmiana opcji na liście powinna zmienić liczbę widocznych wpisów, nie liczbę wszystkich zachowanych wpisów.
 4. W testowym profilu odznacz **Przewijaj automatycznie**, ustaw filtr inny niż **Wszystkie** i zamknij program. Po ponownym uruchomieniu pole przewijania powinno pozostać odznaczone, a filtr powrócić do **Wszystkie**.
 

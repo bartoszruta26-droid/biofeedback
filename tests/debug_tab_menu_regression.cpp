@@ -1,4 +1,5 @@
 #include "tab/DebugTab.hpp"
+#include "gui/TabTools.hpp"
 #include <QApplication>
 #include <QTemporaryDir>
 #include <QFile>
@@ -28,6 +29,51 @@
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
+    {
+        QTabWidget tabs;
+        auto* first = new QWidget;
+        auto* second = new QWidget;
+        tabs.addTab(first, "First");
+        tabs.addTab(second, "Second");
+        QMenu tools;
+        auto* button = new QPushButton("Reset", first);
+        button->setObjectName("reset");
+        auto* picker = new QToolButton(second);
+        picker->setObjectName("files");
+        auto* files = new QMenu(picker);
+        auto* load = files->addAction("Load");
+        auto* save = files->addAction("Save");
+        picker->setMenu(files);
+        int clicks = 0, loads = 0, saves = 0;
+        QObject::connect(button, &QPushButton::clicked, [&] { ++clicks; });
+        QObject::connect(load, &QAction::triggered, [&] { ++loads; });
+        QObject::connect(save, &QAction::triggered, [&] { ++saves; });
+        gui::moveToTools(&tools, &tabs, first, "reset");
+        gui::moveToTools(&tools, &tabs, second, "files");
+        const auto actions = tools.actions();
+        assert(button->isHidden() && picker->isHidden() && actions.size() == 3);
+        assert(actions[0]->isVisible() && !actions[1]->isVisible());
+        actions[0]->trigger();
+        assert(clicks == 1);
+        button->setEnabled(false);
+        actions[0]->trigger();
+        assert(clicks == 1);
+        tabs.setCurrentWidget(second);
+        assert(!actions[0]->isVisible() && actions[1]->isVisible());
+        save->setEnabled(false);
+        QMetaObject::invokeMethod(&tools, "aboutToShow");
+        assert(actions[1]->isEnabled() && !actions[2]->isEnabled());
+        actions[1]->trigger();
+        assert(loads == 1 && saves == 0);
+        second->setEnabled(false);
+        actions[1]->trigger();
+        assert(loads == 1);
+        second->setEnabled(true);
+        save->setEnabled(true);
+        QMetaObject::invokeMethod(&tools, "aboutToShow");
+        actions[2]->trigger();
+        assert(saves == 1 && loads == 1);
+    }
     QTemporaryDir preferencesDir;
     assert(preferencesDir.isValid());
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, preferencesDir.path());

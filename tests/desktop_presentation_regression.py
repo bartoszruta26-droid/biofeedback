@@ -9,7 +9,7 @@ def read(path):
 
 main = read("src/gui/MainWindow.cpp")
 
-# Keep the three Polish menu headings reachable through distinct mnemonics.
+# Keep the Polish menu headings reachable through distinct mnemonics.
 # This is a source check, not a claim that a given window manager forwards Alt.
 menu_bar_setup = main.split("void MainWindow::setupMenuBar()", 1)[1].split(
     "void MainWindow::setupStatusBar()", 1
@@ -19,7 +19,7 @@ menu_bar_headings = [
     for line in menu_bar_setup.splitlines()
     if 'bar->addMenu(tr("' in line
 ]
-assert menu_bar_headings == ["&Aplikacja", "&Widok", "&Pomoc"], menu_bar_headings
+assert menu_bar_headings == ["&Aplikacja", "&Widok", "&Narzędzia", "&Pomoc"], menu_bar_headings
 
 application = read("src/core/Application.cpp")
 measurement = read("src/tab/MeasurementTab.cpp")
@@ -675,6 +675,18 @@ assert 'm_gameCombo->setCurrentIndex(gameIndex);' in outline
 menu = main[main.index("void MainWindow::setupMenuBar()"):main.index("void MainWindow::setupStatusBar()")]
 assert 'm_actionConfig->setStatusTip(tr("Otwiera ustawienia programu. Zmiany zatwierdza przycisk Zastosuj."));' in menu, "program preferences should explain how changes are applied"
 assert menu.count('addAction(tr("') == 4
+for card, names in (
+    (main, ["deviceScan"]),
+    (patient, ["patientFileMenu", "patientDelete"]),
+    (measurement, ["measurementLoadMenu", "measurementResetSession", "measurementCalibrationDetails"]),
+    (outline, ["outlineGraphExport", "outlineGraphClear", "outlineGraphResetView"]),
+    (training, ["trainingGameHelp", "trainingGameOptions", "trainingPlanFiles", "trainingExportResults"]),
+    (read("src/tab/DebugTab.cpp"), ["diagnosticClear", "diagnosticExport"]),
+):
+    for name in names:
+        assert f'setObjectName(QStringLiteral("{name}"))' in card, name
+        assert menu.count(f'QStringLiteral("{name}")') == 1, name
+assert menu.count("moveToTools(") == 15
 # Commands belong to the advertised group even when their shortcuts still work.
 for action, owner in (
     ("m_actionConfig", "appMenu"),

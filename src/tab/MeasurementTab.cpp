@@ -1167,6 +1167,7 @@ void MeasurementTab::setupUI()
     m_btnFileLoad->setMenu(loadMenu);
 
     m_btnReset = new QPushButton("RESET SESJI", this);
+    m_btnReset->setObjectName(QStringLiteral("measurementResetSession"));
     gui::navigation::configureButton(*m_btnReset, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_btnReset->setMinimumHeight(30);

@@ -710,6 +710,8 @@ void TrainingTab::setupUI()
     });
     auto* help = new QPushButton(tr("Jak grać?"), this);
     auto* options = new QPushButton(tr("Obraz i dźwięk"), this);
+    help->setObjectName(QStringLiteral("trainingGameHelp"));
+    options->setObjectName(QStringLiteral("trainingGameOptions"));
     auto* gameActions = new QVBoxLayout;
     gameActions->addWidget(help);
     gameActions->addWidget(options);
