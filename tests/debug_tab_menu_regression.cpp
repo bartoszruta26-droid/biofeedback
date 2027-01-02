@@ -180,7 +180,9 @@ int main(int argc, char** argv)
     // replace the last successful file or create a new empty log.
     file.close();
     textFilter->setText(QStringLiteral("NO-SYNTHETIC-MATCH"));
-    assert(tab.getMessageCount() == 3 && !exportButton->isEnabled());
+    // Five messages received, three retained, none matching both filters.
+    assert(tab.getMessageCount() == 5 && count->text().contains("0 / 3"));
+    assert(!exportButton->isEnabled());
     assert(!tab.exportLogsToFile(path));
     const auto newPath = directory.filePath(QStringLiteral("no-visible.txt"));
     assert(!tab.exportLogsToFile(newPath) && !QFile::exists(newPath));

@@ -23,6 +23,7 @@ minimum = "\n".join(
 fixture = r'''
 #include <algorithm>
 #include <clocale>
+#include <cwchar>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -43,7 +44,7 @@ void drawModule(tui::Screen id, const sensor::SerialCommunication&,
 {
     renderedModules.push_back(id);
 }
-''' + minimum + "\n" + extract("void drawText(") + "\n" + extract("void draw(std::size_t") + r'''
+''' + minimum + "\n" + extract("std::size_t prefixBytesForColumns(") + "\n" + extract("void drawText(") + "\n" + extract("void draw(std::size_t") + r'''
 
 std::string readRow(int row)
 {

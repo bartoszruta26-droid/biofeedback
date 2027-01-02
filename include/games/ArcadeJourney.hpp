@@ -53,7 +53,7 @@ inline const Mission* missionFor(const QString& name)
 struct Rehearsal {
     const Mission* mission = nullptr;
     int step = 0;
-    quint64 since = 0, last = 0;
+    quint64 since = 0, last = 0, lastInside = 0;
     double force = 0, fraction = 0;
     int low() const { return step == 1 ? mission->low : mission->restLow; }
     int high() const { return step == 1 ? mission->high : mission->restHigh; }
@@ -61,14 +61,23 @@ struct Rehearsal {
     bool feed(double value, quint64 ns) {
         if (!mission || step >= 3 || !ns || ns <= last || !std::isfinite(value)) return false;
         if (last && ns-last >= 250000000ULL) since = 0;
+        const auto previous = last;
         last = ns;
         force = qBound(0.0, value, 100.0);
         if (force < low() || force > high()) {
-            since = 0;
-            fraction = 0;
+            // Brief sensor jitter freezes progress. Never count time outside the band.
+            if (!since || force < low()-2 || force > high()+2 || ns-lastInside > 120000000ULL) {
+                since = 0;
+                fraction = 0;
+            }
             return false;
         }
         if (!since) since = ns;
+        else if (previous != lastInside) {
+            if (ns-lastInside > 120000000ULL) since = ns;
+            else since += ns-lastInside;
+        }
+        lastInside = ns;
         fraction = qMin(1.0, double(ns-since)/(duration()*1e6));
         if (fraction < 1) return false;
         ++step;

@@ -706,13 +706,13 @@ void MarioGame::updatePlayer(double deltaTime)
         m_player.isOnGround = false;
     }
 
-    // A charged jump can still be released just after the support moves away.
+    // Walking off a ledge grants one ground jump. launchJump clears this window.
     if (m_player.isOnGround) {
         m_edgeGrace = 0.0;
-    } else if (m_player.isCharging) {
+    } else {
         if (wasGrounded) m_edgeGrace = 0.12;
         m_edgeGrace = qMax(0.0, m_edgeGrace - deltaTime);
-        if (m_edgeGrace <= 0.0) {
+        if (m_edgeGrace <= 0.0 && m_player.isCharging) {
             m_player.isCharging = false;
             m_player.chargeLevel = 0.0;
         }
@@ -919,7 +919,7 @@ bool MarioGame::handleInput(double value)
             m_player.isCharging = true;
             m_player.frame = 0;
             m_player.chargeLevel = 0.0;
-        } else if (m_player.doubleJumpAvailable) {
+        } else if (m_edgeGrace > 0.0 || m_player.doubleJumpAvailable) {
             launchJump(JUMP_FORCE * 0.78);
         } else if (m_player.velocityY > 0.0) {
             // Only a new press after the air jump can prepare a landing.

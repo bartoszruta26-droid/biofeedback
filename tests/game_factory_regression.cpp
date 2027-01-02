@@ -426,6 +426,17 @@ struct MarioGameTestAccess
         for (int frames : {5,15}) {
             game.initPlayer();
             game.handleInput(0);
+            game.m_obstacles.push_back({game.m_player.body, MarioGame::Obstacle::GAP, false});
+            for (int i=0; i<frames; ++i) game.updatePlayer(0.01);
+            game.handleInput(60);
+            game.m_obstacles.clear();
+            if (game.playerVerticalVelocity() >= 0 || game.doubleJumpAvailable() != (frames == 5)) return false;
+            game.handleInput(0);
+            game.handleInput(60);
+            if (game.doubleJumpAvailable()) return false;
+            game.handleInput(0);
+            game.initPlayer();
+            game.handleInput(0);
             game.handleInput(60);
             game.updatePlayer(0.05);
             game.m_obstacles.push_back({game.m_player.body, MarioGame::Obstacle::GAP, false});
@@ -1157,6 +1168,14 @@ struct CarRaceGameTestAccess
     static double distance(const CarRaceGame& game) { return game.m_distance; }
     static bool cancelLongBoost(CarRaceGame& game) {
         game.m_boostCooldown = game.m_boostTimer = 0;
+        game.handleTimedInput(50,100000000ULL);
+        game.handleTimedInput(98,200000000ULL);
+        if (!game.m_boostGestureActive) return false;
+        game.invalidateSignal();
+        game.handleTimedInput(98,300000000ULL);
+        if (game.m_boostGestureActive || !game.m_boostNeedsRelease) return false;
+        game.handleTimedInput(50,700000000ULL);
+        if (game.boostActive() || game.m_boostNeedsRelease) return false;
         game.handleTimedInput(98,1000000000ULL);
         for (int i=1;i<=7;++i) game.handleTimedInput(98,1000000000ULL+i*200000000ULL);
         if (game.m_boostGestureActive || !game.m_boostNeedsRelease || game.boostActive()) return false;
@@ -1693,6 +1712,21 @@ int main(int argc, char **argv)
     REQUIRE(!gap.feed(0, 1100000000ULL));
     REQUIRE(gap.feed(0, 1480000000ULL));
     REQUIRE(gap.step == 1);
+    for (const auto& entry : games::gameCatalog()) {
+        games::Rehearsal lesson;
+        lesson.mission = games::missionFor(entry.id);
+        lesson.step = 1;
+        const int low = lesson.low();
+        REQUIRE(!lesson.feed(low, 1000000000ULL));
+        REQUIRE(!lesson.feed(low, 1050000000ULL));
+        const double saved = lesson.fraction;
+        REQUIRE(saved > 0 && !lesson.feed(low-2, 1090000000ULL));
+        REQUIRE(!lesson.feed(low, 1170000000ULL) && lesson.fraction == saved);
+        REQUIRE(!lesson.feed(low-2, 1210000000ULL));
+        REQUIRE(!lesson.feed(low, 1300000000ULL) && lesson.fraction == 0);
+        REQUIRE(!lesson.feed(low, 1350000000ULL) && lesson.fraction > 0);
+        REQUIRE(!lesson.feed(low-3, 1360000000ULL) && lesson.fraction == 0);
+    }
     for (const auto& id : ids) REQUIRE(catalogIds.contains(games::canonicalGameId(id)));
     REQUIRE(games::canonicalGameId(QStringLiteral("  SIN_GAME  ")) == QStringLiteral("sin"));
     REQUIRE(games::canonicalGameId(QStringLiteral("unknown-game")).isEmpty());

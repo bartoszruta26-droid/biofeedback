@@ -34,13 +34,15 @@ if "input.hasTimestamp = data.hasTimestamp;" not in helper or \
     raise SystemExit("HX711 input must preserve device timestamp presence and value")
 if "engineLocked->ingest(detail::makeHx711Input(data, sourceCopy, unitCopy))" not in adapter or \
         "m_engine->ingest(detail::makeHx711Input(data, m_source, m_unit))" not in adapter or \
-        "detail::makeHx711Input(data, m_source, m_unit), output)" not in server_adapter:
+        "acquisition->ingest(deviceId, detail::makeHx711Input(data, source, unit), output)" not in server_adapter:
     raise SystemExit("All HX711 ingest paths must share timestamp and unit conversion")
 for source in (helper, adapter, server_adapter):
     if "input.hasTimestamp = true;" in source or "steady_clock::now()" in source:
         raise SystemExit("HX711 adapters must not fabricate device timestamps")
 if "detail::canonicalizeHx711Unit(m_unit)" not in adapter or \
-        "detail::canonicalizeHx711Unit(m_unit)" not in server_adapter:
+        "detail::canonicalizeHx711Unit(unit)" not in server_adapter or \
+        "receiver->unit = std::move(unit);" not in server_adapter or \
+        "receiver->source = std::move(source);" not in server_adapter:
     raise SystemExit("HX711 adapters must reject incompatible physical dimensions")
 if "sample.ingestMonotonicNs" not in engine_source or "steady_clock::now()" not in engine_source:
     raise SystemExit("MeasurementEngine must retain independent host ingress time")

@@ -142,6 +142,8 @@ void CarRaceGame::setLane(int lane)
 
 void CarRaceGame::invalidateSignal()
 {
+    // A held pedal after a pause or dropout is steering, not a fresh boost.
+    if (m_inputClock.isValid()) m_boostNeedsRelease = true;
     m_inputClock.invalidate();
     m_inputAge = 1.0;
     if (m_boostGestureActive) {
@@ -746,7 +748,8 @@ void CarRaceGame::renderInterpolated(QPainter& painter, double alpha)
         else if (isPaused()) line(24, QStringLiteral("Pauza"));
         else if (m_boostNeedsRelease && m_boostCooldown <= 0.0)
             line(24, QStringLiteral("Dopalacz • wróć do 60%"));
-        else if (release) line(24, QStringLiteral("Zwolnij do 60% lub mniej"));
+        else if (release) line(24, QStringLiteral("Zwolnij do 60% · %1 s")
+            .arg(qMax(0.0, std::ceil((1.2 - m_boostGestureSeconds) * 10) / 10), 0, 'f', 1));
         else if (holding) line(24, m_boostGestureSeconds < 0.25
             ? QStringLiteral("Przytrzymaj…") : QStringLiteral("Zwolnij i spróbuj ponownie"));
         else if (m_collisionTimer > 0.0)
