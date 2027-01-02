@@ -561,7 +561,12 @@ void TrainingTab::setupUI()
     m_configBox->setFont(QFont("Arial", 8, QFont::Bold));
     QVBoxLayout* configLayout = new QVBoxLayout(m_configBox);
     configLayout->setSpacing(4);
-    auto addTrainingField = [this, configLayout](const QString& caption, QWidget* field,
+    auto* planEditor = new QWidget(m_configBox);
+    planEditor->setObjectName(QStringLiteral("trainingPlanEditor"));
+    auto* planLayout = new QVBoxLayout(planEditor);
+    planLayout->setContentsMargins(0, 0, 0, 0);
+    planLayout->setSpacing(4);
+    auto addTrainingField = [this, configLayout, planLayout](const QString& caption, QWidget* field,
                                                  const QString& name, const QString& description) {
         auto* label = new QLabel(caption, this);
         label->setWordWrap(true);
@@ -569,50 +574,11 @@ void TrainingTab::setupUI()
         field->setAccessibleName(name);
         field->setToolTip(description);
         field->setAccessibleDescription(description);
-        configLayout->addWidget(label);
-        configLayout->addWidget(field);
+        auto* target = field == m_gameTypeCombo || field == m_exerciseSelector
+            ? configLayout : planLayout;
+        target->addWidget(label);
+        target->addWidget(field);
     };
-    
-    m_exerciseSelector = new QComboBox(this);
-    m_exerciseSelector->setMinimumWidth(0);
-    m_exerciseSelector->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    m_exerciseSelector->setMinimumHeight(35);
-    m_exerciseSelector->setFont(QFont("Arial", 7));
-    addTrainingField(tr("Ćwicze&nie:"), m_exerciseSelector, tr("Ćwiczenie"),
-                     tr("Wybierz ćwiczenie z dostępnego planu."));
-    
-    m_targetForceSpin = new QDoubleSpinBox(this);
-    m_targetForceSpin->setRange(0, MaximumTargetForceN);
-    m_targetForceSpin->setValue(50.0);
-    m_targetForceSpin->setDecimals(1);
-    m_targetForceSpin->setMinimumHeight(35);
-    m_targetForceSpin->setFont(QFont("Arial", 7));
-    addTrainingField(tr("Siła &celu [N]:"), m_targetForceSpin, tr("Siła celu w niutonach"),
-                     tr("Docelowy moduł siły w niutonach (N)."));
-    
-    m_seriesSpin = new QSpinBox(this);
-    m_seriesSpin->setRange(1, MaximumSeriesCount);
-    m_seriesSpin->setValue(3);
-    m_seriesSpin->setMinimumHeight(35);
-    m_seriesSpin->setFont(QFont("Arial", 7));
-    addTrainingField(tr("&Serie:"), m_seriesSpin, tr("Liczba serii"),
-                     tr("Liczba serii ćwiczenia."));
-    
-    m_repsSpin = new QSpinBox(this);
-    m_repsSpin->setRange(1, MaximumRepetitionsPerSeries);
-    m_repsSpin->setValue(8);
-    m_repsSpin->setMinimumHeight(35);
-    m_repsSpin->setFont(QFont("Arial", 7));
-    addTrainingField(tr("Pow&tórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),
-                     tr("Liczba powtórzeń w każdej serii."));
-    
-    m_restTimeSpin = new QSpinBox(this);
-    m_restTimeSpin->setRange(0, MaximumRestSeconds);
-    m_restTimeSpin->setValue(60);
-    m_restTimeSpin->setMinimumHeight(35);
-    m_restTimeSpin->setFont(QFont("Arial", 7));
-    addTrainingField(tr("&Odpoczynek [s]:"), m_restTimeSpin, tr("Odpoczynek w sekundach"),
-                     tr("Czas odpoczynku między seriami, w sekundach."));
     
     m_gameTypeCombo = new QComboBox(this);
     for (const auto& game : games::gameCatalog())
@@ -710,6 +676,8 @@ void TrainingTab::setupUI()
     });
     auto* help = new QPushButton(tr("Jak grać?"), this);
     auto* options = new QPushButton(tr("Obraz i dźwięk"), this);
+    help->setObjectName(QStringLiteral("trainingGameHelp"));
+    options->setObjectName(QStringLiteral("trainingGameOptions"));
     auto* gameActions = new QVBoxLayout;
     gameActions->addWidget(help);
     gameActions->addWidget(options);
@@ -839,6 +807,64 @@ void TrainingTab::setupUI()
             this, updateSinusOptionsVisibility);
     updateSinusOptionsVisibility(m_gameTypeCombo->currentIndex());
     
+    m_exerciseSelector = new QComboBox(this);
+    m_exerciseSelector->setMinimumWidth(0);
+    m_exerciseSelector->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_exerciseSelector->setMinimumHeight(35);
+    m_exerciseSelector->setFont(QFont("Arial", 7));
+    addTrainingField(tr("Ćw&iczenie:"), m_exerciseSelector, tr("Ćwiczenie"),
+                     tr("Wybierz ćwiczenie z dostępnego planu."));
+    
+    m_targetForceSpin = new QDoubleSpinBox(this);
+    m_targetForceSpin->setRange(0, MaximumTargetForceN);
+    m_targetForceSpin->setValue(50.0);
+    m_targetForceSpin->setDecimals(1);
+    m_targetForceSpin->setMinimumHeight(35);
+    m_targetForceSpin->setFont(QFont("Arial", 7));
+    addTrainingField(tr("Siła &celu [N]:"), m_targetForceSpin, tr("Siła celu w niutonach"),
+                     tr("Docelowy moduł siły w niutonach (N)."));
+    
+    m_seriesSpin = new QSpinBox(this);
+    m_seriesSpin->setRange(1, MaximumSeriesCount);
+    m_seriesSpin->setValue(3);
+    m_seriesSpin->setMinimumHeight(35);
+    m_seriesSpin->setFont(QFont("Arial", 7));
+    addTrainingField(tr("&Serie:"), m_seriesSpin, tr("Liczba serii"),
+                     tr("Liczba serii ćwiczenia."));
+    
+    m_repsSpin = new QSpinBox(this);
+    m_repsSpin->setRange(1, MaximumRepetitionsPerSeries);
+    m_repsSpin->setValue(8);
+    m_repsSpin->setMinimumHeight(35);
+    m_repsSpin->setFont(QFont("Arial", 7));
+    addTrainingField(tr("Pow&tórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),
+                     tr("Liczba powtórzeń w każdej serii."));
+    
+    m_restTimeSpin = new QSpinBox(this);
+    m_restTimeSpin->setRange(0, MaximumRestSeconds);
+    m_restTimeSpin->setValue(60);
+    m_restTimeSpin->setMinimumHeight(35);
+    m_restTimeSpin->setFont(QFont("Arial", 7));
+    addTrainingField(tr("&Odpoczynek [s]:"), m_restTimeSpin, tr("Odpoczynek w sekundach"),
+                     tr("Czas odpoczynku między seriami, w sekundach."));
+
+    auto* togglePlan = new QToolButton(m_configBox);
+    togglePlan->setObjectName(QStringLiteral("trainingPlanToggle"));
+    togglePlan->setText(tr("Parametry planu"));
+    togglePlan->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    togglePlan->setCheckable(true);
+    togglePlan->setArrowType(Qt::RightArrow);
+    togglePlan->setMinimumHeight(35);
+    togglePlan->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    togglePlan->setAccessibleDescription(tr("Pokaż lub ukryj parametry oraz dodawanie i usuwanie ćwiczeń."));
+    configLayout->addWidget(togglePlan);
+    configLayout->addWidget(planEditor);
+    planEditor->hide();
+    connect(togglePlan, &QToolButton::toggled, planEditor, [togglePlan, planEditor](bool expanded) {
+        togglePlan->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+        planEditor->setVisible(expanded);
+    });
+
     m_btnAddExercise = new QPushButton("Dodaj", this);
     m_btnAddExercise->setAccessibleName(tr("Dodaj ćwiczenie do planu"));
     gui::navigation::configureButton(*m_btnAddExercise, gui::navigation::ButtonRole::Primary,
@@ -846,7 +872,7 @@ void TrainingTab::setupUI()
     m_btnAddExercise->setMaximumWidth(80);
     m_btnAddExercise->setMinimumHeight(35);
     m_btnAddExercise->setFont(QFont("Arial", 7, QFont::Bold));
-    configLayout->addWidget(m_btnAddExercise);
+    planLayout->addWidget(m_btnAddExercise);
     
     m_btnRemoveExercise = new QPushButton("Usuń", this);
     m_btnRemoveExercise->setAccessibleName(tr("Usuń wybrane ćwiczenie z planu"));
@@ -855,7 +881,7 @@ void TrainingTab::setupUI()
     m_btnRemoveExercise->setMaximumWidth(80);
     m_btnRemoveExercise->setMinimumHeight(35);
     m_btnRemoveExercise->setFont(QFont("Arial", 7));
-    configLayout->addWidget(m_btnRemoveExercise);
+    planLayout->addWidget(m_btnRemoveExercise);
     
     // Plan file operations belong to the configuration pane. They inherit
     // the same disabled state as exercise editing during active/paused sessions.
@@ -1109,7 +1135,7 @@ void TrainingTab::startTraining()
 {
     if (!m_stateMachine.canStart()) return;
     if (m_exercisePlan.isEmpty()) {
-        QMessageBox::warning(this, "Brak planu", "Dodaj ćwiczenia przed rozpoczęciem treningu.");
+        QMessageBox::warning(this, "Brak planu", "Rozwiń „Parametry planu” i dodaj ćwiczenie lub wybierz trening swobodny.");
         return;
     }
     if (m_exercisePlan.size() > MaximumPlanExercises ||

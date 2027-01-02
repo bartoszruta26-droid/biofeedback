@@ -9,7 +9,7 @@ def read(path):
 
 main = read("src/gui/MainWindow.cpp")
 
-# Keep the three Polish menu headings reachable through distinct mnemonics.
+# Keep the Polish menu headings reachable through distinct mnemonics.
 # This is a source check, not a claim that a given window manager forwards Alt.
 menu_bar_setup = main.split("void MainWindow::setupMenuBar()", 1)[1].split(
     "void MainWindow::setupStatusBar()", 1
@@ -19,7 +19,7 @@ menu_bar_headings = [
     for line in menu_bar_setup.splitlines()
     if 'bar->addMenu(tr("' in line
 ]
-assert menu_bar_headings == ["&Aplikacja", "&Widok", "&Pomoc"], menu_bar_headings
+assert menu_bar_headings == ["&Aplikacja", "&Widok", "&Narzędzia", "&Pomoc"], menu_bar_headings
 
 application = read("src/core/Application.cpp")
 measurement = read("src/tab/MeasurementTab.cpp")
@@ -538,11 +538,15 @@ assert plan_import.count("importTrainingPlan(") == 1
 # Training parameter fields remain readable in the compact sidebar, support
 # keyboard mnemonic navigation and expose their meaning to assistive tools.
 assert 'auto addTrainingField = ' in training
+assert training.index('configLayout->addWidget(practice);') < training.index('configLayout->addWidget(togglePlan);')
+assert 'planEditor->hide();' in training and 'planEditor->setVisible(expanded);' in training
+assert 'planLayout->addWidget(m_btnAddExercise);' in training
+assert 'planLayout->addWidget(m_btnRemoveExercise);' in training
 assert 'label->setWordWrap(true);' in training
 assert 'label->setBuddy(field);' in training
 assert 'field->setAccessibleName(name);' in training
 assert 'field->setToolTip(description);' in training
-assert 'addTrainingField(tr("Ćwicze&nie:"), m_exerciseSelector, tr("Ćwiczenie"),' in training
+assert 'addTrainingField(tr("Ćw&iczenie:"), m_exerciseSelector, tr("Ćwiczenie"),' in training
 assert 'addTrainingField(tr("Siła &celu [N]:"), m_targetForceSpin, tr("Siła celu w niutonach"),' in training
 assert 'addTrainingField(tr("&Serie:"), m_seriesSpin, tr("Liczba serii"),' in training
 assert 'addTrainingField(tr("Pow&tórzenia:"), m_repsSpin, tr("Powtórzenia w serii"),' in training
@@ -675,6 +679,18 @@ assert 'm_gameCombo->setCurrentIndex(gameIndex);' in outline
 menu = main[main.index("void MainWindow::setupMenuBar()"):main.index("void MainWindow::setupStatusBar()")]
 assert 'm_actionConfig->setStatusTip(tr("Otwiera ustawienia programu. Zmiany zatwierdza przycisk Zastosuj."));' in menu, "program preferences should explain how changes are applied"
 assert menu.count('addAction(tr("') == 4
+for card, names in (
+    (main, ["deviceScan"]),
+    (patient, ["patientFileMenu", "patientIcfMenu", "patientDelete"]),
+    (measurement, ["measurementLoadMenu", "measurementTrends", "measurementResetSession", "measurementCalibrationDetails"]),
+    (outline, ["outlineGraphExport", "exportRehabilitationReportPdf", "outlineGraphClear", "outlineGraphResetView"]),
+    (training, ["trainingGameHelp", "trainingGameOptions", "trainingPlanFiles", "trainingExportResults"]),
+    (read("src/tab/DebugTab.cpp"), ["diagnosticClear", "diagnosticExport"]),
+):
+    for name in names:
+        assert f'setObjectName(QStringLiteral("{name}"))' in card, name
+        assert menu.count(f'QStringLiteral("{name}")') == 1, name
+assert menu.count("moveToTools(") == 18
 # Commands belong to the advertised group even when their shortcuts still work.
 for action, owner in (
     ("m_actionConfig", "appMenu"),

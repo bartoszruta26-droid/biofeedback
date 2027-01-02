@@ -1167,6 +1167,7 @@ void MeasurementTab::setupUI()
     m_btnFileLoad->setMenu(loadMenu);
 
     m_btnReset = new QPushButton("RESET SESJI", this);
+    m_btnReset->setObjectName(QStringLiteral("measurementResetSession"));
     gui::navigation::configureButton(*m_btnReset, gui::navigation::ButtonRole::Destructive,
         QStringLiteral("edit-clear"), QStyle::SP_DialogResetButton);
     m_btnReset->setMinimumHeight(30);
@@ -1196,6 +1197,7 @@ void MeasurementTab::setupUI()
     
     m_chkShowTrends = new QCheckBox(tr("Pokaż trendy"), this);
     m_chkShowTrends->setFont(QFont("Arial", 7, QFont::Bold));
+    m_chkShowTrends->setObjectName(QStringLiteral("measurementTrends"));
     m_chkShowTrends->setMinimumHeight(30);
     m_chkShowTrends->setToolTip(tr("Pokaż lub ukryj trendy zapisanych sesji. Ukrycie widoku nie usuwa sesji."));
     m_chkShowTrends->setAccessibleDescription(m_chkShowTrends->toolTip());

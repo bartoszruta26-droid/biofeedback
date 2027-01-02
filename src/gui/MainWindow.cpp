@@ -4,6 +4,7 @@
 #include <QInputDialog>
 #include <QVariant>
 #include "gui/MainWindow.hpp"
+#include "gui/TabTools.hpp"
 #include "core/Version.hpp"
 #include "gui/GraphWidget.hpp"
 #include "tab/PatientTab.hpp"
@@ -608,6 +609,37 @@ void MainWindow::setupMenuBar()
         else showNormal();
     });
 
+    QMenu* tools = bar->addMenu(tr("&Narzędzia"));
+    tools->setObjectName(QStringLiteral("activeTabTools"));
+    tools->setAccessibleName(tr("Narzędzia bieżącej karty"));
+    moveToTools(tools, m_tabWidget, m_tabWidget->widget(0), QStringLiteral("deviceScan"));
+    moveToTools(tools, m_tabWidget, m_patientTab, QStringLiteral("patientFileMenu"));
+    moveToTools(tools, m_tabWidget, m_patientTab, QStringLiteral("patientIcfMenu"));
+    tools->addSeparator();
+    moveToTools(tools, m_tabWidget, m_patientTab, QStringLiteral("patientDelete"), tr("Usuń wybranego pacjenta…"));
+
+    moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementLoadMenu"));
+    moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementTrends"));
+    moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementCalibrationDetails"), tr("Szczegóły profilu kalibracji…"));
+    tools->addSeparator();
+    moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementResetSession"), tr("Resetuj sesję pomiarową…"));
+
+    moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("outlineGraphExport"));
+    moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("exportRehabilitationReportPdf"));
+    moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("outlineGraphResetView"), tr("Przywróć domyślny widok wykresu"));
+    tools->addSeparator();
+    moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("outlineGraphClear"));
+
+    moveToTools(tools, m_tabWidget, m_trainingTab, QStringLiteral("trainingGameHelp"));
+    moveToTools(tools, m_tabWidget, m_trainingTab, QStringLiteral("trainingGameOptions"), tr("Obraz i dźwięk…"));
+    tools->addSeparator();
+    moveToTools(tools, m_tabWidget, m_trainingTab, QStringLiteral("trainingPlanFiles"));
+    moveToTools(tools, m_tabWidget, m_trainingTab, QStringLiteral("trainingExportResults"));
+
+    moveToTools(tools, m_tabWidget, m_debugTab, QStringLiteral("diagnosticExport"));
+    tools->addSeparator();
+    moveToTools(tools, m_tabWidget, m_debugTab, QStringLiteral("diagnosticClear"), tr("Wyczyść wszystkie logi"));
+
     QMenu* helpMenu = bar->addMenu(tr("&Pomoc"));
     m_actionAbout = helpMenu->addAction(tr("&O aplikacji"));
     m_actionAbout->setObjectName(QStringLiteral("applicationAbout"));
@@ -624,7 +656,7 @@ void MainWindow::setupStatusBar()
 
 void MainWindow::createConnections()
 {
-    // The global menu owns application commands only. Session commands are
+    // The global actions below are window commands. Session commands are
     // provided by the corresponding tab and never by parallel UI state.
     connect(m_actionExit, &QAction::triggered, this, &MainWindow::close);
     connect(m_actionConfig, &QAction::triggered, this, &MainWindow::showSettingsDialog);
