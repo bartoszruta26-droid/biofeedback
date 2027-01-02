@@ -306,8 +306,8 @@ assert "m_gameLabel->setBuddy(m_gameCombo);" in outline, "the game picker lacks 
 assert 'm_gameCombo->setAccessibleName(tr("Gra ćwiczenia"));' in outline
 assert "m_mainLayout->insertWidget(0, m_controlGroup);" in outline
 assert 'settingsTabs->addTab(graphSettings, tr("Wykres"));' in outline
-assert 'gridCheck->setAccessibleDescription(tr("Włącza lub wyłącza linie pomocnicze wykresu. Nie zmienia próbek."));' in outline, "the grid setting must describe its presentation scope"
-assert 'valuesCheck->setAccessibleDescription(tr("Włącza lub wyłącza etykiety liczbowe na wykresie. Nie zmienia próbek."));' in outline, "the value-label setting must describe its presentation scope"
+assert 'gridCheck->setToolTip(tr("Pokazuje linie pomocnicze wykresu. Program zapamiętuje wybór."));' in outline and 'gridCheck->setAccessibleDescription(gridCheck->toolTip());' in outline, "the grid setting must describe its presentation scope"
+assert 'valuesCheck->setToolTip(tr("Pokazuje etykiety liczbowe na wykresie. Nie zmienia próbek; program zapamiętuje wybór."));' in outline and 'valuesCheck->setAccessibleDescription(valuesCheck->toolTip());' in outline, "the value-label setting must describe its presentation scope"
 assert 'yMinSpin->setAccessibleName(tr("Minimum osi Y w niutonach"));' in outline, "the vertical-axis setting lacks its distinct accessible name"
 assert 'yMaxSpin->setAccessibleName(tr("Maksimum osi Y w niutonach"));' in outline, "the vertical-axis setting lacks its distinct accessible name"
 assert 'QPair<QWidget*, QString>(m_controlGroup' not in outline

@@ -351,3 +351,11 @@ W Mario możesz zwolnić ładowany skok przez krótki czas po zejściu z krawęd
 W Car Race po przekroczeniu 1,2 s przytrzymania dopalacz zostaje anulowany i możesz znów zmieniać pas. Przed kolejną próbą zwolnij do 60% lub mniej. Przytrzymanie rozpoczęte w czasie regeneracji nie włącza dopalacza po jej zakończeniu.
 
 W przeszkodach segmenty pod podpowiedzią pokazują ukończone kroki i krok bieżący. Po utracie postępu wskutek przerwy w próbkach pojawia się komunikat o powtórzeniu sekwencji.
+
+### Ćwiczenia sterowania i powrót po przerwie
+
+W samouczkach wszystkich gier odchylenie do 2 punktów procentowych od celu wstrzymuje postęp. Wróć do zakresu w ciągu 120 ms od ostatniej poprawnej próbki, aby zachować postęp. Czas poza celem nie jest zaliczany.
+
+W Mario możesz też rozpocząć skok do 120 ms po zejściu z krawędzi. Krótkie naciśnięcie wywołuje natychmiastowy skok i pozostawia jeszcze jeden skok w powietrzu.
+
+W Car Race odliczanie pokazuje czas na zwolnienie dopalacza. Po pauzie lub przerwie w sygnale zwolnij nacisk do 60% lub mniej przed nową próbą. Nadal możesz zmieniać pas.
