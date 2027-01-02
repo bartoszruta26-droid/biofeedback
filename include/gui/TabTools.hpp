@@ -25,6 +25,11 @@ inline void moveToTools(QMenu* menu, QTabWidget* tabs, QWidget* page,
         auto* item = menu->addAction(source ? source->icon() : button->icon(),
             source ? source->text() : (label.isEmpty() ? button->text() : label));
         item->setStatusTip(button->toolTip());
+        if (!source && button->isCheckable()) {
+            item->setCheckable(true);
+            item->setChecked(button->isChecked());
+            QObject::connect(button, &QAbstractButton::toggled, item, &QAction::setChecked);
+        }
         const QPointer<QAbstractButton> control(button);
         const QPointer<QAction> command(source);
         const bool fileChoice = source != nullptr;
@@ -35,12 +40,13 @@ inline void moveToTools(QMenu* menu, QTabWidget* tabs, QWidget* page,
         const auto refresh = [=]() {
             item->setVisible(control && tabs->currentWidget() == page);
             item->setEnabled(available());
+            if (control && item->isCheckable()) item->setChecked(control->isChecked());
         };
         QObject::connect(tabs, &QTabWidget::currentChanged, item, refresh);
         QObject::connect(menu, &QMenu::aboutToShow, item, refresh);
         QObject::connect(item, &QAction::triggered, tabs, [=]() {
             // The session or selection may have changed while the menu was open.
-            if (!available()) return;
+            if (!available()) { refresh(); return; }
             if (fileChoice) command->trigger();
             else control->click();
         });

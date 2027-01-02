@@ -614,15 +614,18 @@ void MainWindow::setupMenuBar()
     tools->setAccessibleName(tr("Narzędzia bieżącej karty"));
     moveToTools(tools, m_tabWidget, m_tabWidget->widget(0), QStringLiteral("deviceScan"));
     moveToTools(tools, m_tabWidget, m_patientTab, QStringLiteral("patientFileMenu"));
+    moveToTools(tools, m_tabWidget, m_patientTab, QStringLiteral("patientIcfMenu"));
     tools->addSeparator();
     moveToTools(tools, m_tabWidget, m_patientTab, QStringLiteral("patientDelete"), tr("Usuń wybranego pacjenta…"));
 
     moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementLoadMenu"));
+    moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementTrends"));
     moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementCalibrationDetails"), tr("Szczegóły profilu kalibracji…"));
     tools->addSeparator();
     moveToTools(tools, m_tabWidget, m_measurementTab, QStringLiteral("measurementResetSession"), tr("Resetuj sesję pomiarową…"));
 
     moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("outlineGraphExport"));
+    moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("exportRehabilitationReportPdf"));
     moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("outlineGraphResetView"), tr("Przywróć domyślny widok wykresu"));
     tools->addSeparator();
     moveToTools(tools, m_tabWidget, m_outlineTab, QStringLiteral("outlineGraphClear"));

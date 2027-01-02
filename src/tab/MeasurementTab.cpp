@@ -1197,6 +1197,7 @@ void MeasurementTab::setupUI()
     
     m_chkShowTrends = new QCheckBox(tr("Pokaż trendy"), this);
     m_chkShowTrends->setFont(QFont("Arial", 7, QFont::Bold));
+    m_chkShowTrends->setObjectName(QStringLiteral("measurementTrends"));
     m_chkShowTrends->setMinimumHeight(30);
     m_chkShowTrends->setToolTip(tr("Pokaż lub ukryj trendy zapisanych sesji. Ukrycie widoku nie usuwa sesji."));
     m_chkShowTrends->setAccessibleDescription(m_chkShowTrends->toolTip());

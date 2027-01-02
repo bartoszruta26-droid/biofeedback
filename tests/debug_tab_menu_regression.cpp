@@ -38,6 +38,7 @@ int main(int argc, char** argv)
         QMenu tools;
         auto* button = new QPushButton("Reset", first);
         button->setObjectName("reset");
+        button->setCheckable(true);
         auto* picker = new QToolButton(second);
         picker->setObjectName("files");
         auto* files = new QMenu(picker);
@@ -54,10 +55,12 @@ int main(int argc, char** argv)
         assert(button->isHidden() && picker->isHidden() && actions.size() == 3);
         assert(actions[0]->isVisible() && !actions[1]->isVisible());
         actions[0]->trigger();
-        assert(clicks == 1);
+        assert(clicks == 1 && actions[0]->isChecked() && button->isChecked());
+        button->setChecked(false);
+        assert(!actions[0]->isChecked());
         button->setEnabled(false);
         actions[0]->trigger();
-        assert(clicks == 1);
+        assert(clicks == 1 && !actions[0]->isChecked());
         tabs.setCurrentWidget(second);
         assert(!actions[0]->isVisible() && actions[1]->isVisible());
         save->setEnabled(false);

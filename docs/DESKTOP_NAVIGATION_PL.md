@@ -4,10 +4,15 @@ Opis klienta Qt Desktop, zweryfikowany w kodzie `main` na `24f52cb24c4d8c3e3d169
 
 **Narzędzia** (Alt+N) pokazują polecenia otwartej karty. Po przełączeniu karty zmienia się zawartość menu. Niedostępne polecenia pozostają zablokowane podczas sesji.
 
+Na karcie **Gry** wybierz grę i uruchom **Trening swobodny** bez tworzenia planu. Pole **Ćwiczenie** ma skrót Alt+I. Rozwiń **Parametry planu**, aby ustawić siłę, serie, powtórzenia i czas odpoczynku oraz dodać lub usunąć ćwiczenie. Zwinięcie sekcji zachowuje wartości.
+
 | Chcę… | Gdzie szukać | Co robi ta opcja |
 |---|---|---|
 | Zmienić motyw lub rozmiar elementów | **Aplikacja → Ustawienia programu → Wygląd i nawigacja** | Motyw obejmuje menu, główne zakładki i pulpit. Nie zmienia kolorów wykresów ani ustawień pomiaru. W polskim oknie ustawień **Alt+R** kieruje fokus do pola rozmiaru menu i kart, a **Alt+M** do pola motywu. **Anuluj** nie zapisuje zmian. |
 | Włączyć pełny ekran głównego okna | **Widok → Pełny ekran** lub **F11** | **F11** przełącza między pełnym ekranem a trybem okna. Zaznaczenie w menu pokazuje bieżący stan głównego okna. |
+| Otworzyć ocenę lub historię ICF | **Pacjenci → Narzędzia** | Wybierz wcześniej pacjenta. |
+| Pokazać trendy zapisanych sesji | **Pomiary → Narzędzia → Pokaż trendy** | Zaznaczenie pokazuje stan widoku. |
+| Zapisać raport epizodu | **Konspekty → Narzędzia → Eksportuj raport epizodu do PDF** | Wymaga dostępnego epizodu. |
 | Ponownie wyszukać urządzenia | **Pulpit → Narzędzia → Odśwież porty** | Sprawdza listę bez nawiązywania połączenia. |
 | Przenieść kartoteki CSV lub usunąć pacjenta | **Pacjenci → Narzędzia** | Usuwanie dotyczy zaznaczonej kartoteki. |
 | Otworzyć instrukcję, ustawienia gry lub pliki treningu | **Gry → Narzędzia** | Dostępne są też import i eksport planu oraz osobny eksport wyników. |
